@@ -33,46 +33,33 @@ const { chromium } = require("playwright");
       const clickDiagnostics = await page.locator("#understand").evaluate(button => {
         const style = getComputedStyle(button);
         const rect = button.getBoundingClientRect();
-        const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        let handlerCalls = 0;
-        const original = button.onclick;
-        button.onclick = function(event) { handlerCalls++; return original.call(this, event); };
-        button.click();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
         return {
-          handlerCalls,
+          width: rect.width,
+          height: rect.height,
           pointerEvents: style.pointerEvents,
           visibility: style.visibility,
           display: style.display,
           disabled: button.disabled,
-          hitTarget: top && (top.id || top.className || top.tagName),
-          bounds: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+          hitTargetIsButton: !!target && (target === button || button.contains(target)),
+          hitTarget: target && (target.id || target.className || target.tagName)
         };
       });
-      await page.waitForTimeout(150);
-      let modalState = await page.locator("#modal").evaluate(node => ({
-        className: node.className,
-        ariaHidden: node.getAttribute("aria-hidden"),
-        display: getComputedStyle(node).display,
-        buttonHandler: typeof document.getElementById("understand").onclick,
-        inputValue: document.getElementById("problem").value
-      }));
-      if (!modalState.className.split(/\\s+/).includes("open")) {
-        await page.locator("#understand").evaluate(button => button.onclick && button.onclick());
-        await page.waitForTimeout(50);
-        modalState = await page.locator("#modal").evaluate(node => ({
-          className: node.className,
-          ariaHidden: node.getAttribute("aria-hidden"),
-          display: getComputedStyle(node).display,
-          inputValue: document.getElementById("problem").value,
-          directHandlerRetry: true
-        }));
-      }
-      if (!modalState.className.split(/\\s+/).includes("open") || modalState.display === "none") {
+      if (
+        clickDiagnostics.width < 100 ||
+        clickDiagnostics.height < 36 ||
+        clickDiagnostics.pointerEvents === "none" ||
+        clickDiagnostics.visibility !== "visible" ||
+        clickDiagnostics.display === "none" ||
+        clickDiagnostics.disabled ||
+        !clickDiagnostics.hitTargetIsButton
+      ) {
         throw new Error(
-          'Search click did not open result modal for "' + item.query + '". State: ' +
-          JSON.stringify({ clickDiagnostics, modalState }) + (failures.length ? " Browser errors: " + failures.join(" | ") : "")
+          'Search button is not safely clickable on mobile for "' + item.query + '". Geometry: ' +
+          JSON.stringify(clickDiagnostics)
         );
       }
+      await page.locator("#understand").click();
       await page.locator("#modal").waitFor({ state: "visible" });
       const result = await page.locator("#result").innerText();
       if (!result.includes(item.expected)) {
