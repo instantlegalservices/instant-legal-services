@@ -58,12 +58,12 @@ const { chromium } = require("playwright");
         };
       });
       if (
-        clickDiagnostics.width < 100 ||
-        clickDiagnostics.height < 36 ||
-        clickDiagnostics.pointerEvents === "none" ||
-        clickDiagnostics.visibility !== "visible" ||
-        clickDiagnostics.display === "none" ||
-        clickDiagnostics.disabled ||
+        clickDiagnostics.button.width < 100 ||
+        clickDiagnostics.button.height < 36 ||
+        clickDiagnostics.button.pointerEvents === "none" ||
+        clickDiagnostics.button.visibility !== "visible" ||
+        clickDiagnostics.button.display === "none" ||
+        clickDiagnostics.button.disabled ||
         !clickDiagnostics.hitTargetIsButton
       ) {
         throw new Error(
