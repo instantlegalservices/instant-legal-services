@@ -13,9 +13,11 @@ DECLARE
   q_valid uuid := gen_random_uuid();
   q_null_reviewer uuid := gen_random_uuid();
   q_revoked uuid := gen_random_uuid();
+  q_consume_revoked uuid := gen_random_uuid();
   a_valid uuid := gen_random_uuid();
   a_null uuid := gen_random_uuid();
   a_revoked uuid := gen_random_uuid();
+  a_consume_revoked uuid := gen_random_uuid();
   b_valid uuid;
   snapshot text;
   observed text;
@@ -34,14 +36,16 @@ BEGIN
   VALUES
     (q_valid, 'REVIEW', 'HIGH', tag, 'APPROVED', 'HUMAN'),
     (q_null_reviewer, 'REVIEW', 'HIGH', tag, 'APPROVED', 'HUMAN'),
-    (q_revoked, 'REVIEW', 'HIGH', tag, 'APPROVED', 'HUMAN');
+    (q_revoked, 'REVIEW', 'HIGH', tag, 'APPROVED', 'HUMAN'),
+    (q_consume_revoked, 'REVIEW', 'HIGH', tag, 'APPROVED', 'HUMAN');
 
   INSERT INTO public.ils_professional_assignment_security_review_approval_log
     (id, queue_id, reviewer_id, approval_decision, approved_action, approval_reason)
   VALUES
     (a_valid, q_valid, reviewer, 'APPROVE', action_code, tag || ' valid synthetic reviewer'),
     (a_null, q_null_reviewer, NULL, 'APPROVE', action_code, tag || ' null reviewer negative fixture'),
-    (a_revoked, q_revoked, reviewer, 'APPROVE', action_code, tag || ' revoked reviewer negative fixture');
+    (a_revoked, q_revoked, reviewer, 'APPROVE', action_code, tag || ' revoked reviewer negative fixture'),
+    (a_consume_revoked, q_consume_revoked, reviewer, 'APPROVE', action_code, tag || ' revoked before consume fixture');
 
   b_valid := public.ils_professional_security_approval_execution_bind(
     q_valid, a_valid, action_code, 'fixture-valid-nonce-20261129', 15
@@ -64,6 +68,12 @@ BEGIN
   INSERT INTO _ils_security_binding_test_results VALUES
     ('NULL_REVIEWER_REJECTED', observed = 'EXECUTION_BINDING_REVIEWER_NOT_AUTHORIZED', observed);
 
+  b_valid := public.ils_professional_security_approval_execution_bind(
+    q_consume_revoked, a_consume_revoked, action_code, 'fixture-revoked-consume-nonce', 15
+  );
+  SELECT approval_snapshot_hash INTO snapshot
+  FROM public.ils_professional_security_approval_execution_bindings WHERE id = b_valid;
+
   UPDATE public.ils_professional_security_reviewer_authorizations
   SET authorization_status = 'REVOKED', updated_at = now()
   WHERE user_id = reviewer;
@@ -81,7 +91,7 @@ BEGIN
   observed := 'NO_EXCEPTION';
   BEGIN
     PERFORM public.ils_professional_security_approval_execution_consume(
-      b_valid, 'fixture-valid-nonce-20261129', action_code, snapshot
+      b_valid, 'fixture-revoked-consume-nonce', action_code, snapshot
     );
   EXCEPTION WHEN OTHERS THEN observed := SQLERRM;
   END;
