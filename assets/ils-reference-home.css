@@ -9,7 +9,14 @@ body{background:radial-gradient(ellipse at 78% 8%,rgba(20,91,136,.22),transparen
 .lang,.menu{border:1px solid rgba(255,255,255,.55);border-radius:13px;background:#0a2033;color:#fff}
 .hero{padding:28px 0 22px;overflow:hidden}
 .hero-grid{max-width:1180px;grid-template-columns:minmax(0,1.03fr) minmax(300px,.97fr);gap:20px;align-items:center}
-.hero-grid>div:first-child{max-width:none;min-width:0}
+.hero-grid>div:first-child{display:contents;max-width:none;min-width:0}
+.hero-kicker{grid-column:1;grid-row:1;align-self:end}
+.hero h1{grid-column:1;grid-row:2}
+.hero .lead{grid-column:1;grid-row:3}
+.hero-trust{grid-column:1;grid-row:4}
+.ils-reference-hero-art{grid-column:2;grid-row:1 / 5}
+.intake{grid-column:1 / -1;grid-row:5}
+.account-entry{grid-column:1 / -1;grid-row:6}
 .hero-kicker{display:inline-flex;padding:7px 15px;border:2px solid var(--ils-gold);border-radius:999px;color:#ffe48c;font-weight:900;font-size:clamp(12px,1.6vw,17px);background:rgba(242,195,78,.06)}
 h1{font-size:clamp(35px,5.2vw,63px);line-height:1.12;letter-spacing:-.035em;margin:13px 0 9px;color:#fff}
 h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit-background-clip:text;background-clip:text;color:transparent}
