@@ -8,6 +8,7 @@ on:
       - "scripts/test-home-search-routing.js"
       - "scripts/test-home-judgment-cards.js"
       - "scripts/test-popular-assistance.js"
+      - "scripts/test-ils-homepage-premium.js"
       - "popular-assistance.html"
       - "business-compliance.html"
       - "catalog/index.html"
@@ -52,6 +53,11 @@ jobs:
           echo $! > /tmp/ils-http.pid
           sleep 2
           curl --fail --silent --show-error http://127.0.0.1:4173/ > /dev/null
+
+      - name: Run premium ILS homepage regression
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/test-ils-homepage-premium.js
 
       - name: Run homepage search routing regression
         env:
