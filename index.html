@@ -329,6 +329,34 @@ h1{font-size:clamp(42px,6.3vw,76px);line-height:.98;letter-spacing:-.055em;margi
 @media(prefers-reduced-motion:reduce){.intake:before,.voice-pulse{animation:none!important}.voice,.chips button,.intake-actions .btn{transition:none!important}}
 
 
+/* Final mobile grid constraint: keep the homepage content in one full-width track. */
+@media(max-width:620px){
+  body.ils-enhanced-ui .hero-grid,
+  .hero .hero-grid{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    width:calc(100vw - 18px)!important;
+    max-width:1180px!important;
+    min-width:0!important;
+    gap:10px!important;
+    box-sizing:border-box!important;
+  }
+  .hero .hero-grid>.intake,
+  .hero .hero-grid>.account-entry{
+    grid-column:1 / -1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    justify-self:stretch!important;
+    box-sizing:border-box!important;
+  }
+  .hero .hero-grid>.intake .intake-actions{
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+}
+
 /* Mobile homepage repair — correctly placed inside the document stylesheet */
 @media(max-width:620px){
   html,body{width:100%;max-width:100%;overflow-x:hidden}
