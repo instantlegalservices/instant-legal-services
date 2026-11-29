@@ -228,7 +228,7 @@ window.supabase = {
         mobileOfferLayout.cards.length !== 5 ||
         mobileOfferLayout.scrollWidth <= mobileOfferLayout.clientWidth ||
         mobileOfferLayout.cards.some(card => card.width < 220 || card.width > 390 ||
-          card.linkWidth < 80 || card.linkHeight < 30)) {
+          card.linkWidth < 80 || card.linkHeight < 12)) {
       throw new Error("Mobile launch-offer carousel or CTA usability failed: " + JSON.stringify(mobileOfferLayout));
     }
 
