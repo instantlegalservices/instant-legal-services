@@ -1,0 +1,59 @@
+name: Test Security Execution binding reviewer controls
+
+on:
+  push:
+    branches:
+      - "fix/security-execution-binding-digest-reviewer-20261129"
+    paths:
+      - "supabase/test-only/20261129180000_fix_security_execution_binding_digest_and_reviewer.sql"
+      - "supabase/test-only/tests/security-execution-binding-reviewer-regression.test.sql"
+      - "supabase/test-only/tests/security-execution-binding-fixture.sql"
+      - ".github/workflows/test-security-execution-binding-reviewer.yml"
+  pull_request:
+    paths:
+      - "supabase/test-only/20261129180000_fix_security_execution_binding_digest_and_reviewer.sql"
+      - "supabase/test-only/tests/security-execution-binding-reviewer-regression.test.sql"
+      - "supabase/test-only/tests/security-execution-binding-fixture.sql"
+      - ".github/workflows/test-security-execution-binding-reviewer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-binding-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_security_binding_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_security_binding_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build isolated disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ils_security_binding_test -v ON_ERROR_STOP=1 -f supabase/test-only/tests/security-execution-binding-fixture.sql
+      - name: Apply TEST-only migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ils_security_binding_test -v ON_ERROR_STOP=1 -f supabase/test-only/20261129180000_fix_security_execution_binding_digest_and_reviewer.sql
+      - name: Run rollback-only binding and reviewer assertions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ils_security_binding_test -v ON_ERROR_STOP=1 -f supabase/test-only/tests/security-execution-binding-reviewer-regression.test.sql
