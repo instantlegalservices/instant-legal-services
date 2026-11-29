@@ -30,7 +30,24 @@ const { chromium } = require("playwright");
 
     for (const item of cases) {
       await page.locator("#problem").fill(item.query);
-      await page.locator("#understand").click();
+      const clickDiagnostics = await page.locator("#understand").evaluate(button => {
+        const style = getComputedStyle(button);
+        const rect = button.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        let handlerCalls = 0;
+        const original = button.onclick;
+        button.onclick = function(event) { handlerCalls++; return original.call(this, event); };
+        button.click();
+        return {
+          handlerCalls,
+          pointerEvents: style.pointerEvents,
+          visibility: style.visibility,
+          display: style.display,
+          disabled: button.disabled,
+          hitTarget: top && (top.id || top.className || top.tagName),
+          bounds: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        };
+      });
       await page.waitForTimeout(150);
       let modalState = await page.locator("#modal").evaluate(node => ({
         className: node.className,
@@ -53,7 +70,7 @@ const { chromium } = require("playwright");
       if (!modalState.className.split(/\\s+/).includes("open") || modalState.display === "none") {
         throw new Error(
           'Search click did not open result modal for "' + item.query + '". State: ' +
-          JSON.stringify(modalState) + (failures.length ? " Browser errors: " + failures.join(" | ") : "")
+          JSON.stringify({ clickDiagnostics, modalState }) + (failures.length ? " Browser errors: " + failures.join(" | ") : "")
         );
       }
       await page.locator("#modal").waitFor({ state: "visible" });
