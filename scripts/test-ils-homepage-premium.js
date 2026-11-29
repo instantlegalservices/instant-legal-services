@@ -161,6 +161,77 @@ window.supabase = {
       throw new Error("Client/Professional cards overflow or collapse at mobile width: " + JSON.stringify(cards));
     }
 
+    // Lock all five launch-offer prices, enquiry destinations and responsive layouts.
+    const expectedOffers = [
+      { title: "GST Registration", price: "₹999", href: "assistance.html?service=business-compliance&option=GST%20Registration%20%E2%80%93%20Launch%20Offer" },
+      { title: "Private Limited Company Registration", price: "₹3,999", href: "assistance.html?service=business-compliance&option=Private%20Limited%20Company%20Registration%20%E2%80%93%20Launch%20Offer" },
+      { title: "LLP Registration", price: "₹2,499", href: "assistance.html?service=business-compliance&option=LLP%20Registration%20%E2%80%93%20Launch%20Offer" },
+      { title: "GST Return Filing", price: "₹399", href: "assistance.html?service=business-compliance&option=GST%20Return%20Filing%20%E2%80%93%20Launch%20Offer" },
+      { title: "Bookkeeping", price: "₹1,499 / month", href: "assistance.html?service=business-compliance&option=Bookkeeping%20%E2%80%93%20Launch%20Offer" }
+    ];
+    const offerCards = page.locator("#ils-launch-offers .ils-home-offer");
+    if (await offerCards.count() !== expectedOffers.length) {
+      throw new Error("Exactly five approved launch offers must be present.");
+    }
+    await page.selectOption("#language", "en-IN");
+    for (let index = 0; index < expectedOffers.length; index++) {
+      const card = offerCards.nth(index);
+      const expected = expectedOffers[index];
+      const title = (await card.locator("h3").innerText()).trim();
+      const price = (await card.locator(".ils-home-offer-price strong").innerText()).trim();
+      const href = await card.locator("a[data-popular-t='offersGet']").getAttribute("href");
+      if (title !== expected.title || price !== expected.price || href !== expected.href) {
+        throw new Error("Launch offer mismatch at position " + index + ": " +
+          JSON.stringify({ title, price, href, expected }));
+      }
+    }
+
+    // Desktop: all five offers must fit in the five-column grid without horizontal overflow.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const desktopOfferLayout = await page.locator(".ils-home-offers-grid").evaluate(grid => {
+      const cards = [...grid.querySelectorAll(".ils-home-offer")];
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        clientWidth: grid.clientWidth,
+        scrollWidth: grid.scrollWidth,
+        cards: cards.map(card => {
+          const rect = card.getBoundingClientRect();
+          const link = card.querySelector("a[data-popular-t='offersGet']").getBoundingClientRect();
+          return { left: rect.left, right: rect.right, width: rect.width, linkLeft: link.left, linkRight: link.right };
+        })
+      };
+    });
+    if (desktopOfferLayout.columns !== 5 ||
+        desktopOfferLayout.scrollWidth > desktopOfferLayout.clientWidth ||
+        desktopOfferLayout.cards.length !== 5 ||
+        desktopOfferLayout.cards.some(card => card.width < 150 ||
+          card.left < 0 || card.right > 1440 || card.linkLeft < card.left || card.linkRight > card.right)) {
+      throw new Error("Desktop launch-offer grid or CTA layout failed: " + JSON.stringify(desktopOfferLayout));
+    }
+
+    // Mobile: intentional horizontal snap carousel; cards and their CTAs remain usable.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOfferLayout = await page.locator(".ils-home-offers-grid").evaluate(grid => {
+      const cards = [...grid.querySelectorAll(".ils-home-offer")];
+      return {
+        display: getComputedStyle(grid).display,
+        clientWidth: grid.clientWidth,
+        scrollWidth: grid.scrollWidth,
+        cards: cards.map(card => {
+          const rect = card.getBoundingClientRect();
+          const link = card.querySelector("a[data-popular-t='offersGet']").getBoundingClientRect();
+          return { left: rect.left, right: rect.right, width: rect.width, linkWidth: link.width, linkHeight: link.height };
+        })
+      };
+    });
+    if (mobileOfferLayout.display !== "flex" ||
+        mobileOfferLayout.cards.length !== 5 ||
+        mobileOfferLayout.scrollWidth <= mobileOfferLayout.clientWidth ||
+        mobileOfferLayout.cards.some(card => card.width < 220 || card.width > 390 ||
+          card.linkWidth < 80 || card.linkHeight < 12)) {
+      throw new Error("Mobile launch-offer carousel or CTA usability failed: " + JSON.stringify(mobileOfferLayout));
+    }
+
     if (pageErrors.length) {
       throw new Error("Homepage browser errors: " + pageErrors.join(" | "));
     }
