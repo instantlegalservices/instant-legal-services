@@ -1,6 +1,16 @@
 "use strict";
 
 const { chromium } = require("playwright");
+const fs = require("node:fs");
+
+const homepageSource = fs.readFileSync("index.html", "utf8");
+for (const placeholder of [
+  ">offersGstReg<", ">offersCompany<", ">offersReturns<", ">offersBooks<"
+]) {
+  if (homepageSource.includes(placeholder)) {
+    throw new Error("Launch-offer HTML must have readable static fallback text: " + placeholder);
+  }
+}
 
 const supabaseStub = `
 window.supabase = {
@@ -116,6 +126,17 @@ window.supabase = {
     if (!(await page.locator("#heroKicker").innerText()).includes("LEGAL & BUSINESS")) {
       throw new Error("English hero kicker did not localize.");
     }
+    const englishOfferTitles = await page.locator("#ils-launch-offers .ils-home-offer h3").allTextContents();
+    const expectedEnglishOfferTitles = [
+      "GST Registration",
+      "Private Limited Company Registration",
+      "LLP Registration",
+      "GST Return Filing",
+      "Bookkeeping"
+    ];
+    if (englishOfferTitles.map(value => value.trim()).some((value, index) => value !== expectedEnglishOfferTitles[index])) {
+      throw new Error("English launch-offer titles did not localize: " + JSON.stringify(englishOfferTitles));
+    }
     if (await page.locator("#brandTag").innerText() !==
         "Panel of Professionals | Handling Matters Pan India") {
       throw new Error("Brand tagline must remain exact during language switching.");
@@ -123,6 +144,10 @@ window.supabase = {
     await page.selectOption("#language", "hi-IN");
     if (!(await page.locator("#heroKicker").innerText()).includes("कानून")) {
       throw new Error("Hindi hero kicker did not localize.");
+    }
+    const hindiOfferTitle = (await page.locator("#ils-launch-offers .ils-home-offer h3").first().innerText()).trim();
+    if (hindiOfferTitle !== "जीएसटी पंजीकरण") {
+      throw new Error("Hindi launch-offer title did not localize: " + hindiOfferTitle);
     }
 
     // Basic mobile layout sanity: both access cards remain visible and fit the viewport.
