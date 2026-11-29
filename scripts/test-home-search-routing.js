@@ -31,6 +31,19 @@ const { chromium } = require("playwright");
     for (const item of cases) {
       await page.locator("#problem").fill(item.query);
       await page.locator("#understand").click();
+      await page.waitForTimeout(250);
+      const modalState = await page.locator("#modal").evaluate(node => ({
+        className: node.className,
+        ariaHidden: node.getAttribute("aria-hidden"),
+        display: getComputedStyle(node).display,
+        buttonHandler: typeof document.getElementById("understand").onclick
+      }));
+      if (!modalState.className.split(/\\s+/).includes("open") || modalState.display === "none") {
+        throw new Error(
+          'Search click did not open result modal for "' + item.query + '". State: ' +
+          JSON.stringify(modalState) + (failures.length ? " Browser errors: " + failures.join(" | ") : "")
+        );
+      }
       await page.locator("#modal").waitFor({ state: "visible" });
       const result = await page.locator("#result").innerText();
       if (!result.includes(item.expected)) {
