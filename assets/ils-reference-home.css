@@ -37,8 +37,7 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 .inputrow{grid-template-columns:minmax(0,1fr) 116px!important;border:2px solid rgba(220,239,255,.85)!important;border-radius:999px!important;background:#061728!important;padding:5px!important}
 .inputrow textarea{height:54px!important;min-height:54px!important;resize:none!important}
 .voice{min-height:54px!important;border-radius:999px!important}
-.intake-actions{display:none!important}
-.chips{display:none!important}
+
 .hint{font-size:9px}
 .account-entry{max-width:none!important;margin:0 0 15px!important;gap:14px!important}
 .account-entry-card{padding:15px 18px!important;border-radius:19px!important;background:linear-gradient(135deg,#0b2c45,#061827)!important}
