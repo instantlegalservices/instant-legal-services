@@ -39,7 +39,7 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 .voice{min-height:54px!important;border-radius:999px!important}
 
 .hint{font-size:9px}
-.account-entry{max-width:none!important;margin:0 0 15px!important;gap:14px!important}
+.account-entry{display:grid!important;width:100%!important;min-width:0!important;max-width:none!important;grid-column:1 / -1!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;box-sizing:border-box!important;margin:0 0 15px!important;gap:14px!important}
 .account-entry-card{padding:15px 18px!important;border-radius:19px!important;background:linear-gradient(135deg,#0b2c45,#061827)!important}
 .client-entry{border-color:#57c9ff!important}
 .professional-entry{border-color:#e64e69!important;background:linear-gradient(135deg,#3a1524,#0d1d30)!important}
@@ -95,7 +95,7 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
  .hero-trust span{border-right:0;border-bottom:1px solid rgba(255,255,255,.15);font-size:9px}
  .ils-reference-hero-art{grid-row:5;min-height:235px;border-radius:95px 14px 14px 14px}.ils-reference-hero-art svg{max-height:240px}
  .intake{grid-row:6!important;margin:12px 0!important;padding:12px!important}
- .account-entry{grid-row:7!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important}
+ .account-entry{display:grid!important;grid-row:7!important;grid-column:1 / -1!important;width:100%!important;min-width:0!important;max-width:none!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;box-sizing:border-box!important;gap:8px!important;margin:0!important}.account-entry-card{width:100%!important;min-width:0!important;box-sizing:border-box!important}
  .account-entry-card{padding:11px 9px!important}.account-entry-heading{gap:7px!important}.account-entry-icon{width:34px!important;height:34px!important;flex-basis:34px!important;font-size:18px!important}
  .account-entry-heading b{font-size:13px!important}.account-entry-heading small{font-size:9px!important}
  .account-entry-actions{grid-template-columns:1fr!important}.account-entry-btn{min-height:35px!important;font-size:10px!important}
