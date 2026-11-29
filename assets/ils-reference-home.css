@@ -88,6 +88,7 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 .ils-home-offers-head h2{font-size:24px}
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr .85fr;gap:12px}.ils-reference-hero-art{min-height:310px}.ils-business-plan-banner{grid-template-columns:65px 1fr 1fr}.ils-business-plan-banner>a{grid-column:2/-1;justify-self:end}}
 @media(max-width:620px){
+ .hero-grid{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important}.hero-grid>div:first-child{display:contents!important}
  .nav{min-height:68px}.brand img{width:43px;height:43px}.brand b{font-size:12px}.brand small{font-size:8px;max-width:185px}
  .hero{padding:19px 0 15px}.hero-grid{grid-template-columns:1fr;gap:10px}.hero-grid>div:first-child{display:contents}
  .hero-kicker{grid-row:1}.hero h1{grid-row:2;font-size:clamp(31px,8.4vw,40px);margin:8px 0}
