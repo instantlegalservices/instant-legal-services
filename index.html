@@ -329,6 +329,34 @@ h1{font-size:clamp(42px,6.3vw,76px);line-height:.98;letter-spacing:-.055em;margi
 @media(prefers-reduced-motion:reduce){.intake:before,.voice-pulse{animation:none!important}.voice,.chips button,.intake-actions .btn{transition:none!important}}
 
 
+/* Mobile: the desktop artwork's explicit second-column placement creates an implicit track.
+   Place it on the same full-width mobile column as the search and account panels. */
+@media(max-width:620px){
+  #start .hero-grid{grid-template-columns:minmax(0,1fr)!important}
+  #start .hero-grid>.ils-reference-hero-art{
+    grid-column:1!important;
+    grid-row:5!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    justify-self:stretch!important;
+  }
+  #start .hero-grid>.intake{
+    grid-column:1!important;
+    grid-row:6!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  #start .hero-grid>.account-entry{
+    grid-column:1!important;
+    grid-row:7!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+}
+
 /* Final mobile grid constraint: keep the homepage content in one full-width track. */
 @media(max-width:620px){
   body.ils-enhanced-ui .hero-grid,
