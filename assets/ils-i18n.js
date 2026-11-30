@@ -247,7 +247,7 @@ function observeDynamicContent(){
  window.__ilsI18nObserver.observe(document.body,{childList:true,subtree:true});
 }
 function inject(){
- if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){ const existing=document.querySelector("#language"); if(existing){existing.setAttribute("data-ils-lang-select",""); if(!existing.dataset.ilsLanguageBound){existing.dataset.ilsLanguageBound="1";existing.addEventListener("change",e=>set(e.target.value));}} return;}
+ if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){ const existing=document.querySelector("#language"); if(existing){existing.setAttribute("data-ils-lang-select","");} return;}
  const host=document.querySelector(".navbar");
  if(!host)return;
  const s=document.createElement("select");
