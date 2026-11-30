@@ -213,7 +213,6 @@
       unmatched_gst: 0,
       mismatches: 0,
       tax_component_mismatches: 0,
-      document_type_mismatches: 0,
       document_date_mismatches: 0,
       duplicates_in_books: 0,
       duplicates_in_gst: 0,
@@ -249,9 +248,7 @@
       const x=a[0], y=b[0];
       summary.matched++;
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
-      const documentTypeMismatch = Boolean(x.documentType && y.documentType && x.documentType !== y.documentType);
       const documentDateMismatch = Boolean(x.documentDate && y.documentDate && x.documentDate !== y.documentDate);
-      if(documentTypeMismatch) summary.document_type_mismatches++;
       if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
       const taxDifference = diff(totalTax(x),totalTax(y));
@@ -266,7 +263,7 @@
           if(Math.abs(difference) > TOLERANCE) componentMismatch = true;
         }
       }
-      const mismatch = documentTypeMismatch || documentDateMismatch
+      const mismatch = documentDateMismatch
         || (taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE)
         || (taxDifference !== null && Math.abs(taxDifference)>TOLERANCE)
         || componentMismatch;
@@ -283,7 +280,6 @@
           gst_document_type:y.documentType,
           books_document_date:x.documentDate,
           gst_document_date:y.documentDate,
-          document_type_mismatch:documentTypeMismatch,
           document_date_mismatch:documentDateMismatch,
           taxable_difference:taxableDifference,
           tax_difference:taxDifference,
