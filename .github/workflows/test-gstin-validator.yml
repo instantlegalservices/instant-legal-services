@@ -9,6 +9,7 @@ on:
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gstin-validator.js"
+      - "tests/gstin-validator.test.cjs"
       - ".github/workflows/test-gstin-validator.yml"
   push:
     paths:
@@ -28,5 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run GSTIN validation tests
+      - name: Run existing GSTIN integration contract tests
         run: node scripts/test-gstin-validator.js
+      - name: Run GSTIN engine and CSV parser regression tests
+        run: node --test tests/gstin-validator.test.cjs
