@@ -6,8 +6,8 @@
   ]);
   const ITC_BUCKETS=new Set(['available','not_available','reversal','rejected','unknown']);
   const TAX_FIELDS=['taxable','igst','cgst','sgst','cess','totalTax'];
-  const DATE_RE=/^\\d{4}-\\d{2}-\\d{2}$/;
-  const PERIOD_RE=/^\\d{4}-(0[1-9]|1[0-2])$/;
+  const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+  const PERIOD_RE=/^\d{4}-(0[1-9]|1[0-2])$/;
   function clean(value){return value===null||value===undefined?'':String(value).trim();}
   function amount(value,label){
     if(value===null||value===undefined||value==='') return null;
@@ -24,7 +24,7 @@
     const itcBucket=clean(input.itcBucket||'unknown').toLowerCase();
     const documentNumber=clean(input.documentNumber);
     const documentDate=clean(input.documentDate);
-    const supplierGstin=clean(input.supplierGstin).toUpperCase().replace(/\\s+/g,'');
+    const supplierGstin=clean(input.supplierGstin).toUpperCase().replace(/\s+/g,'');
     if(!recordId) throw new Error('recordId is required.');
     if(!sourceSection) throw new Error('sourceSection is required; preserve the source table identifier.');
     if(!PERIOD_RE.test(returnPeriod)) throw new Error('returnPeriod must use YYYY-MM format.');
