@@ -81,6 +81,22 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
       rateButton: Boolean(document.querySelector('#gfRates'))
     }));
     if (!hsnUI.officialButton || !hsnUI.copyButton || !hsnUI.rateButton) throw new Error('HSN/SAC official-source controls missing');
+    await page.goto(base + '/tools.html?tool=gst-rate-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#toolWorkspace h2')?.textContent.includes('GST Rate Finder'), null, { timeout: 30000 });
+    const rateUI = await page.evaluate(() => ({
+      code: Boolean(document.querySelector('#gfrCode')),
+      supply: Boolean(document.querySelector('#gfrSupply')),
+      date: Boolean(document.querySelector('#gfrDate')),
+      search: Boolean(document.querySelector('#gfrSearch')),
+      notificationLink: Boolean(document.querySelector('#gfrOfficial'))
+    }));
+    if (!Object.values(rateUI).every(Boolean)) throw new Error('GST Rate Finder controls missing.');
+    await page.locator('#gfrSupply').selectOption('goods');
+    await page.locator('#gfrCode').fill('1001');
+    await page.locator('#gfrDate').fill('2026-11-30');
+    await page.locator('#gfrSearch').click();
+    await page.waitForFunction(() => document.querySelector('#gfrResult')?.textContent.includes('No verified notification-backed rate record'), null, { timeout: 10000 });
+    if (!(await page.locator('#gfrResult').textContent()).includes('No rate has been inferred')) throw new Error('GST Rate Finder must not fabricate an unverified rate.');
     await page.goto(base + '/tools.html?tool=gstin-validator#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
