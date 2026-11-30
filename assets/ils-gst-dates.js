@@ -30,6 +30,9 @@
     }
     if(!['gstr1','gstr3b'].includes(returnType)) throw new Error('Select GSTR-1 or GSTR-3B.');
     if(!['monthly','quarterly'].includes(pattern)) throw new Error('Select a valid filing pattern.');
+    if(pattern==='quarterly' && ![3,6,9,12].includes(month)) {
+      throw new Error('Quarterly GST returns require a quarter-end tax period: March, June, September or December.');
+    }
     const dueYear=month===12?year+1:year;
     const dueMonth=month===12?1:month+1;
     let dueDay;
