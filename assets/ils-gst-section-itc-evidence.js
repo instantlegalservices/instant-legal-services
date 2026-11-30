@@ -44,7 +44,8 @@
       if(evidenceRecordRef&&evidenceRecordRef!==clean(document.recordId)) issues.push('evidence_record_reference_mismatch');
     }
     if(source==='unknown') issues.push('evidence_source_unknown');
-    const provenanceComplete=source==='portal_document_detail'&&issues.length===0&&bucket!=='unknown';
+    if(sectionCheck==='review_required') issues.push('section_document_type_review_required');
+    const provenanceComplete=source==='portal_document_detail'&&issues.length===0&&bucket!=='unknown'&&sectionCheck==='consistent';
     return Object.freeze({
       recordId:clean(document.recordId),
       sourceSection:section||null,
