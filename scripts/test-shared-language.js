@@ -96,11 +96,15 @@ function runTextUpdate(locale) {
   });
   status.textContent="Home";
   callback([{target:status,addedNodes:[{nodeType:3,textContent:"Home"}]}]);
-  return status.textContent;
+  const first=status.textContent;
+  status.textContent="Judgments";
+  callback([{target:status,addedNodes:[{nodeType:3,textContent:"Judgments"}]}]);
+  return {first,second:status.textContent};
 }
 for (const [label, ok] of [
-  ["runtime translates textContent updates on existing UI nodes", runTextUpdate("hi-IN") === "होम"],
-  ["runtime does not loop or rewrite English updates", runTextUpdate("en-IN") === "Home"]
+  ["runtime translates textContent updates on existing UI nodes", runTextUpdate("hi-IN").first === "होम"],
+  ["runtime refreshes translations when the same status node receives new copy", runTextUpdate("hi-IN").second === "निर्णय"],
+  ["runtime preserves repeated English status updates", runTextUpdate("en-IN").second === "Judgments"]
 ]) {
   console.log((ok ? "PASS " : "FAIL ") + label);
   if (!ok) process.exitCode = 1;
