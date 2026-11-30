@@ -119,3 +119,14 @@ The section/table inventory is period-dependent; the official manual notes addit
 - Negative deltas are valid and must not be clamped.
 - Portal-provided delta and locally recomputed delta are compared and any variance is surfaced.
 - Reversal and replacement events remain separate where the portal presents them separately.
+
+## Implemented isolated arithmetic primitive
+
+The branch now contains `assets/ils-gst-amendment-delta.js`, a deterministic helper that:
+- computes each supplied amount delta as amended minus original;
+- preserves negative and zero deltas;
+- returns `null`/incomplete when either operand is absent (never substitutes zero);
+- compares a portal-supplied delta against the computed delta per taxable value and tax head;
+- surfaces field-level variance and unknown counts.
+
+This helper is intentionally not wired into the reconciliation UI or JSON importer. It does not identify original documents, infer amendments, change ITC eligibility, apply portal section rules, or claim GSTN parity. It can be integrated only after verified portal JSON fixtures establish the correct field mapping and original-reference relationships.
