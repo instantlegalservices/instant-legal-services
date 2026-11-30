@@ -199,6 +199,46 @@
   function diff(a,b){
     return a === null || b === null ? null : a-b;
   }
+  function sameAmount(a,b){
+    return a !== null && b !== null && Math.abs(a-b) <= TOLERANCE;
+  }
+  function probableMatchCandidate(a,b){
+    // Conservative GSTN-style probable candidate: exactly one identity field differs;
+    // invoice number and all five remaining comparison dimensions must be present and equal.
+    const gstinDiff = Boolean(a.gstin && b.gstin && a.gstin !== b.gstin);
+    const typeDiff = Boolean(a.documentType && b.documentType && a.documentType !== b.documentType);
+    if(gstinDiff === typeDiff) return false;
+    if(!a.invoice || a.invoice !== b.invoice) return false;
+    if(!a.documentDate || !b.documentDate || a.documentDate !== b.documentDate) return false;
+    if(!sameAmount(a.taxable,b.taxable)) return false;
+    if(!sameAmount(totalTax(a),totalTax(b))) return false;
+    return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key]));
+  }
+  function findProbablePairs(leftGroups,rightGroups){
+    const candidates = new Map();
+    for(const [leftKey,leftRows] of leftGroups){
+      if(leftRows.length !== 1) continue;
+      for(const [rightKey,rightRows] of rightGroups){
+        if(rightRows.length !== 1 || leftKey === rightKey) continue;
+        if(probableMatchCandidate(leftRows[0],rightRows[0])){
+          if(!candidates.has(leftKey)) candidates.set(leftKey,[]);
+          candidates.get(leftKey).push(rightKey);
+        }
+      }
+    }
+    const reverse = new Map();
+    for(const [leftKey,rightKeys] of candidates){
+      if(rightKeys.length !== 1) continue;
+      const rightKey=rightKeys[0];
+      if(!reverse.has(rightKey)) reverse.set(rightKey,[]);
+      reverse.get(rightKey).push(leftKey);
+    }
+    const pairs = new Map();
+    for(const [leftKey,rightKeys] of candidates){
+      if(rightKeys.length===1 && reverse.get(rightKeys[0])?.length===1) pairs.set(leftKey,rightKeys[0]);
+    }
+    return pairs;
+  }
   function reconcile(booksParsed,gstParsed,mode='itc'){
     const books = normaliseRecords(booksParsed,'Books / primary');
     const gst = normaliseRecords(gstParsed,'GST / comparison');
@@ -214,7 +254,7 @@
       mismatches: 0,
       tax_component_mismatches: 0,
       document_date_mismatches: 0,
-      exact_matches: 0,
+      exact_matches: 0,\n      probable_matches: 0,
       partial_matches: 0,
       insufficient_data_matches: 0,
       multi_parameter_variances: 0,
