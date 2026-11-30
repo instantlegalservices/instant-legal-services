@@ -99,6 +99,24 @@ assert.equal(result.details.find(item=>item.status==='Mismatch').match_category,
 result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
 assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must never be labelled exact');
 
+const probableGSTINBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
+const probableGSTINGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n29BBBBB0000B1Z4,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
+result = api.reconcile(probableGSTINBooks,probableGSTINGST,'gstr2b');
+assert.equal(result.summary.probable_matches,1,'unique GSTIN-only difference with all other parameters equal should be probable');
+assert.equal(result.details.find(item=>item.status==='Probable match').reason,'GSTIN differs; other required comparison fields match');
+
+const probableTypeBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,PROB-2,2026-04-01,100,18,18,0,0,0');
+const probableTypeGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,CRN,PROB-2,2026-04-01,100,18,18,0,0,0');
+result = api.reconcile(probableTypeBooks,probableTypeGST,'gstr2b');
+assert.equal(result.summary.probable_matches,1,'unique document-type-only difference with all other parameters equal should be probable');
+
+const ambiguousProbableBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,AMB-1,2026-04-01,100,18,18,0,0,0\n29BBBBB0000B1Z4,INV,AMB-1,2026-04-01,100,18,18,0,0,0');
+const ambiguousProbableGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n30CCCCC0000C1Z3,INV,AMB-1,2026-04-01,100,18,18,0,0,0');
+result = api.reconcile(ambiguousProbableBooks,ambiguousProbableGST,'gstr2b');
+assert.equal(result.summary.probable_matches,0,'ambiguous probable candidates must never be auto-paired');
+assert.equal(result.summary.missing_from_gst,2);
+assert.equal(result.summary.unmatched_gst,1);
+
 const datedBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,01/04/2026,100,18');
 const datedGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,2026-04-02,100,18');
 result = api.reconcile(datedBooks,datedGST,'gstr2b');
