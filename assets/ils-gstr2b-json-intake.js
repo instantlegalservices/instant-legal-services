@@ -47,5 +47,15 @@
       message:'JSON parsed safely. GSTN schema mapping is not enabled; no invoice records or tax classifications were imported.'
     };
   }
-  window.ILS_GSTR2B_JSON_INTAKE = {MAX_FILE_BYTES,MAX_DEPTH,MAX_NODES,inspectJSON};
+  async function inspectFile(file){
+    if(!file || typeof file.text !== 'function') throw new Error('Choose a local JSON file to inspect.');
+    if(typeof file.name !== 'string' || !/\\.json$/i.test(file.name)) throw new Error('Choose a file with a .json extension.');
+    if(!Number.isFinite(file.size) || file.size < 0) throw new Error('The selected file size could not be verified.');
+    if(file.size > MAX_FILE_BYTES) throw new Error('GSTR-2B JSON exceeds the 10 MB safety limit.');
+    let text;
+    try { text = await file.text(); }
+    catch(e){ throw new Error('The selected file could not be read. Try downloading it again.'); }
+    return inspectJSON(text);
+  }
+  window.ILS_GSTR2B_JSON_INTAKE = {MAX_FILE_BYTES,MAX_DEPTH,MAX_NODES,inspectJSON,inspectFile};
 })();
