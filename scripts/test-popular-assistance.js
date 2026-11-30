@@ -158,6 +158,7 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     await page.goto(base+"/assistance.html?service=money-recovery");
     if(await page.locator("#standardHelp h1").innerText()!=="Money Recovery Assistance")throw new Error("Money Recovery heading did not prefill.");
     if(!(await page.locator("#brief").inputValue()).includes("recovery of an outstanding amount"))throw new Error("Money Recovery brief did not prefill.");
+    await page.evaluate(()=>{localStorage.setItem("ils-language","en-IN");localStorage.setItem("ils-home-lang","en-IN");});
     await page.goto(base+"/assistance.html?service=legal-drafting");
     await page.evaluate(()=>{
       window.__ilsInquiryTest={lead:null,order:null};
@@ -176,7 +177,8 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     if(inquiryFlow.lead!==null||inquiryFlow.order?.details?.intake_source!=="ils-universal-service-form"||inquiryFlow.order?.details?.name!=="CI Checkout Test"||inquiryFlow.order?.details?.mobile!=="9876543210"||inquiryFlow.order?.details?.state!=="Uttar Pradesh"||inquiryFlow.order?.details?.city!=="Bareilly")throw new Error("Catalogue enquiry must pass the complete CRM lead payload to the atomic service-order trigger without a duplicate standalone lead insert.");
     if(inquiryFlow.order?.slug!=="ils-enquiry-fee-199"||inquiryFlow.order?.details?.mode!=="client-service-inquiry")throw new Error("Catalogue enquiry did not create the initial enquiry order.");
     if(inquiryFlow.order?.options?.autoPay!==true||inquiryFlow.order?.options?.forceQr!==true||inquiryFlow.order?.options?.paymentContainerId!=="assistStatus")throw new Error("Catalogue enquiry did not launch UPI QR checkout.");
-    if(!(await page.locator("#assistStatus").innerText()).includes("Preparing your ₹299"))throw new Error("Catalogue enquiry payment preparation status missing.");
+    const enquiryStatus=await page.evaluate(()=>({assist:document.getElementById("assistStatus")?.textContent||"",payment:document.getElementById("paymentStatus")?.textContent||"",assistDisplay:document.getElementById("assistStatus")?.style.display||""}));
+    if(!enquiryStatus.assist.includes("Enquiry saved.")||!enquiryStatus.assist.includes("Preparing your ₹299"))throw new Error("Catalogue enquiry payment preparation status missing from #assistStatus: "+JSON.stringify(enquiryStatus));
     await page.goto(base+"/assistance.html?mode=guided&service=legal-drafting&problem=Traffic%20challan&route=Traffic%20Challan");
     if(!(await page.locator("#routeMode").isVisible()))throw new Error("Existing guided mode was not preserved.");
     if(await page.locator("#standardFormSection").isVisible())throw new Error("Service prefill incorrectly overrode guided mode.");
