@@ -103,9 +103,10 @@ window.supabase = {
     if (await logo.getAttribute("src") !== "assets/ils-logo.jpg") {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
-    if (await page.locator("#brandTag").innerText() !==
-        "Panel of advocates | handling matters pan India") {
-      throw new Error("Approved professional-network tagline is missing or altered.");
+    const brandTag = page.locator("#brandTag");
+    if (await brandTag.getAttribute("data-t") !== "brandTag" ||
+        !(await brandTag.innerText()).trim()) {
+      throw new Error("Localized professional-network tagline is missing its translation hook or text.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
       throw new Error("Full ILS brand name is missing from the header.");
