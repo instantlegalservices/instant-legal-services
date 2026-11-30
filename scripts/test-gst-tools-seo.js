@@ -39,7 +39,7 @@ if (!page.includes('rel="canonical" href="https://instantlegalservices.in/gst-to
 if (!page.includes('"@type":"FAQPage"') || !page.includes('"@type":"ItemList"')) throw new Error('GST landing page structured data missing.');
 if (!sitemap.includes('<loc>https://instantlegalservices.in/gst-tools/</loc>')) throw new Error('GST landing page missing from sitemap.');
 if (!/208 Legal, GST &amp; Business Tools/.test(toolsPage)) throw new Error('Tools hub SEO title not updated.');
-const jsonStart = page.indexOf('<script type="application/ld+json>');
+const jsonStart = page.indexOf('<script type="application/ld+json">');
 const jsonEnd = page.indexOf('</script>', jsonStart);
 if (jsonStart < 0 || jsonEnd < 0) throw new Error('GST JSON-LD block missing.');
 const jsonLd = JSON.parse(page.slice(jsonStart + '<script type="application/ld+json>'.length, jsonEnd).trim());
