@@ -120,8 +120,15 @@ assert.equal(result.summary.matched,2,'GSTN-style slash, hyphen and boundary-zer
 assert.equal(result.summary.exact_matches,2,'approximation normalisation should not itself create a parameter mismatch');
 assert.equal(result.summary.document_number_approximate_matches,2);
 assert.equal(result.details.filter(item=>item.document_number_approximate_match).length,2,'approximation matches must be visible in detail output');
-const ambiguousApproxBooks = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,INV,INV/001,100,18\n27AAAAA0000A1Z5,INV,INV-001,100,18');
-const ambiguousApproxGST = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,INV,INV001,100,18');
+const ambiguousApproxBooks = api.parseCSV([
+  'gstin,document_type,invoice_number,taxable_value,igst',
+  '27AAAAA0000A1Z5,INV,INV/001,100,18',
+  '27AAAAA0000A1Z5,INV,INV-001,100,18'
+].join('\\n'));
+const ambiguousApproxGST = api.parseCSV([
+  'gstin,document_type,invoice_number,taxable_value,igst',
+  '27AAAAA0000A1Z5,INV,INV001,100,18'
+].join('\\n'));
 result = api.reconcile(ambiguousApproxBooks,ambiguousApproxGST,'gstr2b',{documentNumberApproximation:true});
 assert.equal(result.summary.matched,0,'multiple invoice candidates that collapse to one approximate key must never auto-pair');
 assert.equal(result.summary.duplicates_in_books,2,'approximate-key collisions must be flagged for manual review');
