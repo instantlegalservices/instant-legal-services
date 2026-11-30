@@ -147,8 +147,8 @@ const { chromium } = require("playwright");
       heading: "हमारी प्रमुख सेवाएँ", legal: "कानूनी सेवाएँ", gst: "GST एवं अनुपालन",
       tax: "कर सेवाएँ", registration: "व्यवसाय पंजीकरण", advisory: "व्यावसायिक सलाह",
       family: "वैवाहिक एवं पारिवारिक मामले", property: "संपत्ति एवं भूमि विवाद",
-      consumer: "उपभोक्ता मामले", allServices: "सभी सेवाएँ देखें",
-      allServicesHref: "catalog/", catalogue: "सभी सेवाएँ देखें →"
+      consumer: "उपभोक्ता मामले", allServices: "साइबर धोखाधड़ी सहायता",
+      allServicesHref: "services/cyber-fraud-assistance/", catalogue: "सभी सेवाएँ देखें →"
     };
     for (const [key, value] of Object.entries(expectedHindi)) {
       if (referenceHindi[key] !== value) {
@@ -157,10 +157,10 @@ const { chromium } = require("playwright");
     }
     await homeSelector.selectOption("en-IN");
     const englishAllServices = await home.locator('[data-popular-t="cyberTitle"]').textContent();
-    if (englishAllServices.trim() !== "View All Services") {
+    if (englishAllServices.trim() !== "Cyber Fraud Assistance") {
       throw new Error("HOMEPAGE_ENGLISH_ALL_SERVICES_COPY_MISMATCH " + englishAllServices);
     }
-    console.log("PASS homepage reference service-card wording and View All Services route in Hindi and English");
+    console.log("PASS homepage reference service-card wording, Cyber Fraud Assistance route, and catalogue link in Hindi and English");
     if (homeErrors.length) throw new Error("HOMEPAGE_BROWSER_RUNTIME_ERRORS " + JSON.stringify(homeErrors));
     await homeContext.close();
     console.log("PASS homepage selector regression verified across all five locales");
