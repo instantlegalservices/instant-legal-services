@@ -347,7 +347,7 @@
       const documentDateMismatch = Boolean(x.documentDate || y.documentDate) && x.documentDate !== y.documentDate;
       if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
-      const taxDifference = diff(totalTax(x),totalTax(y));
+      const taxDifference = diff(x.totalTax,y.totalTax);
       if(taxableDifference !== null) summary.total_taxable_difference += taxableDifference;
       if(taxDifference !== null) summary.total_tax_difference += taxDifference;
       const componentDifferences = {};
@@ -363,21 +363,18 @@
       const totalTaxMismatch = taxDifference !== null && Math.abs(taxDifference)>TOLERANCE;
       const parameterMismatchCount = [documentDateMismatch,taxableMismatch,totalTaxMismatch,componentMismatch].filter(Boolean).length;
       const hasSevenParameterEvidence = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.invoice && y.invoice && x.documentDate && y.documentDate && x.taxable !== null && y.taxable !== null && x.totalTax !== null && y.totalTax !== null && Object.values(x.components).every(value=>value !== null) && Object.values(y.components).every(value=>value !== null));
+      const taxParameterMismatch = taxableMismatch || totalTaxMismatch || componentMismatch;
+      const gstnUnmatched = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.documentDate && y.documentDate && !documentDateMismatch && taxParameterMismatch);
       let matchCategory = 'Insufficient data';
       if(hasSevenParameterEvidence){
         if(parameterMismatchCount===0){ matchCategory='Exact match'; summary.exact_matches++; }
+        else if(gstnUnmatched){ matchCategory='Unmatched'; summary.unmatched++; summary.unmatched_tax_variances++; }
         else if(parameterMismatchCount===1){ matchCategory='Partial match'; summary.partial_matches++; }
         else { matchCategory='Multi-parameter variance'; summary.multi_parameter_variances++; }
       }else{
         summary.insufficient_data_matches++;
       }
       const mismatch = parameterMismatchCount > 0;
-      const taxParameterMismatch = taxableMismatch || totalTaxMismatch || componentMismatch;
-      const gstnUnmatched = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.documentDate && y.documentDate && !documentDateMismatch && taxParameterMismatch);
-      if(gstnUnmatched){
-        summary.unmatched++;
-        summary.unmatched_tax_variances++;
-      }
       if(!mismatch && documentNumberApproximateMatch){
         details.push({invoice:x.invoice,gstin:x.gstin||y.gstin||'',books_invoice:x.invoice,gst_invoice:y.invoice,status:matchCategory,match_category:matchCategory,document_number_approximate_match:true,books_row:x.rowNumber,gst_row:y.rowNumber,reason:'Document number matched using optional GSTN approximation rules'});
       }
