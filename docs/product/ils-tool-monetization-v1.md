@@ -38,6 +38,15 @@ The existing admin approval handler updates both `status` and `verification_stat
 
 This is a quota entitlement rule only; it does not alter public listing or portal visibility. A registration account being created is not the same as an approved, onboarded professional.
 
+### Identity-linkage and lifecycle safeguards
+
+- Quota eligibility must use the authenticated `auth.uid()` and an exact `auth_user_id` foreign-key match on the approved registration/trust record. Do not use email-only matching for billing entitlements: the existing portal's email fallback is a profile-recovery behavior, not sufficient proof for granting free usage.
+- Require both approval fields to equal `Approved` (case-normalized) and reject every other state, including `Pending`, `Rejected`, `Cancelled`, `Suspended`, missing, null, or unknown values. This positive allow-list is safer than a deny-list.
+- Do not use `public_profile` as the eligibility flag. Public visibility and professional tool entitlement are separate decisions; an approved internal-only professional may still qualify if ILS onboarding policy says so.
+- For the Associate path, require the exact authenticated `user_id` match and all verification flags plus `profile_status='VERIFIED'`. Missing trust table or any query error means not eligible, not a fallback to Auth metadata.
+- Existing professional quota migration only explicitly recognizes `advocate`, `ca`, and `cs` in its `profession` constraint. Any additional category (HR, GST Practitioner, Assistant/Associate) must be supported by a deliberate schema/category update and tests before being granted quota; do not silently coerce them to Advocate or CA/CS.
+- Add lifecycle tests for approval, revocation, suspension, account relinking, email changes, and concurrent attempts. Once a professional is suspended/rejected or the authenticated account is no longer linked to the approved record, the next quota check must deny further free use. Preserve previously committed usage events for audit.
+
 - Eligible: an ILS professional whose registration/profile has been reviewed, approved, linked to the authenticated account, and is currently active. Initial eligible groups are onboarded Advocates, CAs and CSs; any additional professional category must be explicitly enabled by ILS policy.
 - Not eligible: public users/clients, anonymous visitors, applicants with pending verification, rejected or suspended professionals, and accounts whose professional identity cannot be verified server-side.
 - The server must derive eligibility from the authoritative onboarding/approval record and authenticated user ID. Never trust client role, profile text, query parameters, local storage, or a frontend flag.
