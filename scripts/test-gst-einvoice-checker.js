@@ -18,6 +18,9 @@ assert.ok(source.includes('https://einvoice6.gst.gov.in/content/revised-time-lim
 assert.ok(source.includes('https://services.gst.gov.in/services/advisoryandreleases/read/543'));
 assert.ok(source.includes('https://einvoice6.gst.gov.in/content/e-invoice-enablement-status/'));
 assert.ok(source.includes('Manual entity / exemption review required'));
+assert.ok(source.includes('Applicable 30-day rule'));
+assert.ok(source.includes('Important inconsistency'));
+assert.ok(source.includes('IRN status'));
 assert.ok(source.includes('BEYOND THE 30-DAY IRP WINDOW'));
 assert.ok(source.includes("exportCTA('einvoice-checker'"));
 assert.ok(page.includes('E-Invoice Applicability &amp; IRP Deadline Checker'));
