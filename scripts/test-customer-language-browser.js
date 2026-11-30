@@ -89,6 +89,11 @@ const { chromium } = require("playwright");
     await homeSelector.waitFor({ state: "visible" });
     await home.waitForFunction(() => typeof window.ILSLanguage?.set === "function");
     const homeLocales = [
+      { value: "en-IN", heroTitle: "Legal, Tax & Business Compliance: Your Trusted Partner", heroLead: "Advice • Documents • Registration • Compliance • Dispute Resolution" },
+      { value: "hinglish", heroTitle: "Legal, Tax aur Business Compliance: Aapka Vishwasniya Saathi", heroLead: "Salah • Documents • Registration • Compliance • Dispute Resolution" },
+      { value: "ur-IN", heroTitle: "قانونی، ٹیکس اور کاروباری تعمیل: آپ کا قابلِ اعتماد ساتھی", heroLead: "مشورہ • دستاویزات • رجسٹریشن • تعمیل • تنازعات کا حل" },
+      { value: "bn-IN", heroTitle: "আইন, কর ও ব্যবসায়িক কমপ্লায়েন্স: আপনার বিশ্বস্ত সঙ্গী", heroLead: "পরামর্শ • নথিপত্র • নিবন্ধন • কমপ্লায়েন্স • বিরোধ নিষ্পত্তি" },
+      { value: "hi-IN", heroTitle: "कानूनी, कर एवं व्यावसायिक अनुपालन का विश्वसनीय साथी", heroLead: "सलाह • दस्तावेज़ • पंजीकरण • अनुपालन • विवाद समाधान" },
       { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "ILS Business Compliance Plan", processTitle: "ILS Service Process", contact: "Expert consultation", step1: "Requirement", clientTitle: "Client", clientLogin: "Log in", professionalTitle: "Professional", professionalJoin: "Join / Register", artCaption: "Justice • Trust • Resolution", lang: "en-IN", dir: "ltr" },
       { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "ILS Business Compliance Plan", processTitle: "ILS Service Process", contact: "Expert consultation", step1: "Requirement", clientTitle: "Client", clientLogin: "Login karein", professionalTitle: "Professional", professionalJoin: "Join / Register karein", artCaption: "Justice • Trust • Resolution", lang: "en-IN", dir: "ltr" },
       { value: "ur-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "آئی ایل ایس کاروباری تعمیل منصوبہ", processTitle: "آئی ایل ایس خدمات کا طریقۂ کار", contact: "ماہرین سے مشاورت", step1: "ضرورت", clientTitle: "کلائنٹ", clientLogin: "لاگ اِن کریں", professionalTitle: "پیشہ ور", professionalJoin: "شامل ہوں / رجسٹر کریں", artCaption: "انصاف • اعتماد • حل", lang: "ur-IN", dir: "rtl" },
@@ -113,6 +118,8 @@ const { chromium } = require("playwright");
         professionalTitle: document.querySelector('[data-home-premium="professionalTitle"]')?.textContent.trim(),
         professionalJoin: document.querySelector('[data-home-premium="professionalJoin"]')?.textContent.trim(),
         artCaption: document.querySelector('[data-home-premium="artCaption"]')?.textContent.trim(),
+        heroTitle: document.querySelector('h1[data-t="heroTitle"]')?.innerText.replace(/\s+/g, " ").trim(),
+        heroLead: document.querySelector('.lead[data-t="heroLead"]')?.innerText.replace(/\s+/g, " ").trim(),
         selected: document.querySelector("#language")?.value
       }));
       if (state.homeStored !== locale.value || state.sharedStored !== null ||
@@ -122,6 +129,7 @@ const { chromium } = require("playwright");
           state.step1 !== locale.step1 || state.clientTitle !== locale.clientTitle ||
           state.clientLogin !== locale.clientLogin || state.professionalTitle !== locale.professionalTitle ||
           state.professionalJoin !== locale.professionalJoin || state.artCaption !== locale.artCaption ||
+          state.heroTitle !== locale.heroTitle || state.heroLead !== locale.heroLead ||
           state.selected !== locale.value ||
           mainFrameNavigations !== navigationsBefore) {
         throw new Error("HOMEPAGE_LANGUAGE_OWNERSHIP_REGRESSION " + locale.value + " " + JSON.stringify(state));
