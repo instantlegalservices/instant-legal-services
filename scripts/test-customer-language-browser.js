@@ -88,11 +88,11 @@ const { chromium } = require("playwright");
     await homeSelector.waitFor({ state: "visible" });
     await home.waitForFunction(() => typeof window.ILSLanguage?.set === "function");
     const homeLocales = [
-      { value: "hi-IN", kicker: "Legal & Business Compliance Platform", lang: "hi-IN", dir: "ltr" },
       { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
       { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
       { value: "ur-IN", kicker: "تجربہ کار ماہرین", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", kicker: "অভিজ্ঞ পেশাদার", lang: "bn-IN", dir: "ltr" }
+      { value: "bn-IN", kicker: "অভিজ্ঞ পেশাদার", lang: "bn-IN", dir: "ltr" },
+      { value: "hi-IN", kicker: "Legal & Business Compliance Platform", lang: "hi-IN", dir: "ltr" }
     ];
     for (const locale of homeLocales) {
       const navigationsBefore = mainFrameNavigations;
