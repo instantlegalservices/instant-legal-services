@@ -219,7 +219,7 @@
     if(!a.invoice || invoiceMatchKey(a.invoice,applyDocumentNumberApproximation) !== invoiceMatchKey(b.invoice,applyDocumentNumberApproximation)) return false;
     if(!a.documentDate || !b.documentDate || a.documentDate !== b.documentDate) return false;
     if(!sameAmount(a.taxable,b.taxable)) return false;
-    if(!sameAmount(totalTax(a),totalTax(b))) return false;
+    if(a.totalTax === null || b.totalTax === null || !sameAmount(a.totalTax,b.totalTax)) return false;
     return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key],componentTolerances[key]));
   }
   function findProbablePairs(leftGroups,rightGroups,componentTolerances,applyDocumentNumberApproximation){
@@ -270,6 +270,8 @@
       missing_from_gst: 0,
       unmatched_gst: 0,
       mismatches: 0,
+      unmatched: 0,
+      unmatched_tax_variances: 0,
       tax_component_mismatches: 0,
       document_date_mismatches: 0,
       exact_matches: 0,
@@ -360,7 +362,7 @@
       const taxableMismatch = taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE;
       const totalTaxMismatch = taxDifference !== null && Math.abs(taxDifference)>TOLERANCE;
       const parameterMismatchCount = [documentDateMismatch,taxableMismatch,totalTaxMismatch,componentMismatch].filter(Boolean).length;
-      const hasSevenParameterEvidence = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.invoice && y.invoice && x.documentDate && y.documentDate && x.taxable !== null && y.taxable !== null && totalTax(x) !== null && totalTax(y) !== null && Object.values(x.components).every(value=>value !== null) && Object.values(y.components).every(value=>value !== null));
+      const hasSevenParameterEvidence = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.invoice && y.invoice && x.documentDate && y.documentDate && x.taxable !== null && y.taxable !== null && x.totalTax !== null && y.totalTax !== null && Object.values(x.components).every(value=>value !== null) && Object.values(y.components).every(value=>value !== null));
       let matchCategory = 'Insufficient data';
       if(hasSevenParameterEvidence){
         if(parameterMismatchCount===0){ matchCategory='Exact match'; summary.exact_matches++; }
@@ -370,6 +372,12 @@
         summary.insufficient_data_matches++;
       }
       const mismatch = parameterMismatchCount > 0;
+      const taxParameterMismatch = taxableMismatch || totalTaxMismatch || componentMismatch;
+      const gstnUnmatched = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.documentDate && y.documentDate && !documentDateMismatch && taxParameterMismatch);
+      if(gstnUnmatched){
+        summary.unmatched++;
+        summary.unmatched_tax_variances++;
+      }
       if(!mismatch && documentNumberApproximateMatch){
         details.push({invoice:x.invoice,gstin:x.gstin||y.gstin||'',books_invoice:x.invoice,gst_invoice:y.invoice,status:matchCategory,match_category:matchCategory,document_number_approximate_match:true,books_row:x.rowNumber,gst_row:y.rowNumber,reason:'Document number matched using optional GSTN approximation rules'});
       }
@@ -378,8 +386,8 @@
         summary.mismatches++;
         details.push({
           invoice:x.invoice,gstin:x.gstin||y.gstin||'',
-          status:'Mismatch',
-          match_category:matchCategory,
+          status:gstnUnmatched?'Unmatched':'Mismatch',
+          match_category:gstnUnmatched?'Unmatched':matchCategory,
           document_number_approximate_match:documentNumberApproximateMatch,
           books_row:x.rowNumber,
           gst_row:y.rowNumber,
@@ -389,6 +397,7 @@
           books_document_date:x.documentDate,
           gst_document_date:y.documentDate,
           document_date_mismatch:documentDateMismatch,
+          gstn_unmatched_rule_applied:gstnUnmatched,
           taxable_difference:taxableDifference,
           tax_difference:taxDifference,
           ...componentDifferences
