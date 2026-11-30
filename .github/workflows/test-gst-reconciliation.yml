@@ -6,6 +6,8 @@ on:
     types: [opened, synchronize, reopened, edited]
     paths:
       - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-dates.js"
+      - "scripts/test-gst-dates.js"
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gst-reconciliation.js"
@@ -29,3 +31,5 @@ jobs:
           node-version: 20
       - name: Run GST reconciliation accuracy and privacy tests
         run: node scripts/test-gst-reconciliation.js
+      - name: Run GST due-date and timezone tests
+        run: node scripts/test-gst-dates.js
