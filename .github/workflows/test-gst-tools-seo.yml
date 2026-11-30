@@ -9,6 +9,8 @@ on:
       - "tools.html"
       - "assets/ils-tools.js"
       - "assets/ils-tools-catalog.js"
+      - "scripts/test-gstin-validator.js"
+      - "assets/ils-gstin-validator.js"
       - "sitemap.xml"
       - "scripts/test-gst-tools-seo.js"
       - ".github/workflows/test-gst-tools-seo.yml"
