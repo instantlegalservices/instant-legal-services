@@ -395,7 +395,6 @@ jobs:
                 window.ILS_SUPABASE_KEY = key;
               }, { url: process.env.ILS_TEST_SUPABASE_URL, key: process.env.ILS_TEST_SUPABASE_KEY });
 
-              const testStartedAt = new Date().toISOString();
               await page.goto(process.env.BASE_URL + '/assistance.html?mode=guided&problem=cyber%20fraud&route=cyber', { waitUntil: 'domcontentloaded' });
               await page.locator('#payBtn').waitFor({ state: 'visible', timeout: 15000 });
               await page.locator('#payBtn').click();
@@ -425,6 +424,9 @@ jobs:
                 throw new Error('PRIVACY_SAFE_REENTRY_MARKER_NOT_CLEARED');
               }
 
+              // Scope the DB assertion to post-sign-in re-entry. The initial unauthenticated click may
+              // create a separate pre-auth request before redirecting to sign-in.
+              const testStartedAt = new Date().toISOString();
               // The customer re-enters/continues the guided request after sign-in; this creates a fresh order.
               await page.locator('#payBtn').click();
               await page.waitForFunction(() => {
