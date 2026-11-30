@@ -85,6 +85,8 @@
     if(headers.some(header => !header)) throw new Error('The CSV contains an empty column heading.');
     const duplicateHeaders = headers.filter((header,index) => headers.indexOf(header) !== index);
     if(duplicateHeaders.length) throw new Error('The CSV contains duplicate column headings: ' + [...new Set(duplicateHeaders)].join(', '));
+    const malformedWidth = records.find(record => record.values.length !== headers.length);
+    if(malformedWidth) throw new Error('The CSV row at line ' + malformedWidth.rowNumber + ' contains ' + malformedWidth.values.length + ' columns; expected ' + headers.length + '.');
     if(records.length > MAX_ROWS) throw new Error('Each CSV is limited to ' + MAX_ROWS.toLocaleString('en-IN') + ' data rows for safe browser processing.');
     const rows = records.map(record => {
       const result = {};
