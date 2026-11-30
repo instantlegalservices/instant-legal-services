@@ -25,11 +25,11 @@ const { chromium } = require("playwright");
     const selector = page.locator("#clientLanguage");
     if (await selector.count() !== 1) throw new Error("CUSTOMER_LANGUAGE_SELECTOR_MISSING");
     const locales = [
-      { value: "hi-IN", heading: "क्लाइंट खाता", lang: "hi-IN", dir: "ltr" },
-      { value: "en-IN", heading: "Client Account", lang: "en-IN", dir: "ltr" },
-      { value: "hinglish", heading: "Client Account", lang: "en-IN", dir: "ltr" },
-      { value: "ur-IN", heading: "کلائنٹ اکاؤنٹ", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", heading: "ক্লায়েন্ট অ্যাকাউন্ট", lang: "bn-IN", dir: "ltr" }
+      { value: "hi-IN", brandTag: "कानून समझना • सही रास्ता पाना", intakeTitle: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", intakeSmall: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", heading: "क्लाइंट खाता", lang: "hi-IN", dir: "ltr" },
+      { value: "en-IN", brandTag: "Understand the law • Find the right route", intakeTitle: "Tell us your legal or compliance need", intakeSmall: "AI-powered guidance, relevant service suggestions and quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr" },
+      { value: "hinglish", brandTag: "Law samjho • Sahi raasta pao", intakeTitle: "Apni legal ya compliance need bataiye", intakeSmall: "AI guidance, sahi service suggestions aur quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr" },
+      { value: "ur-IN", brandTag: "قانون سمجھیں • صحیح راستہ پائیں", intakeTitle: "اپنی قانونی یا ضابطہ جاتی ضرورت بتائیں", intakeSmall: "AI پر مبنی رہنمائی، مناسب خدمات کی تجاویز اور فوری حل", heading: "کلائنٹ اکاؤنٹ", lang: "ur-IN", dir: "rtl" },
+      { value: "bn-IN", brandTag: "আইন বুঝুন • সঠিক পথ খুঁজুন", intakeTitle: "আপনার আইনি বা কমপ্লায়েন্সের প্রয়োজন জানান", intakeSmall: "AI-ভিত্তিক নির্দেশনা, উপযুক্ত পরিষেবার পরামর্শ এবং দ্রুত সমাধান", heading: "ক্লায়েন্ট অ্যাকাউন্ট", lang: "bn-IN", dir: "ltr" }
     ];
 
     for (const locale of locales) {
@@ -104,6 +104,9 @@ const { chromium } = require("playwright");
         htmlLang: document.documentElement.lang,
         dir: document.documentElement.dir,
         kicker: document.querySelector("#heroKicker")?.textContent.trim(),
+        brandTag: document.querySelector("#brandTag")?.textContent.trim(),
+        intakeTitle: document.querySelector(".intake-head b")?.textContent.trim(),
+        intakeSmall: document.querySelector(".intake-head small")?.textContent.trim(),
         planTitle: document.querySelector('[data-home-section="planTitle"]')?.textContent.trim(),
         processTitle: document.querySelector('[data-home-section="processTitle"]')?.textContent.trim(),
         contact: document.querySelector('[data-home-section="contact1"]')?.textContent.trim(),
@@ -119,7 +122,9 @@ const { chromium } = require("playwright");
       }));
       if (state.homeStored !== locale.value || state.sharedStored !== null ||
           state.htmlLang !== locale.lang || state.dir !== locale.dir ||
-          state.kicker !== locale.kicker || state.planTitle !== locale.planTitle ||
+          state.kicker !== locale.kicker || state.brandTag !== locale.brandTag ||
+          state.intakeTitle !== locale.intakeTitle || state.intakeSmall !== locale.intakeSmall ||
+          state.planTitle !== locale.planTitle ||
           state.processTitle !== locale.processTitle || state.contact !== locale.contact ||
           state.step1 !== locale.step1 || state.clientTitle !== locale.clientTitle ||
           state.clientLogin !== locale.clientLogin || state.professionalTitle !== locale.professionalTitle ||
