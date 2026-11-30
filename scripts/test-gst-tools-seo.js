@@ -70,6 +70,44 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=einvoice-checker#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('E-Invoice Applicability & 30-Day IRP Checker');
+    }, null, { timeout: 30000 });
+    const eInvoiceControls = await page.evaluate(() => ({
+      entity: Boolean(document.querySelector('#eiEntity')),
+      aato: Boolean(document.querySelector('#eiAato')),
+      documentDate: Boolean(document.querySelector('#eiDate')),
+      reportDate: Boolean(document.querySelector('#eiReportDate')),
+      officialMandate: document.querySelector('#toolWorkspace a[href="https://einvoice6.gst.gov.in/content/einvoice-mandate/"]') !== null
+    }));
+    if (!eInvoiceControls.entity || !eInvoiceControls.aato || !eInvoiceControls.documentDate || !eInvoiceControls.reportDate || !eInvoiceControls.officialMandate) throw new Error('E-invoice applicability controls or official source links missing');
+    await page.locator('#eiEntity').selectOption('regular');
+    await page.locator('#eiAato').selectOption('10to100');
+    await page.locator('#eiType').selectOption('invoice');
+    await page.locator('#eiDate').fill('2025-04-01');
+    await page.locator('#eiReportDate').fill('2025-04-30');
+    await page.locator('#eiCheck').click();
+    await page.locator('#eiOut').waitFor({ state: 'visible', timeout: 5000 });
+    let eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('2025-04-30') || !eiText.includes('Within the 30-day planning window')) throw new Error('E-invoice 1-Apr-2025 example deadline calculation failed');
+    await page.locator('#eiReportDate').fill('2025-05-01');
+    await page.locator('#eiCheck').click();
+    eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('BEYOND THE 30-DAY IRP WINDOW')) throw new Error('E-invoice overdue reporting-window check failed');
+    await page.locator('#eiAato').selectOption('5to10');
+    await page.locator('#eiReportDate').fill('2025-05-15');
+    await page.locator('#eiCheck').click();
+    eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('below ₹10 crore')) throw new Error('E-invoice below-₹10 crore 30-day restriction exception screen failed');
+    await page.locator('#eiAato').selectOption('100plus');
+    await page.locator('#eiDate').fill('2023-11-01');
+    await page.locator('#eiReportDate').fill('2023-11-30');
+    await page.locator('#eiCheck').click();
+    eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('2023-11-30') || !eiText.includes('original 30-day restriction')) throw new Error('Original ₹100 crore reporting restriction timeline failed');
+
     await page.goto(base + '/tools.html?tool=gst-rate-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
