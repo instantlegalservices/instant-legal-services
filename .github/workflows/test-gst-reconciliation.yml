@@ -41,3 +41,5 @@ jobs:
         run: node scripts/test-gstin-validator.js
       - name: Run HSN/SAC finder source tests
         run: node scripts/test-hsn-sac-finder.js
+      - name: Run GST rate verification tests
+        run: node scripts/test-gst-rate-verification.js

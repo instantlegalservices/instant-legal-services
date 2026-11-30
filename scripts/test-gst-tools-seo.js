@@ -70,6 +70,45 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=gst-rate-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('GST Rate Finder — Official Notification Verification');
+    }, null, { timeout: 30000 });
+    const rateUI = await page.evaluate(() => ({
+      date: Boolean(document.querySelector('#grDate')),
+      prepare: Boolean(document.querySelector('#grPrepare')),
+      copy: Boolean(document.querySelector('#grCopy')),
+      taxPortal: document.querySelector('#toolWorkspace a[href="https://taxinformation.cbic.gov.in/"]') !== null
+    }));
+    if (!rateUI.date || !rateUI.prepare || !rateUI.copy || !rateUI.taxPortal) throw new Error('GST rate verification controls or official sources missing');
+    await page.locator('#grQuery').fill('01012100');
+    await page.locator('#grDate').fill('2026-11-30');
+    await page.locator('#grPrepare').click();
+    await page.locator('#grOut').waitFor({ state: 'visible', timeout: 5000 });
+    const briefText = await page.locator('#grOut').textContent();
+    if (!briefText.includes('rate not yet verified')) throw new Error('GST rate brief did not retain unverified status.');
+    await page.locator('#toolWorkspace details summary').click();
+    await page.locator('#grNotifNo').fill('09/2025-Central Tax (Rate)');
+    await page.locator('#grNotifDate').fill('2025-09-17');
+    await page.locator('#grEffectiveFrom').fill('2025-09-22');
+    await page.locator('#grCgst').fill('2.5');
+    await page.locator('#grSgst').fill('2.5');
+    await page.locator('#grSourceUrl').fill('https://taxinformation.cbic.gov.in/');
+    await page.locator('#grRecord').click();
+    await page.locator('#grEvidenceOut').waitFor({ state: 'visible', timeout: 5000 });
+    const evidenceText = await page.locator('#grEvidenceOut').textContent();
+    if (!evidenceText.includes('not independently verified')) throw new Error('GST rate evidence record lost its unverified warning.');
+
+    await page.locator('#grMode').selectOption('code');
+    await page.locator('#grType').selectOption('goods');
+    await page.locator('#grQuery').fill('0901');
+    await page.locator('#grDate').fill('2026-11-30');
+    await page.locator('#grPrepare').click();
+    await page.locator('#grOut').waitFor({ state: 'visible', timeout: 10000 });
+    const rateBrief = await page.locator('#grOut').innerText();
+    if (!rateBrief.includes('rate not yet verified') || !rateBrief.includes('CBIC Tax Information Portal')) throw new Error('GST rate brief did not show the official-source verification status.');
+    if (/%/.test(rateBrief)) throw new Error('GST rate finder displayed an unverified percentage.');
     await page.goto(base + '/tools.html?tool=gst-hsn-sac-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
@@ -89,7 +128,7 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     const validation = await page.evaluate(() => window.ILS_GSTIN_VALIDATOR.validateGSTIN('27AAACR5055K1Z7'));
     if (!validation.valid) throw new Error('GSTIN validator browser smoke test failed.');
     if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
-    console.log('PASS: GSTR-2B and GSTIN direct links open; GSTIN checksum validates in browser on mobile viewport.');
+    console.log('PASS: GSTR-2B, HSN/SAC, date-aware GST rate verification and GSTIN direct links open; no unverified GST rate is asserted on mobile viewport.');
   } finally {
     if (browser) await browser.close();
   }

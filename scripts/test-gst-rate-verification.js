@@ -1,0 +1,28 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('assets/ils-tools.js', 'utf8');
+const page = fs.readFileSync('gst-tools/index.html', 'utf8');
+
+assert.ok(source.includes('function gstRateVerificationAssistant()'));
+assert.ok(source.includes("'gst-rate-finder':gstRateVerificationAssistant"), 'rate finder must have its own implementation');
+assert.ok(source.includes('https://taxinformation.cbic.gov.in/'));
+assert.ok(source.includes('https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html'));
+assert.ok(source.includes('https://gstcouncil.gov.in/cgst-rate-notification'));
+assert.ok(source.includes('https://cbic-gst.gov.in/hindi/integrated-tax-rate.html'));
+assert.ok(source.includes('https://services.gst.gov.in/services/searchhsnsac'));
+assert.ok(source.includes('Date of supply / tax point'));
+assert.ok(source.includes('new Date(Date.UTC(y,m-1,d))'), 'date validation must be timezone-safe');
+assert.ok(source.includes('notification_issue_date'));
+assert.ok(source.includes('effective_from'));
+assert.ok(source.includes('rate_components_percent'));
+assert.ok(source.includes("parsed.protocol!=='https:'") && source.includes('parsed.hostname') && source.includes('gov'), 'source URL must be restricted to HTTPS government domains');
+assert.ok(source.includes('Number(value)>100'), 'rate components must be bounded from 0 to 100');
+assert.ok(source.includes("exportCTA('gst-rate-finder'"), 'evidence record should offer existing paid report checkout');
+assert.ok(source.includes('USER-ENTERED — NOT INDEPENDENTLY VERIFIED'));
+assert.ok(source.includes('base.supply_date<effectiveFrom'), 'supply date must be inside the notification effective period');
+assert.ok(source.includes('NOT VERIFIED — no GST rate is asserted by this brief'));
+assert.ok(source.includes('original rate notification and every amendment/corrigendum'));
+assert.ok(page.includes('date-specific rate verification brief'));
+assert.ok(page.includes('Does the ILS GST Rate Finder automatically certify a rate?'));
+assert.equal(page.split('<article').length - 1, page.split('</article>').length - 1, 'all landing-page article elements must close correctly');
+console.log('PASS: date-specific GST rate verification, official-source evidence capture, date bounds, source URL validation and paid report contract.');
