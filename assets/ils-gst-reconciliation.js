@@ -22,44 +22,77 @@
     const source = String(text ?? '').replace(/^\uFEFF/,'');
     if(!source.trim()) throw new Error('The CSV file is empty.');
     const records = [];
-    let row = [], field = '', quoted = false;
+    let row = [], field = '', quoted = false, afterQuote = false;
+    let lineNumber = 1, recordStartLine = 1;
+    function pushRecord(){
+      row.push(field);
+      if(row.some(value => String(value).trim() !== '')) {
+        records.push({ values: row, rowNumber: recordStartLine });
+      }
+      row = [];
+      field = '';
+      afterQuote = false;
+    }
     for(let i=0;i<source.length;i++){
       const ch = source[i];
       if(quoted){
         if(ch === '"'){
           if(source[i+1] === '"'){ field += '"'; i++; }
-          else quoted = false;
-        }else field += ch;
+          else { quoted = false; afterQuote = true; }
+        }else{
+          field += ch;
+          if(ch === '\n') lineNumber++;
+          else if(ch === '\r'){
+            if(source[i+1] === '\n'){ field += '\n'; i++; }
+            lineNumber++;
+          }
+        }
         continue;
       }
-      if(ch === '"' && field.length === 0){ quoted = true; continue; }
+      if(afterQuote){
+        if(ch === ','){ row.push(field); field = ''; afterQuote = false; continue; }
+        if(ch === '\r' || ch === '\n'){
+          pushRecord();
+          if(ch === '\r' && source[i+1] === '\n') i++;
+          lineNumber++;
+          recordStartLine = lineNumber;
+          continue;
+        }
+        if(ch === ' ' || ch === '\t') continue;
+        throw new Error('The CSV contains unexpected characters after a closing quote at line ' + lineNumber + '.');
+      }
+      if(ch === '"'){
+        if(field.length !== 0) throw new Error('The CSV contains a quote inside an unquoted field at line ' + lineNumber + '.');
+        quoted = true;
+        continue;
+      }
       if(ch === ','){ row.push(field); field = ''; continue; }
       if(ch === '\r' || ch === '\n'){
-        row.push(field); field = '';
-        if(row.some(value => String(value).trim() !== '')) records.push(row);
-        row = [];
+        pushRecord();
         if(ch === '\r' && source[i+1] === '\n') i++;
+        lineNumber++;
+        recordStartLine = lineNumber;
         continue;
       }
       field += ch;
     }
     if(quoted) throw new Error('The CSV contains an unfinished quoted field. Re-export it and try again.');
-    if(field.length || row.length){
-      row.push(field);
-      if(row.some(value => String(value).trim() !== '')) records.push(row);
+    if(field.length || row.length || afterQuote){
+      pushRecord();
     }
     if(records.length < 2) throw new Error('The CSV must contain a header row and at least one data row.');
-    const headers = records.shift().map(normalizeHeader);
+    const headers = records.shift().values.map(normalizeHeader);
     if(headers.some(header => !header)) throw new Error('The CSV contains an empty column heading.');
     const duplicateHeaders = headers.filter((header,index) => headers.indexOf(header) !== index);
     if(duplicateHeaders.length) throw new Error('The CSV contains duplicate column headings: ' + [...new Set(duplicateHeaders)].join(', '));
     if(records.length > MAX_ROWS) throw new Error('Each CSV is limited to ' + MAX_ROWS.toLocaleString('en-IN') + ' data rows for safe browser processing.');
-    const rows = records.map(values => {
+    const rows = records.map(record => {
       const result = {};
-      headers.forEach((header,index) => result[header] = String(values[index] ?? '').trim());
+      headers.forEach((header,index) => result[header] = String(record.values[index] ?? '').trim());
       return result;
     }).filter(record => Object.values(record).some(Boolean));
-    return { headers, rows };
+    const rowNumbers = records.filter(record => record.values.some(value => String(value).trim() !== '')).map(record => record.rowNumber);
+    return { headers, rows, rowNumbers };
   }
 
   function findColumn(headers, aliases){
@@ -94,7 +127,7 @@
       const gstin = normaliseGSTIN(pick(row,parsed.headers,ALIASES.gstin));
       const componentValue = (key,label) => {
         const column = findColumn(parsed.headers,ALIASES[key]);
-        return column ? parseAmount(row[column] === '' ? '0' : row[column],label,index+2) : null;
+        return column ? parseAmount(row[column] === '' ? '0' : row[column],label,parsed.rowNumbers?.[index] ?? index+2) : null;
       };
       const components = {
         igst: componentValue('igst','IGST'),
@@ -105,10 +138,10 @@
       return {
         invoice,
         gstin,
-        taxable: parseAmount(pick(row,parsed.headers,ALIASES.taxable),'taxable value',index+2),
+        taxable: parseAmount(pick(row,parsed.headers,ALIASES.taxable),'taxable value',parsed.rowNumbers?.[index] ?? index+2),
         components,
-        totalTax: parseAmount(pick(row,parsed.headers,ALIASES.totalTax),'total tax',index+2),
-        rowNumber: index+2
+        totalTax: parseAmount(pick(row,parsed.headers,ALIASES.totalTax),'total tax',parsed.rowNumbers?.[index] ?? index+2),
+        rowNumber: parsed.rowNumbers?.[index] ?? index+2
       };
     });
   }
