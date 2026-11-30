@@ -169,3 +169,11 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
   repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 4px,transparent 5px 72px),
   linear-gradient(135deg,#1b2a37,#071522 72%)!important;
 }
+
+/* Screenshot reference: compact notification affordance and direct WhatsApp footer CTA. */
+.ils-header-notification{position:relative;display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.045);color:#fff;text-decoration:none;font-size:19px}
+.ils-header-notification i{position:absolute;top:3px;right:3px;width:9px;height:9px;border:2px solid #07111f;border-radius:50%;background:#ed3f48}
+.ils-header-notification:focus-visible,.ils-footer-whatsapp:focus-visible{outline:3px solid #ffe39a;outline-offset:3px}
+.ils-footer-whatsapp{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;margin-top:10px!important;padding:10px 15px;border-radius:999px;background:#138b50;color:#fff!important;font-size:12px!important;font-weight:900;text-decoration:none;box-shadow:0 7px 20px rgba(19,139,80,.2)}
+.ils-footer-whatsapp span{font-size:16px}
+@media(max-width:620px){.ils-header-notification{width:32px;height:32px;flex-basis:32px;font-size:17px}.ils-header-notification i{top:2px;right:2px}}
