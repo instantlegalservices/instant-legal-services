@@ -85,3 +85,37 @@ The local file API reads a user-selected `.json` file in the browser only. No se
 - GSTN, [Matching Offline Tool manual](https://tutorial.gst.gov.in/downloads/matchingtool.pdf): offline JSON workflow, purchase-register matching and official matching behavior.
 
 These sources document product behavior and business meaning. They are not treated as a complete JSON schema.
+
+## Amendment and ITC summary semantics (official FAQ cross-check)
+
+The official GSTR-2B FAQ states that amendment summary values are **differential amounts (Amended − Original)**, while document details display the **revised/amended document details with reference to the original document**. Therefore an importer must retain both:
+- the original document identity and values, where supplied;
+- the revised document identity and values;
+- the portal's amendment linkage/reference;
+- the portal summary delta as a separately reconciled value.
+
+Do not add an amended document's full revised tax value to the original value. Do not overwrite the original row. A correct implementation must be able to explain the delta and the revised document separately.
+
+For import Bill of Entry GSTIN amendments, the FAQ describes a reversal entry for the incorrect GSTIN and a new entry for the correct GSTIN in the IMPGA amendment view. Do not collapse these into a simple vendor-GSTIN replacement; retain both reversal and replacement events.
+
+The portal FAQ also identifies the following ITC buckets/tables and treatment that must remain distinct in the normalized model:
+- ITC Available, ITC Not Available, ITC Reversal, ITC Rejected.
+- B2B invoice/debit-note tables and their amendment tables.
+- Credit-note tables, including reverse-charge credit notes and their amendments.
+- ISD invoices and ISD credit notes/amendments.
+- ECO and ECO amendments (section 9(5)).
+- Rule 37A ITC reversal tables and related amendments.
+- IMPG / IMPGA and IMPGSEZ / IMPGSEZA, including amendment/reversal semantics.
+
+The section/table inventory is period-dependent; the official manual notes additional import amendment tables from October 2025. The importer must preserve the period and the original source-table identifier for every record.
+
+## Amendment acceptance tests (required)
+
+- An amendment record with no resolvable original reference is marked `parent_not_found`, not silently treated as a new invoice.
+- Multiple possible originals are marked `ambiguous_parent`; no automatic pairing.
+- Original and amended rows are both retained with separate provenance.
+- Summary delta equals amended minus original for each tax head and taxable value when both operands are present.
+- Missing operands produce `unknown`, never an invented zero.
+- Negative deltas are valid and must not be clamped.
+- Portal-provided delta and locally recomputed delta are compared and any variance is surfaced.
+- Reversal and replacement events remain separate where the portal presents them separately.
