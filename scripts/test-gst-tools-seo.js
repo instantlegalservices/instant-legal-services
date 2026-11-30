@@ -62,10 +62,22 @@ console.log('PASS: 208-tool catalogue unchanged; 31 GST category tools; 32 valid
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/tools.html?tool=gstr-2b-reconciliation#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => Array.isArray(window.ILS_TOOL_CATALOG) && window.ILS_TOOL_CATALOG.length === 208, null, { timeout: 30000 });
-    await page.waitForFunction(() => {
-      const heading = document.querySelector('#toolWorkspace h2');
-      return heading && heading.textContent.includes('GSTR-2B Reconciliation');
-    }, null, { timeout: 30000 });
+    try {
+      await page.waitForFunction(() => {
+        const heading = document.querySelector('#toolWorkspace h2');
+        return heading && heading.textContent.includes('GSTR-2B Reconciliation');
+      }, null, { timeout: 15000 });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        heading: document.querySelector('#toolWorkspace h2')?.textContent || null,
+        workspace: document.querySelector('#toolWorkspace')?.textContent?.slice(0,500) || null,
+        catalogCount: window.ILS_TOOL_CATALOG?.length || null,
+        reconciliationModule: Boolean(window.ILS_GST_RECONCILIATION),
+        dateModule: Boolean(window.ILS_GST_DATES),
+        toolModule: Boolean(window.ILS_TOOLS)
+      }));
+      throw new Error('GSTR-2B deep link did not open: ' + JSON.stringify(diagnostic) + '; page errors: ' + errors.join(' | ') + '; ' + error.message);
+    }
     const activeCategory = await page.locator('.tool-category-card.active').textContent();
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
