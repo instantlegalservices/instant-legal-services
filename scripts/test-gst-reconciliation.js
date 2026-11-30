@@ -42,8 +42,8 @@ assert.equal(result.summary.total_tax_difference,0,'equal total tax must remain 
 assert.equal(result.summary.tax_component_mismatches,1,'different tax components must still be flagged');
 assert.equal(result.summary.mismatches,1);
 
-const blankComponentBooks = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,TAX-2,100,18,,,');
-const blankComponentGST = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,TAX-2,100,,9,9');
+const blankComponentBooks = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\n27AAAAA0000A1Z5,TAX-2,100,18,,,');
+const blankComponentGST = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\n27AAAAA0000A1Z5,TAX-2,100,,9,9');
 result = api.reconcile(blankComponentBooks,blankComponentGST,'gstr2b');
 assert.equal(result.summary.tax_component_mismatches,1,'blank cells in exported tax columns must be treated as zero, not ignored');
 
