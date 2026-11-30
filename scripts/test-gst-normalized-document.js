@@ -36,7 +36,7 @@ test('rejects missing identity, source section and invalid period/date',()=>{
  assert.throws(()=>api.normalizeDocument({...base(),recordId:''}),/recordId is required/);
  assert.throws(()=>api.normalizeDocument({...base(),sourceSection:''}),/sourceSection is required/);
  assert.throws(()=>api.normalizeDocument({...base(),returnPeriod:'2026-13'}),/YYYY-MM/);
- assert.throws(()=>api.normalizeDocument({...base(),documentDate:'05/10/2026'}),/YYYY-MM-DD/);
+ assert.throws(()=>api.normalizeDocument({...base(),documentDate:'05/10/2026'}),/YYYY-MM-DD/);\n assert.throws(()=>api.normalizeDocument({...base(),documentDate:'2026-02-30'}),/valid calendar date/);
 });
 test('rejects unsupported normalized categories and invalid tax values',()=>{
  assert.throws(()=>api.normalizeDocument({...base(),documentType:'guessed_gstn_type'}),/Unsupported normalized documentType/);
