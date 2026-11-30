@@ -50,6 +50,13 @@ const path = require("path");
         throw new Error("Horizontal overflow in " + viewport.name + " screenshot: " + JSON.stringify(metrics));
       }
       const interactionChecks = await page.evaluate(() => {
+        const intersects = (a, b) => Boolean(a && b &&
+          a.left < b.right && a.right > b.left &&
+          a.top < b.bottom && a.bottom > b.top);
+        const fab = document.querySelector("#ils-contact-fab");
+        const fabRect = fab ? fab.getBoundingClientRect() : null;
+        const contactOverlap = [".hero h1", ".hero .lead", ".inputrow", ".account-entry"]
+          .some(selector => intersects(fabRect, document.querySelector(selector)?.getBoundingClientRect()));
         const withinViewport = selector => {
           const el = document.querySelector(selector);
           if (!el) return false;
@@ -62,12 +69,13 @@ const path = require("path");
           intakeActionVisible: withinViewport(".inputrow #understand"),
           accountCardsVisible: Boolean(document.querySelector(".account-entry-card")),
           popularCards: document.querySelectorAll(".popular-card").length,
+          contactFabOverlapsHeroContent: contactOverlap,
           noClippedPrimaryControls: withinViewport(".inputrow") && withinViewport(".account-entry")
         };
       });
       if (!interactionChecks.heroTitleVisible || !interactionChecks.intakeInputVisible ||
           !interactionChecks.intakeActionVisible || !interactionChecks.accountCardsVisible ||
-          !interactionChecks.noClippedPrimaryControls) {
+          interactionChecks.contactFabOverlapsHeroContent || !interactionChecks.noClippedPrimaryControls) {
         throw new Error("Primary homepage layout check failed in " + viewport.name + ": " + JSON.stringify(interactionChecks));
       }
       if (viewport.name === "mobile") {
