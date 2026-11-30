@@ -69,9 +69,10 @@ window.ILS_TOOLS = (() => {
 
   const toolCopy = {
     'gst-calculator': ['GST Calculator','Calculate GST from a user-supplied rate and choose inclusive or exclusive pricing.'],
-    'gstin-validator': ['GSTIN Validator','Validate GSTIN structure, embedded PAN format, State/UT code and check digit. Supports one number or a bulk CSV file; it does not verify live registration status.'],
     'tds-calculator': ['TDS Calculator','Estimate TDS from a payment amount and a user-supplied applicable rate.'],
     'gst-interest-calculator': ['GST Interest Calculator','Calculate indicative simple interest from tax amount, annual rate and delay days.'],
+    'gstin-validator': ['GSTIN Validator','Validate GSTIN structure, embedded PAN format, State/UT code and check digit. Supports one number or a bulk CSV file; it does not verify live registration status.'],
+    'gst-return-due-date': ['GST Return Due-Date Planner','Plan standard monthly GSTR-1/GSTR-3B or quarterly QRMP return due dates using the tax-period end month and State/UT where required. Verify extensions and taxpayer-specific applicability on the official GST Portal.'],
     'professional-fee-calculator': ['Professional Fee Calculator','Create a transparent planning estimate from base fee, complexity, urgency and document load.'],
     'invoice-total-calculator': ['Invoice Total Calculator','Calculate discount, taxable value, GST and final invoice amount.'],
     'mca-compliance-checklist': ['MCA / CS Compliance Checklist','Organise common company-secretarial tasks for professional review.'],
