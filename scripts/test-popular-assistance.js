@@ -158,6 +158,7 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     await page.goto(base+"/assistance.html?service=money-recovery");
     if(await page.locator("#standardHelp h1").innerText()!=="Money Recovery Assistance")throw new Error("Money Recovery heading did not prefill.");
     if(!(await page.locator("#brief").inputValue()).includes("recovery of an outstanding amount"))throw new Error("Money Recovery brief did not prefill.");
+    await page.evaluate(()=>{localStorage.setItem("ils-language","en-IN");localStorage.setItem("ils-home-lang","en-IN");});
     await page.goto(base+"/assistance.html?service=legal-drafting");
     await page.evaluate(()=>{
       window.__ilsInquiryTest={lead:null,order:null};
