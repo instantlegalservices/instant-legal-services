@@ -120,6 +120,16 @@ AI may assist with extraction, mapping suggestions, anomaly explanations, and dr
 - Signed download URLs with short expiry; never expose private files publicly.
 - Audit all admin pricing, entitlement overrides, refunds, and manual activations.
 
+### Source-level confirmation
+
+The repository implementation confirms the quota issue at code level:
+
+- `consumeProfessionalToolUse(slug)` invokes `ils_consume_professional_tool_use` and is called inside `open(slug)` before the tool workspace is rendered.
+- The quota RPC increments `free_used` and inserts an event immediately; it has no reservation/commit/release lifecycle or operation idempotency key.
+- RPC errors are treated as degraded non-member access to preserve existing tool access.
+- `logRun(slug,input,result)` is the common post-operation history hook, but it currently records history only; it does not meter usage. This is the natural integration point for a future success event, but it cannot alone enforce a pre-run quota safely.
+- The GSTIN Validator performs single and CSV validation locally and calls `logRun` only after a result is produced. It explicitly does not check live GST registration status. This makes it a good first pilot for operation-based metering, not for claiming live GST verification.
+
 ## Current quota defect and required correction
 
 The current professional free-use function is called by the tool-open path. This means navigation can consume a use before the user performs work. It also treats quota RPC failure as non-member behavior. Before expanding monetization, replace this with a server-side billable-operation contract:
