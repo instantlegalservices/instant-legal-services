@@ -1,0 +1,63 @@
+"use strict";
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+(async () => {
+  const base = (process.env.BASE_URL || "http://127.0.0.1:4173/").replace(/\/$/, "");
+  const out = path.join(process.cwd(), "artifacts", "homepage-visual-review");
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ headless: true });
+  const results = [];
+  try {
+    for (const viewport of [
+      { name: "desktop", width: 1440, height: 1000 },
+      { name: "mobile", width: 390, height: 844 }
+    ]) {
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
+        serviceWorkers: "block"
+      });
+      const page = await context.newPage();
+      await page.route(/https:\/\/(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2|unpkg\.com\/@supabase\/supabase-js@2)/, route =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/javascript",
+          body: "window.supabase={createClient:function(){return {auth:{getSession:async()=>({data:{session:null}})}};}};"
+        })
+      );
+      await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+      await page.locator("#language").waitFor({ state: "visible" });
+      await page.locator("#language").selectOption("hi-IN");
+      await page.evaluate(() => document.fonts && document.fonts.ready);
+      await page.screenshot({
+        path: path.join(out, "ils-homepage-" + viewport.name + ".png"),
+        fullPage: true,
+        animations: "disabled"
+      });
+      const metrics = await page.evaluate(() => ({
+        title: document.title,
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        pageHeight: document.documentElement.scrollHeight,
+        heroArtwork: Boolean(document.querySelector(".ils-reference-hero-art")),
+        notification: Boolean(document.querySelector(".ils-header-notification")),
+        whatsappFooter: Boolean(document.querySelector(".ils-footer-whatsapp"))
+      }));
+      if (metrics.documentWidth > metrics.viewportWidth) {
+        throw new Error("Horizontal overflow in " + viewport.name + " screenshot: " + JSON.stringify(metrics));
+      }
+      results.push({ viewport: viewport.name, ...metrics });
+      await context.close();
+    }
+    fs.writeFileSync(path.join(out, "visual-review-metrics.json"), JSON.stringify(results, null, 2) + "\n");
+    console.log("ILS_HOMEPAGE_VISUAL_SCREENSHOTS=PASS", JSON.stringify(results));
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
