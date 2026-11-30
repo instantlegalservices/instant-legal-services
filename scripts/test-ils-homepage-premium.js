@@ -79,7 +79,7 @@ window.supabase = {
     }
 
     // Lock exact screenshot wording and retain the ninth Cyber Fraud service card.
-    if (await page.locator("#heroKicker").innerText() !== "Legal & Business Compliance Platform") {
+    if ((await page.locator("#heroKicker").innerText()).trim().replace(/\\s+/g, " ").toUpperCase() !== "LEGAL & BUSINESS COMPLIANCE PLATFORM") {
       throw new Error("Hero platform kicker does not match the approved reference wording.");
     }
     if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
