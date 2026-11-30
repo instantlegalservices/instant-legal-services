@@ -30,6 +30,8 @@ assert.ok(source.includes('current location, remaining distance and updated Part
 assert.ok(source.includes('https://docs.ewaybillgst.gov.in/html/faq_new.html'));
 assert.ok(source.includes('https://docs.ewaybillgst.gov.in/apidocs/version1.03/extend-validity.html'));
 assert.ok(source.includes('exportCTA(\'eway-validity-calculator\''));
+assert.ok(source.includes("await logRun('eway-validity-calculator',usage,{validity_days:days})"));
+assert.ok(!source.includes("logRun('eway-validity-calculator',r,r)"), 'transport document numbers and timestamps must not be stored in usage history');
 assert.ok(page.includes('E-Way Bill Validity &amp; Extension Planner'));
 assert.ok(page.includes('Does the E-Way Bill planner extend an expired bill?'));
 assert.ok(page.includes('Does Metro Rail require a transport document number in an E-Way Bill?'));
