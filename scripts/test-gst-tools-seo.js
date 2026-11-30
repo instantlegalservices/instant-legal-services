@@ -68,8 +68,8 @@ console.log('PASS: 208-tool catalogue unchanged; 31 GST category tools; 32 valid
     }, null, { timeout: 30000 });
     const activeCategory = await page.locator('.tool-category-card.active').textContent();
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
-    const booksCsv = 'supplier_gstin,invoice_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,INV-TEST-001,100,18,0,0';
-    const gstCsv = 'gstin_of_supplier,document_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,INV-TEST-001,100,18,0,0';
+    const booksCsv = 'supplier_gstin,invoice_number,taxable_value,igst,cgst,sgst\n27AAAAA0000A1Z5,INV-TEST-001,100,18,0,0';
+    const gstCsv = 'gstin_of_supplier,document_number,taxable_value,igst,cgst,sgst\n27AAAAA0000A1Z5,INV-TEST-001,100,18,0,0';
     await page.locator('#grA').setInputFiles({ name: 'books.csv', mimeType: 'text/csv', buffer: Buffer.from(booksCsv) });
     await page.locator('#grB').setInputFiles({ name: 'gstr2b.csv', mimeType: 'text/csv', buffer: Buffer.from(gstCsv) });
     await page.locator('#grRun').click();
