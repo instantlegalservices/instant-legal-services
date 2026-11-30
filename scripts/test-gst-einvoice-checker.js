@@ -1,0 +1,26 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('assets/ils-tools.js', 'utf8');
+const page = fs.readFileSync('gst-tools/index.html', 'utf8');
+
+assert.ok(source.includes('function eInvoiceChecker()'));
+assert.ok(source.includes('E-Invoice Applicability & 30-Day IRP Checker'));
+assert.ok(source.includes("aato==='100plus'"));
+assert.ok(source.includes("aato==='10to100'"));
+assert.ok(source.includes("restrictionStart='2023-11-01'"));
+assert.ok(source.includes("restrictionStart='2025-04-01'"));
+assert.ok(source.includes("addCalendarDays(docDate,29)"), '30-day inclusive example must end on day 30');
+assert.ok(source.includes("docDate<'2023-08-01'"), 'historical threshold dates must not use the current ₹5 crore threshold');
+assert.ok(source.includes('Any preceding FY from FY 2017–18 onwards'));
+assert.ok(source.includes('https://einvoice6.gst.gov.in/content/einvoice-mandate/'));
+assert.ok(source.includes('https://einvoice6.gst.gov.in/content/revised-deadline-for-invoice-reporting-on-the-irp-portal/'));
+assert.ok(source.includes('https://einvoice6.gst.gov.in/content/revised-time-limit-for-e-invoice-reporting-for-businesses-with-aato-of-%E2%82%B910-crores-above/'));
+assert.ok(source.includes('https://services.gst.gov.in/services/advisoryandreleases/read/543'));
+assert.ok(source.includes('https://einvoice6.gst.gov.in/content/e-invoice-enablement-status/'));
+assert.ok(source.includes('Manual entity / exemption review required'));
+assert.ok(source.includes('BEYOND THE 30-DAY IRP WINDOW'));
+assert.ok(source.includes("exportCTA('einvoice-checker'"));
+assert.ok(page.includes('E-Invoice Applicability &amp; IRP Deadline Checker'));
+assert.ok(page.includes('Does the ILS E-Invoice Checker confirm IRP acceptance?'));
+assert.equal(page.split('<article').length - 1, page.split('</article>').length - 1, 'all landing-page article elements must close correctly');
+console.log('PASS: e-invoice ₹5Cr threshold, date-tiered 30-day restriction, inclusive deadline, entity caveat and official source links.');
