@@ -24,6 +24,20 @@ GST and business compliance are the first vertical. Legal-professional work must
 
 The 50 free uses are an **onboarded-professional benefit only**. They are not a public-user promotion and must never be granted merely because a visitor creates an account or selects a professional role in the browser.
 
+### Additional source audit — onboarding is not approval
+
+A follow-up inspection of the current registration and portal code found that `register-professional/index.ts` creates a Supabase Auth user with `app_metadata.profession` and `ils_network_member:true` immediately, while the matching `professional_join_requests` row is explicitly inserted with both `status:"Pending"` and `verification_status:"Pending"`. Therefore JWT profession metadata is not evidence of completed onboarding and must not grant the 50-use allowance.
+
+The existing admin approval handler updates both `status` and `verification_status` to `Approved` together. The professional portal resolves these accounts from `professional_join_requests` and also has a separate associate trust-profile verification path.
+
+**Authoritative eligibility checks for the quota service must be:**
+- Advocate: a registration row linked to the authenticated `auth_user_id` with both `status` and `verification_status` equal to `Approved`.
+- CA, CS, HR and GST Practitioner: a `professional_join_requests` row linked to the authenticated `auth_user_id` with both status fields equal to `Approved`. These categories are not eligible while pending, regardless of Auth metadata.
+- Assistant/Associate: an authenticated user's own `ils_associate_trust_profiles` row with `role_type='ASSISTANT'`, `profile_status='VERIFIED'`, and all four verification flags (`identity_verified`, `qualification_verified`, `professional_registration_verified`, `capability_verified`) true.
+- If a category's authoritative table/columns cannot be safely queried, eligibility must fail closed; never fall back to JWT profession metadata.
+
+This is a quota entitlement rule only; it does not alter public listing or portal visibility. A registration account being created is not the same as an approved, onboarded professional.
+
 - Eligible: an ILS professional whose registration/profile has been reviewed, approved, linked to the authenticated account, and is currently active. Initial eligible groups are onboarded Advocates, CAs and CSs; any additional professional category must be explicitly enabled by ILS policy.
 - Not eligible: public users/clients, anonymous visitors, applicants with pending verification, rejected or suspended professionals, and accounts whose professional identity cannot be verified server-side.
 - The server must derive eligibility from the authoritative onboarding/approval record and authenticated user ID. Never trust client role, profile text, query parameters, local storage, or a frontend flag.
