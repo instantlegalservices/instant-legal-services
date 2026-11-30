@@ -130,3 +130,15 @@ The branch now contains `assets/ils-gst-amendment-delta.js`, a deterministic hel
 - surfaces field-level variance and unknown counts.
 
 This helper is intentionally not wired into the reconciliation UI or JSON importer. It does not identify original documents, infer amendments, change ITC eligibility, apply portal section rules, or claim GSTN parity. It can be integrated only after verified portal JSON fixtures establish the correct field mapping and original-reference relationships.
+
+## Implemented isolated amendment-parent resolver
+
+The branch now includes `assets/ils-gst-amendment-parent-resolver.js`. It accepts a **normalized internal contract**, not raw GSTN JSON:
+- `id`: unique stable row id;
+- `referenceKey`: normalized identity key for a candidate original;
+- `isAmendment`: explicit boolean from a future verified section mapper;
+- `originalRef`: normalized original-reference value from a future verified section mapper.
+
+It returns explicit statuses: `resolved`, `parent_not_found`, `ambiguous_parent`, `parent_is_amendment`, `cycle_detected`, and `not_amendment`. Duplicate IDs are rejected. More than one original candidate is never auto-paired. An amendment pointing to another amendment is not silently chained.
+
+This helper is deliberately not connected to the JSON intake or live reconciliation. The meaning and normalization of GSTN original-document references must be established from genuine redacted portal JSON fixtures before a mapper may populate this internal contract. The helper does not establish GSTN parity by itself.
