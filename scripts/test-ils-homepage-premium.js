@@ -66,6 +66,17 @@ window.supabase = {
     await page.goto(base, { waitUntil: "domcontentloaded" });
 
     // Brand lockup: original logo asset and exact approved tagline.
+    // Screenshot header notification affordance and working WhatsApp footer CTA.
+    const notification = page.locator(".ils-header-notification");
+    if (await notification.getAttribute("href") !== "portal.html#login" || await notification.locator("i").count() !== 1) {
+      throw new Error("Header notification affordance or red indicator is missing.");
+    }
+    const whatsapp = page.locator(".footer .ils-footer-whatsapp");
+    if (await whatsapp.getAttribute("href") !== "https://wa.me/8445609837?text=Hello%20ILS%2C%20I%20need%20assistance." ||
+        await whatsapp.getAttribute("target") !== "_blank" || !(await whatsapp.getAttribute("rel")).includes("noopener")) {
+      throw new Error("Footer WhatsApp CTA is missing or unsafe.");
+    }
+
     const logo = page.locator(".header .brand img");
     if (await logo.getAttribute("src") !== "assets/ils-logo.jpg") {
       throw new Error("Homepage must retain the existing ILS logo asset.");
