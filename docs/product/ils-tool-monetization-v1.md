@@ -24,6 +24,18 @@ GST and business compliance are the first vertical. Legal-professional work must
 - No subscription-plan, recurring-invoice, renewal, or subscription-entitlement schema/flow was found in the inspected repository tree. This is a repository inspection finding, not a claim about external payment-provider account configuration.
 - Existing GST rate finder foundation deliberately contains no verified rate records. Do not sell an authoritative GST rate result until the notification ingestion, review, and effective-date evidence pipeline is complete.
 
+### Isolated Supabase TEST inspection (read-only, 2026-11-30)
+
+The connected project named **ILS UPI Isolated Test** (`bgsbuepolooybdqrzmoa`) was inspected read-only. It is not assumed to be a full clone of the live application:
+
+- It has 691 recorded migrations and the core commerce tables (`services`, `service_prices`, `orders`, `order_items`, `payments`, `entitlements`).
+- Its `services` table currently contains only five products: `digital-form-assistance` (₹160), `ils-enquiry-fee-199` (₹299), `legal_assistance` (no active price), `official-route-guidance` (₹19), and `synthetic-legal-service` (₹999).
+- The inspected TEST schema did not contain `ils_professional_tool_usage`, `ils_professional_tool_usage_events`, or any subscription/plan tables.
+- `ils_create_service_order` exists and takes its price from the latest active `service_prices` row; it binds order ownership to `auth.uid()` and supports an idempotent checkout intent.
+- The tool report service slugs and the 50-use professional quota migration are therefore not proven to be installed in this isolated TEST project.
+
+**Implication:** do not run the monetization migration against this project until its role as the intended TEST target is confirmed and the schema/migration drift is reconciled. No SQL writes or migrations were performed. The Production project was not modified.
+
 ## Pricing architecture
 
 ### A. One-time / per-use products
