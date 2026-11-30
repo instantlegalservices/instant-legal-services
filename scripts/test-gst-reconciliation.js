@@ -42,6 +42,11 @@ assert.equal(result.summary.total_tax_difference,0,'equal total tax must remain 
 assert.equal(result.summary.tax_component_mismatches,1,'different tax components must still be flagged');
 assert.equal(result.summary.mismatches,1);
 
+const blankComponentBooks = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,TAX-2,100,18,,,');
+const blankComponentGST = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst\\n27AAAAA0000A1Z5,TAX-2,100,,9,9');
+result = api.reconcile(blankComponentBooks,blankComponentGST,'gstr2b');
+assert.equal(result.summary.tax_component_mismatches,1,'blank cells in exported tax columns must be treated as zero, not ignored');
+
 const noGSTINBooks = api.parseCSV('invoice_number,taxable_value,igst\nNO-GSTIN-1,50,9');
 const noGSTINGST = api.parseCSV('invoice_number,taxable_value,igst\nNO-GSTIN-1,50,9');
 result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
@@ -59,4 +64,10 @@ assert.throws(()=>api.parseCSV('invoice_number,taxable_value\n"unfinished,100'),
 assert.throws(()=>api.reconcile(api.parseCSV('invoice_number,description\nA-1,test'),api.parseCSV('invoice_number,description\nA-1,test'),'gstr2b'),/tax amount column/);
 assert.throws(()=>api.reconcile(api.parseCSV('invoice_number,taxable_value\nA-1,not-a-number'),api.parseCSV('invoice_number,taxable_value\nA-1,100'),'gstr2b'),/Invalid taxable value/);
 
-console.log('PASS: RFC4180 CSV parsing, supplier-aware matching, duplicate detection, component-wise tax checks, missing keys/GSTIN, and safe validation.');
+const toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
+const toolsHtml = fs.readFileSync('tools.html','utf8');
+assert.ok(toolSource.includes('await logRun(reportSlug,r,r)'), 'account history must receive aggregate summary only');
+assert.ok(!toolSource.includes('logRun(reportSlug,r,details)'), 'invoice-level reconciliation rows must not be saved to history');
+assert.ok(toolsHtml.indexOf('ils-gst-reconciliation.js') < toolsHtml.indexOf('ils-tools.js'), 'GST engine must load before the tool UI');
+
+console.log('PASS: RFC4180 CSV parsing, supplier-aware matching, duplicate detection, component-wise tax checks, missing keys/GSTIN, aggregate-only history and safe validation.');
