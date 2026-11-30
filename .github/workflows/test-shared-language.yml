@@ -2,6 +2,7 @@ name: Shared language layer contract
 on:
   pull_request:
     paths:
+      - "customer-portal.html"
       - "assets/ils-i18n.js"
       - "scripts/test-shared-language.js"
       - ".github/workflows/test-shared-language.yml"
