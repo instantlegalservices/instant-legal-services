@@ -4,9 +4,16 @@ const fs = require("fs");
 (async () => {
  const browser=await chromium.launch({headless:true}); const failures=[];
  const home=fs.readFileSync("index.html","utf8");
+ const popularStart=home.indexOf('id="popular-assistance"');
+ const businessPlanStart=home.indexOf('class="ils-business-plan-banner"');
+ const contactStart=home.indexOf('class="ils-contact-strip"');
+ const processStart=home.indexOf('class="ils-process-strip"');
  const homeOfferStart=home.indexOf('id="ils-launch-offers"');
- const homeOfferEnd=home.indexOf('id="popular-assistance"',homeOfferStart);
- if(homeOfferStart<0||homeOfferEnd<0)throw new Error("Homepage launch-offer section is missing or out of order.");
+ const homeOfferEnd=home.indexOf('id="business-lines"',homeOfferStart);
+ if([popularStart,businessPlanStart,contactStart,processStart,homeOfferStart,homeOfferEnd].some(value=>value<0) ||
+    !(popularStart<businessPlanStart && businessPlanStart<contactStart && contactStart<processStart && processStart<homeOfferStart && homeOfferStart<homeOfferEnd)) {
+  throw new Error("Homepage must preserve the approved Popular Assistance → Business Plan → Contact → Process → Launch Offers → Business Lines order.");
+ }
  const homeOffer=home.slice(homeOfferStart,homeOfferEnd);
  if((homeOffer.match(/class="ils-home-offer"/g)||[]).length!==5)throw new Error("Homepage must display all five ILS launch offers.");
  if(/society\s+registration/i.test(homeOffer))throw new Error("Society Registration must not appear in homepage launch offers.");
