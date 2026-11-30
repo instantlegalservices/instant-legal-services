@@ -43,3 +43,5 @@ jobs:
         run: node scripts/test-hsn-sac-finder.js
       - name: Run GST rate verification tests
         run: node scripts/test-gst-rate-verification.js
+      - name: Run e-invoice applicability tests
+        run: node scripts/test-gst-einvoice-checker.js
