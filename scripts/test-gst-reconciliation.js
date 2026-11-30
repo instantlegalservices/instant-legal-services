@@ -85,7 +85,24 @@ assert.equal(result.details.some(item => item.status === 'Mismatch'),false,'unkn
 assert.equal(result.details.filter(item => item.status === 'Tax data unavailable in books').length,1,'unknown books tax values must appear in exception report');
 assert.equal(result.details.filter(item => item.status === 'Tax data unavailable in GST data').length,1,'unknown GST tax values must appear in exception report');
 
-const toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
+
+const datedBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,01/04/2026,100,18');
+const datedGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,2026-04-02,100,18');
+result = api.reconcile(datedBooks,datedGST,'gstr2b');
+assert.equal(result.summary.matched,1,'same GSTIN, document type and number should pair for date comparison');
+assert.equal(result.summary.document_date_mismatches,1,'different normalized document dates must be flagged');
+assert.equal(result.summary.mismatches,1,'document date mismatch must not be treated as an exact match');
+const dateDetail = result.details.find(item => item.status === 'Mismatch');
+assert.equal(dateDetail.books_document_date,'2026-04-01');
+assert.equal(dateDetail.gst_document_date,'2026-04-02');
+
+const typeBooks = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,INV,SAME-1,100,18');
+const typeGST = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,CRN,SAME-1,100,18');
+result = api.reconcile(typeBooks,typeGST,'gstr2b');
+assert.equal(result.summary.matched,0,'invoice and credit note with same number must never be cross-matched');
+assert.equal(result.summary.missing_from_gst,1);
+assert.equal(result.summary.unmatched_gst,1);
+\nconst toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
 const toolsHtml = fs.readFileSync('tools.html','utf8');
 assert.ok(toolSource.includes('await logRun(reportSlug,r,r)'), 'account history must receive aggregate summary only');
 assert.ok(!toolSource.includes('logRun(reportSlug,r,details)'), 'invoice-level reconciliation rows must not be saved to history');
