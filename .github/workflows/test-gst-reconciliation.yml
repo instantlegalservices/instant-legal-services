@@ -1,0 +1,30 @@
+name: GST Reconciliation Accuracy and Privacy Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gst-reconciliation.js"
+      - ".github/workflows/test-gst-reconciliation.yml"
+  push:
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gst-reconciliation.js"
+      - ".github/workflows/test-gst-reconciliation.yml"
+
+jobs:
+  gst-reconciliation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GST reconciliation accuracy and privacy tests
+        run: node scripts/test-gst-reconciliation.js
