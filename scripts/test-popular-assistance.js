@@ -32,19 +32,20 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
      if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("पूरी राशि"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
-      recovery:"services/money-recovery/",
+      recovery:"business-compliance.html",
       gst:"services/gst-assistance/",
-      traffic:"services/traffic-challan/"
+      traffic:"business-compliance.html"
     };
     for(const [key,href] of Object.entries(routes)){
       await page.goto(base+"/");
       const actual=await page.locator("#popular-assistance .popular-card."+key).getAttribute("href");
       if(actual!==href)throw new Error(key+" card route mismatch: "+actual);
       await page.goto(base+"/"+href);
-      if(await page.locator("main .service").count()!==4)throw new Error(key+" SEO service page must show four service options.");
-      if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" SEO page heading missing.");
-      if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" SEO meta description missing.");
+      if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" destination page heading missing.");
+      if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" destination meta description missing.");
       if((await page.locator('link[rel="canonical"]').getAttribute("href"))!=="https://instantlegalservices.in/"+href)throw new Error(key+" canonical URL mismatch.");
+      if(key==="recovery"||key==="traffic")continue;
+      if(await page.locator("main .service").count()!==4)throw new Error(key+" SEO service page must show four service options.");
       const schema=await page.locator('script[type="application/ld+json"]').innerText();
       if(!schema.includes('"Service"')||!schema.includes('"BreadcrumbList"'))throw new Error(key+" Service/Breadcrumb structured data missing.");
       if(!(await page.locator("main a.cta").count()))throw new Error(key+" service enquiry action missing.");
