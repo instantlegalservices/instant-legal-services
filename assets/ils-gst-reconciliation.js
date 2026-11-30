@@ -1,0 +1,207 @@
+(function(){
+  'use strict';
+  const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const MAX_ROWS = 20000;
+  const TOLERANCE = 0.01;
+  const ALIASES = {
+    invoice: ['invoice_number','invoice_no','document_number','document_no','doc_no','invoice','bill_no','voucher_no'],
+    gstin: ['gstin','supplier_gstin','gstin_of_supplier','vendor_gstin','party_gstin','supplier_gstn','gstin_uin_of_supplier'],
+    taxable: ['taxable_value','taxable','taxable_amount','assessable_value','total_taxable_value'],
+    igst: ['igst','igst_amount','integrated_tax','integrated_tax_amount'],
+    cgst: ['cgst','cgst_amount','central_tax','central_tax_amount'],
+    sgst: ['sgst','sgst_amount','state_tax','state_tax_amount','state_ut_tax','utgst'],
+    cess: ['cess','cess_amount'],
+    totalTax: ['total_tax','total_gst','tax_amount','gst_amount']
+  };
+
+  function normalizeHeader(value){
+    return String(value ?? '').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+  }
+
+  function parseCSV(text){
+    const source = String(text ?? '').replace(/^\uFEFF/,'');
+    if(!source.trim()) throw new Error('The CSV file is empty.');
+    const records = [];
+    let row = [], field = '', quoted = false;
+    for(let i=0;i<source.length;i++){
+      const ch = source[i];
+      if(quoted){
+        if(ch === '"'){
+          if(source[i+1] === '"'){ field += '"'; i++; }
+          else quoted = false;
+        }else field += ch;
+        continue;
+      }
+      if(ch === '"' && field.length === 0){ quoted = true; continue; }
+      if(ch === ','){ row.push(field); field = ''; continue; }
+      if(ch === '\r' || ch === '\n'){
+        row.push(field); field = '';
+        if(row.some(value => String(value).trim() !== '')) records.push(row);
+        row = [];
+        if(ch === '\r' && source[i+1] === '\n') i++;
+        continue;
+      }
+      field += ch;
+    }
+    if(quoted) throw new Error('The CSV contains an unfinished quoted field. Re-export it and try again.');
+    if(field.length || row.length){
+      row.push(field);
+      if(row.some(value => String(value).trim() !== '')) records.push(row);
+    }
+    if(records.length < 2) throw new Error('The CSV must contain a header row and at least one data row.');
+    const headers = records.shift().map(normalizeHeader);
+    if(headers.some(header => !header)) throw new Error('The CSV contains an empty column heading.');
+    const duplicateHeaders = headers.filter((header,index) => headers.indexOf(header) !== index);
+    if(duplicateHeaders.length) throw new Error('The CSV contains duplicate column headings: ' + [...new Set(duplicateHeaders)].join(', '));
+    if(records.length > MAX_ROWS) throw new Error('Each CSV is limited to ' + MAX_ROWS.toLocaleString('en-IN') + ' data rows for safe browser processing.');
+    const rows = records.map(values => {
+      const result = {};
+      headers.forEach((header,index) => result[header] = String(values[index] ?? '').trim());
+      return result;
+    }).filter(record => Object.values(record).some(Boolean));
+    return { headers, rows };
+  }
+
+  function findColumn(headers, aliases){
+    return headers.find(header => aliases.includes(header)) || null;
+  }
+  function pick(record, headers, aliases){
+    const column = findColumn(headers, aliases);
+    return column ? record[column] : '';
+  }
+  function normaliseInvoice(value){
+    return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
+  }
+  function normaliseGSTIN(value){
+    return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
+  }
+  function parseAmount(value, label, rowNumber){
+    if(value === undefined || value === null || String(value).trim() === '') return null;
+    let raw = String(value).trim().replace(/[₹,\s]/g,'');
+    if(/^\(.*\)$/.test(raw)) raw = '-' + raw.slice(1,-1);
+    const amount = Number(raw);
+    if(!Number.isFinite(amount)) throw new Error('Invalid ' + label + ' value at CSV data row ' + rowNumber + '.');
+    return amount;
+  }
+  function normaliseRecords(parsed, label){
+    if(!parsed || !Array.isArray(parsed.headers) || !Array.isArray(parsed.rows)) throw new Error(label + ' CSV could not be read.');
+    const invoiceColumn = findColumn(parsed.headers, ALIASES.invoice);
+    if(!invoiceColumn) throw new Error(label + ' CSV needs an invoice_number, invoice_no or document_number column.');
+    const amountColumns = ['taxable','igst','cgst','sgst','cess','totalTax'].some(key => findColumn(parsed.headers, ALIASES[key]));
+    if(!amountColumns) throw new Error(label + ' CSV needs a taxable-value or GST-tax amount column.');
+    return parsed.rows.map((row,index) => {
+      const invoice = normaliseInvoice(pick(row,parsed.headers,ALIASES.invoice));
+      const gstin = normaliseGSTIN(pick(row,parsed.headers,ALIASES.gstin));
+      const components = {
+        igst: parseAmount(pick(row,parsed.headers,ALIASES.igst),'IGST',index+2),
+        cgst: parseAmount(pick(row,parsed.headers,ALIASES.cgst),'CGST',index+2),
+        sgst: parseAmount(pick(row,parsed.headers,ALIASES.sgst),'SGST/UTGST',index+2),
+        cess: parseAmount(pick(row,parsed.headers,ALIASES.cess),'cess',index+2)
+      };
+      return {
+        invoice,
+        gstin,
+        taxable: parseAmount(pick(row,parsed.headers,ALIASES.taxable),'taxable value',index+2),
+        components,
+        totalTax: parseAmount(pick(row,parsed.headers,ALIASES.totalTax),'total tax',index+2),
+        rowNumber: index+2
+      };
+    });
+  }
+  function groupRecords(records){
+    const groups = new Map(), missingInvoice = [];
+    for(const record of records){
+      if(!record.invoice){ missingInvoice.push(record); continue; }
+      const key = (record.gstin || 'NO_GSTIN') + '|' + record.invoice;
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(record);
+    }
+    return {groups,missingInvoice};
+  }
+  function sumComponents(components){
+    const values = Object.values(components).filter(value => value !== null);
+    return values.length ? values.reduce((sum,value)=>sum+value,0) : null;
+  }
+  function totalTax(record){
+    return record.totalTax !== null ? record.totalTax : sumComponents(record.components);
+  }
+  function diff(a,b){
+    return a === null || b === null ? null : a-b;
+  }
+  function reconcile(booksParsed,gstParsed,mode='itc'){
+    const books = normaliseRecords(booksParsed,'Books / primary');
+    const gst = normaliseRecords(gstParsed,'GST / comparison');
+    const left = groupRecords(books), right = groupRecords(gst);
+    const summary = {
+      mode,
+      books_rows: books.length,
+      gst_rows: gst.length,
+      matched: 0,
+      matched_without_gstin: 0,
+      missing_from_gst: 0,
+      unmatched_gst: 0,
+      mismatches: 0,
+      tax_component_mismatches: 0,
+      duplicates_in_books: 0,
+      duplicates_in_gst: 0,
+      rows_without_invoice_number_books: left.missingInvoice.length,
+      rows_without_invoice_number_gst: right.missingInvoice.length,
+      rows_without_gstin_books: books.filter(record=>!record.gstin).length,
+      rows_without_gstin_gst: gst.filter(record=>!record.gstin).length,
+      total_taxable_difference: 0,
+      total_tax_difference: 0
+    };
+    const details = [];
+    for(const record of left.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in books'});
+    for(const record of right.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in GST data'});
+    const keys = new Set([...left.groups.keys(),...right.groups.keys()]);
+    for(const key of keys){
+      const a = left.groups.get(key) || [];
+      const b = right.groups.get(key) || [];
+      if(a.length > 1 || b.length > 1){
+        if(a.length > 1) summary.duplicates_in_books += a.length;
+        if(b.length > 1) summary.duplicates_in_gst += b.length;
+        for(const record of a) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in books',row:record.rowNumber});
+        for(const record of b) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in GST data',row:record.rowNumber});
+        continue;
+      }
+      if(!a.length){ summary.unmatched_gst++; details.push({invoice:b[0].invoice,gstin:b[0].gstin,status:'GST-only invoice'}); continue; }
+      if(!b.length){ summary.missing_from_gst++; details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Missing in GST dataset'}); continue; }
+      const x=a[0], y=b[0];
+      summary.matched++;
+      if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
+      const taxableDifference = diff(x.taxable,y.taxable);
+      const taxDifference = diff(totalTax(x),totalTax(y));
+      if(taxableDifference !== null) summary.total_taxable_difference += taxableDifference;
+      if(taxDifference !== null) summary.total_tax_difference += taxDifference;
+      const componentDifferences = {};
+      let componentMismatch = false;
+      for(const component of ['igst','cgst','sgst','cess']){
+        const difference = diff(x.components[component],y.components[component]);
+        if(difference !== null){
+          componentDifferences[component+'_difference'] = difference;
+          if(Math.abs(difference) > TOLERANCE) componentMismatch = true;
+        }
+      }
+      const mismatch = (taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE)
+        || (taxDifference !== null && Math.abs(taxDifference)>TOLERANCE)
+        || componentMismatch;
+      if(componentMismatch) summary.tax_component_mismatches++;
+      if(mismatch){
+        summary.mismatches++;
+        details.push({
+          invoice:x.invoice,gstin:x.gstin||y.gstin||'',
+          status:'Mismatch',
+          match_confidence:x.gstin&&y.gstin?'GSTIN + invoice number':'Invoice number only; GSTIN missing',
+          taxable_difference:taxableDifference,
+          tax_difference:taxDifference,
+          ...componentDifferences
+        });
+      }
+    }
+    summary.total_taxable_difference = Number(summary.total_taxable_difference.toFixed(2));
+    summary.total_tax_difference = Number(summary.total_tax_difference.toFixed(2));
+    return {summary,details};
+  }
+  window.ILS_GST_RECONCILIATION = { MAX_FILE_BYTES, MAX_ROWS, TOLERANCE, parseCSV, reconcile };
+})();
