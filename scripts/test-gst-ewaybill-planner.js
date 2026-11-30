@@ -13,7 +13,7 @@ assert.ok(source.includes('https://docs.ewaybillgst.gov.in/Documents/ewb_metrora
 assert.ok(source.includes('transport_document_number:transportMode===\'metroRail\'?transportDocNo:null'));
 assert.ok(source.includes('First Part-B entry'));
 assert.ok(source.includes('addCalendarDays(startValue.slice(0,10),days)'));
-assert.ok(source.includes("expiryDate+'T23:59:00'"));
+assert.ok(source.includes("planning_expiry_local:expiryDate+' 23:59'"));
 assert.ok(source.includes('midnight at the end of the last validity date'));
 assert.ok(source.includes('hoursFromExpiry>=-8&&hoursFromExpiry<=8'));
 assert.ok(source.includes('requestValue.slice(0,10)>generationLimit'));
