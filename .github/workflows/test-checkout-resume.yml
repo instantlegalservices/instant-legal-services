@@ -7,6 +7,8 @@ on:
       - "index.html"
       - "customer-portal.html"
       - "assistance.html"
+      - "assets/ils-tools.js"
+      - "assets/ils-payments.js"
       - "scripts/test-popular-assistance.js"
       - "admin.html"
       - ".github/workflows/test-checkout-resume.yml"
