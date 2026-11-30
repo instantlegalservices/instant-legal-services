@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync("assets/ils-i18n.js", "utf8");
 new vm.Script(source, { filename: "assets/ils-i18n.js" });
+
 const checks = [
   ["dynamic observer is installed", /observeDynamicContent\(\)/.test(source) && /new MutationObserver/.test(source)],
   ["observer scans newly inserted elements", /record\.addedNodes\.forEach/.test(source) && /mark\(node\)/.test(source)],
@@ -12,6 +13,58 @@ const checks = [
   ["observer watches only added child nodes", /observe\(document\.body,\{childList:true,subtree:true\}\)/.test(source)]
 ];
 for (const [label, ok] of checks) {
+  console.log((ok ? "PASS " : "FAIL ") + label);
+  if (!ok) process.exitCode = 1;
+}
+
+function runDynamicInsertion(locale) {
+  let observerCallback;
+  const storage = new Map([["ils-language", locale]]);
+  const leaf = {
+    nodeType: 1, textContent: "Home", children: [],
+    attrs: {},
+    matches: () => false,
+    closest: () => null,
+    hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; }
+  };
+  const root = {
+    nodeType: 1,
+    matches: () => false,
+    querySelectorAll: () => [leaf]
+  };
+  const body = { classList: { add() {} } };
+  const document = {
+    readyState: "complete", body, documentElement: { lang: "", dir: "" },
+    querySelector: () => null, querySelectorAll: () => [],
+    createElement: () => ({ appendChild() {}, setAttribute() {}, addEventListener() {} }),
+    addEventListener() {}
+  };
+  class MutationObserver {
+    constructor(cb) { observerCallback = cb; }
+    observe() {}
+  }
+  const window = {
+    MutationObserver, matchMedia: () => ({ matches: true }),
+    ILS: undefined
+  };
+  const sandbox = {
+    window, document, MutationObserver,
+    localStorage: { getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,v) },
+    location: { reload() {} },
+    console
+  };
+  vm.runInNewContext(source, sandbox, { filename: "ils-i18n-runtime.js" });
+  observerCallback([{ addedNodes: [root] }]);
+  return { text: leaf.textContent, marked: leaf.getAttribute("data-ils-original") };
+}
+const hi = runDynamicInsertion("hi-IN");
+const en = runDynamicInsertion("en-IN");
+for (const [label, ok] of [
+  ["runtime translates a newly inserted known label in Hindi", hi.text === "होम" && hi.marked === "Home"],
+  ["runtime preserves English for the same newly inserted label", en.text === "Home" && en.marked === "Home"]
+]) {
   console.log((ok ? "PASS " : "FAIL ") + label);
   if (!ok) process.exitCode = 1;
 }
