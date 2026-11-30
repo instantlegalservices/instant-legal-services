@@ -18,6 +18,7 @@ on:
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gstin-validator.js"
+      - "tests/gstin-validator.test.cjs"
       - ".github/workflows/test-gstin-validator.yml"
 
 jobs:
