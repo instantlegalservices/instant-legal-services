@@ -33,8 +33,10 @@ const { chromium } = require("playwright");
     ];
 
     for (const locale of locales) {
-      await selector.selectOption(locale.value);
-      await page.waitForLoadState("domcontentloaded");
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+        selector.selectOption(locale.value)
+      ]);
       await page.waitForFunction(
         value => localStorage.getItem("ils-language") === value,
         locale.value,
