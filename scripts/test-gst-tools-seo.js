@@ -42,7 +42,7 @@ if (!/208 Legal, GST &amp; Business Tools/.test(toolsPage)) throw new Error('Too
 const jsonStart = page.indexOf('<script type="application/ld+json">');
 const jsonEnd = page.indexOf('</script>', jsonStart);
 if (jsonStart < 0 || jsonEnd < 0) throw new Error('GST JSON-LD block missing.');
-const jsonLd = JSON.parse(page.slice(jsonStart + '<script type="application/ld+json>'.length, jsonEnd).trim());
+const jsonLd = JSON.parse(page.slice(jsonStart + '<script type="application/ld+json">'.length, jsonEnd).trim());
 if (!Array.isArray(jsonLd) || !jsonLd.some(item => item['@type'] === 'ItemList' && item.numberOfItems === 33)) {
   throw new Error('GST ItemList JSON-LD is invalid or incomplete.');
 }
