@@ -201,6 +201,8 @@
       total_tax_difference: 0
     };
     const details = [];
+    for(const record of books) if(totalTax(record) === null) details.push({invoice:record.invoice,gstin:record.gstin,status:'Tax data unavailable in books',books_row:record.rowNumber});
+    for(const record of gst) if(totalTax(record) === null) details.push({invoice:record.invoice,gstin:record.gstin,status:'Tax data unavailable in GST data',gst_row:record.rowNumber});
     for(const record of left.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in books'});
     for(const record of right.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in GST data'});
     const keys = new Set([...left.groups.keys(),...right.groups.keys()]);
