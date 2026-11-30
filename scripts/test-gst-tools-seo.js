@@ -38,7 +38,14 @@ for (const slug of required) {
 if (!page.includes('rel="canonical" href="https://instantlegalservices.in/gst-tools/"')) throw new Error('GST landing page canonical missing.');
 if (!page.includes('"@type":"FAQPage"') || !page.includes('"@type":"ItemList"')) throw new Error('GST landing page structured data missing.');
 if (!sitemap.includes('<loc>https://instantlegalservices.in/gst-tools/</loc>')) throw new Error('GST landing page missing from sitemap.');
-if (!/GST Tools &amp; Calculators in India/.test(toolsPage)) throw new Error('Tools hub SEO title not updated.');
+if (!/208 Legal, GST &amp; Business Tools/.test(toolsPage)) throw new Error('Tools hub SEO title not updated.');
+const jsonStart = page.indexOf('<script type="application/ld+json>');
+const jsonEnd = page.indexOf('</script>', jsonStart);
+if (jsonStart < 0 || jsonEnd < 0) throw new Error('GST JSON-LD block missing.');
+const jsonLd = JSON.parse(page.slice(jsonStart + '<script type="application/ld+json>'.length, jsonEnd).trim());
+if (!Array.isArray(jsonLd) || !jsonLd.some(item => item['@type'] === 'ItemList' && item.numberOfItems === 32)) {
+  throw new Error('GST ItemList JSON-LD is invalid or incomplete.');
+}
 const source = read('assets/ils-tools.js');
 if (!source.includes('requestedToolSlug') || !source.includes('requestAnimationFrame(()=>open(requestedTool.slug))')) {
   throw new Error('Tool deep-link handler missing.');
