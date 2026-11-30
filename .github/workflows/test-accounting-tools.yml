@@ -57,10 +57,10 @@ jobs:
             const catalogSandbox = { window: {} };
             vm.runInNewContext(catalogSource, catalogSandbox, { timeout: 2000, filename: 'ils-tools-catalog.js' });
             const isolatedCatalog = catalogSandbox.window.ILS_TOOL_CATALOG;
-            if (!Array.isArray(isolatedCatalog) || isolatedCatalog.length !== 208) {
+            if (!Array.isArray(isolatedCatalog) || isolatedCatalog.length !== 209) {
               throw new Error('Catalog isolated preflight failed: ' + (Array.isArray(isolatedCatalog) ? isolatedCatalog.length : typeof isolatedCatalog));
             }
-            console.log('CATALOG_PREFLIGHT_PASS: 208 tools; isolated script executed within 2s.');
+            console.log('CATALOG_PREFLIGHT_PASS: 209 tools; isolated script executed within 2s.');
 
             // Start the watchdog before browser launch/context creation too:
             // those Playwright startup calls can also stall before a Page exists.
@@ -275,7 +275,7 @@ jobs:
               throw new Error('Paid-tier mapping regression: ' + JSON.stringify(tierResults));
             }
             if (catalogProbe.accounting) {
-              throw new Error('Accounting Computation must remain a workflow capability, not a 209th catalog tool: ' + JSON.stringify(catalogProbe.accounting));
+              throw new Error('Accounting Computation must remain a workflow capability, not a 210th catalog tool: ' + JSON.stringify(catalogProbe.accounting));
             }
 
             // Accounting tools are catalog entries, not a dedicated UI filter category.
@@ -287,7 +287,7 @@ jobs:
             ];
 
             const runtimeCount = await page.evaluate(() => Array.isArray(window.ILS_TOOL_CATALOG) ? window.ILS_TOOL_CATALOG.length : -1);
-            if (runtimeCount !== 208) {
+            if (runtimeCount !== 209) {
               throw new Error('Authoritative tool catalog count changed: ' + runtimeCount);
             }
 
