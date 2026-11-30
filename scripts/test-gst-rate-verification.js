@@ -24,4 +24,5 @@ assert.ok(source.includes('NOT VERIFIED — no GST rate is asserted by this brie
 assert.ok(source.includes('original rate notification and every amendment/corrigendum'));
 assert.ok(page.includes('date-specific rate verification brief'));
 assert.ok(page.includes('Does the ILS GST Rate Finder automatically certify a rate?'));
+assert.equal((page.match(/<article\\b/g)||[]).length, (page.match(/<\\/article>/g)||[]).length, 'all landing-page article elements must close correctly');
 console.log('PASS: date-specific GST rate verification, official-source evidence capture, date bounds, source URL validation and paid report contract.');
