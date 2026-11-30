@@ -31,6 +31,7 @@ const path = require("path");
       await page.goto(base + "/", { waitUntil: "domcontentloaded" });
       await page.locator("#language").waitFor({ state: "visible" });
       await page.locator("#language").selectOption("hi-IN");
+      await page.waitForFunction(() => window.innerWidth > 560 || document.querySelector("#ils-contact-fab")?.dataset.occlusionManaged === "true");
       await page.evaluate(() => document.fonts && document.fonts.ready);
       await page.screenshot({
         path: path.join(out, "ils-homepage-" + viewport.name + ".png"),
@@ -55,8 +56,9 @@ const path = require("path");
           a.top < b.bottom && a.bottom > b.top);
         const fab = document.querySelector("#ils-contact-fab");
         const fabRect = fab ? fab.getBoundingClientRect() : null;
-        const contactOverlap = [".hero h1", ".hero .lead", ".intake-head b", ".inputrow", ".account-entry"]
-          .some(selector => intersects(fabRect, document.querySelector(selector)?.getBoundingClientRect()));
+        const fabVisible = fab && getComputedStyle(fab).visibility !== "hidden" && getComputedStyle(fab).pointerEvents !== "none";
+        const contactOverlap = Boolean(fabVisible && [".hero h1", ".hero .lead", ".intake-head b", ".inputrow", ".account-entry"]
+          .some(selector => intersects(fabRect, document.querySelector(selector)?.getBoundingClientRect())));
         const withinViewport = selector => {
           const el = document.querySelector(selector);
           if (!el) return false;
