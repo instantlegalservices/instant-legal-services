@@ -92,11 +92,15 @@
     return parsed.rows.map((row,index) => {
       const invoice = normaliseInvoice(pick(row,parsed.headers,ALIASES.invoice));
       const gstin = normaliseGSTIN(pick(row,parsed.headers,ALIASES.gstin));
+      const componentValue = (key,label) => {
+        const column = findColumn(parsed.headers,ALIASES[key]);
+        return column ? parseAmount(row[column] === '' ? '0' : row[column],label,index+2) : null;
+      };
       const components = {
-        igst: parseAmount(pick(row,parsed.headers,ALIASES.igst),'IGST',index+2),
-        cgst: parseAmount(pick(row,parsed.headers,ALIASES.cgst),'CGST',index+2),
-        sgst: parseAmount(pick(row,parsed.headers,ALIASES.sgst),'SGST/UTGST',index+2),
-        cess: parseAmount(pick(row,parsed.headers,ALIASES.cess),'cess',index+2)
+        igst: componentValue('igst','IGST'),
+        cgst: componentValue('cgst','CGST'),
+        sgst: componentValue('sgst','SGST/UTGST'),
+        cess: componentValue('cess','cess')
       };
       return {
         invoice,
@@ -161,8 +165,10 @@
       if(a.length > 1 || b.length > 1){
         if(a.length > 1) summary.duplicates_in_books += a.length;
         if(b.length > 1) summary.duplicates_in_gst += b.length;
-        for(const record of a) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in books',row:record.rowNumber});
-        for(const record of b) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in GST data',row:record.rowNumber});
+        if(a.length>1) for(const record of a) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in books',row:record.rowNumber});
+        if(b.length>1) for(const record of b) details.push({invoice:record.invoice,gstin:record.gstin,status:'Duplicate key in GST data',row:record.rowNumber});
+        if(a.length>1 && b.length===1) details.push({invoice:b[0].invoice,gstin:b[0].gstin,status:'Ambiguous: duplicate key in books',row:b[0].rowNumber});
+        if(b.length>1 && a.length===1) details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Ambiguous: duplicate key in GST data',row:a[0].rowNumber});
         continue;
       }
       if(!a.length){ summary.unmatched_gst++; details.push({invoice:b[0].invoice,gstin:b[0].gstin,status:'GST-only invoice'}); continue; }
