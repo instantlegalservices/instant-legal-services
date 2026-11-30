@@ -97,7 +97,8 @@ assert.equal(result.summary.partial_matches,1,'one differing parameter among the
 assert.equal(result.details.find(item=>item.status==='Mismatch').match_category,'Partial match');
 result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
 assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must never be labelled exact');
-\nconst datedBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,01/04/2026,100,18');
+
+const datedBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,01/04/2026,100,18');
 const datedGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,2026-04-02,100,18');
 result = api.reconcile(datedBooks,datedGST,'gstr2b');
 assert.equal(result.summary.matched,1,'same GSTIN, document type and number should pair for date comparison');
