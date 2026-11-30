@@ -11,7 +11,7 @@ assert.ok(source.includes("restrictionStart='2023-11-01'"));
 assert.ok(source.includes("restrictionStart='2025-04-01'"));
 assert.ok(source.includes("addCalendarDays(docDate,29)"), '30-day inclusive example must end on day 30');
 assert.ok(source.includes("docDate<'2023-08-01'"), 'historical threshold dates must not use the current ₹5 crore threshold');
-assert.ok(source.includes('Any preceding FY from FY 2017–18 onwards'));
+assert.ok(source.includes('Any preceding FY from FY 2017-18 onwards'));
 assert.ok(source.includes('https://einvoice6.gst.gov.in/content/einvoice-mandate/'));
 assert.ok(source.includes('https://einvoice6.gst.gov.in/content/revised-deadline-for-invoice-reporting-on-the-irp-portal/'));
 assert.ok(source.includes('https://einvoice6.gst.gov.in/content/revised-time-limit-for-e-invoice-reporting-for-businesses-with-aato-of-%E2%82%B910-crores-above/'));
