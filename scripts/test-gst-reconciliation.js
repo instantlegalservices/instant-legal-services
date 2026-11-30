@@ -96,7 +96,7 @@ const officialPartialGST = api.parseCSV('gstin,document_type,invoice_number,docu
 result = api.reconcile(officialExactBooks,officialPartialGST,'gstr2b');
 assert.equal(result.summary.unmatched,1,'identity and date match with a tax-value variance must classify as GSTN Unmatched');
 assert.equal(result.details.find(item=>item.status==='Unmatched').match_category,'Unmatched');
-const dateOnlyGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-02,100,18,18,0,0,0');
+const dateOnlyGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-02,100,18,18,0,0,0');
 result = api.reconcile(officialExactBooks,dateOnlyGST,'gstr2b');
 assert.equal(result.summary.partial_matches,1,'a single document-date variance with otherwise complete equal data must classify as partial');
 assert.equal(result.details.find(item=>item.status==='Mismatch').match_category,'Partial match');
@@ -104,14 +104,14 @@ result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
 assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must never be labelled exact');
 
 
-const noReportedTotalBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
-const noReportedTotalGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
+const noReportedTotalBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
+const noReportedTotalGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
 result = api.reconcile(noReportedTotalBooks,noReportedTotalGST,'gstr2b');
 assert.equal(result.summary.exact_matches,0,'component-summed tax must not substitute for the distinct official total-tax comparison parameter');
 assert.equal(result.summary.insufficient_data_matches,1,'missing reported total tax must remain insufficient evidence');
 assert.equal(result.summary.unmatched,0,'unknown total tax must not be classified as unmatched');
 
-const totalTaxOnlyGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,19,18,0,0,0');
+const totalTaxOnlyGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,19,18,0,0,0');
 result = api.reconcile(officialExactBooks,totalTaxOnlyGST,'gstr2b');
 assert.equal(result.summary.unmatched,1,'same identity and date with a reported total-tax variance must be unmatched');
 assert.equal(result.details.find(item=>item.status==='Unmatched').gstn_unmatched_rule_applied,true);
