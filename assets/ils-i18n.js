@@ -58,18 +58,44 @@ function apply(lang){
  });
  document.querySelectorAll("[data-ils-lang-select]").forEach(s=>s.value=lang);
 }
-function mark(){
- document.querySelectorAll("body *:not(script):not(style):not(option):not(input):not(textarea):not(select)").forEach(el=>{
-   if(el.children.length===0){
-     const text=el.textContent.trim();
-     if(text && text.length<120 && T[text] && !el.hasAttribute("data-ils-original")){
-       el.setAttribute("data-ils-original",text);
+function mark(root=document){
+ const scope=root===document?document.body:root;
+ if(!scope)return;
+ const candidates=[];
+ if(scope.nodeType===1 && scope.matches && scope.matches("body *:not(script):not(style):not(option):not(input):not(textarea):not(select)"))candidates.push(scope);
+ if(scope.querySelectorAll)candidates.push(...scope.querySelectorAll("body *:not(script):not(style):not(option):not(input):not(textarea):not(select)"));
+ candidates.forEach(el=>{
+   if(el.children.length===0 && !el.closest("script,style,option,input,textarea,select,[contenteditable='true'],[data-ils-user-content]")){
+     const original=el.textContent.trim();
+     if(original && original.length<120 && T[original] && !el.hasAttribute("data-ils-original")){
+       el.setAttribute("data-ils-original",original);
      }
    }
  });
 }
+function observeDynamicContent(){
+ if(window.__ilsI18nObserver || !document.body || !("MutationObserver" in window))return;
+ window.__ilsI18nObserver=new MutationObserver(records=>{
+   const lang=get();
+   records.forEach(record=>record.addedNodes.forEach(node=>{
+     if(node.nodeType!==1)return;
+     mark(node);
+     if(lang!=="en-IN"){
+       node.querySelectorAll?.("[data-ils-original]").forEach(el=>{
+         const translated=translateText(el.getAttribute("data-ils-original"),lang);
+         if(translated)el.textContent=translated;
+       });
+       if(node.matches?.("[data-ils-original]")){
+         const translated=translateText(node.getAttribute("data-ils-original"),lang);
+         if(translated)node.textContent=translated;
+       }
+     }
+   }));
+ });
+ window.__ilsI18nObserver.observe(document.body,{childList:true,subtree:true});
+}
 function inject(){
- if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){ const existing=document.querySelector("#language"); if(existing){existing.setAttribute("data-ils-lang-select",""); existing.addEventListener("change",e=>{localStorage.setItem("ils-language",e.target.value);localStorage.setItem("ils-home-lang",e.target.value);});} return;}
+ if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){ const existing=document.querySelector("#language"); if(existing){existing.setAttribute("data-ils-lang-select",""); if(!existing.dataset.ilsLanguageBound){existing.dataset.ilsLanguageBound="1";existing.addEventListener("change",e=>set(e.target.value));}} return;}
  const host=document.querySelector(".navbar");
  if(!host)return;
  const s=document.createElement("select");
@@ -107,7 +133,7 @@ function premiumMotion(){
    window.addEventListener("pointerleave",()=>{glow.style.opacity="0"},{passive:true});
  }
 }
-function boot(){mark();inject();apply(get()); const home=document.querySelector("#language"); if(home) home.value=get(); motion(); premiumMotion();}
+function boot(){mark();inject();apply(get());observeDynamicContent(); const home=document.querySelector("#language"); if(home) home.value=get(); motion(); premiumMotion();}
 window.ILSLanguage={get,set,apply,LANGS};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
