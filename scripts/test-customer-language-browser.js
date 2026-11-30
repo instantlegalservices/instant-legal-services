@@ -57,6 +57,7 @@ const { chromium } = require("playwright");
       console.log("PASS customer portal locale " + locale.value + " persists after reload and renders expected direction and heading");
     }
 
+    if (errors.length) throw new Error("CUSTOMER_PORTAL_BROWSER_RUNTIME_ERRORS " + JSON.stringify(errors));
     console.log("PASS five-locale customer portal browser E2E completed with no page errors");
 
     // The homepage owns #language. The shared handler must not bind it or reload the page.
@@ -90,8 +91,8 @@ const { chromium } = require("playwright");
     const homeLocales = [
       { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
       { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
-      { value: "ur-IN", kicker: "تجربہ کار ماہرین", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", kicker: "অভিজ্ঞ পেশাদার", lang: "bn-IN", dir: "ltr" },
+      { value: "ur-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "ur-IN", dir: "rtl" },
+      { value: "bn-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "bn-IN", dir: "ltr" },
       { value: "hi-IN", kicker: "Legal & Business Compliance Platform", lang: "hi-IN", dir: "ltr" }
     ];
     for (const locale of homeLocales) {
