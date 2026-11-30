@@ -8,7 +8,7 @@ const assistance = fs.readFileSync("assistance.html", "utf8");
 new vm.Script(source, { filename: "assets/ils-i18n.js" });
 
 const checks = [
-  ["professional portal loads the shared language layer and navigation switcher host", /assets\/ils-core\.js/.test(professionalPortal) && /class="navbar"/.test(professionalPortal)],
+  ["professional portal loads the shared language layer and navigation switcher host", /assets\/ils-core\.js/.test(professionalPortal) && /class="wrap navbar"/.test(professionalPortal)],
   ["professional portal fixed UI labels have explicit Hindi translations", ["Professional Login","Sign In","Forgot Password","Join ILS Network","Assigned Client Matters","Professional workspace","Client Matter Portal","Open My Matter"].every(v => source.includes(JSON.stringify(v)))],
   ["assistance page loads shared language engine and has translated checkout labels", /assets\/ils-core\.js/.test(assistance) && ["Open official portal","Continue to payment","Submit a Legal Requirement","Enquiry saved. Preparing your ₹299 initial enquiry payment…"].every(v => source.includes(JSON.stringify(v)))],
   ["customer portal loads the shared language layer", /assets\/ils-i18n\.js\?v=/.test(portal)],
