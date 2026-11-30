@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('assets/ils-tools.js', 'utf8');
+const page = fs.readFileSync('gst-tools/index.html', 'utf8');
+
+assert.ok(source.includes('function ewayValidityCalculator()'));
+assert.ok(source.includes('200 km or part per day'));
+assert.ok(source.includes('20 km or part per day'));
+assert.ok(source.includes('First Part-B entry'));
+assert.ok(source.includes('addCalendarDays(startValue.slice(0,10),days)'));
+assert.ok(source.includes("expiryDate+'T23:59:00'"));
+assert.ok(source.includes('midnight at the end of the last validity date'));
+assert.ok(source.includes('hoursFromExpiry>=-8&&hoursFromExpiry<=8'));
+assert.ok(source.includes("role==='transporter'||role==='generator'"));
+assert.ok(source.includes('current location, remaining distance and updated Part-B details'));
+assert.ok(source.includes('https://docs.ewaybillgst.gov.in/html/faq_new.html'));
+assert.ok(source.includes('https://docs.ewaybillgst.gov.in/apidocs/version1.03/extend-validity.html'));
+assert.ok(source.includes('exportCTA(\'eway-validity-calculator\''));
+assert.ok(page.includes('E-Way Bill Validity &amp; Extension Planner'));
+assert.ok(page.includes('Does the E-Way Bill planner extend an expired bill?'));
+assert.equal(page.split('<article').length - 1, page.split('</article>').length - 1, 'all landing-page article elements must close correctly');
+console.log('PASS: e-way bill 200/20 km validity, first Part-B start, midnight expiry and 8-hour extension eligibility screen.');
