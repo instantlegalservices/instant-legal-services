@@ -2,9 +2,13 @@
 const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync("assets/ils-i18n.js", "utf8");
+const portal = fs.readFileSync("customer-portal.html", "utf8");
 new vm.Script(source, { filename: "assets/ils-i18n.js" });
 
 const checks = [
+  ["customer portal loads the shared language layer", /assets\/ils-i18n\.js\?v=/.test(portal)],
+  ["customer portal exposes all five language choices", /data-ils-lang-select/.test(portal) && ["en-IN","hi-IN","hinglish","ur-IN","bn-IN"].every(v => portal.includes('value="'+v+'"'))],
+  ["client account core labels have Hindi translations", ["Client Account","Create account","My orders & payments","Notifications"].every(v => source.includes(JSON.stringify(v)))],
   ["dynamic observer is installed", /observeDynamicContent\(\)/.test(source) && /new MutationObserver/.test(source)],
   ["observer scans newly inserted elements", /record\.addedNodes\.forEach/.test(source) && /mark\(node\)/.test(source)],
   ["dynamic translated strings use the selected locale", /translateText\(el\.getAttribute\("data-ils-original"\),lang\)/.test(source)],
