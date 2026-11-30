@@ -3,7 +3,7 @@
   const CHARSET='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const VALID_STATE_CODES=new Set(['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','97','99']);
   const MAX_FILE_BYTES=10*1024*1024,MAX_ROWS=20000;
-  const clean=value=>String(value??'').toUpperCase().replace(/[\\s-]/g,'');
+  const clean=value=>String(value??'').toUpperCase().replace(/[\s-]/g,'');
   function expectedCheckDigit(first14){
     if(!/^[0-9A-Z]{14}$/.test(first14))return null;
     let total=0;
