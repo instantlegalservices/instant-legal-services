@@ -11,24 +11,24 @@
     return CHARSET[(36-total%36)%36];
   }
   function validateGSTIN(input){
-    const gstin=clean(input),stateCode=gstin.slice(0,2),pan=gstin.slice(2,12),entityCode=gstin[12]||'';
+    const gstin=clean(input),stateCode=gstin.slice(0,2),embeddedIdentifier=gstin.slice(2,12),entityCode=gstin[12]||'';\n    const isPAN=/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(embeddedIdentifier);\n    const isTAN=/^[A-Z]{4}[0-9]{5}[A-Z]$/.test(embeddedIdentifier);
     const checks={
       length:gstin.length===15,
       stateCode:VALID_STATE_CODES.has(stateCode),
-      pan:/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan),
+      embeddedIdentifier:isPAN||isTAN,
       entityCode:/^[1-9A-Z]$/.test(entityCode),
       reservedPosition:gstin[13]==='Z',
-      format:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin),
+      format:/^[0-9]{2}(?:[A-Z]{5}[0-9]{4}[A-Z]|[A-Z]{4}[0-9]{5}[A-Z])[1-9A-Z]Z[0-9A-Z]$/.test(gstin),
       checksum:gstin.length===15&&!!expectedCheckDigit(gstin.slice(0,14))&&gstin[14]===expectedCheckDigit(gstin.slice(0,14))
     };
     const messages=[];
     if(!checks.length)messages.push('GSTIN must contain exactly 15 characters.');
     if(checks.length&&!checks.stateCode)messages.push('The first two characters are not a recognised GST State/UT code.');
-    if(checks.length&&!checks.pan)messages.push('Characters 3–12 do not match the standard PAN format.');
+    if(checks.length&&!checks.embeddedIdentifier)messages.push('Characters 3–12 do not match the standard PAN or TAN format.');
     if(checks.length&&!checks.entityCode)messages.push('The 13th character must be an entity registration code from 1–9 or A–Z.');
     if(checks.length&&!checks.reservedPosition)messages.push('The 14th character must be Z in the standard GSTIN format.');
     if(checks.length&&!checks.checksum)messages.push('The final check digit does not match the calculated checksum.');
-    return {gstin,valid:Object.values(checks).every(Boolean),stateCode,pan,entityCode,expectedCheckDigit:gstin.length===15?expectedCheckDigit(gstin.slice(0,14)):null,checks,messages};
+    return {gstin,valid:Object.values(checks).every(Boolean),stateCode,embeddedIdentifier,identifierType:isPAN?'PAN':isTAN?'TAN':'Invalid',entityCode,expectedCheckDigit:gstin.length===15?expectedCheckDigit(gstin.slice(0,14)):null,checks,messages};
   }
   function validateCSV(parser,text){
     if(!parser||typeof parser.parseCSV!=='function')throw new Error('The secure CSV parser is unavailable. Reload the page and try again.');
