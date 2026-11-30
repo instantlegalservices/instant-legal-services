@@ -104,19 +104,19 @@ result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
 assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must never be labelled exact');
 
 
-const noReportedTotalBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
-27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
-const noReportedTotalGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
-27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0');
+const noReportedTotalBooks = api.parseCSV(`gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
+27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0`);
+const noReportedTotalGST = api.parseCSV(`gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
+27AAAAA0000A1Z5,INV,NO-TOTAL,2026-04-01,100,18,0,0,0`);
 result = api.reconcile(noReportedTotalBooks,noReportedTotalGST,'gstr2b');
 assert.equal(result.summary.exact_matches,1,'GSTN total tax is the sum of IGST, CGST, SGST and cess; a separate total_tax column is not mandatory');
 assert.equal(result.summary.insufficient_data_matches,0);
 assert.equal(result.summary.unmatched,0);
 
-const missingHeadBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
-27AAAAA0000A1Z5,INV,MISSING-HEAD,2026-04-01,100,,,,');
-const missingHeadGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
-27AAAAA0000A1Z5,INV,MISSING-HEAD,2026-04-01,100,,,,');
+const missingHeadBooks = api.parseCSV(`gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
+27AAAAA0000A1Z5,INV,MISSING-HEAD,2026-04-01,100,,,,`);
+const missingHeadGST = api.parseCSV(`gstin,document_type,invoice_number,document_date,taxable_value,igst,cgst,sgst,cess
+27AAAAA0000A1Z5,INV,MISSING-HEAD,2026-04-01,100,,,,`);
 result = api.reconcile(missingHeadBooks,missingHeadGST,'gstr2b');
 assert.equal(result.summary.exact_matches,0,'all tax-head values missing must not be inferred as zero');
 assert.equal(result.summary.insufficient_data_matches,1,'missing tax-head evidence remains insufficient');
