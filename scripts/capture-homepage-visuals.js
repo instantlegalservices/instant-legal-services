@@ -55,7 +55,7 @@ const path = require("path");
           a.top < b.bottom && a.bottom > b.top);
         const fab = document.querySelector("#ils-contact-fab");
         const fabRect = fab ? fab.getBoundingClientRect() : null;
-        const contactOverlap = [".hero h1", ".hero .lead", ".inputrow", ".account-entry"]
+        const contactOverlap = [".hero h1", ".hero .lead", ".intake-head b", ".inputrow", ".account-entry"]
           .some(selector => intersects(fabRect, document.querySelector(selector)?.getBoundingClientRect()));
         const withinViewport = selector => {
           const el = document.querySelector(selector);
