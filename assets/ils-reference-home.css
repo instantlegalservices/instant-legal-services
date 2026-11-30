@@ -117,3 +117,30 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
  .ils-process-strip>div:not(.ils-process-intro){min-height:68px}
 }
 @media(prefers-reduced-motion:reduce){.ils-reference-hero-art,.ils-business-plan-banner,.ils-contact-strip{scroll-behavior:auto}}
+
+
+/* Screenshot-match refinement — preserve existing routes and controls. */
+@media(min-width:621px){
+  .nav{min-height:96px!important}
+  .brand img{width:78px!important;height:78px!important;border-radius:50%!important}
+  .hero-trust{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+  .hero-trust span{font-size:clamp(10px,1.25vw,13px)!important;min-height:54px}
+  .hero-trust i{border:0!important;border-radius:0!important;width:34px!important;height:38px!important;flex-basis:34px!important;font-size:27px!important}
+}
+.hero h1{font-weight:900!important;line-height:1.08!important}
+.hero .lead{font-weight:650!important;letter-spacing:.01em}
+.popular-head h2{font-weight:900!important}
+.popular-card{min-height:88px!important;border-radius:15px!important}
+.popular-icon{border-radius:0!important;background:transparent!important;color:#ffd65f!important;text-shadow:0 0 10px rgba(242,195,78,.24);filter:grayscale(1) sepia(1) saturate(5) hue-rotate(355deg)}
+.popular-card-copy strong{font-weight:900!important}
+.popular-card-copy small{color:#edf2f7!important}
+.popular-card-copy b{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.popular-card-copy b span:first-child{font-size:0!important}
+.popular-card-copy b span:last-child{font-size:21px!important;color:#ffd65f}
+.all-services{border:2px solid #e9bd42!important;background:linear-gradient(145deg,#1d2933,#081726)!important}
+.all-services .popular-card-copy strong,.all-services .popular-card-copy small{color:#ffd65f!important}
+@media(max-width:620px){
+  .hero-trust{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .hero-trust span{font-size:9px!important}
+  .popular-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
