@@ -57,10 +57,14 @@ const path = require("path");
         pageHeight: document.documentElement.scrollHeight,
         heroArtwork: Boolean(document.querySelector(".ils-reference-hero-art")),
         notification: Boolean(document.querySelector(".ils-header-notification")),
-        whatsappFooter: Boolean(document.querySelector(".ils-footer-whatsapp"))
+        whatsappFooter: Boolean(document.querySelector(".ils-footer-whatsapp")),
+        trustMarkers: document.querySelectorAll(".hero-trust span").length
       }));
       if (metrics.documentWidth > metrics.viewportWidth) {
         throw new Error("Horizontal overflow in " + viewport.name + " screenshot: " + JSON.stringify(metrics));
+      }
+      if (metrics.trustMarkers !== 5) {
+        throw new Error("Homepage trust strip should contain five markers in " + viewport.name + ": " + JSON.stringify(metrics));
       }
       const interactionChecks = await page.evaluate(() => {
         const intersects = (a, b) => Boolean(a && b &&
