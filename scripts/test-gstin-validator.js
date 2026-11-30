@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const sandbox={window:{}};
+vm.runInNewContext(fs.readFileSync('assets/ils-gstin-validator.js','utf8'),sandbox,{timeout:2000});
+const api=sandbox.window.ILS_GSTIN_VALIDATOR;
+assert.ok(api);
+for(const gstin of ['27AAACR5055K1Z7','29AAACI1195H1ZI','07AABCU9603R1ZP'])assert.equal(api.validateGSTIN(gstin).valid,true,'valid sample: '+gstin);
+assert.equal(api.validateGSTIN('27AAACR5055K1Z8').checks.checksum,false);
+assert.equal(api.validateGSTIN('00AAACR5055K1Z7').checks.stateCode,false);
+assert.equal(api.validateGSTIN('27AAACR5055K1A7').checks.reservedPosition,false);
+assert.equal(api.validateGSTIN('27AAACR5055K1Z').checks.length,false);
+const parser={parseCSV(text){const lines=text.trim().split('\n');const headers=lines.shift().toLowerCase().split(',');return{headers,rows:lines.map(line=>Object.fromEntries(line.split(',').map((v,i)=>[headers[i],v])))}}};
+const bulk=api.validateCSV(parser,'gstin,supplier\n27AAACR5055K1Z7,A\n27AAACR5055K1Z7,B\n27AAACR5055K1Z8,C');
+assert.deepEqual(JSON.parse(JSON.stringify(bulk.summary)),{total:3,valid:2,invalid:1,duplicates:1,validPercent:66.67});
+assert.equal(bulk.rows[1].duplicate,true);
+assert.throws(()=>api.validateCSV(parser,'supplier,invoice\nA,1'),/GSTIN column/);
+console.log('PASS: GSTIN structure, state code, PAN, entity code, reserved Z, checksum, bulk CSV and duplicate detection.');
