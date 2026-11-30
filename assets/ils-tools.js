@@ -2326,7 +2326,8 @@ function gstDocumentGenerator(type='invoice'){
         el('ewOut').style.display='block';
         el('ewOut').innerHTML='<strong>Planning validity: '+days+' day(s)</strong><p>Transport mode: '+transportModeLabel+(docRequired?' — transport document number: '+transportDocNo:'')+'</p><p>Distance band: '+div+' km or part thereof per day</p><p>First Part-B entry: '+start.toLocaleString('en-IN')+'</p><p><strong>Planning expiry: '+r.planning_expiry_local+' (local time)</strong> — midnight at the end of the last validity date</p><small>Confirm the exact expiry shown by the E-Way Bill portal. Subsequent Part-B changes do not restart the validity.</small>'+exportCTA('eway-validity-calculator',r,r,'E-Way Bill Validity Report');
         status('E-Way Bill validity planning completed. Confirm the portal expiry before movement.',true);
-        await logRun('eway-validity-calculator',r,r);
+        const usage={distance_km:km,transport_mode:transportMode,transport_category:el('ewMode').value,km_per_day:div,validity_days:days};
+        await logRun('eway-validity-calculator',usage,{validity_days:days});
       }catch(error){status(error?.message||'Unable to calculate the planning expiry.');}
     };
     el('ewExtensionCheck').onclick=()=>{
