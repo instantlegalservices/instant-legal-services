@@ -82,6 +82,8 @@ result = api.reconcile(noTaxBooks,noTaxGST,'gstr2b');
 assert.equal(result.summary.rows_without_tax_data_books,1,'all-blank tax columns must be disclosed as unavailable');
 assert.equal(result.summary.rows_without_tax_data_gst,1,'all-blank tax columns must be disclosed as unavailable');
 assert.equal(result.details.some(item => item.status === 'Mismatch'),false,'unknown tax values must not be reported as zero-tax matches');
+assert.equal(result.details.filter(item => item.status === 'Tax data unavailable in books').length,1,'unknown books tax values must appear in exception report');
+assert.equal(result.details.filter(item => item.status === 'Tax data unavailable in GST data').length,1,'unknown GST tax values must appear in exception report');
 
 const toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
 const toolsHtml = fs.readFileSync('tools.html','utf8');
