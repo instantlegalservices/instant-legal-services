@@ -158,3 +158,16 @@ The contract preserves:
 Batch validation rejects duplicate internal record ids. Missing tax amounts remain `null`; the helper never converts missing values to zero and does not infer ITC eligibility. The `mappingStatus` field defaults to `normalized_contract_only` to make the evidence boundary explicit.
 
 A dedicated Node test workflow validates the contract. Passing these tests establishes only internal contract behavior; it does not establish GSTN schema mapping, section completeness, tax calculation parity, ITC eligibility, amendment-parent resolution, or importer readiness.
+
+## Implemented isolated section and ITC evidence validator
+
+The branch adds `assets/ils-gst-section-itc-evidence.js` with a dedicated regression workflow. It consumes the internal normalized-document contract and separately supplied evidence metadata; it does not parse raw GSTN JSON.
+
+- Internal section labels (B2B/B2BA/CDNR/CDNRA/ISD/ISDA/IMPG/IMPGA/IMPGSEZ/IMPGSEZA/ECO/ECOA/RULE37A) are a controlled business taxonomy, **not confirmed raw JSON property names** and not asserted to be exhaustive for every period.
+- Section/document-type incompatibility is flagged for review and blocks evidence completion; it does not auto-reject or rewrite the document.
+- ITC bucket provenance is accepted only when a document-detail evidence record explicitly matches internal record id, source section and return period, uses a supported bucket, and passes section/document-type consistency.
+- Portal summary evidence remains aggregate-only and cannot be assigned to a single invoice.
+- Manual review remains separately labelled and is not represented as portal evidence.
+- Missing, unknown, mismatched or unsupported evidence remains insufficient. The validator never infers ITC eligibility: `itcEligibility` is always `not_assessed`.
+
+A passing test establishes only deterministic behavior of this internal evidence gate. It does not verify that a particular source record actually came from GSTN, establish legal ITC entitlement, or enable GSTR-2B import. A future fixture-backed mapper must populate the evidence contract from genuine, redacted portal JSON and must retain a verifiable source trail.
