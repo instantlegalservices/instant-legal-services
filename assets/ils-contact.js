@@ -19,7 +19,7 @@ const css=`
 #ils-contact-panel .ils-send{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 8px;border:1px solid rgba(255,255,255,.1);border-radius:11px;text-decoration:none;color:#fff;background:rgba(255,255,255,.045);font-weight:800;font-size:11px;cursor:pointer}
 #ils-contact-panel .ils-send:disabled{opacity:.45;cursor:not-allowed}
 #ils-contact-panel small{display:block;margin-top:10px;color:#71869a;font-size:9px}
-@media(max-width:560px){#ils-contact-fab{right:12px;bottom:12px;padding:10px 12px}#ils-contact-panel{right:12px;bottom:66px}}
+@media(max-width:560px){#ils-contact-fab{right:12px;bottom:12px;width:42px;height:42px;box-sizing:border-box;justify-content:center;padding:0;border-radius:50%}#ils-contact-fab>span:not(.ils-ci){display:none}#ils-contact-fab .ils-ci{width:26px;height:26px}#ils-contact-panel{right:12px;bottom:66px}}
 `;
 const s=document.createElement("style");s.id="ils-contact-widget-style";s.textContent=css;document.head.appendChild(s);
 const path=location.pathname||"/";
