@@ -184,3 +184,16 @@ The CSV reconciliation engine has been extended conservatively, with evidence-co
 - Optional document-number approximation remains off by default and collision-protected.
 
 The engine still consumes the ILS-supported CSV format. It is not yet a complete GSTN Matching Offline Tool clone: it does not ingest authenticated GSTR-2B JSON, enforce the official purchase-register template, model all portal section/IMS/amendment states, or prove official parity for every matching edge case. UI labels and marketing must preserve that limitation.
+
+## GSTN purchase-register template compatibility gate
+
+The GSTN Matching Offline Tool manual states that its purchase-register import accepts the template supplied with the Matching Offline Tool download; a purchase register maintained in another format will not import. The manual describes the import as Excel/CSV but does not publish the complete template header/column contract in the manual itself.
+
+Therefore ILS must not claim “GSTN official purchase-register template compatible” from generic CSV aliases or from the matching-parameter list alone. Before implementing a dedicated template adapter, obtain a current, unmodified template from the official GST Portal Matching Offline Tool package and preserve a versioned, synthetic/redacted fixture with its source version/date. Then:
+- record exact sheet name(s), header labels, required/optional columns, accepted document-type values, date/amount formats and row limits from the actual workbook;
+- validate the workbook/CSV structure without changing user data;
+- produce row-specific validation errors and preserve original row provenance;
+- test a known-good official template fixture and negative fixtures (missing/renamed/duplicate headers, invalid document type, malformed date/amount, empty and over-limit rows);
+- keep the current ILS flexible CSV intake separate from any future official-template adapter.
+
+Until that fixture is available and independently verified, official-template compatibility remains **not verified**. This is an evidence gate, not a claim that ILS currently imports GSTN's proprietary template.
