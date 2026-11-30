@@ -248,6 +248,34 @@ The current professional free-use function is called by the tool-open path. This
 4. A quota service outage must not accidentally grant a paid operation. For non-billable/free operations, preserve access; for protected premium actions, fail closed with a retryable message.
 5. A user who reaches the limit sees the paid per-use and monthly plan options, with server-quoted prices.
 
+
+## GST Reconciliation Pro — evidence-backed product scope
+
+GST Reconciliation is a professional workflow, not a simple two-column invoice comparison. The GSTN Matching Offline Tool manual identifies seven comparison parameters: supplier GSTIN, document type, document number, document date, taxable value, total tax, and tax-head-wise amounts. It describes exact, partial, probable and unmatched outcomes, plus records present only in GSTR-2B or only in the purchase register. Its refine workflow applies tolerance to individual tax heads (IGST, CGST, SGST/UTGST and cess), not merely to consolidated tax. Reference: GSTN, *FAQs and User Manual — Matching Offline Tool*, especially pages 8–10 and 45 onwards: https://tutorial.gst.gov.in/downloads/matchingtool.pdf.
+
+The official GST Portal GSTR-2B guide confirms download options for Excel/JSON and separate ITC Available, ITC Not Available, ITC Reversal and ITC Rejected sections. The portal FAQ also says GSTR-2B is a static, auto-drafted statement and must be reconciled against the taxpayer's own books; duplicate credit must not be availed and reverse-charge liability must be handled separately. References:
+- https://tutorial.gst.gov.in/userguide/returns/Manual_gstr2b.htm
+- https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm
+
+The GSTN IMS FAQ describes Accept, Reject, Pending and No Action states, and explains that rejected/pending/accepted records affect how ITC flows into GSTR-2B and GSTR-3B. GSTN announced an Excel-based IMS Offline Tool on 21 April 2026 for individual and bulk invoice actions. ILS must treat IMS state as a separate workflow and must not submit or simulate portal actions. References:
+- https://tutorial.gst.gov.in/userguide/returns/FAQ_IMS_Dashboard.htm
+- https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/download1776922712.pdf
+
+### V2 acceptance scope (before any paid launch)
+
+1. **Input support:** purchase-register CSV/XLSX and official GSTR-2B JSON/Excel exports, with explicit format/version detection and clear rejection of unknown schemas. All parsing remains local in the browser unless the user explicitly chooses a separately consented secure workflow.
+2. **Document identity:** GSTIN + document type + normalized document number; retain document date as a matching parameter, not silently discard it. Support invoice, debit note, credit note, amendments and other supported document classes only when the source schema maps them unambiguously.
+3. **Match buckets:** exact, partial, probable, unmatched, GSTR-2B-only and purchase-register-only. Ambiguous duplicate keys must never be auto-matched.
+4. **Amount checks:** taxable value, total tax and each tax head separately. User-configurable tolerance must be disclosed, bounded, and applied per tax head; no hidden default tolerance that turns a mismatch into an exact match.
+5. **ITC context:** preserve source table/section, availability/reversal/rejected indicators and IMS status where present. A reconciliation result is not an ITC eligibility opinion and must never auto-approve an ITC claim.
+6. **Exception evidence:** every exception retains original source filename, physical row/document reference, source table, and both-side values. Do not write invoice-level data to account history; history remains aggregate-only.
+7. **Exports:** downloadable exact/partial/probable/unmatched reports, separate purchase-register-only and GSTR-2B-only schedules, and a clear review checklist. Export must preserve original identifiers and source row references.
+8. **Safety:** never log raw GSTINs, invoice numbers, supplier names or source rows. No direct GST Portal login, credentials capture, IMS action, GSTR-3B filing, ITC claim, or automatic supplier communication.
+
+### Current implementation gap found in the source audit
+
+The current reconciliation engine accepts CSV only and uses supplier GSTIN + invoice number as its grouping key. It does not yet compare document type or date and does not import official GSTR-2B JSON. Its existing duplicate detection, component-wise tax checks and local-only processing are useful foundations, but this is not yet GSTN Matching Offline Tool parity. The latest correction preserves books/GST source row references in exception details and reports rows with no tax data as unavailable rather than silently treating all-blank tax columns as zero. Keep this scope limitation visible until the full V2 acceptance suite passes.
+
 ## Release gates (must all pass in TEST)
 
 - Existing public/free tools still work without login where they do today.
