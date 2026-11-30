@@ -72,6 +72,23 @@ test('enforces bulk row ceiling', () => {
   assert.throws(() => gstin.validateCSV(csv, source), /limited to 20,000 data rows/);
 });
 
-test.todo('strict CSV parsing rejects a quote inside an unquoted field and rejects non-whitespace after a closing quote');
-test.todo('CSV rowNumber preserves original physical source line numbers when blank lines or quoted newlines occur');
-test.todo('validator test vectors cover every legally supported two-character entity-code category, not only the common Z convention');
+test('strict CSV parsing rejects malformed quote placement and accepts whitespace after a closing quote', () => {
+  assert.throws(() => csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7,Vendor "A"'), /quote inside an unquoted field at line 2/);
+  assert.throws(() => csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7,"Vendor"A'), /unexpected characters after a closing quote at line 2/);
+  const parsed = csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7,"Vendor A"   ');
+  assert.equal(parsed.rows[0].name, 'Vendor A');
+});
+
+test('GSTIN CSV row numbers preserve physical lines after blank and multiline quoted records', () => {
+  const source = 'GSTIN,Notes\n27AAACR5055K1Z7,"first line\nsecond line"\n\n27AAACR5055K1Z7,second';
+  const parsed = csv.parseCSV(source);
+  assert.deepEqual(Array.from(parsed.rowNumbers), [2, 5]);
+  const result = gstin.validateCSV(csv, source);
+  assert.deepEqual(result.rows.map(row => row.rowNumber), [2, 5]);
+});
+
+test('parser rejects duplicate headings and retains physical line numbers for CRLF', () => {
+  assert.throws(() => csv.parseCSV('GSTIN,GSTIN\nA,B'), /duplicate column headings/);
+  const parsed = csv.parseCSV('GSTIN,Name\r\n27AAACR5055K1Z7,A\r\n\r\n27AAACR5055K1Z7,B');
+  assert.deepEqual(Array.from(parsed.rowNumbers), [2, 4]);
+});
