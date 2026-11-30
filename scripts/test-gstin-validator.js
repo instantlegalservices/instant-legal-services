@@ -23,6 +23,8 @@ assert.equal(api.validateGSTIN('27-aaacr5055k1z7').valid,true,'lowercase, spaces
 const toolsSource=fs.readFileSync('assets/ils-tools.js','utf8');
 const toolsHtml=fs.readFileSync('tools.html','utf8');
 assert.ok(toolsSource.includes('function gstinValidator()'),'GSTIN tool UI handler should exist');
+assert.ok(toolsSource.includes("result.rows.filter(row=>!row.valid||row.duplicate)"),'paid exception report should exclude valid GSTIN rows');
+
 assert.ok(toolsSource.includes("'gstin-validator':gstinValidator"),'GSTIN tool should be routed from the existing workspace');
 assert.ok(toolsHtml.indexOf('ils-gstin-validator.js')<toolsHtml.indexOf('ils-tools.js'),'GSTIN module must load before the tool UI');
 
