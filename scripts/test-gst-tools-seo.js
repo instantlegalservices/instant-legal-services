@@ -77,12 +77,26 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     }, null, { timeout: 30000 });
     const ewControls = await page.evaluate(() => ({
       distance: Boolean(document.querySelector('#ewKm')),
+      transportMode: Boolean(document.querySelector('#ewTransportMode')),
       mode: Boolean(document.querySelector('#ewMode')),
       partB: Boolean(document.querySelector('#ewStart')),
       extension: Boolean(document.querySelector('#ewExtensionCheck')),
-      faq: document.querySelector('#toolWorkspace a[href="https://docs.ewaybillgst.gov.in/html/faq_new.html"]') !== null
+      faq: document.querySelector('#toolWorkspace a[href="https://docs.ewaybillgst.gov.in/html/faq_new.html"]') !== null,
+      metroAdvisory: document.querySelector('#toolWorkspace a[href="https://docs.ewaybillgst.gov.in/Documents/ewb_metrorail_advisory.pdf"]') !== null
     }));
-    if (!ewControls.distance || !ewControls.mode || !ewControls.partB || !ewControls.extension || !ewControls.faq) throw new Error('E-Way Bill validity / extension controls or official source missing');
+    if (!ewControls.distance || !ewControls.transportMode || !ewControls.mode || !ewControls.partB || !ewControls.extension || !ewControls.faq || !ewControls.metroAdvisory) throw new Error('E-Way Bill validity / extension controls or official source missing');
+    await page.locator('#ewTransportMode').selectOption('metroRail');
+    if (!(await page.locator('#ewMetroNote').isVisible()) || !(await page.locator('#ewMetroDocWrap').isVisible())) throw new Error('Metro Rail advisory and mandatory document-number field did not appear');
+    await page.locator('#ewKm').fill('200');
+    await page.locator('#ewStart').fill('2026-11-30T10:00');
+    await page.locator('#ewCalc').click();
+    if (await page.locator('#ewOut').isVisible()) throw new Error('Metro Rail calculation must not proceed without a transport document number');
+    await page.locator('#ewTransportDocNo').fill('MR-2026-001');
+    await page.locator('#ewCalc').click();
+    await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
+    let metroText = await page.locator('#ewOut').innerText();
+    if (!metroText.includes('Metro Rail') || !metroText.includes('MR-2026-001')) throw new Error('Metro Rail transport document number was not captured in the validity report');
+    await page.locator('#ewTransportMode').selectOption('road');
     await page.locator('#ewKm').fill('200');
     await page.locator('#ewMode').selectOption('regular');
     await page.locator('#ewStart').fill('2026-11-30T10:00');
