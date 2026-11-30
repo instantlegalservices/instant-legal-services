@@ -70,8 +70,15 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=gstin-validator#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('GSTIN Validator') && window.ILS_GSTIN_VALIDATOR;
+    }, null, { timeout: 30000 });
+    const validation = await page.evaluate(() => window.ILS_GSTIN_VALIDATOR.validateGSTIN('27AAACR5055K1Z7'));
+    if (!validation.valid) throw new Error('GSTIN validator browser smoke test failed.');
     if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
-    console.log('PASS: GSTR-2B deep link opens the existing tool and Back to Tools works on mobile viewport.');
+    console.log('PASS: GSTR-2B and GSTIN direct links open; GSTIN checksum validates in browser on mobile viewport.');
   } finally {
     if (browser) await browser.close();
   }
