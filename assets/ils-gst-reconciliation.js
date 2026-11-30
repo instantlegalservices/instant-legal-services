@@ -199,10 +199,10 @@
   function diff(a,b){
     return a === null || b === null ? null : a-b;
   }
-  function sameAmount(a,b){
-    return a !== null && b !== null && Math.abs(a-b) <= TOLERANCE;
+  function sameAmount(a,b,tolerance=TOLERANCE){
+    return a !== null && b !== null && Math.abs(a-b) <= tolerance;
   }
-  function probableMatchCandidate(a,b){
+  function probableMatchCandidate(a,b,componentTolerance=TOLERANCE){
     // Conservative GSTN-style probable candidate: exactly one identity field differs;
     // invoice number and all five remaining comparison dimensions must be present and equal.
     const gstinDiff = Boolean(a.gstin && b.gstin && a.gstin !== b.gstin);
@@ -212,15 +212,15 @@
     if(!a.documentDate || !b.documentDate || a.documentDate !== b.documentDate) return false;
     if(!sameAmount(a.taxable,b.taxable)) return false;
     if(!sameAmount(totalTax(a),totalTax(b))) return false;
-    return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key]));
+    return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key],componentTolerance));
   }
-  function findProbablePairs(leftGroups,rightGroups){
+  function findProbablePairs(leftGroups,rightGroups,componentTolerance){
     const candidates = new Map();
     for(const [leftKey,leftRows] of leftGroups){
       if(leftRows.length !== 1) continue;
       for(const [rightKey,rightRows] of rightGroups){
         if(rightRows.length !== 1 || leftKey === rightKey) continue;
-        if(probableMatchCandidate(leftRows[0],rightRows[0])){
+        if(probableMatchCandidate(leftRows[0],rightRows[0],componentTolerance)){
           if(!candidates.has(leftKey)) candidates.set(leftKey,[]);
           candidates.get(leftKey).push(rightKey);
         }
@@ -239,12 +239,15 @@
     }
     return pairs;
   }
-  function reconcile(booksParsed,gstParsed,mode='itc'){
+  function reconcile(booksParsed,gstParsed,mode='itc',options={}){
+    const componentTolerance = Number(options?.taxHeadTolerance ?? 0.01);
+    if(!Number.isFinite(componentTolerance) || componentTolerance < 0 || componentTolerance > 10) throw new Error('Tax-head tolerance must be a number from 0 to 10.');
     const books = normaliseRecords(booksParsed,'Books / primary');
     const gst = normaliseRecords(gstParsed,'GST / comparison');
     const left = groupRecords(books), right = groupRecords(gst);
     const summary = {
       mode,
+      tax_head_tolerance: componentTolerance,
       books_rows: books.length,
       gst_rows: gst.length,
       matched: 0,
@@ -275,7 +278,7 @@
     for(const record of gst) if(totalTax(record) === null) details.push({invoice:record.invoice,gstin:record.gstin,status:'Tax data unavailable in GST data',gst_row:record.rowNumber});
     for(const record of left.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in books'});
     for(const record of right.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in GST data'});
-    const probablePairs = findProbablePairs(left.groups,right.groups);
+    const probablePairs = findProbablePairs(left.groups,right.groups,componentTolerance);
     const consumedProbableRight = new Set();
     const keys = new Set([...left.groups.keys(),...right.groups.keys()]);
     for(const key of keys){
@@ -330,7 +333,7 @@
         const difference = diff(x.components[component],y.components[component]);
         if(difference !== null){
           componentDifferences[component+'_difference'] = difference;
-          if(Math.abs(difference) > TOLERANCE) componentMismatch = true;
+          if(Math.abs(difference) > componentTolerance) componentMismatch = true;
         }
       }
       const taxableMismatch = taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE;
