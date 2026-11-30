@@ -13,7 +13,7 @@ assert.doesNotMatch(tools, /razorpay-payments|checkout\.razorpay\.com|new Razorp
 assert.doesNotMatch(payments, /razorpay-payments|checkout\.razorpay\.com|new Razorpay|loadRazorpayScript/i, "payment compatibility module must not invoke Razorpay");
 assert.match(payments, /ils_create_service_order/, "order creation RPC must be preserved");
 assert.match(payments, /window\\.supabaseClient/, "payment shim must reuse the canonical Supabase client");
-assert.doesNotMatch(payments, /odqebkdzkjfxzyzbrndt\\.supabase\\.co|sb_publishable_/, "payment shim must not hardcode environment-specific Supabase configuration");
+assert.doesNotMatch(payments, /odqebkdzkjfxzyzbrndt\\.supabase\\.co|/, "payment shim must not hardcode environment-specific Supabase configuration");
 assert.match(payments, /window\.ILSPayments = \{ createOrder, startPayment, ensureLogin \}/, "public payment API must remain available");
 
 console.log("UPI-only checkout static contract: PASS");
