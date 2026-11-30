@@ -192,7 +192,8 @@ function set(v){localStorage.setItem("ils-language",v);localStorage.setItem("ils
 function translateText(v,lang){
  if(lang==="en-IN")return null;
  const row=T[v.trim()]; if(!row)return null;
- return row[lang==="hi-IN"?"hi":lang]||null;
+ const key=({"hi-IN":"hi","ur-IN":"ur","bn-IN":"bn","hinglish":"hinglish"})[lang]||lang;
+ return row[key]||null;
 }
 function apply(lang){
  document.documentElement.lang=lang==="hinglish"?"en-IN":lang;
