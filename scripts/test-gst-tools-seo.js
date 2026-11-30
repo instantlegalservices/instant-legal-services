@@ -15,7 +15,7 @@ if (gstTools.length !== 31) throw new Error('Expected 31 tools in the GST catego
 const page = read('gst-tools/index.html');
 const toolsPage = read('tools.html');
 const sitemap = read('sitemap.xml');
-const links = [...page.matchAll(/href="\/tools\.html\?tool=([a-z0-9-]+)#toolWorkspace"/g)].map(match => match[1]);
+const links = [...new Set([...page.matchAll(/href="\/tools\.html\?tool=([a-z0-9-]+)#toolWorkspace"/g)].map(match => match[1]))];
 const required = [
   'gst-calculator','gst-inclusive-exclusive-calculator','cgst-sgst-igst-calculator',
   'gst-interest-calculator','gst-late-fee-calculator','gst-composition-calculator',
