@@ -1,0 +1,34 @@
+name: Test UPI-only checkout
+on:
+  pull_request:
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-payments.js"
+      - "scripts/test-upi-only-checkout.js"
+      - ".github/workflows/test-upi-only-checkout.yml"
+  push:
+    branches:
+      - main
+      - "fix/upi-only-checkout-*"
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-payments.js"
+      - "scripts/test-upi-only-checkout.js"
+      - ".github/workflows/test-upi-only-checkout.yml"
+permissions:
+  contents: read
+jobs:
+  upi-only-checkout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/ils-tools.js
+          node --check assets/ils-payments.js
+          node --check scripts/test-upi-only-checkout.js
+      - name: Verify UPI-only checkout contract
+        run: node scripts/test-upi-only-checkout.js
