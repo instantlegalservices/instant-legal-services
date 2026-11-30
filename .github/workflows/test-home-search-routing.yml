@@ -5,6 +5,10 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "customer-portal.html"
+      - "assets/ils-i18n.js"
+      - "scripts/test-shared-language.js"
+      - "scripts/test-customer-language-browser.js"
       - "scripts/test-home-search-routing.js"
       - "scripts/test-home-judgment-cards.js"
       - "scripts/test-popular-assistance.js"
@@ -69,6 +73,14 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-home-search-routing.js
+
+      - name: Run shared language static contract
+        run: node scripts/test-shared-language.js
+
+      - name: Run five-locale customer portal and homepage language browser regression
+        env:
+          BASE_URL: http://127.0.0.1:4173
+        run: node scripts/test-customer-language-browser.js
 
       - name: Run homepage judgment card rendering regression
         env:
