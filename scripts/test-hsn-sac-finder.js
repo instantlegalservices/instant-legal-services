@@ -7,7 +7,7 @@ const cbic = 'https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html';
 assert.ok(source.includes('function gstClassificationFinder()'));
 assert.ok(source.includes(official), 'must link to official GSTN HSN search');
 assert.ok(source.includes(cbic), 'must link to official CBIC GST rate schedule');
-assert.ok(source.includes('/^\\\\d{3,8}$/'), 'code search must validate 3–8 digits');
+assert.ok(source.includes('/^\\d{3,8}$/'), 'code search must validate 3–8 digits');
 assert.ok(source.includes('maxlength="40"'), 'description search must cap at 40 characters');
 assert.ok(source.includes('window.open(GSTN_HSN_URL'), 'official search action must open GSTN');
 assert.ok(source.includes('window.open(CBIC_RATES_URL'), 'rate action must open CBIC');
