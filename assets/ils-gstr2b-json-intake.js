@@ -49,7 +49,7 @@
   }
   async function inspectFile(file){
     if(!file || typeof file.text !== 'function') throw new Error('Choose a local JSON file to inspect.');
-    if(typeof file.name !== 'string' || !/\\.json$/i.test(file.name)) throw new Error('Choose a file with a .json extension.');
+    if(typeof file.name !== 'string' || !/\.json$/i.test(file.name)) throw new Error('Choose a file with a .json extension.');
     if(!Number.isFinite(file.size) || file.size < 0) throw new Error('The selected file size could not be verified.');
     if(file.size > MAX_FILE_BYTES) throw new Error('GSTR-2B JSON exceeds the 10 MB safety limit.');
     let text;
