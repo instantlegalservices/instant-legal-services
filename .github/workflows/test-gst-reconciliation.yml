@@ -14,6 +14,7 @@ on:
       - "tools.html"
       - "scripts/test-gst-reconciliation.js"
       - "scripts/test-gst-einvoice-checker.js"
+      - "scripts/test-gst-ewaybill-planner.js"
       - ".github/workflows/test-gst-reconciliation.yml"
   push:
     paths:
