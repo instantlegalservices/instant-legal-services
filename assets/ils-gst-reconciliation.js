@@ -112,6 +112,14 @@
   function normaliseInvoice(value){
     return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
   }
+  function approximateInvoiceKey(value){
+    const compact = normaliseInvoice(value).replace(/[\\/-]/g,'');
+    if(!compact) return '';
+    return compact.replace(/^0+|0+$/g,'');
+  }
+  function invoiceMatchKey(value,applyApproximation){
+    return applyApproximation ? (approximateInvoiceKey(value) || normaliseInvoice(value)) : normaliseInvoice(value);
+  }
   function normaliseGSTIN(value){
     return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
   }
@@ -179,11 +187,11 @@
       };
     });
   }
-  function groupRecords(records){
+  function groupRecords(records,applyDocumentNumberApproximation=false){
     const groups = new Map(), missingInvoice = [];
     for(const record of records){
       if(!record.invoice){ missingInvoice.push(record); continue; }
-      const key = (record.gstin || 'NO_GSTIN') + '|' + (record.documentType || 'NO_DOCUMENT_TYPE') + '|' + record.invoice;
+      const key = (record.gstin || 'NO_GSTIN') + '|' + (record.documentType || 'NO_DOCUMENT_TYPE') + '|' + invoiceMatchKey(record.invoice,applyDocumentNumberApproximation);
       if(!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(record);
     }
@@ -202,25 +210,25 @@
   function sameAmount(a,b,tolerance=TOLERANCE){
     return a !== null && b !== null && Math.abs(a-b) <= tolerance;
   }
-  function probableMatchCandidate(a,b,componentTolerances){
+  function probableMatchCandidate(a,b,componentTolerances,applyDocumentNumberApproximation){
     // Conservative GSTN-style probable candidate: exactly one identity field differs;
     // invoice number and all five remaining comparison dimensions must be present and equal.
     const gstinDiff = Boolean(a.gstin && b.gstin && a.gstin !== b.gstin);
     const typeDiff = Boolean(a.documentType && b.documentType && a.documentType !== b.documentType);
     if(gstinDiff === typeDiff) return false;
-    if(!a.invoice || a.invoice !== b.invoice) return false;
+    if(!a.invoice || invoiceMatchKey(a.invoice,applyDocumentNumberApproximation) !== invoiceMatchKey(b.invoice,applyDocumentNumberApproximation)) return false;
     if(!a.documentDate || !b.documentDate || a.documentDate !== b.documentDate) return false;
     if(!sameAmount(a.taxable,b.taxable)) return false;
     if(!sameAmount(totalTax(a),totalTax(b))) return false;
     return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key],componentTolerances[key]));
   }
-  function findProbablePairs(leftGroups,rightGroups,componentTolerances){
+  function findProbablePairs(leftGroups,rightGroups,componentTolerances,applyDocumentNumberApproximation){
     const candidates = new Map();
     for(const [leftKey,leftRows] of leftGroups){
       if(leftRows.length !== 1) continue;
       for(const [rightKey,rightRows] of rightGroups){
         if(rightRows.length !== 1 || leftKey === rightKey) continue;
-        if(probableMatchCandidate(leftRows[0],rightRows[0],componentTolerances)){
+        if(probableMatchCandidate(leftRows[0],rightRows[0],componentTolerances,applyDocumentNumberApproximation)){
           if(!candidates.has(leftKey)) candidates.set(leftKey,[]);
           candidates.get(leftKey).push(rightKey);
         }
@@ -247,12 +255,14 @@
       if(!Number.isFinite(value) || value < 0 || value > 10) throw new Error('Each tax-head tolerance must be a number from 0 to 10.');
       componentTolerances[head] = value;
     }
+    const applyDocumentNumberApproximation = options?.documentNumberApproximation === true;
     const books = normaliseRecords(booksParsed,'Books / primary');
     const gst = normaliseRecords(gstParsed,'GST / comparison');
-    const left = groupRecords(books), right = groupRecords(gst);
+    const left = groupRecords(books,applyDocumentNumberApproximation), right = groupRecords(gst,applyDocumentNumberApproximation);
     const summary = {
       mode,
       tax_head_tolerance: {...componentTolerances},
+      document_number_approximation: applyDocumentNumberApproximation,
       books_rows: books.length,
       gst_rows: gst.length,
       matched: 0,
@@ -283,7 +293,7 @@
     for(const record of gst) if(totalTax(record) === null) details.push({invoice:record.invoice,gstin:record.gstin,status:'Tax data unavailable in GST data',gst_row:record.rowNumber});
     for(const record of left.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in books'});
     for(const record of right.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in GST data'});
-    const probablePairs = findProbablePairs(left.groups,right.groups,componentTolerances);
+    const probablePairs = findProbablePairs(left.groups,right.groups,componentTolerances,applyDocumentNumberApproximation);
     const consumedProbableRight = new Set();
     const keys = new Set([...left.groups.keys(),...right.groups.keys()]);
     for(const key of keys){
@@ -326,6 +336,7 @@
         continue;
       }
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
+      const documentNumberApproximateMatch = applyDocumentNumberApproximation && x.invoice !== y.invoice && invoiceMatchKey(x.invoice,true) === invoiceMatchKey(y.invoice,true);
       const documentDateMismatch = Boolean(x.documentDate || y.documentDate) && x.documentDate !== y.documentDate;
       if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
@@ -361,6 +372,7 @@
           invoice:x.invoice,gstin:x.gstin||y.gstin||'',
           status:'Mismatch',
           match_category:matchCategory,
+          document_number_approximate_match:documentNumberApproximateMatch,
           books_row:x.rowNumber,
           gst_row:y.rowNumber,
           match_confidence:x.gstin&&y.gstin?'GSTIN + document type + invoice number':'Invoice number/document type only; GSTIN missing',
