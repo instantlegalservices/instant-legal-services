@@ -70,6 +70,18 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=gst-rate-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('GST Rate Finder — Official Notification Verification');
+    }, null, { timeout: 30000 });
+    const rateUI = await page.evaluate(() => ({
+      date: Boolean(document.querySelector('#grDate')),
+      prepare: Boolean(document.querySelector('#grPrepare')),
+      copy: Boolean(document.querySelector('#grCopy')),
+      taxPortal: document.querySelector('#toolWorkspace a[href="https://taxinformation.cbic.gov.in/"]') !== null
+    }));
+    if (!rateUI.date || !rateUI.prepare || !rateUI.copy || !rateUI.taxPortal) throw new Error('GST rate verification controls or official sources missing');
     await page.goto(base + '/tools.html?tool=gst-hsn-sac-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
