@@ -82,6 +82,23 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
       taxPortal: document.querySelector('#toolWorkspace a[href="https://taxinformation.cbic.gov.in/"]') !== null
     }));
     if (!rateUI.date || !rateUI.prepare || !rateUI.copy || !rateUI.taxPortal) throw new Error('GST rate verification controls or official sources missing');
+    await page.locator('#grQuery').fill('01012100');
+    await page.locator('#grDate').fill('2026-11-30');
+    await page.locator('#grPrepare').click();
+    await page.locator('#grOut').waitFor({ state: 'visible', timeout: 5000 });
+    const briefText = await page.locator('#grOut').textContent();
+    if (!briefText.includes('rate not yet verified')) throw new Error('GST rate brief did not retain unverified status.');
+    await page.locator('#grNotifNo').fill('09/2025-Central Tax (Rate)');
+    await page.locator('#grNotifDate').fill('2025-09-17');
+    await page.locator('#grEffectiveFrom').fill('2025-09-22');
+    await page.locator('#grCgst').fill('2.5');
+    await page.locator('#grSgst').fill('2.5');
+    await page.locator('#grSourceUrl').fill('https://taxinformation.cbic.gov.in/');
+    await page.locator('#grRecord').click();
+    await page.locator('#grEvidenceOut').waitFor({ state: 'visible', timeout: 5000 });
+    const evidenceText = await page.locator('#grEvidenceOut').textContent();
+    if (!evidenceText.includes('not independently verified')) throw new Error('GST rate evidence record lost its unverified warning.');
+
     await page.locator('#grMode').selectOption('code');
     await page.locator('#grType').selectOption('goods');
     await page.locator('#grQuery').fill('0901');
