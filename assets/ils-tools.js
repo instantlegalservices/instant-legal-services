@@ -2028,6 +2028,48 @@ Previous orders"></textarea>
   }
 
 
+  function gstinValidator(){
+    const api=window.ILS_GSTIN_VALIDATOR;
+    const csv=window.ILS_GST_RECONCILIATION;
+    if(!api||!csv){shell('GSTIN Validator','The validation modules are temporarily unavailable. Reload the page and try again.','');return;}
+    shell('GSTIN Validator','Validate a single GSTIN or bulk-check a vendor/customer CSV. Checks run locally in your browser; this is not a live GST registration-status lookup.',
+      `<label>Enter GSTIN</label><input id="gvSingle" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 27AAACR5055K1Z7"><div class="actions"><button class="btn btn-primary" id="gvCheck">Validate GSTIN</button></div><div id="gvSingleOut" class="notice" style="display:none;margin-top:12px"></div><hr style="margin:20px 0;border-color:var(--line)"><h3>Bulk GSTIN validation</h3><p>Upload a CSV containing a column named GSTIN, GSTIN Number or Supplier GSTIN. Maximum 10 MB and 20,000 data rows.</p><label>CSV file</label><input id="gvFile" type="file" accept=".csv,text/csv"><div class="actions"><button class="btn btn-primary" id="gvBulk">Validate CSV</button></div><div id="gvBulkOut" class="notice" style="display:none;margin-top:12px"></div><div class="notice"><strong>Privacy:</strong> Validation and bulk processing happen in this browser. Source files and individual GSTIN values are not uploaded or saved to account history. Only aggregate usage totals are saved for signed-in users. This tool does not confirm whether a GSTIN is active, cancelled, suspended or belongs to a particular taxpayer. For live status, use the <a href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noopener noreferrer">official GST Portal Search Taxpayer service</a>.</div>`);
+    const renderOne=result=>{
+      const rows=Object.entries(result.checks).map(([key,value])=>'<li>'+esc(key.replace(/([A-Z])/g,' $1'))+': <strong>'+ (value?'PASS':'CHECK')+'</strong></li>').join('');
+      gvSingleOut.style.display='block';
+      gvSingleOut.innerHTML='<strong>'+(result.valid?'GSTIN format and checksum are valid':'GSTIN validation failed')+'</strong><br>Normalised GSTIN: '+esc(result.gstin||'—')+'<br>State/UT code: '+esc(result.stateCode||'—')+'<br>Embedded PAN format: '+esc(result.pan||'—')+'<ul>'+rows+'</ul>'+(result.messages.length?'<p>'+result.messages.map(esc).join('<br>')+'</p>':'')+'<small>Structural validation only. Live registration status must be checked on the official GST Portal.</small>';
+    };
+    gvCheck.onclick=async()=>{
+      const result=api.validateGSTIN(gvSingle.value);
+      if(!gvSingle.value.trim()){status('Enter a GSTIN to validate.');return;}
+      renderOne(result);
+      status(result.valid?'GSTIN structure and checksum passed. Live status is not checked.':'GSTIN format/checksum needs correction.',result.valid);
+      await logRun('gstin-validator',{mode:'single',count:1},{mode:'single',valid:result.valid});
+    };
+    gvBulk.onclick=async()=>{
+      const file=gvFile.files?.[0];
+      if(!file){status('Choose a CSV file first.');return;}
+      if(file.size>api.MAX_FILE_BYTES){status('CSV must be 10 MB or smaller.');return;}
+      gvBulk.disabled=true;gvBulk.textContent='Validating…';
+      try{
+        const text=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(String(reader.result||''));
+          reader.onerror=()=>reject(new Error('The CSV could not be read. Re-export it and try again.'));
+          reader.readAsText(file);
+        });
+        const result=api.validateCSV(csv,text),summary=result.summary;
+        const preview=result.rows.slice(0,100);
+        gvBulkOut.style.display='block';
+        gvBulkOut.innerHTML='<strong>Bulk validation completed</strong><br>Total: '+summary.total.toLocaleString('en-IN')+' · Valid format: '+summary.valid.toLocaleString('en-IN')+' · Invalid: '+summary.invalid.toLocaleString('en-IN')+' · Duplicate GSTIN rows: '+summary.duplicates.toLocaleString('en-IN')+'<br>Format-valid percentage: '+summary.validPercent+'%<div style="overflow:auto;max-width:100%;margin-top:12px"><table><thead><tr><th>CSV row</th><th>GSTIN</th><th>Result</th><th>Duplicate</th><th>Issue</th></tr></thead><tbody>'+preview.map(row=>'<tr><td>'+row.rowNumber+'</td><td>'+esc(row.gstin)+'</td><td>'+(row.valid?'Valid format':'Invalid')+'</td><td>'+(row.duplicate?'Yes':'No')+'</td><td>'+esc(row.messages.join('; ')||'—')+'</td></tr>').join('')+'</tbody></table></div>'+(result.rows.length>100?'<small>Preview limited to the first 100 rows. The full set is retained in this browser for the optional report.</small>':'')+'<small>Format-valid does not mean active or eligible for ITC. Verify taxpayer status and invoice-level conditions separately.</small>'+exportCTA('gstin-validator',summary,result.rows,'GSTIN Bulk Validation Report');
+        status('Bulk GSTIN validation completed. No live status lookup was performed.',true);
+        await logRun('gstin-validator',{mode:'bulk',file_size_bytes:file.size,total:summary.total},{total:summary.total,valid:summary.valid,invalid:summary.invalid,duplicates:summary.duplicates});
+      }catch(error){status(error?.message||'Could not validate this CSV.');}
+      finally{gvBulk.disabled=false;gvBulk.textContent='Validate CSV';}
+    };
+  }
+
+
   function gstReconcile(mode='itc'){
     const titles={itc:'ITC Reconciliation Tool',gstr2b:'GSTR-2B Reconciliation',purchase2b:'Purchase vs GSTR-2B Difference Finder',sales1:'Sales vs GSTR-1 Reconciliation',turnover:'GST-to-Turnover Reconciliation'};
     const descriptions={itc:'Compare two datasets document-by-document and identify missing, matched and amount-mismatched records.',gstr2b:'Reconcile your purchase register against downloaded GSTR-2B records.',purchase2b:'Find purchase invoices missing from GSTR-2B and tax/value mismatches.',sales1:'Compare your sales register with GSTR-1 data using invoice number and tax amounts.',turnover:'Compare books turnover against GST return turnover and quantify the difference.'};
