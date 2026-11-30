@@ -1,0 +1,27 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const sandbox = {window:{},TextEncoder};
+vm.runInNewContext(fs.readFileSync('assets/ils-gstr2b-json-intake.js','utf8'),sandbox,{timeout:3000});
+const api=sandbox.window.ILS_GSTR2B_JSON_INTAKE;
+assert.ok(api,'JSON intake module should register');
+const sample=JSON.stringify({gstin:'27AAAAA0000A1Z5',period:'042026',b2b:[{ctin:'29BBBBB0000B1Z4',inv:[{inum:'A-1',val:118,itms:[{txval:100,iamt:18}]}]}]});
+const result=api.inspectJSON(sample);
+assert.equal(result.ok,true);
+assert.equal(result.status,'schema_unmapped');
+assert.equal(result.schema_mapped,false);
+assert.equal(result.import_ready,false);
+assert.deepEqual(Array.from(result.root_keys),['b2b','gstin','period']);
+assert.equal(result.arrays.find(x=>x.path==='b2b').count,1);
+assert.equal(JSON.stringify(result).includes('27AAAAA0000A1Z5'),false,'inspection output must not expose GSTIN values');
+assert.equal(JSON.stringify(result).includes('A-1'),false,'inspection output must not expose invoice numbers');
+assert.throws(()=>api.inspectJSON(''),/empty/);
+assert.throws(()=>api.inspectJSON('{bad json'),/Invalid JSON/);
+assert.throws(()=>api.inspectJSON('[]'),/JSON object/);
+assert.throws(()=>api.inspectJSON('"text"'),/JSON object/);
+assert.throws(()=>api.inspectJSON(' '.repeat(api.MAX_FILE_BYTES+1)),/10 MB/);
+const deep={};let cursor=deep;for(let i=0;i<api.MAX_DEPTH+2;i++){cursor.next={};cursor=cursor.next;}
+assert.throws(()=>api.inspectJSON(JSON.stringify(deep)),/nesting/);
+const tooMany={};for(let i=0;i<api.MAX_NODES+2;i++)tooMany['k'+i]=1;
+assert.throws(()=>api.inspectJSON(JSON.stringify(tooMany)),/inspection limit/);
+console.log('GSTR-2B JSON safety inspector tests passed.');
