@@ -250,7 +250,7 @@ window.ILS_TOOLS = (() => {
   }
 
 // UPI-only checkout: payment proof is verified by ILS before access is unlocked.
-async function startUpiPayment(data,onPaid=null,containerId='toolStatus'){
+async function startUpiPayment(data,onPaid=null,forceQr=false,containerId='toolStatus'){
   try {
     const sb = window.ILS?.ready?.();
     if (!sb) { status('Service connection unavailable.',false,containerId); return; }
@@ -281,7 +281,7 @@ async function startUpiPayment(data,onPaid=null,containerId='toolStatus'){
 
       <h3>Secure Payment</h3>
 
-      <p>${'Pay using the Instant Legal Services UPI QR or UPI ID.'}</p>
+      <p>Pay using the Instant Legal Services UPI QR or UPI ID.</p>
 
       <p style="font-size:24px;font-weight:700">
         ₹${amount.toLocaleString('en-IN')}
