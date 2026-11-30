@@ -249,8 +249,20 @@ function observeDynamicContent(){
  });
  window.__ilsI18nObserver.observe(document.body,{childList:true,subtree:true});
 }
+function bindSelectors(){
+ document.querySelectorAll("[data-ils-lang-select]").forEach(s=>{
+   if(s.id==="language" || s.dataset.ilsLanguageBound==="1")return;
+   s.dataset.ilsLanguageBound="1";
+   s.addEventListener("change",e=>set(e.target.value));
+ });
+}
 function inject(){
- if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){ const existing=document.querySelector("#language"); if(existing){existing.setAttribute("data-ils-lang-select","");} return;}
+ if(document.querySelector("[data-ils-lang-select]")||document.querySelector("#language")){
+   const existing=document.querySelector("#language");
+   if(existing)existing.setAttribute("data-ils-lang-select","");
+   bindSelectors();
+   return;
+ }
  const host=document.querySelector(".navbar");
  if(!host)return;
  const s=document.createElement("select");
@@ -258,9 +270,10 @@ function inject(){
  s.setAttribute("data-ils-lang-select","");
  s.setAttribute("aria-label","Website language");
  Object.entries(LANGS).forEach(([v,n])=>{const o=document.createElement("option");o.value=v;o.textContent=n;s.appendChild(o)});
- s.value=get();s.addEventListener("change",e=>set(e.target.value));
+ s.value=get();
  const nav=host.querySelector(".navlinks");
  if(nav)nav.appendChild(s);else host.appendChild(s);
+ bindSelectors();
 }
 function motion(){
  const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
