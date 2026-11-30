@@ -111,8 +111,8 @@ assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTol
 result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{igst:2,cgst:3,sgst:0,cess:0}});
 assert.equal(result.summary.mismatches,1,'per-head tolerances must be applied independently to each tax component');
 assert.equal(JSON.stringify(result.summary.tax_head_tolerance),JSON.stringify({igst:2,cgst:3,sgst:0,cess:0}));
-const approximationBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,INV/000123,2026-04-01,100,18,18,0,0,0\n27AAAAA0000A1Z5,INV,000456,2026-04-02,200,36,36,0,0,0');
-const approximationGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,INV-000123,2026-04-01,100,18,18,0,0,0\n27AAAAA0000A1Z5,INV,456,2026-04-02,200,36,36,0,0,0');
+const approximationBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,INV/000123,2026-04-01,100,18,18,0,0,0\n27AAAAA0000A1Z5,INV,000456,2026-04-02,200,36,36,0,0,0\n27AAAAA0000A1Z5,INV,789000,2026-04-03,300,54,54,0,0,0');
+const approximationGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,INV-000123,2026-04-01,100,18,18,0,0,0\n27AAAAA0000A1Z5,INV,456,2026-04-02,200,36,36,0,0,0\n27AAAAA0000A1Z5,INV,789,2026-04-03,300,54,54,0,0,0');
 result = api.reconcile(approximationBooks,approximationGST,'gstr2b');
 assert.equal(result.summary.matched,0,'document number approximation must remain disabled by default');
 result = api.reconcile(approximationBooks,approximationGST,'gstr2b',{documentNumberApproximation:true});
