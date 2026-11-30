@@ -23,7 +23,8 @@ function runDynamicInsertion(locale) {
   const leaf = {
     nodeType: 1, textContent: "Home", children: [],
     attrs: {},
-    matches: () => false,
+    matches: () => true,
+    querySelectorAll: () => [],
     closest: () => null,
     hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
     setAttribute(k, v) { this.attrs[k] = v; },
@@ -56,7 +57,7 @@ function runDynamicInsertion(locale) {
     console
   };
   vm.runInNewContext(source, sandbox, { filename: "ils-i18n-runtime.js" });
-  observerCallback([{ addedNodes: [root] }]);
+  observerCallback([{ target: body, addedNodes: [root] }]);
   return { text: leaf.textContent, marked: leaf.getAttribute("data-ils-original") };
 }
 const hi = runDynamicInsertion("hi-IN");
@@ -64,6 +65,42 @@ const en = runDynamicInsertion("en-IN");
 for (const [label, ok] of [
   ["runtime translates a newly inserted known label in Hindi", hi.text === "होम" && hi.marked === "Home"],
   ["runtime preserves English for the same newly inserted label", en.text === "Home" && en.marked === "Home"]
+]) {
+  console.log((ok ? "PASS " : "FAIL ") + label);
+  if (!ok) process.exitCode = 1;
+}
+
+function runTextUpdate(locale) {
+  let callback;
+  const storage = new Map([["ils-language", locale]]);
+  const status = {
+    nodeType: 1, textContent: "Home", children: [], attrs: {},
+    matches: () => true, querySelectorAll: () => [], closest: () => null,
+    hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+    setAttribute(k,v) { this.attrs[k]=v; },
+    getAttribute(k) { return this.attrs[k] ?? null; }
+  };
+  const body = { classList: { add() {} } };
+  const document = {
+    readyState:"complete", body, documentElement:{lang:"",dir:""},
+    querySelector:()=>null, querySelectorAll:()=>[],
+    createElement:()=>({appendChild(){},setAttribute(){},addEventListener(){}}),
+    addEventListener(){}
+  };
+  class MutationObserver { constructor(cb){callback=cb;} observe(){} }
+  const window = {MutationObserver,matchMedia:()=>({matches:true})};
+  vm.runInNewContext(source,{
+    window,document,MutationObserver,
+    localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
+    location:{reload(){}},console
+  });
+  status.textContent="Home";
+  callback([{target:status,addedNodes:[{nodeType:3,textContent:"Home"}]}]);
+  return status.textContent;
+}
+for (const [label, ok] of [
+  ["runtime translates textContent updates on existing UI nodes", runTextUpdate("hi-IN") === "होम"],
+  ["runtime does not loop or rewrite English updates", runTextUpdate("en-IN") === "Home"]
 ]) {
   console.log((ok ? "PASS " : "FAIL ") + label);
   if (!ok) process.exitCode = 1;
