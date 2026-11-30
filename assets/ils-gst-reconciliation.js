@@ -5,6 +5,8 @@
   const TOLERANCE = 0.01;
   const ALIASES = {
     invoice: ['invoice_number','invoice_no','document_number','document_no','doc_no','invoice','bill_no','voucher_no'],
+    documentType: ['document_type','doc_type','invoice_type','voucher_type','document_nature'],
+    documentDate: ['document_date','doc_date','invoice_date','voucher_date','date'],
     gstin: ['gstin','supplier_gstin','gstin_of_supplier','vendor_gstin','party_gstin','supplier_gstn','gstin_uin_of_supplier'],
     taxable: ['taxable_value','taxable','taxable_amount','assessable_value','total_taxable_value'],
     igst: ['igst','igst_amount','integrated_tax','integrated_tax_amount'],
@@ -113,6 +115,26 @@
   function normaliseGSTIN(value){
     return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
   }
+  function normaliseDocumentType(value){
+    return String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+  }
+  function normaliseDocumentDate(value){
+    const raw=String(value ?? '').trim();
+    if(!raw) return '';
+    let match=raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+    if(match){
+      const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);
+      const date=new Date(Date.UTC(year,month-1,day));
+      if(date.getUTCFullYear()===year && date.getUTCMonth()===month-1 && date.getUTCDate()===day) return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    }
+    match=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if(match){
+      const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+      const date=new Date(Date.UTC(year,month-1,day));
+      if(date.getUTCFullYear()===year && date.getUTCMonth()===month-1 && date.getUTCDate()===day) return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    }
+    return raw.toUpperCase();
+  }
   function parseAmount(value, label, rowNumber){
     if(value === undefined || value === null || String(value).trim() === '') return null;
     let raw = String(value).trim().replace(/[₹,\s]/g,'');
@@ -148,6 +170,8 @@
       return {
         invoice,
         gstin,
+        documentType: normaliseDocumentType(pick(row,parsed.headers,ALIASES.documentType)),
+        documentDate: normaliseDocumentDate(pick(row,parsed.headers,ALIASES.documentDate)),
         taxable: parseAmount(pick(row,parsed.headers,ALIASES.taxable),'taxable value',parsed.rowNumbers?.[index] ?? index+2),
         components,
         totalTax: parseAmount(pick(row,parsed.headers,ALIASES.totalTax),'total tax',parsed.rowNumbers?.[index] ?? index+2),
@@ -159,7 +183,7 @@
     const groups = new Map(), missingInvoice = [];
     for(const record of records){
       if(!record.invoice){ missingInvoice.push(record); continue; }
-      const key = (record.gstin || 'NO_GSTIN') + '|' + record.invoice;
+      const key = (record.gstin || 'NO_GSTIN') + '|' + (record.documentType || 'NO_DOCUMENT_TYPE') + '|' + record.invoice;
       if(!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(record);
     }
@@ -189,6 +213,8 @@
       unmatched_gst: 0,
       mismatches: 0,
       tax_component_mismatches: 0,
+      document_type_mismatches: 0,
+      document_date_mismatches: 0,
       duplicates_in_books: 0,
       duplicates_in_gst: 0,
       rows_without_invoice_number_books: left.missingInvoice.length,
@@ -223,6 +249,10 @@
       const x=a[0], y=b[0];
       summary.matched++;
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
+      const documentTypeMismatch = Boolean(x.documentType && y.documentType && x.documentType !== y.documentType);
+      const documentDateMismatch = Boolean(x.documentDate && y.documentDate && x.documentDate !== y.documentDate);
+      if(documentTypeMismatch) summary.document_type_mismatches++;
+      if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
       const taxDifference = diff(totalTax(x),totalTax(y));
       if(taxableDifference !== null) summary.total_taxable_difference += taxableDifference;
@@ -236,7 +266,8 @@
           if(Math.abs(difference) > TOLERANCE) componentMismatch = true;
         }
       }
-      const mismatch = (taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE)
+      const mismatch = documentTypeMismatch || documentDateMismatch
+        || (taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE)
         || (taxDifference !== null && Math.abs(taxDifference)>TOLERANCE)
         || componentMismatch;
       if(componentMismatch) summary.tax_component_mismatches++;
@@ -247,7 +278,13 @@
           status:'Mismatch',
           books_row:x.rowNumber,
           gst_row:y.rowNumber,
-          match_confidence:x.gstin&&y.gstin?'GSTIN + invoice number':'Invoice number only; GSTIN missing',
+          match_confidence:x.gstin&&y.gstin?'GSTIN + document type + invoice number':'Invoice number/document type only; GSTIN missing',
+          books_document_type:x.documentType,
+          gst_document_type:y.documentType,
+          books_document_date:x.documentDate,
+          gst_document_date:y.documentDate,
+          document_type_mismatch:documentTypeMismatch,
+          document_date_mismatch:documentDateMismatch,
           taxable_difference:taxableDifference,
           tax_difference:taxDifference,
           ...componentDifferences
