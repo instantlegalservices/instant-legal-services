@@ -39,3 +39,5 @@ jobs:
         run: node scripts/test-gst-dates.js
       - name: Run GSTIN validator tests
         run: node scripts/test-gstin-validator.js
+      - name: Run HSN/SAC finder source tests
+        run: node scripts/test-hsn-sac-finder.js

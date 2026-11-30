@@ -70,6 +70,17 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=gst-hsn-sac-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('GST HSN / SAC & Rate Finder');
+    }, null, { timeout: 30000 });
+    const hsnUI = await page.evaluate(() => ({
+      officialButton: Boolean(document.querySelector('#gfOfficial')),
+      copyButton: Boolean(document.querySelector('#gfCopy')),
+      rateButton: Boolean(document.querySelector('#gfRates'))
+    }));
+    if (!hsnUI.officialButton || !hsnUI.copyButton || !hsnUI.rateButton) throw new Error('HSN/SAC official-source controls missing');
     await page.goto(base + '/tools.html?tool=gstin-validator#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
