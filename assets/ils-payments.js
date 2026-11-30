@@ -1,6 +1,7 @@
 /* ILS payment compatibility layer
    UPI-only mode: paid orders are created here, while customer UPI QR/proof
    submission and server-side verification are handled by ils-tools.js.
+   Reuse the canonical ILS Supabase client; never create a second client here.
    No payment gateway SDK or gateway Edge Function is invoked.
 */
 (function () {
@@ -13,19 +14,6 @@
         return supabaseClient;
       }
     } catch (e) {}
-    try {
-      if (window.supabase?.createClient) {
-        const client = window.supabase.createClient(
-          "https://odqebkdzkjfxzyzbrndt.supabase.co",
-          "sb_publishable_D5eFcgWFELtnym0K74inYg_BGn7rRUi",
-          { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
-        );
-        window.supabaseClient = client;
-        return client;
-      }
-    } catch (e) {
-      console.error("ILS Supabase client initialization failed:", e);
-    }
     return null;
   }
   async function ensureLogin() {
