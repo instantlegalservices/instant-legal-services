@@ -274,7 +274,7 @@ The GSTN IMS FAQ describes Accept, Reject, Pending and No Action states, and exp
 
 ### Current implementation gap found in the source audit
 
-The current reconciliation engine accepts CSV only and uses supplier GSTIN + invoice number as its grouping key. It does not yet compare document type or date and does not import official GSTR-2B JSON. Its existing duplicate detection, component-wise tax checks and local-only processing are useful foundations, but this is not yet GSTN Matching Offline Tool parity. The latest correction preserves books/GST source row references in exception details and reports rows with no tax data as unavailable rather than silently treating all-blank tax columns as zero. Keep this scope limitation visible until the full V2 acceptance suite passes.
+The current reconciliation engine accepts CSV only. It now uses supplier GSTIN + document type + document number as its grouping identity and compares normalized document dates when supplied, including disclosure when a date exists on only one side. It still does not import official GSTR-2B JSON, does not implement GSTN exact/partial/probable/unmatched classification or approximation matching, and does not retain GSTR-2B source-section / IMS state. Existing duplicate detection, component-wise tax checks, source-row references, unknown-tax disclosure and local-only processing are useful foundations, but this is not yet GSTN Matching Offline Tool parity. Keep these limitations visible until the full V2 acceptance suite passes.
 
 ## Release gates (must all pass in TEST)
 
