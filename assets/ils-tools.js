@@ -2279,11 +2279,58 @@ function gstDocumentGenerator(type='invoice'){
     };
   }
   function ewayValidityCalculator(){
-    shell('E-Way Bill Distance / Validity Calculator','Calculate planning validity from approximate distance. Current official E-Way Bill guidance uses 200 km per day for regular transport and 20 km per day for ODC; the validity starts from the first Part-B entry.',
-      `<label>Approx. distance (km)</label><input id="ewKm" type="number" min="0" step="0.1"><label>Transport category</label><select id="ewMode"><option value="regular">Regular transport — 200 km/day</option><option value="odc">Over Dimensional Cargo — 20 km/day</option></select><label>Part-B first entry date/time</label><input id="ewStart" type="datetime-local"><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="ewCalc">Calculate validity</button></div><div id="ewOut" class="notice" style="margin-top:14px;display:none"></div>`);
-    ewCalc.onclick=async()=>{const km=Number(ewKm.value),start=ewStart.value?new Date(ewStart.value):null,div=ewMode.value==='odc'?20:200;if(!Number.isFinite(km)||km<0||!start||Number.isNaN(start.getTime())){status('Enter distance and Part-B date/time.');return;}const days=Math.max(1,Math.ceil(km/div)),expiry=new Date(start.getTime()+days*24*60*60*1000),r={distance_km:km,mode:ewMode.value,km_per_day:div,validity_days:days,start:start.toISOString(),planning_expiry:expiry.toISOString()};ewOut.style.display='block';ewOut.innerHTML=`Planning validity: <strong>${days} day(s)</strong><br>Planning expiry: <strong>${expiry.toLocaleString('en-IN')}</strong><br><small>Official EWB FAQ says validity is distance-based and starts with the first Part-B entry. Portal calculation/exception handling should be treated as authoritative.</small>${exportCTA('eway-validity-calculator',r,r,'E-Way Bill Validity Report')}`;status('E-way bill validity calculated.',true);await logRun('eway-validity-calculator',r,r);};
+    const FAQ_URL='https://docs.ewaybillgst.gov.in/html/faq_new.html';
+    const EXTENSION_URL='https://docs.ewaybillgst.gov.in/apidocs/version1.03/extend-validity.html';
+    const html=[
+      '<label for="ewKm">Approximate distance entered in the E-Way Bill (km)</label><input id="ewKm" type="number" min="0.1" step="0.1" inputmode="decimal">',
+      '<label for="ewMode">Transport category</label><select id="ewMode"><option value="regular">Regular transport — 200 km or part per day</option><option value="odc">Over Dimensional Cargo — 20 km or part per day</option></select>',
+      '<label for="ewStart">First Part-B entry date/time</label><input id="ewStart" type="datetime-local" required>',
+      '<div class="notice"><strong>Validity starts with the first Part-B entry</strong> (first vehicle entry for road or first transport-document entry for rail/air/ship). Later Part-B updates do not restart the validity period.</div>',
+      '<div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="ewCalc">Calculate validity</button></div>',
+      '<div id="ewOut" class="notice" style="margin-top:14px;display:none" aria-live="polite"></div>',
+      '<details style="margin-top:16px"><summary><strong>Plan an extension request (exceptional circumstances)</strong></summary>',
+      '<p class="small">The extension request window is 8 hours before to 8 hours after the existing expiry. Only the current transporter can extend; if no transporter is assigned, the generator may update it. Portal approval is not guaranteed.</p>',
+      '<label for="ewExpiry">Existing E-Way Bill expiry date/time (from portal)</label><input id="ewExpiry" type="datetime-local">',
+      '<label for="ewRequest">Proposed extension request date/time</label><input id="ewRequest" type="datetime-local">',
+      '<label for="ewRemaining">Remaining distance to destination (km)</label><input id="ewRemaining" type="number" min="0.1" step="0.1" inputmode="decimal">',
+      '<label for="ewRole">Your role on this E-Way Bill</label><select id="ewRole"><option value="transporter">Current assigned transporter</option><option value="generator">Generator — no transporter assigned</option><option value="other">Other / not the current transporter</option></select>',
+      '<label for="ewReason">Exceptional reason for extension</label><select id="ewReason"><option value="">Select reason</option><option value="vehicle-breakdown">Vehicle breakdown</option><option value="accident">Accident of conveyance</option><option value="natural-calamity">Natural calamity</option><option value="law-order">Law and order issue</option><option value="transshipment">Trans-shipment delay</option><option value="other">Other exceptional circumstance</option></select>',
+      '<label for="ewReasonDetails">Reason details / remarks</label><textarea id="ewReasonDetails" rows="2" maxlength="500" placeholder="Explain the exceptional circumstance and delay"></textarea>',
+      '<button class="btn btn-primary" id="ewExtensionCheck" type="button" style="margin-top:12px">Check extension window</button>',
+      '<div id="ewExtensionOut" class="notice" style="margin-top:12px;display:none" aria-live="polite"></div></details>',
+      '<div class="notice"><strong>Official source desk</strong><ul><li><a href="'+FAQ_URL+'" target="_blank" rel="noopener noreferrer">E-Way Bill System — current FAQs for distance, validity start and extension</a></li><li><a href="'+EXTENSION_URL+'" target="_blank" rel="noopener noreferrer">E-Way Bill System — official extension API validations</a></li></ul></div>',
+      '<p class="small">The portal uses approximate distance and may calculate distance from source/destination PIN codes. This is a planning estimate only; the live E-Way Bill portal’s displayed validity and extension response are authoritative. A valid extension requires exceptional circumstances, reason/remarks, current location, remaining distance and updated Part-B details.</p>'
+    ].join('');
+    shell('E-Way Bill Validity & Extension Planner','Calculate a planning expiry from the official 200 km / 20 km distance bands, then check the official 8-hour extension-request window for exceptional delays.',html);
+    const el=id=>document.getElementById(id);
+    const validDateTime=value=>{const d=new Date(value);return !!value&&!Number.isNaN(d.getTime());};
+    const kmPerDay=()=>el('ewMode').value==='odc'?20:200;
+    el('ewCalc').onclick=async()=>{
+      const km=Number(el('ewKm').value),startValue=el('ewStart').value,start=new Date(startValue),div=kmPerDay();
+      if(!Number.isFinite(km)||km<=0||!validDateTime(startValue)){status('Enter a positive distance and valid first Part-B date/time.');return;}
+      try{
+        const days=Math.max(1,Math.ceil(km/div));
+        const expiryDate=window.ILS_GST_DATES.addCalendarDays(startValue.slice(0,10),days);
+        const expiry=new Date(expiryDate+'T23:59:00');
+        const r={distance_km:km,transport_category:el('ewMode').value,km_per_day:div,validity_days:days,validity_start:'First Part-B entry',first_part_b_entry_local:startValue,planning_expiry_date:expiryDate,planning_expiry_local:expiryDate+' 23:59'};
+        el('ewOut').style.display='block';
+        el('ewOut').innerHTML='<strong>Planning validity: '+days+' day(s)</strong><p>Distance band: '+div+' km or part thereof per day</p><p>First Part-B entry: '+start.toLocaleString('en-IN')+'</p><p><strong>Planning expiry: '+expiry.toLocaleString('en-IN')+'</strong> (midnight at the end of the last validity date)</p><small>Confirm the exact expiry shown by the E-Way Bill portal. Subsequent Part-B changes do not restart the validity.</small>'+exportCTA('eway-validity-calculator',r,r,'E-Way Bill Validity Report');
+        status('E-Way Bill validity planning completed. Confirm the portal expiry before movement.',true);
+        await logRun('eway-validity-calculator',r,r);
+      }catch(error){status(error?.message||'Unable to calculate the planning expiry.');}
+    };
+    el('ewExtensionCheck').onclick=()=>{
+      const expiryValue=el('ewExpiry').value,requestValue=el('ewRequest').value,remaining=Number(el('ewRemaining').value),role=el('ewRole').value,reason=el('ewReason').value,details=el('ewReasonDetails').value.trim(),div=kmPerDay();
+      if(!validDateTime(expiryValue)||!validDateTime(requestValue)||!Number.isFinite(remaining)||remaining<=0||!reason||details.length<8){status('Enter expiry, request date/time, positive remaining distance, exceptional reason and at least 8 characters of explanation.');return;}
+      const expiry=new Date(expiryValue),request=new Date(requestValue),delta=request.getTime()-expiry.getTime(),hoursFromExpiry=delta/3600000,windowOpen=hoursFromExpiry>=-8&&hoursFromExpiry<=8,authorised=role==='transporter'||role==='generator',remainingDays=Math.max(1,Math.ceil(remaining/div));
+      const allowed=windowOpen&&authorised;
+      const reasonText=reason.replace(/-/g,' ');
+      const result={existing_expiry_local:expiryValue,request_local:requestValue,hours_from_expiry:Number(hoursFromExpiry.toFixed(2)),within_eight_hour_window:windowOpen,requester_role:role,requester_authorised_screen:authorised,exception_reason:reason,reason_details:details,remaining_distance_km:remaining,km_per_day:div,indicative_remaining_validity_days:remainingDays,extension_screen:allowed?'WINDOW AND ROLE SCREEN PASSED — submit through the portal; acceptance is not guaranteed':'NOT READY — correct the timing or authorised role before attempting extension'};
+      const out=el('ewExtensionOut');out.style.display='block';
+      out.innerHTML='<strong>'+(allowed?'Within the extension request window':'Extension request screen not passed')+'</strong><p>Request timing: '+hoursFromExpiry.toFixed(2)+' hours '+(delta<0?'before':'after')+' the current expiry.</p><p>Role check: '+(authorised?'role permitted by the selected screen':'only the current transporter (or generator if no transporter is assigned) may update the EWB')+'</p><p>Remaining-distance planning estimate: '+remainingDays+' day(s) at '+div+' km/day.</p><p>Reason entered: '+reasonText+'</p><small>Portal submission must include the current location, remaining distance and updated Part-B details. Exceptional reasons must be genuine and supported. The portal may reject the request.</small>'+exportCTA('eway-validity-calculator',result,result,'E-Way Bill Extension Planning Report');
+      status(allowed?'Extension request window and role screen passed; submit only through the official portal.':'Extension request window / role screen failed.',allowed);
+    };
   }
-
   function gstCompositionCalculator(){
     shell('GST Composition Scheme Calculator','Indicative composition-tax planning. Eligibility and notified rates depend on taxpayer category, State/UT and current law; verify before opting or filing.',
       `<label>Annual aggregate turnover (₹)</label><input id="gcTurn" type="number" min="0" step="0.01"><label>Tax rate (%)</label><input id="gcCompRate" type="number" min="0" step="0.01" placeholder="Enter applicable rate"><label>Eligible turnover for composition (₹)</label><input id="gcEligible" type="number" min="0" step="0.01"><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="gcCompCalc">Calculate</button></div><div id="gcCompOut" class="notice" style="margin-top:14px;display:none"></div>`);
