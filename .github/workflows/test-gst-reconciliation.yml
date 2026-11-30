@@ -13,6 +13,7 @@ on:
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gst-reconciliation.js"
+      - "scripts/test-gst-einvoice-checker.js"
       - ".github/workflows/test-gst-reconciliation.yml"
   push:
     paths:
@@ -22,6 +23,7 @@ on:
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gst-reconciliation.js"
+      - "scripts/test-gst-einvoice-checker.js"
       - ".github/workflows/test-gst-reconciliation.yml"
 
 jobs:
