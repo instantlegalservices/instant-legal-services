@@ -2197,7 +2197,7 @@ function gstDocumentGenerator(type='invoice'){
         <label for="grNotifDate">Notification issue date</label><input id="grNotifDate" type="date">
         <label for="grEffectiveFrom">Effective from</label><input id="grEffectiveFrom" type="date">
         <label for="grEffectiveTo">Effective until (if amended / superseded)</label><input id="grEffectiveTo" type="date">
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px">
           <div><label for="grCgst">CGST %</label><input id="grCgst" type="number" min="0" max="100" step="0.01" placeholder="%"></div>
           <div><label for="grSgst">SGST / UTGST %</label><input id="grSgst" type="number" min="0" max="100" step="0.01" placeholder="%"></div>
           <div><label for="grIgst">IGST %</label><input id="grIgst" type="number" min="0" max="100" step="0.01" placeholder="%"></div>
