@@ -5,6 +5,7 @@ on:
       - "customer-portal.html"
       - "assets/ils-i18n.js"
       - "scripts/test-shared-language.js"
+      - "scripts/test-customer-language-browser.js"
       - ".github/workflows/test-shared-language.yml"
   push:
     branches: [main]
@@ -21,3 +22,23 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/test-shared-language.js
+
+      - name: Install Playwright browser for customer language E2E
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+
+      - name: Start local site for customer language E2E
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/ils-language-http.log 2>&1 &
+          echo $! > /tmp/ils-language-http.pid
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:4173/customer-portal.html > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --show-error http://127.0.0.1:4173/customer-portal.html > /dev/null
+
+      - name: Verify all five customer portal languages in Chromium
+        env:
+          BASE_URL: http://127.0.0.1:4173
+        run: node scripts/test-customer-language-browser.js
