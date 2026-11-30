@@ -1,0 +1,32 @@
+name: GSTIN Validator Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gstin-validator.js"
+      - "assets/ils-tools-catalog.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gstin-validator.js"
+      - ".github/workflows/test-gstin-validator.yml"
+  push:
+    paths:
+      - "assets/ils-gstin-validator.js"
+      - "assets/ils-tools-catalog.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gstin-validator.js"
+      - ".github/workflows/test-gstin-validator.yml"
+
+jobs:
+  gstin-validator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GSTIN validation tests
+        run: node scripts/test-gstin-validator.js
