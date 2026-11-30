@@ -12,6 +12,7 @@ on:
     paths:
       - "assets/ils-i18n.js"
       - "scripts/test-shared-language.js"
+      - "scripts/test-customer-language-browser.js"
       - ".github/workflows/test-shared-language.yml"
 jobs:
   language-contract:
