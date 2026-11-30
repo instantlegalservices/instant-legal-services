@@ -71,7 +71,7 @@ window.supabase = {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of Professionals | Handling Matters Pan India") {
+        "Panel of professional | handling matters pan India") {
       throw new Error("Approved professional-network tagline is missing or altered.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
@@ -108,7 +108,7 @@ window.supabase = {
     if (await page.locator("#popular-assistance .popular-card").count() !== 9) {
       throw new Error("All nine existing Popular Assistance cards must remain.");
     }
-    const orderedSections = ["#start", "#ils-launch-offers", "#popular-assistance", "#business-lines"];
+    const orderedSections = ["#start", "#popular-assistance", ".ils-business-plan-banner", ".ils-contact-strip", ".ils-process-strip", "#ils-launch-offers", "#business-lines"];
     const positions = await page.evaluate(selectors => selectors.map(selector =>
       document.querySelector(selector)?.getBoundingClientRect().top + window.scrollY
     ), orderedSections);
@@ -117,8 +117,8 @@ window.supabase = {
       throw new Error("Homepage sections are not in the approved hero → services → business → offers order.");
     }
 
-    if (await page.locator(".hero-trust span").count() !== 4) {
-      throw new Error("Four service trust markers must be visible in the hero.");
+    if (await page.locator(".hero-trust span").count() !== 5) {
+      throw new Error("Five service trust markers must be visible in the hero.");
     }
 
     // Language switching updates new labels while keeping the exact English brand tagline.
@@ -138,7 +138,7 @@ window.supabase = {
       throw new Error("English launch-offer titles did not localize: " + JSON.stringify(englishOfferTitles));
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of Professionals | Handling Matters Pan India") {
+        "Panel of professional | handling matters pan India") {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
