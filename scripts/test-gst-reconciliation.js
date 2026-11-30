@@ -99,6 +99,15 @@ assert.equal(result.details.find(item=>item.status==='Mismatch').match_category,
 result = api.reconcile(noGSTINBooks,noGSTINGST,'gstr2b');
 assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must never be labelled exact');
 
+const toleranceBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,TOL-1,2026-04-01,100,18,18,0,0,0');
+const toleranceGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,TOL-1,2026-04-01,100,18,15,3,0,0');
+result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:0.01});
+assert.equal(result.summary.mismatches,1,'tax-head differences beyond configured tolerance must be flagged');
+result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:3});
+assert.equal(result.summary.mismatches,0,'tax-head differences within configured tolerance must be accepted');
+assert.equal(result.summary.tax_head_tolerance,3);
+assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:10.01}),/from 0 to 10/);
+assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:-1}),/from 0 to 10/);
 const probableGSTINBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
 const probableGSTINGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n29BBBBB0000B1Z4,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
 result = api.reconcile(probableGSTINBooks,probableGSTINGST,'gstr2b');
