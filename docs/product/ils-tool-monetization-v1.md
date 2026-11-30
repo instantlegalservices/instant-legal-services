@@ -38,6 +38,49 @@ The existing admin approval handler updates both `status` and `verification_stat
 
 This is a quota entitlement rule only; it does not alter public listing or portal visibility. A registration account being created is not the same as an approved, onboarded professional.
 
+
+### GSTIN Validator pilot — source-audited baseline and acceptance gates
+
+The current GSTIN Validator is a suitable first pilot because its input processing is local and its result scope is intentionally limited to structure/check-digit validation. The current UI explicitly states that it does not check live registration status, taxpayer identity, cancellation/suspension status, or ITC eligibility. Keep those boundaries visible in every language and in exported reports.
+
+**Observed current behavior in the monetization branch (`assets/ils-tools.js`):**
+
+- The single-GSTIN action calls `ILS_GSTIN_VALIDATOR.validateGSTIN` and logs only `{mode, count}` plus a boolean result; it does not send the raw GSTIN to `tool_runs`.
+- The bulk action checks a 10 MB file-size limit, reads the CSV in the browser, calls the local CSV validator, shows up to 100 preview rows, and logs aggregate counts only. It does not save the source file or individual GSTIN rows to account history.
+- The bulk result offers an exception report; the report must retain the same “format validation only” limitation and must not imply active GST registration or ITC eligibility.
+- Metering must preserve the privacy property: send only tool slug, operation type, count/size band if needed, and idempotency metadata to the server.
+- **Current monetization defect remains:** `open(slug)` calls `consumeProfessionalToolUse(slug)` before the tool is rendered. The current quota RPC has no idempotency key or reserve/commit/release lifecycle. Do not launch paid/free-quota enforcement on this path until replaced.
+
+**GSTIN Validator V2 acceptance matrix:**
+
+| Test | Expected result | Metering expectation |
+|---|---|---|
+| Open tool, close without input | Tool opens normally | 0 committed uses |
+| Empty single input | Inline validation prompt; no operation | 0 committed uses |
+| Valid-format single GSTIN | Structural result shown with explicit no-live-status notice | 1 committed operation after successful completion |
+| Invalid-format/check-digit GSTIN | Reasons shown; no claim of active/inactive status | 1 completed validation operation |
+| Same request retried with same idempotency key | Same operation result; no duplicate charge | 1 committed use total |
+| Bulk CSV with 1 row / 20,000 rows | Correct count and capped preview; full exception export | 1 bulk operation, not 20,000 separate charges; row bands only if transparently disclosed |
+| CSV over 10 MB / malformed CSV / missing GSTIN column | Clear error; no false completion | Reservation released; 0 committed uses |
+| Browser tab closes before result | No completed operation | Reservation expires/releases; 0 committed uses |
+| Two concurrent validations near quota boundary | Atomic server decision; never exceed free allowance | No double commit for same idempotency key |
+| Quota service unavailable | Protected operation pauses with retry; no silent premium/quota bypass | No commit; public non-metered functions unchanged |
+| Approval revoked or professional suspended | Next eligibility check denies free allowance | No new free use; historical ledger retained |
+| Anonymous/public/client/pending account | Existing public tool access remains separate | No professional free allowance |
+
+**Release blockers before enabling paid or free quota on GSTIN Validator:**
+
+1. Add a server-side reservation operation with unique idempotency key, authenticated user binding, active tool-catalog check, price/version snapshot where paid, and atomic quota/credit reservation.
+2. Add commit and release/expiry transitions. A completed single validation commits once; a completed bulk validation commits once under the published bulk policy; opening never commits.
+3. Enforce approved professional eligibility from authoritative onboarding records at reservation time, not JWT profession claims or email-only matches.
+4. Return a server-calculated quote/entitlement before execution. Never trust client-supplied price, remaining quota, profession, or operation count.
+5. Keep raw GSTIN and row-level CSV data client-side. Verify by network inspection that no source values or file contents are sent to metering/history endpoints.
+6. Add unit tests for GSTIN checksum/state-code/identifier format and CSV parser edge cases (quoted commas, escaped quotes, CRLF/LF, BOM, blank rows, duplicate headers, duplicate GSTINs, malformed quoting, oversized file/row count). Independently review authoritative test vectors before calling validation accurate.
+7. Add browser tests for mobile/keyboard behavior, duplicate-click prevention, report export, accessibility labels, and Hindi/English/other-language parity of scope and warnings.
+8. Run concurrency, replay, failure-injection, RLS/advisor, and end-to-end TEST checks against the confirmed full ILS TEST project before release.
+
+**Commercial policy:** Use a clear approved-professional allowance and transparent paid bulk tier only after operation policy, server price, refund handling, and checkout linkage are verified. Do not charge per GSTIN row by default; bulk processing is one user-initiated operation unless a separately disclosed row-based plan is approved. This blueprint does not change any Production price.
+
 ### Identity-linkage and lifecycle safeguards
 
 - Quota eligibility must use the authenticated `auth.uid()` and an exact `auth_user_id` foreign-key match on the approved registration/trust record. Do not use email-only matching for billing entitlements: the existing portal's email fallback is a profile-recovery behavior, not sufficient proof for granting free usage.
