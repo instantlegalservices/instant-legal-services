@@ -88,6 +88,7 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#grOut').waitFor({ state: 'visible', timeout: 5000 });
     const briefText = await page.locator('#grOut').textContent();
     if (!briefText.includes('rate not yet verified')) throw new Error('GST rate brief did not retain unverified status.');
+    await page.locator('#toolWorkspace details summary').click();
     await page.locator('#grNotifNo').fill('09/2025-Central Tax (Rate)');
     await page.locator('#grNotifDate').fill('2025-09-17');
     await page.locator('#grEffectiveFrom').fill('2025-09-22');
