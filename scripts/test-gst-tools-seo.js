@@ -96,6 +96,7 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
     let metroText = await page.locator('#ewOut').innerText();
     if (!metroText.includes('Metro Rail') || !metroText.includes('MR-2026-001')) throw new Error('Metro Rail transport document number was not captured in the validity report');
+    let ewText;
     await page.locator('#ewTransportMode').selectOption('rail');
     await page.locator('#ewTransportDocNo').fill('');
     await page.locator('#ewCalc').click();
@@ -110,7 +111,7 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#ewStart').fill('2026-11-30T10:00');
     await page.locator('#ewCalc').click();
     await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
-    let ewText = await page.locator('#ewOut').innerText();
+    ewText = await page.locator('#ewOut').innerText();
     if (!ewText.includes('Planning validity: 1 day') || !ewText.includes('2026-12-01 23:59')) throw new Error('E-Way Bill 200 km one-day midnight expiry calculation failed');
     await page.locator('#ewKm').fill('201');
     await page.locator('#ewCalc').click();
