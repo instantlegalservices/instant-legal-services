@@ -117,3 +117,119 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
  .ils-process-strip>div:not(.ils-process-intro){min-height:68px}
 }
 @media(prefers-reduced-motion:reduce){.ils-reference-hero-art,.ils-business-plan-banner,.ils-contact-strip{scroll-behavior:auto}}
+
+
+/* Screenshot-match refinement — preserve existing routes and controls. */
+@media(min-width:621px){
+  .nav{min-height:96px!important}
+  .brand img{width:78px!important;height:78px!important;border-radius:50%!important}
+  .hero-trust{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+  .hero-trust span{font-size:clamp(10px,1.25vw,13px)!important;min-height:54px}
+  .hero-trust i{border:0!important;border-radius:0!important;width:34px!important;height:38px!important;flex-basis:34px!important;font-size:27px!important}
+}
+.hero h1{font-weight:900!important;line-height:1.08!important}
+.hero .lead{font-weight:650!important;letter-spacing:.01em}
+.popular-head h2{font-weight:900!important}
+.popular-card{min-height:88px!important;border-radius:15px!important}
+.popular-icon{border-radius:0!important;background:transparent!important;color:#ffd65f!important;text-shadow:0 0 10px rgba(242,195,78,.24);filter:grayscale(1) sepia(1) saturate(5) hue-rotate(355deg)}
+.popular-card-copy strong{font-weight:900!important}
+.popular-card-copy small{color:#edf2f7!important}
+.popular-card-copy b{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.popular-card-copy b span:first-child{font-size:0!important}
+.popular-card-copy b span:last-child{font-size:21px!important;color:#ffd65f}
+.all-services{border:2px solid #e9bd42!important;background:linear-gradient(145deg,#1d2933,#081726)!important}
+.all-services .popular-card-copy strong,.all-services .popular-card-copy small{color:#ffd65f!important}
+@media(max-width:620px){
+  .hero-trust{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .hero-trust span{font-size:9px!important}
+  .popular-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+/* AI search bar action placement from supplied reference. */
+.inputrow{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important}
+.inputrow textarea{min-width:0!important;border:0!important;background:transparent!important}
+.inputrow #understand{min-width:130px!important;min-height:50px!important;border-radius:999px!important;padding:10px 22px!important;white-space:nowrap!important;font-size:16px!important}
+.intake-actions{display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:7px!important;margin-top:6px!important}
+.intake-actions #voice{width:36px!important;min-width:36px!important;min-height:32px!important;height:32px!important;padding:0!important;border-radius:10px!important;flex-direction:row!important;background:rgba(92,197,255,.10)!important}
+.intake-actions #voice .voice-pulse{font-size:17px!important}
+.intake-actions #voice .voice-label,.intake-actions #voice .voice-arrow{display:none!important}
+.intake-actions #speak{min-height:32px!important;padding:5px 9px!important;font-size:10px!important}
+@media(max-width:620px){
+ .inputrow{grid-template-columns:minmax(0,1fr) 108px!important}
+ .inputrow #understand{min-width:0!important;width:100%!important;padding:8px 10px!important;font-size:13px!important}
+ .intake-actions{margin-top:5px!important}
+}
+
+.ils-plan-shop{display:grid;place-items:center}
+.ils-plan-shop svg{display:block;width:100%;height:auto;max-width:100px;filter:drop-shadow(0 7px 6px rgba(0,0,0,.35))}
+.ils-reference-hero-art:before{
+ background:
+  linear-gradient(0deg,rgba(0,0,0,.48),transparent 52%),
+  repeating-linear-gradient(90deg,transparent 0 27px,rgba(190,145,76,.08) 28px 30px,transparent 31px 47px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 4px,transparent 5px 72px),
+  linear-gradient(135deg,#1b2a37,#071522 72%)!important;
+}
+
+/* Screenshot reference: compact notification affordance and direct WhatsApp footer CTA. */
+.ils-header-notification{position:relative;display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.045);color:#fff;text-decoration:none;font-size:19px}
+.ils-header-notification i{position:absolute;top:3px;right:3px;width:9px;height:9px;border:2px solid #07111f;border-radius:50%;background:#ed3f48}
+.ils-header-notification:focus-visible,.ils-footer-whatsapp:focus-visible{outline:3px solid #ffe39a;outline-offset:3px}
+.ils-footer-whatsapp{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;margin-top:10px!important;padding:10px 15px;border-radius:999px;background:#138b50;color:#fff!important;font-size:12px!important;font-weight:900;text-decoration:none;box-shadow:0 7px 20px rgba(19,139,80,.2)}
+.ils-footer-whatsapp span{font-size:16px}
+@media(max-width:620px){.ils-header-notification{width:32px;height:32px;flex-basis:32px;font-size:17px}.ils-header-notification i{top:2px;right:2px}}
+
+
+/* Reference alignment pass 2: presentation-only overrides; no DOM IDs, links or handlers changed. */
+@media(min-width:621px){
+  .nav{gap:16px!important}
+  .navlinks{display:none!important}
+  .menu{display:inline-flex!important;align-items:center;justify-content:center;margin-left:0!important;min-width:58px;min-height:54px;padding:10px 14px!important;font-size:27px!important;border-radius:14px!important}
+  .ils-header-notification{width:54px!important;height:54px!important;flex-basis:54px!important;border-radius:15px!important;font-size:27px!important}
+  .ils-header-notification i{width:11px!important;height:11px!important;top:5px!important;right:5px!important}
+  .lang{min-width:112px!important;min-height:50px!important;padding:10px 16px!important;border-radius:14px!important;font-size:17px!important}
+  .brand{gap:16px!important}
+  .brand b{font-size:clamp(20px,2.5vw,30px)!important;font-weight:900!important}
+  .brand small{font-size:clamp(12px,1.45vw,17px)!important;color:#f7f8fb!important}
+  .popular-card{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:12px!important}
+  .popular-card-copy{flex:1;min-width:0;text-align:left!important}
+  .popular-icon{width:54px!important;height:54px!important;flex:0 0 54px!important;font-size:34px!important}
+  .popular-card-copy strong{font-size:clamp(14px,1.55vw,19px)!important}
+  .popular-card-copy small{font-size:clamp(10px,1.05vw,13px)!important}
+  .ils-reference-hero-art{min-height:420px!important;border-radius:190px 18px 18px 18px!important}
+  .ils-reference-hero-art svg{width:112%!important;max-width:none!important;max-height:430px!important}
+}
+@media(max-width:620px){
+  .navlinks{display:none!important}
+  .menu{display:inline-flex!important;align-items:center;justify-content:center;margin-left:0!important;min-width:38px;min-height:38px}
+  .popular-card{flex-direction:row!important;align-items:center!important;text-align:left!important}
+  .popular-card-copy{text-align:left!important}
+}
+
+/* Preserve the existing hamburger toggle: reveal the same original navigation links on demand. */
+.navlinks.open{
+  display:flex!important;
+  position:absolute!important;
+  top:calc(100% + 1px)!important;
+  right:14px!important;
+  z-index:1001!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  min-width:min(280px,calc(100vw - 28px))!important;
+  padding:9px!important;
+  border:1px solid rgba(242,195,78,.35)!important;
+  border-radius:14px!important;
+  background:#071827!important;
+  box-shadow:0 18px 38px rgba(0,0,0,.4)!important;
+}
+.navlinks.open a{display:block!important;padding:12px 14px!important;font-size:13px!important}
+
+
+/* Trust strip: five proof points should form a balanced row on wide screens. */
+@media(min-width:901px){
+  .hero-trust{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .hero-trust span{min-width:0;padding-left:7px;padding-right:7px}
+  .hero-trust b{font-size:clamp(9px,.72vw,11px)}
+}
+@media(min-width:621px) and (max-width:900px){
+  .hero-trust{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

@@ -4,9 +4,16 @@ const fs = require("fs");
 (async () => {
  const browser=await chromium.launch({headless:true}); const failures=[];
  const home=fs.readFileSync("index.html","utf8");
+ const popularStart=home.indexOf('id="popular-assistance"');
+ const businessPlanStart=home.indexOf('class="ils-business-plan-banner"');
+ const contactStart=home.indexOf('class="ils-contact-strip"');
+ const processStart=home.indexOf('class="ils-process-strip"');
  const homeOfferStart=home.indexOf('id="ils-launch-offers"');
- const homeOfferEnd=home.indexOf('id="popular-assistance"',homeOfferStart);
- if(homeOfferStart<0||homeOfferEnd<0)throw new Error("Homepage launch-offer section is missing or out of order.");
+ const homeOfferEnd=home.indexOf('id="business-lines"',homeOfferStart);
+ if([popularStart,businessPlanStart,contactStart,processStart,homeOfferStart,homeOfferEnd].some(value=>value<0) ||
+    !(popularStart<businessPlanStart && businessPlanStart<contactStart && contactStart<processStart && processStart<homeOfferStart && homeOfferStart<homeOfferEnd)) {
+  throw new Error("Homepage must preserve the approved Popular Assistance → Business Plan → Contact → Process → Launch Offers → Business Lines order.");
+ }
  const homeOffer=home.slice(homeOfferStart,homeOfferEnd);
  if((homeOffer.match(/class="ils-home-offer"/g)||[]).length!==5)throw new Error("Homepage must display all five ILS launch offers.");
  if(/society\s+registration/i.test(homeOffer))throw new Error("Society Registration must not appear in homepage launch offers.");
@@ -203,7 +210,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
   const llpEnglishOffer=homePage.locator(".ils-home-offer").filter({hasText:"LLP Registration"});
   if(await llpEnglishOffer.count()!==1||!(await llpEnglishOffer.innerText()).includes("₹3,499")||!(await llpEnglishOffer.innerText()).includes("₹2,499"))throw new Error("Homepage English LLP offer title or ILS pricing is incorrect.");
   if(await homePage.locator(".ils-home-offer").filter({hasText:"Society Registration"}).count()!==0)throw new Error("Society offer must be removed from homepage.");
-  if(await homePage.locator("#ils-launch-offers").evaluate(el=>el.compareDocumentPosition(document.querySelector("#popular-assistance"))&Node.DOCUMENT_POSITION_FOLLOWING)===0)throw new Error("Homepage launch offers must appear before Popular Assistance.");
+  if(!(await homePage.locator("#ils-launch-offers").evaluate(el=>el.compareDocumentPosition(document.querySelector("#popular-assistance"))&Node.DOCUMENT_POSITION_PRECEDING)))throw new Error("Homepage Popular Assistance must appear before launch offers.");
   for(const [lang,expected] of [["en-IN","Tax & Business Services at Offer Prices"],["hi-IN","जीएसटी और व्यवसाय सेवाएँ — विशेष कीमतों पर"],["hinglish","GST & Business Services — Offer Prices"],["ur-IN","ٹیکس اور کاروباری خدمات رعایتی قیمتوں پر"],["bn-IN","কর ও ব্যবসায়িক পরিষেবা অফার মূল্যে"]]){
    await homePage.locator("#language").selectOption(lang);
    if((await homePage.locator("#ils-launch-offers h2").innerText())!==expected)throw new Error("Homepage launch offer translation missing for "+lang);

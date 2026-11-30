@@ -66,16 +66,43 @@ window.supabase = {
     await page.goto(base, { waitUntil: "domcontentloaded" });
 
     // Brand lockup: original logo asset and exact approved tagline.
+    // Screenshot header notification affordance and working WhatsApp footer CTA.
+    const notification = page.locator(".ils-header-notification");
+    if (await notification.getAttribute("href") !== "portal.html#login" || await notification.locator("i").count() !== 1) {
+      throw new Error("Header notification affordance or red indicator is missing.");
+    }
+    const whatsapp = page.locator(".footer .ils-footer-whatsapp");
+    if (await whatsapp.getAttribute("href") !== "https://wa.me/8445609837?text=Hello%20ILS%2C%20I%20need%20assistance." ||
+        await whatsapp.getAttribute("target") !== "_blank" || !(await whatsapp.getAttribute("rel")).includes("noopener")) {
+      throw new Error("Footer WhatsApp CTA is missing or unsafe.");
+    }
+
     const logo = page.locator(".header .brand img");
     if (await logo.getAttribute("src") !== "assets/ils-logo.jpg") {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of Professionals | Handling Matters Pan India") {
+        "Panel of advocates | handling matters pan India") {
       throw new Error("Approved professional-network tagline is missing or altered.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
       throw new Error("Full ILS brand name is missing from the header.");
+    }
+
+    // Lock exact screenshot wording and retain the ninth Cyber Fraud service card.
+    if ((await page.locator("#heroKicker").innerText()).trim().replace(/\s+/g, " ").toUpperCase() !== "LEGAL & BUSINESS COMPLIANCE PLATFORM") {
+      throw new Error("Hero platform kicker does not match the approved reference wording.");
+    }
+    if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
+        await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
+      throw new Error("AI intake heading/supporting copy does not match the approved reference.");
+    }
+    if (await page.locator("#clientDescription").innerText() !== "कानूनी व अनुपालन सेवाओं के लिए" ||
+        await page.locator("#professionalDescription").innerText() !== "एडवोकेट एवं पंजीकृत विशेषज्ञों के लिए") {
+      throw new Error("Client/Professional access descriptions do not match the approved reference.");
+    }
+    if (await page.locator("#popular-assistance .popular-card.cyber").getAttribute("href") !== "services/cyber-fraud-assistance/") {
+      throw new Error("Cyber Fraud Assistance must remain directly accessible in the nine-card homepage grid.");
     }
 
     // Existing intake controls must remain functional and appear before account cards.
@@ -108,7 +135,7 @@ window.supabase = {
     if (await page.locator("#popular-assistance .popular-card").count() !== 9) {
       throw new Error("All nine existing Popular Assistance cards must remain.");
     }
-    const orderedSections = ["#start", "#ils-launch-offers", "#popular-assistance", "#business-lines"];
+    const orderedSections = ["#start", "#popular-assistance", ".ils-business-plan-banner", ".ils-contact-strip", ".ils-process-strip", "#ils-launch-offers", "#business-lines"];
     const positions = await page.evaluate(selectors => selectors.map(selector =>
       document.querySelector(selector)?.getBoundingClientRect().top + window.scrollY
     ), orderedSections);
@@ -117,8 +144,8 @@ window.supabase = {
       throw new Error("Homepage sections are not in the approved hero → services → business → offers order.");
     }
 
-    if (await page.locator(".hero-trust span").count() !== 4) {
-      throw new Error("Four service trust markers must be visible in the hero.");
+    if (await page.locator(".hero-trust span").count() !== 5) {
+      throw new Error("Five service trust markers must be visible in the hero.");
     }
 
     // Language switching updates new labels while keeping the exact English brand tagline.
@@ -138,12 +165,16 @@ window.supabase = {
       throw new Error("English launch-offer titles did not localize: " + JSON.stringify(englishOfferTitles));
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of Professionals | Handling Matters Pan India") {
+        "Panel of advocates | handling matters pan India") {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
-    if (!(await page.locator("#heroKicker").innerText()).includes("कानून")) {
-      throw new Error("Hindi hero kicker did not localize.");
+    if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
+        await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
+      throw new Error("Hindi localization must preserve the exact approved AI intake copy.");
+    }
+    if (!(await page.locator("#heroKicker").innerText()).toUpperCase().includes("LEGAL & BUSINESS")) {
+      throw new Error("Reference platform kicker did not remain visible in Hindi mode.");
     }
     const hindiOfferTitle = (await page.locator("#ils-launch-offers .ils-home-offer h3").first().innerText()).trim();
     if (hindiOfferTitle !== "जीएसटी पंजीकरण") {

@@ -19,6 +19,7 @@ on:
       - "services/service-registry.json"
       - "assistance.html"
       - "scripts/test-service-catalog.js"
+      - "scripts/capture-homepage-visuals.js"
       - ".github/workflows/test-home-search-routing.yml"
   push:
     branches:
@@ -54,6 +55,11 @@ jobs:
           sleep 2
           curl --fail --silent --show-error http://127.0.0.1:4173/ > /dev/null
 
+      - name: Capture desktop and mobile homepage screenshots
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/capture-homepage-visuals.js
+
       - name: Run premium ILS homepage regression
         env:
           BASE_URL: http://127.0.0.1:4173/
@@ -84,3 +90,12 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-service-catalog.js
+
+      - name: Upload homepage visual review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ils-homepage-visual-review
+          path: artifacts/homepage-visual-review/
+          if-no-files-found: warn
+          retention-days: 14
