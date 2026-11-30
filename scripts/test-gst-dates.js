@@ -12,6 +12,8 @@ assert.equal(dates.getPlanningDueDate({returnType:'gstr1',pattern:'quarterly',pe
 assert.equal(dates.getPlanningDueDate({returnType:'gstr3b',pattern:'monthly',periodEndMonth:9,periodEndYear:2026}),'2026-10-20');
 assert.equal(dates.getPlanningDueDate({returnType:'gstr3b',pattern:'quarterly',periodEndMonth:9,periodEndYear:2026,state:'Uttar Pradesh'}),'2026-10-24');
 assert.equal(dates.getPlanningDueDate({returnType:'gstr3b',pattern:'quarterly',periodEndMonth:9,periodEndYear:2026,state:'Maharashtra'}),'2026-10-22');
+assert.throws(()=>dates.getPlanningDueDate({returnType:'gstr1',pattern:'quarterly',periodEndMonth:8,periodEndYear:2026}),/quarter-end tax period/);
+assert.throws(()=>dates.getPlanningDueDate({returnType:'gstr3b',pattern:'quarterly',periodEndMonth:11,periodEndYear:2026,state:'Uttar Pradesh'}),/quarter-end tax period/);
 assert.equal(dates.getPlanningDueDate({returnType:'gstr1',pattern:'monthly',periodEndMonth:12,periodEndYear:2026}),'2027-01-11');
 assert.equal(dates.getPlanningDueDate({returnType:'gstr3b',pattern:'quarterly',periodEndMonth:12,periodEndYear:2026,state:'Dadra and Nagar Haveli and Daman and Diu'}),'2027-01-22');
 assert.equal(dates.addCalendarDays('2026-03-31',30),'2026-04-30');
