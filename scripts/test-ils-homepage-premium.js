@@ -165,7 +165,7 @@ window.supabase = {
       throw new Error("English launch-offer titles did not localize: " + JSON.stringify(englishOfferTitles));
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of professional | handling matters pan India") {
+        "Panel of advocates | handling matters pan India") {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
