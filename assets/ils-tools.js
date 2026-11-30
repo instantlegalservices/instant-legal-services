@@ -71,7 +71,7 @@ window.ILS_TOOLS = (() => {
     'gst-calculator': ['GST Calculator','Calculate GST from a user-supplied rate and choose inclusive or exclusive pricing.'],
     'tds-calculator': ['TDS Calculator','Estimate TDS from a payment amount and a user-supplied applicable rate.'],
     'gst-interest-calculator': ['GST Interest Calculator','Calculate indicative simple interest from tax amount, annual rate and delay days.'],
-    'gstin-validator': ['GSTIN Validator','Validate GSTIN structure, embedded PAN format, State/UT code and check digit. Supports one number or a bulk CSV file; it does not verify live registration status.'],
+    'gstin-validator': ['GSTIN Validator','Validate GSTIN structure, embedded PAN/TAN format, State/UT code and check digit. Supports one number or a bulk CSV file; it does not verify live registration status.'],
     'gst-return-due-date': ['GST Return Due-Date Planner','Plan standard monthly GSTR-1/GSTR-3B or quarterly QRMP return due dates using the tax-period end month and State/UT where required. Verify extensions and taxpayer-specific applicability on the official GST Portal.'],
     'professional-fee-calculator': ['Professional Fee Calculator','Create a transparent planning estimate from base fee, complexity, urgency and document load.'],
     'invoice-total-calculator': ['Invoice Total Calculator','Calculate discount, taxable value, GST and final invoice amount.'],
@@ -2038,7 +2038,7 @@ Previous orders"></textarea>
     const renderOne=result=>{
       const rows=Object.entries(result.checks).map(([key,value])=>'<li>'+esc(key.replace(/([A-Z])/g,' $1'))+': <strong>'+ (value?'PASS':'CHECK')+'</strong></li>').join('');
       gvSingleOut.style.display='block';
-      gvSingleOut.innerHTML='<strong>'+(result.valid?'GSTIN format and checksum are valid':'GSTIN validation failed')+'</strong><br>Normalised GSTIN: '+esc(result.gstin||'—')+'<br>State/UT code: '+esc(result.stateCode||'—')+'<br>Embedded PAN format: '+esc(result.pan||'—')+'<ul>'+rows+'</ul>'+(result.messages.length?'<p>'+result.messages.map(esc).join('<br>')+'</p>':'')+'<small>Structural validation only. Live registration status must be checked on the official GST Portal.</small>';
+      gvSingleOut.innerHTML='<strong>'+(result.valid?'GSTIN format and checksum are valid':'GSTIN validation failed')+'</strong><br>Normalised GSTIN: '+esc(result.gstin||'—')+'<br>State/UT code: '+esc(result.stateCode||'—')+'<br>Embedded PAN/TAN format: '+esc(result.embeddedIdentifier||'—')+' ('+esc(result.identifierType||'—')+')'+'<ul>'+rows+'</ul>'+(result.messages.length?'<p>'+result.messages.map(esc).join('<br>')+'</p>':'')+'<small>Structural validation only. Live registration status must be checked on the official GST Portal.</small>';
     };
     gvCheck.onclick=async()=>{
       const result=api.validateGSTIN(gvSingle.value);
