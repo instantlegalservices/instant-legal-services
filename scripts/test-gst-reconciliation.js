@@ -106,7 +106,8 @@ result = api.reconcile(typeBooks,typeGST,'gstr2b');
 assert.equal(result.summary.matched,0,'invoice and credit note with same number must never be cross-matched');
 assert.equal(result.summary.missing_from_gst,1);
 assert.equal(result.summary.unmatched_gst,1);
-\nconst toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
+
+const toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
 const toolsHtml = fs.readFileSync('tools.html','utf8');
 assert.ok(toolSource.includes('await logRun(reportSlug,r,r)'), 'account history must receive aggregate summary only');
 assert.ok(!toolSource.includes('logRun(reportSlug,r,details)'), 'invoice-level reconciliation rows must not be saved to history');
