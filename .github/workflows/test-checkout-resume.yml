@@ -12,17 +12,9 @@ on:
       - "scripts/test-popular-assistance.js"
       - "admin.html"
       - ".github/workflows/test-checkout-resume.yml"
-  push:
-    paths:
-      - "customer-portal.html"
-      - "portal.html"
-      - "supabase/functions/professional-portal/index.ts"
-      - "assistance.html"
-      - "admin.html"
-      - "assets/ils-tools.js"
-      - "assets/ils-core.js"
-      - "scripts/test-popular-assistance.js"
-      - ".github/workflows/test-checkout-resume.yml"
+concurrency:
+  group: ils-test-supabase-checkout-e2e
+  cancel-in-progress: false
 
 jobs:
   checkout-resume:
