@@ -49,7 +49,42 @@ const path = require("path");
       if (metrics.documentWidth > metrics.viewportWidth) {
         throw new Error("Horizontal overflow in " + viewport.name + " screenshot: " + JSON.stringify(metrics));
       }
-      results.push({ viewport: viewport.name, ...metrics });
+      const interactionChecks = await page.evaluate(() => {
+        const withinViewport = selector => {
+          const el = document.querySelector(selector);
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left >= -1 && r.right <= window.innerWidth + 1;
+        };
+        return {
+          heroTitleVisible: withinViewport(".hero h1"),
+          intakeInputVisible: withinViewport(".inputrow textarea"),
+          intakeActionVisible: withinViewport(".inputrow #understand"),
+          accountCardsVisible: Boolean(document.querySelector(".account-entry-card")),
+          popularCards: document.querySelectorAll(".popular-card").length,
+          noClippedPrimaryControls: withinViewport(".inputrow") && withinViewport(".account-entry")
+        };
+      });
+      if (!interactionChecks.heroTitleVisible || !interactionChecks.intakeInputVisible ||
+          !interactionChecks.intakeActionVisible || !interactionChecks.accountCardsVisible ||
+          !interactionChecks.noClippedPrimaryControls) {
+        throw new Error("Primary homepage layout check failed in " + viewport.name + ": " + JSON.stringify(interactionChecks));
+      }
+      if (viewport.name === "mobile") {
+        const menu = page.locator(".menu");
+        if (await menu.count()) {
+          await menu.click();
+          await page.locator(".navlinks.open").waitFor({ state: "visible" });
+          const menuLinks = await page.locator(".navlinks.open a").count();
+          if (!menuLinks) throw new Error("Mobile navigation opened without links");
+          await menu.click();
+          await page.locator(".navlinks.open").waitFor({ state: "detached" }).catch(async () => {
+            if (await page.locator(".navlinks.open").count()) throw new Error("Mobile navigation did not close");
+          });
+          interactionChecks.mobileMenuLinks = menuLinks;
+        }
+      }
+      results.push({ viewport: viewport.name, ...metrics, ...interactionChecks });
       await context.close();
     }
     fs.writeFileSync(path.join(out, "visual-review-metrics.json"), JSON.stringify(results, null, 2) + "\n");
