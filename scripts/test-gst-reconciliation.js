@@ -116,10 +116,10 @@ const approximationGST = api.parseCSV('gstin,document_type,invoice_number,docume
 result = api.reconcile(approximationBooks,approximationGST,'gstr2b');
 assert.equal(result.summary.matched,0,'document number approximation must remain disabled by default');
 result = api.reconcile(approximationBooks,approximationGST,'gstr2b',{documentNumberApproximation:true});
-assert.equal(result.summary.matched,2,'GSTN-style slash, hyphen and boundary-zero approximation should match when explicitly enabled');
-assert.equal(result.summary.exact_matches,2,'approximation normalisation should not itself create a parameter mismatch');
-assert.equal(result.summary.document_number_approximate_matches,2);
-assert.equal(result.details.filter(item=>item.document_number_approximate_match).length,2,'approximation matches must be visible in detail output');
+assert.equal(result.summary.matched,3,'GSTN-style slash, hyphen, leading-zero and trailing-zero approximation should match when explicitly enabled');
+assert.equal(result.summary.exact_matches,3,'approximation normalisation should not itself create a parameter mismatch');
+assert.equal(result.summary.document_number_approximate_matches,3);
+assert.equal(result.details.filter(item=>item.document_number_approximate_match).length,3,'approximation matches must be visible in detail output');
 const ambiguousApproxBooks = api.parseCSV([
   'gstin,document_type,invoice_number,taxable_value,igst',
   '27AAAAA0000A1Z5,INV,INV/001,100,18',
