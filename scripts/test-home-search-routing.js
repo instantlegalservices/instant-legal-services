@@ -30,6 +30,50 @@ const { chromium } = require("playwright");
 
     for (const item of cases) {
       await page.locator("#problem").fill(item.query);
+      const clickDiagnostics = await page.locator("#understand").evaluate(button => {
+        const describe = node => {
+          const rect = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return {
+            id: node.id || "",
+            className: typeof node.className === "string" ? node.className : "",
+            width: rect.width,
+            height: rect.height,
+            display: style.display,
+            visibility: style.visibility,
+            pointerEvents: style.pointerEvents,
+            disabled: node.disabled === true,
+            gridTemplateColumns: style.gridTemplateColumns,
+            flex: style.flex,
+            minWidth: style.minWidth,
+            widthStyle: style.width
+          };
+        };
+        const rect = button.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          button: describe(button),
+          parent: describe(button.parentElement),
+          intake: describe(button.closest(".intake")),
+          heroGrid: describe(button.closest(".hero-grid")),
+          hitTargetIsButton: !!target && (target === button || button.contains(target)),
+          hitTarget: target && (target.id || target.className || target.tagName)
+        };
+      });
+      if (
+        clickDiagnostics.button.width < 100 ||
+        clickDiagnostics.button.height < 36 ||
+        clickDiagnostics.button.pointerEvents === "none" ||
+        clickDiagnostics.button.visibility !== "visible" ||
+        clickDiagnostics.button.display === "none" ||
+        clickDiagnostics.button.disabled ||
+        !clickDiagnostics.hitTargetIsButton
+      ) {
+        throw new Error(
+          'Search button is not safely clickable on mobile for "' + item.query + '". Geometry: ' +
+          JSON.stringify(clickDiagnostics)
+        );
+      }
       await page.locator("#understand").click();
       await page.locator("#modal").waitFor({ state: "visible" });
       const result = await page.locator("#result").innerText();
