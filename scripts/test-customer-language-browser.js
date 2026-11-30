@@ -89,11 +89,11 @@ const { chromium } = require("playwright");
     await homeSelector.waitFor({ state: "visible" });
     await home.waitForFunction(() => typeof window.ILSLanguage?.set === "function");
     const homeLocales = [
-      { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
-      { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
-      { value: "ur-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "bn-IN", dir: "ltr" },
-      { value: "hi-IN", kicker: "Legal & Business Compliance Platform", lang: "hi-IN", dir: "ltr" }
+      { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "ILS Business Compliance Plan", processTitle: "ILS Service Process", contact: "Expert consultation", step1: "Requirement", lang: "en-IN", dir: "ltr" },
+      { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "ILS Business Compliance Plan", processTitle: "ILS Service Process", contact: "Expert consultation", step1: "Requirement", lang: "en-IN", dir: "ltr" },
+      { value: "ur-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "آئی ایل ایس کاروباری تعمیل منصوبہ", processTitle: "آئی ایل ایس خدمات کا طریقۂ کار", contact: "ماہرین سے مشاورت", step1: "ضرورت", lang: "ur-IN", dir: "rtl" },
+      { value: "bn-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", planTitle: "আইএলএস ব্যবসায়িক কমপ্লায়েন্স পরিকল্পনা", processTitle: "আইএলএস পরিষেবা প্রক্রিয়া", contact: "বিশেষজ্ঞ পরামর্শ", step1: "প্রয়োজন", lang: "bn-IN", dir: "ltr" },
+      { value: "hi-IN", kicker: "Legal & Business Compliance Platform", planTitle: "ILS व्यवसाय अनुपालन योजना", processTitle: "ILS सेवा प्रक्रिया", contact: "विशेषज्ञ परामर्श", step1: "आवश्यकता", lang: "hi-IN", dir: "ltr" }
     ];
     for (const locale of homeLocales) {
       const navigationsBefore = mainFrameNavigations;
@@ -104,11 +104,17 @@ const { chromium } = require("playwright");
         htmlLang: document.documentElement.lang,
         dir: document.documentElement.dir,
         kicker: document.querySelector("#heroKicker")?.textContent.trim(),
+        planTitle: document.querySelector('[data-home-section="planTitle"]')?.textContent.trim(),
+        processTitle: document.querySelector('[data-home-section="processTitle"]')?.textContent.trim(),
+        contact: document.querySelector('[data-home-section="contact1"]')?.textContent.trim(),
+        step1: document.querySelector('[data-home-section="step1Title"]')?.textContent.trim(),
         selected: document.querySelector("#language")?.value
       }));
       if (state.homeStored !== locale.value || state.sharedStored !== null ||
           state.htmlLang !== locale.lang || state.dir !== locale.dir ||
-          state.kicker !== locale.kicker || state.selected !== locale.value ||
+          state.kicker !== locale.kicker || state.planTitle !== locale.planTitle ||
+          state.processTitle !== locale.processTitle || state.contact !== locale.contact ||
+          state.step1 !== locale.step1 || state.selected !== locale.value ||
           mainFrameNavigations !== navigationsBefore) {
         throw new Error("HOMEPAGE_LANGUAGE_OWNERSHIP_REGRESSION " + locale.value + " " + JSON.stringify(state));
       }
