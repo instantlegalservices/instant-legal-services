@@ -25,7 +25,7 @@ const { chromium } = require("playwright");
     const selector = page.locator("#clientLanguage");
     if (await selector.count() !== 1) throw new Error("CUSTOMER_LANGUAGE_SELECTOR_MISSING");
     const locales = [
-      { value: "hi-IN", heading: "क्लाइंट अकाउंट", lang: "hi-IN", dir: "ltr" },
+      { value: "hi-IN", heading: "क्लाइंट खाता", lang: "hi-IN", dir: "ltr" },
       { value: "en-IN", heading: "Client Account", lang: "en-IN", dir: "ltr" },
       { value: "hinglish", heading: "Client Account", lang: "en-IN", dir: "ltr" },
       { value: "ur-IN", heading: "کلائنٹ اکاؤنٹ", lang: "ur-IN", dir: "rtl" },
