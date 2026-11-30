@@ -25,7 +25,7 @@ const checks = [
   ["observer scans newly inserted elements", /record\.addedNodes\.forEach/.test(source) && /mark\(node\)/.test(source)],
   ["dynamic translated strings use the selected locale", /translateText\(el\.getAttribute\("data-ils-original"\),lang\)/.test(source)],
   ["editable and user-provided content is excluded", /contenteditable='true'/.test(source) && /data-ils-user-content/.test(source)],
-  ["existing language selector invokes shared set flow", /existing\.addEventListener\("change",e=>set\(e\.target\.value\)\)/.test(source)],
+  ["homepage-owned language selector is not double-bound by the shared reload handler", /const existing=document\.querySelector\("#language"\); if\(existing\)\{existing\.setAttribute\("data-ils-lang-select",""\);\}/.test(source) && !/existing\.addEventListener\("change",e=>set\(e\.target\.value\)\)/.test(source)],
   ["observer watches only added child nodes", /observe\(document\.body,\{childList:true,subtree:true\}\)/.test(source)]
 ];
 for (const [label, ok] of checks) {
