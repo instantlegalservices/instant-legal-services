@@ -91,8 +91,8 @@ const { chromium } = require("playwright");
       { value: "hi-IN", kicker: "Legal & Business Compliance Platform", lang: "hi-IN", dir: "ltr" },
       { value: "en-IN", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
       { value: "hinglish", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM", lang: "en-IN", dir: "ltr" },
-      { value: "ur-IN", kicker: "قانونی اور کاروباری تعمیل کا پلیٹ فارم", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", kicker: "আইনি ও ব্যবসায়িক কমপ্লায়েন্স প্ল্যাটফর্ম", lang: "bn-IN", dir: "ltr" }
+      { value: "ur-IN", kicker: "تجربہ کار ماہرین", lang: "ur-IN", dir: "rtl" },
+      { value: "bn-IN", kicker: "অভিজ্ঞ পেশাদার", lang: "bn-IN", dir: "ltr" }
     ];
     for (const locale of homeLocales) {
       const navigationsBefore = mainFrameNavigations;
