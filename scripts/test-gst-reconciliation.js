@@ -96,6 +96,10 @@ const dateDetail = result.details.find(item => item.status === 'Mismatch');
 assert.equal(dateDetail.books_document_date,'2026-04-01');
 assert.equal(dateDetail.gst_document_date,'2026-04-02');
 
+const missingDateGST = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,INV,DATE-1,100,18');
+result = api.reconcile(datedBooks,missingDateGST,'gstr2b');
+assert.equal(result.summary.document_date_mismatches,1,'a date present on only one side must be disclosed');
+assert.equal(result.summary.mismatches,1);
 const typeBooks = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,INV,SAME-1,100,18');
 const typeGST = api.parseCSV('gstin,document_type,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,CRN,SAME-1,100,18');
 result = api.reconcile(typeBooks,typeGST,'gstr2b');
