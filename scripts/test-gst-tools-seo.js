@@ -84,6 +84,26 @@ console.log('PASS: 208-tool catalogue unchanged; 31 GST category tools; 32 valid
         throw new Error('GST reconciliation browser fixture returned an unexpected result: ' + reconciliationText);
       }
     }
+    const hasDateHelpers = await page.evaluate(() => Boolean(window.ILS_GST_DATES));
+    if (hasDateHelpers) {
+      await page.goto(base + '/tools.html?tool=gst-return-due-date#toolWorkspace', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.querySelector('#toolWorkspace h2')?.textContent.includes('GST Return Due-Date Planner'), null, { timeout: 15000 });
+      await page.locator('#gdReturn').selectOption('gstr3b');
+      await page.locator('#gdPattern').selectOption('quarterly');
+      await page.locator('#gdState').selectOption('Uttar Pradesh');
+      await page.locator('#gdMonth').fill('9');
+      await page.locator('#gdYear').fill('2026');
+      await page.locator('#gdCalc').click();
+      await page.waitForFunction(() => document.querySelector('#gdResult')?.textContent.includes('2026-10-24'), null, { timeout: 10000 });
+      if (!(await page.locator('#gdResult').textContent()).includes('24th')) throw new Error('Quarterly GSTR-3B did not apply the UP 24th QRMP group.');
+      await page.goto(base + '/tools.html?tool=einvoice-checker#toolWorkspace', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.querySelector('#toolWorkspace h2')?.textContent.includes('E-Invoice Calculator'), null, { timeout: 15000 });
+      await page.locator('#eiDate').fill('2026-03-31');
+      await page.locator('#eiAato').selectOption('unknown');
+      await page.locator('#eiCheck').click();
+      await page.waitForFunction(() => document.querySelector('#eiOut')?.textContent.includes('2026-04-30'), null, { timeout: 10000 });
+      if (!(await page.locator('#eiOut').textContent()).includes('AATO applicability is unknown')) throw new Error('E-invoice reference date was not qualified by AATO applicability.');
+    }
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
     if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
