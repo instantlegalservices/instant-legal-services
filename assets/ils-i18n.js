@@ -39,7 +39,32 @@ const T={
 "Official portal":{hi:"सरकारी पोर्टल",hinglish:"Official portal",ur:"سرکاری پورٹل",bn:"সরকারি পোর্টাল"},
 "View profile":{hi:"प्रोफ़ाइल देखें",hinglish:"Profile dekhein",ur:"پروفائل دیکھیں",bn:"প্রোফাইল দেখুন"},
 "Ask ILS AI":{hi:"ILS AI से पूछें",hinglish:"ILS AI se poochhein",ur:"ILS AI سے پوچھیں",bn:"ILS AI-কে জিজ্ঞাসা করুন"},
-"Search Verified Judgments":{hi:"सत्यापित निर्णय खोजें",hinglish:"Verified judgments search karein",ur:"مصدقہ فیصلے تلاش کریں",bn:"যাচাইকৃত রায় খুঁজুন"}
+"Search Verified Judgments":{hi:"सत्यापित निर्णय खोजें",hinglish:"Verified judgments search karein",ur:"مصدقہ فیصلے تلاش کریں",bn:"যাচাইকৃত রায় খুঁজুন"},
+"Client Account":{hi:"क्लाइंट खाता",hinglish:"Client Account",ur:"کلائنٹ اکاؤنٹ",bn:"ক্লায়েন্ট অ্যাকাউন্ট"},
+"Create an authenticated customer account or sign in to continue. Your account is separate from the public lead/client-access link.":{hi:"जारी रखने के लिए ग्राहक खाता बनाएँ या साइन इन करें। आपका खाता सार्वजनिक लीड/क्लाइंट एक्सेस लिंक से अलग है।",hinglish:"Customer account banayein ya sign in karein. Yeh public lead/client-access link se alag hai.",ur:"جاری رکھنے کے لیے صارف اکاؤنٹ بنائیں یا سائن اِن کریں۔",bn:"চালিয়ে যেতে গ্রাহক অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।"},
+"Sign in":{hi:"साइन इन करें",hinglish:"Sign in karein",ur:"سائن اِن",bn:"সাইন ইন"},
+"Create account":{hi:"खाता बनाएँ",hinglish:"Account banayein",ur:"اکاؤنٹ بنائیں",bn:"অ্যাকাউন্ট তৈরি করুন"},
+"Create customer account":{hi:"ग्राहक खाता बनाएँ",hinglish:"Customer account banayein",ur:"صارف اکاؤنٹ بنائیں",bn:"গ্রাহক অ্যাকাউন্ট তৈরি করুন"},
+"Full name":{hi:"पूरा नाम",hinglish:"Poora naam",ur:"پورا نام",bn:"পূর্ণ নাম"},
+"Mobile number":{hi:"मोबाइल नंबर",hinglish:"Mobile number",ur:"موبائل نمبر",bn:"মোবাইল নম্বর"},
+"Email":{hi:"ईमेल",hinglish:"Email",ur:"ای میل",bn:"ইমেল"},
+"Password":{hi:"पासवर्ड",hinglish:"Password",ur:"پاس ورڈ",bn:"পাসওয়ার্ড"},
+"Save contact details":{hi:"संपर्क विवरण सहेजें",hinglish:"Contact details save karein",ur:"رابطے کی تفصیلات محفوظ کریں",bn:"যোগাযোগের তথ্য সংরক্ষণ করুন"},
+"Your ILS Client Workspace":{hi:"आपका ILS क्लाइंट कार्यक्षेत्र",hinglish:"Aapka ILS Client Workspace",ur:"آپ کا ILS کلائنٹ ورک اسپیس",bn:"আপনার ILS ক্লায়েন্ট ওয়ার্কস্পেস"},
+"Workspace menu":{hi:"कार्यस्थल मेनू",hinglish:"Workspace menu",ur:"ورک اسپیس مینو",bn:"ওয়ার্কস্পেস মেনু"},
+"Dashboard overview":{hi:"डैशबोर्ड सारांश",hinglish:"Dashboard overview",ur:"ڈیش بورڈ کا خلاصہ",bn:"ড্যাশবোর্ড সারাংশ"},
+"My case & assigned advocate":{hi:"मेरा मामला और नियुक्त अधिवक्ता",hinglish:"Mera case aur assigned advocate",ur:"میرا مقدمہ اور مقرر وکیل",bn:"আমার মামলা ও নিয়োজিত আইনজীবী"},
+"Explore services":{hi:"सेवाएँ देखें",hinglish:"Services explore karein",ur:"خدمات دیکھیں",bn:"সেবা দেখুন"},
+"Account details":{hi:"खाता विवरण",hinglish:"Account details",ur:"اکاؤنٹ کی تفصیلات",bn:"অ্যাকাউন্টের বিবরণ"},
+"My orders & payments":{hi:"मेरे ऑर्डर और भुगतान",hinglish:"Mere orders aur payments",ur:"میرے آرڈرز اور ادائیگیاں",bn:"আমার অর্ডার ও পেমেন্ট"},
+"Notifications":{hi:"सूचनाएँ",hinglish:"Notifications",ur:"اطلاعات",bn:"বিজ্ঞপ্তি"},
+"Welcome to your ILS dashboard":{hi:"आपके ILS डैशबोर्ड में स्वागत है",hinglish:"ILS dashboard mein aapka swagat hai",ur:"آپ کے ILS ڈیش بورڈ میں خوش آمدید",bn:"আপনার ILS ড্যাশবোর্ডে স্বাগতম"},
+"Refresh":{hi:"रीफ्रेश करें",hinglish:"Refresh karein",ur:"ریفریش کریں",bn:"রিফ্রেশ"},
+"Refresh services":{hi:"सेवाएँ रीफ्रेश करें",hinglish:"Services refresh karein",ur:"خدمات ریفریش کریں",bn:"সেবা রিফ্রেশ করুন"},
+"Sign out":{hi:"साइन आउट करें",hinglish:"Sign out karein",ur:"سائن آؤٹ",bn:"সাইন আউট"},
+"Ready.":{hi:"तैयार।",hinglish:"Ready.",ur:"تیار۔",bn:"প্রস্তুত।"},
+"Loading available services…":{hi:"उपलब्ध सेवाएँ लोड हो रही हैं…",hinglish:"Available services load ho rahi hain…",ur:"دستیاب خدمات لوڈ ہو رہی ہیں…",bn:"উপলব্ধ সেবা লোড হচ্ছে…"},
+"Loading your orders and payment status…":{hi:"आपके ऑर्डर और भुगतान की स्थिति लोड हो रही है…",hinglish:"Aapke orders aur payment status load ho rahe hain…",ur:"آپ کے آرڈرز اور ادائیگی کی صورتحال لوڈ ہو رہی ہے…",bn:"আপনার অর্ডার ও পেমেন্টের অবস্থা লোড হচ্ছে…"}
 };
 function get(){return localStorage.getItem("ils-language")||localStorage.getItem("ils-home-lang")||"en-IN"}
 function set(v){localStorage.setItem("ils-language",v);localStorage.setItem("ils-home-lang",v);apply(v);location.reload()}
