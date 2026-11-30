@@ -70,6 +70,104 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     if (!activeCategory.includes('GST')) throw new Error('Deep link did not activate the GST category.');
     await page.locator('#toolBack').click();
     await page.locator('#toolWorkspace .empty').waitFor({ state: 'visible', timeout: 10000 });
+    await page.goto(base + '/tools.html?tool=eway-validity-calculator#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#toolWorkspace h2');
+      return heading && heading.textContent.includes('E-Way Bill Validity & Extension Planner');
+    }, null, { timeout: 30000 });
+    const ewControls = await page.evaluate(() => ({
+      distance: Boolean(document.querySelector('#ewKm')),
+      transportMode: Boolean(document.querySelector('#ewTransportMode')),
+      mode: Boolean(document.querySelector('#ewMode')),
+      partB: Boolean(document.querySelector('#ewStart')),
+      extension: Boolean(document.querySelector('#ewExtensionCheck')),
+      faq: document.querySelector('#toolWorkspace a[href="https://docs.ewaybillgst.gov.in/html/faq_new.html"]') !== null,
+      metroAdvisory: document.querySelector('#toolWorkspace a[href="https://docs.ewaybillgst.gov.in/Documents/ewb_metrorail_advisory.pdf"]') !== null
+    }));
+    if (!ewControls.distance || !ewControls.transportMode || !ewControls.mode || !ewControls.partB || !ewControls.extension || !ewControls.faq || !ewControls.metroAdvisory) throw new Error('E-Way Bill validity / extension controls or official source missing');
+    await page.locator('#ewTransportMode').selectOption('metroRail');
+    if (!(await page.locator('#ewMetroNote').isVisible()) || !(await page.locator('#ewMetroDocWrap').isVisible())) throw new Error('Metro Rail advisory and mandatory document-number field did not appear');
+    await page.locator('#ewKm').fill('200');
+    await page.locator('#ewStart').fill('2026-11-30T10:00');
+    await page.locator('#ewCalc').click();
+    if (await page.locator('#ewOut').isVisible()) throw new Error('Metro Rail calculation must not proceed without a transport document number');
+    await page.locator('#ewTransportDocNo').fill('MR-2026-001');
+    await page.locator('#ewCalc').click();
+    await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
+    let metroText = await page.locator('#ewOut').innerText();
+    if (!metroText.includes('Metro Rail') || !metroText.includes('MR-2026-001')) throw new Error('Metro Rail transport document number was not captured in the validity report');
+    let ewText;
+    await page.locator('#ewTransportMode').selectOption('rail');
+    await page.locator('#ewTransportDocNo').fill('');
+    await page.locator('#ewCalc').click();
+    if (await page.locator('#ewOut').isVisible()) throw new Error('Rail mode must require a transport document number');
+    await page.locator('#ewTransportDocNo').fill('RAIL-2026-001');
+    await page.locator('#ewCalc').click();
+    ewText = await page.locator('#ewOut').innerText();
+    if (!ewText.includes('Railway') || !ewText.includes('RAIL-2026-001')) throw new Error('Rail transport document number was not captured');
+    await page.locator('#ewTransportMode').selectOption('road');
+    await page.locator('#ewKm').fill('200');
+    await page.locator('#ewMode').selectOption('regular');
+    await page.locator('#ewStart').fill('2026-11-30T10:00');
+    await page.locator('#ewCalc').click();
+    await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
+    ewText = await page.locator('#ewOut').innerText();
+    if (!ewText.includes('Planning validity: 1 day') || !ewText.includes('2026-12-01 23:59')) throw new Error('E-Way Bill 200 km one-day midnight expiry calculation failed');
+    await page.locator('#ewKm').fill('201');
+    await page.locator('#ewCalc').click();
+    ewText = await page.locator('#ewOut').innerText();
+    if (!ewText.includes('Planning validity: 2 day') || !ewText.includes('2026-12-02 23:59')) throw new Error('E-Way Bill 201 km partial-band calculation failed');
+    await page.locator('#ewMode').selectOption('odc');
+    await page.locator('#ewKm').fill('21');
+    await page.locator('#ewCalc').click();
+    ewText = await page.locator('#ewOut').innerText();
+    if (!ewText.includes('Planning validity: 2 day')) throw new Error('E-Way Bill ODC 20 km partial-band calculation failed');
+    await page.locator('#toolWorkspace details summary').click();
+    await page.locator('#ewMode').selectOption('regular');
+    await page.locator('#ewKm').fill('200');
+    await page.locator('#ewGenerated').fill('2026-11-30');
+    await page.locator('#ewFromPlace').fill('Meerut');
+    await page.locator('#ewFromState').fill('09');
+    await page.locator('#ewFromPin').fill('250001');
+    await page.locator('#ewExpiry').fill('2026-12-01T23:59');
+    await page.locator('#ewRequest').fill('2026-12-01T16:00');
+    await page.locator('#ewRemaining').fill('150');
+    await page.locator('#ewRole').selectOption('transporter');
+    await page.locator('#ewReason').selectOption('vehicle-breakdown');
+    await page.locator('#ewReasonDetails').fill('Vehicle breakdown on highway');
+    await page.locator('#ewExtensionCheck').click();
+    let ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('Within the extension request window')) throw new Error('E-Way Bill extension 8-hour window acceptance failed');
+    await page.locator('#ewRequest').fill('2026-12-01T14:59');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('Extension request screen not passed')) throw new Error('E-Way Bill extension outside-window rejection failed');
+    await page.locator('#ewRequest').fill('2026-12-02T07:59');
+    await page.locator('#ewRole').selectOption('transporter');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('Within the extension request window')) throw new Error('E-Way Bill exact 8-hour-after-expiry boundary failed');
+    await page.locator('#ewRequest').fill('2026-12-02T08:00');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('Extension request screen not passed')) throw new Error('E-Way Bill beyond 8-hour-after-expiry boundary failed');
+    await page.locator('#ewRequest').fill('2026-12-01T16:00');
+    await page.locator('#ewGenerated').fill('2025-10-01');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('outside the extension limit')) throw new Error('E-Way Bill 360-day extension limit failed');
+    await page.locator('#ewGenerated').fill('2026-11-30');
+    await page.locator('#ewRemaining').fill('250');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('remaining distance exceeds original distance')) throw new Error('E-Way Bill remaining-distance cap failed');
+    await page.locator('#ewRemaining').fill('150');
+    await page.locator('#ewRequest').fill('2026-12-01T16:00');
+    await page.locator('#ewRole').selectOption('other');
+    await page.locator('#ewExtensionCheck').click();
+    ewExtensionText = await page.locator('#ewExtensionOut').innerText();
+    if (!ewExtensionText.includes('Extension request screen not passed')) throw new Error('E-Way Bill unauthorised requester guard failed');
+
     await page.goto(base + '/tools.html?tool=einvoice-checker#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
       const heading = document.querySelector('#toolWorkspace h2');
