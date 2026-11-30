@@ -1,0 +1,20 @@
+name: Homepage Language Consistency
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "scripts/test-homepage-language.js"
+      - ".github/workflows/test-homepage-language.yml"
+permissions:
+  contents: read
+jobs:
+  language-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check <(sed -n '/<script>$/,/<\/script>/p' index.html | sed '1d;$d')
+        shell: bash
+      - run: node scripts/test-homepage-language.js
