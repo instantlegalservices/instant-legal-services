@@ -752,7 +752,17 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   let exportJobSeq = 0;
 
   function exportRows(obj){
-    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1"))}</td><td>${esc(String(v))}</td></tr>`).join("");
+    if(Array.isArray(obj)){
+      if(!obj.length)return '<tr><td>No exception records.</td></tr>';
+      const columns=[...new Set(obj.flatMap(row=>row&&typeof row==='object'&&!Array.isArray(row)?Object.keys(row):['Item']))];
+      const header='<thead><tr>'+columns.map(key=>'<th>'+esc(String(key).replace(/([A-Z])/g,' $1').replace(/_/g,' '))+'</th>').join('')+'</tr></thead>';
+      const body=obj.map(row=>'<tr>'+columns.map(key=>{
+        const value=row&&typeof row==='object'&&!Array.isArray(row)?row[key]:row;
+        return '<td>'+esc(value===undefined||value===null?'':String(value))+'</td>';
+      }).join('')+'</tr>').join('');
+      return header+'<tbody>'+body+'</tbody>';
+    }
+    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1").replace(/_/g," "))}</td><td>${esc(v===undefined||v===null?"":String(v))}</td></tr>`).join("");
   }
 
   function exportCTA(toolSlug,input,result,title){
@@ -779,7 +789,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(!w){ status("Please allow pop-ups to print or save the PDF."); return; }
     const inputRows=exportRows(job.input);
     const resultRows=exportRows(job.result);
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td{border:1px solid #ccc;padding:8px}td:first-child{font-weight:700;width:45%}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • Accounting Tool Report • ${esc(new Date().toLocaleString("en-IN"))}</small><h2>Inputs</h2><table>${inputRows}</table><h2>Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the figures entered and the calculations performed by the ILS tool. Verify accounting treatment, GST, depreciation, tax, adjustments and applicable accounting standards before filing or reporting. This is not an audit, statutory financial statement or professional certification.</div><p><small>Generated from Instant Legal Services accounting tools.</small></p></body></html>`);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==='gst'?'GST Tool Report':'Accounting Tool Report')} • ${esc(new Date().toLocaleString("en-IN"))}</small><h2>Inputs</h2><table>${inputRows}</table><h2>Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the figures entered and the calculations performed by the ILS tool. Verify accounting treatment, GST, depreciation, tax, adjustments and applicable accounting standards before filing or reporting. This is not an audit, statutory financial statement or professional certification.</div><p><small>Generated from Instant Legal Services accounting tools.</small></p></body></html>`);
     w.document.close();
     setTimeout(()=>w.print(),250);
   }
