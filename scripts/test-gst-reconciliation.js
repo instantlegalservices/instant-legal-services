@@ -124,11 +124,11 @@ const ambiguousApproxBooks = api.parseCSV([
   'gstin,document_type,invoice_number,taxable_value,igst',
   '27AAAAA0000A1Z5,INV,INV/001,100,18',
   '27AAAAA0000A1Z5,INV,INV-001,100,18'
-].join('\\n'));
+].join(String.fromCharCode(10)));
 const ambiguousApproxGST = api.parseCSV([
   'gstin,document_type,invoice_number,taxable_value,igst',
   '27AAAAA0000A1Z5,INV,INV001,100,18'
-].join('\\n'));
+].join(String.fromCharCode(10)));
 result = api.reconcile(ambiguousApproxBooks,ambiguousApproxGST,'gstr2b',{documentNumberApproximation:true});
 assert.equal(result.summary.matched,0,'multiple invoice candidates that collapse to one approximate key must never auto-pair');
 assert.equal(result.summary.duplicates_in_books,2,'approximate-key collisions must be flagged for manual review');
