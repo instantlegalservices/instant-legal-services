@@ -105,6 +105,18 @@ const path = require("path");
           });
           interactionChecks.mobileMenuLinks = menuLinks;
         }
+        await page.locator(".footer").scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => {
+          const fab = document.querySelector("#ils-contact-fab");
+          return fab && getComputedStyle(fab).visibility !== "hidden" && getComputedStyle(fab).pointerEvents !== "none";
+        });
+        await page.locator("#ils-contact-fab").click();
+        await page.locator("#ils-contact-panel.open").waitFor({ state: "visible" });
+        interactionChecks.contactPanelReappearsAndOpens = true;
+        await page.locator("#ils-contact-panel .ils-close").click();
+        await page.locator("#ils-contact-panel.open").waitFor({ state: "detached" }).catch(async () => {
+          if (await page.locator("#ils-contact-panel.open").count()) throw new Error("Contact panel did not close");
+        });
       }
       results.push({ viewport: viewport.name, ...metrics, ...interactionChecks });
       await context.close();
