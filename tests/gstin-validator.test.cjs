@@ -69,7 +69,7 @@ test('rejects missing GSTIN column and unfinished quoted fields', () => {
 test('enforces bulk row ceiling', () => {
   const rows = Array.from({ length: gstin.MAX_ROWS + 1 }, () => '27AAACR5055K1Z7').join('\n');
   const source = 'GSTIN\n' + rows;
-  assert.throws(() => gstin.validateCSV(csv, source), /limited to 20,000 rows/);
+  assert.throws(() => gstin.validateCSV(csv, source), /limited to 20,000 data rows/);
 });
 
 test.todo('strict CSV parsing rejects a quote inside an unquoted field and rejects non-whitespace after a closing quote');
