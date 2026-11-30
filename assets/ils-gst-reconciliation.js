@@ -214,6 +214,10 @@
       mismatches: 0,
       tax_component_mismatches: 0,
       document_date_mismatches: 0,
+      exact_matches: 0,
+      partial_matches: 0,
+      insufficient_data_matches: 0,
+      unmatched_parameter_matches: 0,
       duplicates_in_books: 0,
       duplicates_in_gst: 0,
       rows_without_invoice_number_books: left.missingInvoice.length,
@@ -263,16 +267,26 @@
           if(Math.abs(difference) > TOLERANCE) componentMismatch = true;
         }
       }
-      const mismatch = documentDateMismatch
-        || (taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE)
-        || (taxDifference !== null && Math.abs(taxDifference)>TOLERANCE)
-        || componentMismatch;
+      const taxableMismatch = taxableDifference !== null && Math.abs(taxableDifference)>TOLERANCE;
+      const totalTaxMismatch = taxDifference !== null && Math.abs(taxDifference)>TOLERANCE;
+      const parameterMismatchCount = [documentDateMismatch,taxableMismatch,totalTaxMismatch,componentMismatch].filter(Boolean).length;
+      const hasSevenParameterEvidence = Boolean(x.gstin && y.gstin && x.documentType && y.documentType && x.invoice && y.invoice && x.documentDate && y.documentDate && x.taxable !== null && y.taxable !== null && totalTax(x) !== null && totalTax(y) !== null && Object.values(x.components).every(value=>value !== null) && Object.values(y.components).every(value=>value !== null));
+      let matchCategory = 'Insufficient data';
+      if(hasSevenParameterEvidence){
+        if(parameterMismatchCount===0){ matchCategory='Exact match'; summary.exact_matches++; }
+        else if(parameterMismatchCount===1){ matchCategory='Partial match'; summary.partial_matches++; }
+        else { matchCategory='Unmatched'; summary.unmatched_parameter_matches++; }
+      }else{
+        summary.insufficient_data_matches++;
+      }
+      const mismatch = parameterMismatchCount > 0;
       if(componentMismatch) summary.tax_component_mismatches++;
       if(mismatch){
         summary.mismatches++;
         details.push({
           invoice:x.invoice,gstin:x.gstin||y.gstin||'',
           status:'Mismatch',
+          match_category:matchCategory,
           books_row:x.rowNumber,
           gst_row:y.rowNumber,
           match_confidence:x.gstin&&y.gstin?'GSTIN + document type + invoice number':'Invoice number/document type only; GSTIN missing',
