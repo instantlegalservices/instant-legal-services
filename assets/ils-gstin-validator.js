@@ -12,7 +12,8 @@
   }
   function validateGSTIN(input){
     const gstin=clean(input),stateCode=gstin.slice(0,2),embeddedIdentifier=gstin.slice(2,12),entityCode=gstin[12]||'';
-    const isPAN=/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(embeddedIdentifier);\n    const isTAN=/^[A-Z]{4}[0-9]{5}[A-Z]$/.test(embeddedIdentifier);
+    const isPAN=/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(embeddedIdentifier);
+    const isTAN=/^[A-Z]{4}[0-9]{5}[A-Z]$/.test(embeddedIdentifier);
     const checks={
       length:gstin.length===15,
       stateCode:VALID_STATE_CODES.has(stateCode),
