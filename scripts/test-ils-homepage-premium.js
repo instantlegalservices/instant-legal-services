@@ -82,7 +82,7 @@ window.supabase = {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of professional | handling matters pan India") {
+        "Panel of advocates | handling matters pan India") {
       throw new Error("Approved professional-network tagline is missing or altered.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
