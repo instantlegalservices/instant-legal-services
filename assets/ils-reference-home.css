@@ -177,3 +177,30 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 .ils-footer-whatsapp{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;margin-top:10px!important;padding:10px 15px;border-radius:999px;background:#138b50;color:#fff!important;font-size:12px!important;font-weight:900;text-decoration:none;box-shadow:0 7px 20px rgba(19,139,80,.2)}
 .ils-footer-whatsapp span{font-size:16px}
 @media(max-width:620px){.ils-header-notification{width:32px;height:32px;flex-basis:32px;font-size:17px}.ils-header-notification i{top:2px;right:2px}}
+
+
+/* Reference alignment pass 2: presentation-only overrides; no DOM IDs, links or handlers changed. */
+@media(min-width:621px){
+  .nav{gap:16px!important}
+  .navlinks{display:none!important}
+  .menu{display:inline-flex!important;align-items:center;justify-content:center;margin-left:0!important;min-width:58px;min-height:54px;padding:10px 14px!important;font-size:27px!important;border-radius:14px!important}
+  .ils-header-notification{width:54px!important;height:54px!important;flex-basis:54px!important;border-radius:15px!important;font-size:27px!important}
+  .ils-header-notification i{width:11px!important;height:11px!important;top:5px!important;right:5px!important}
+  .lang{min-width:112px!important;min-height:50px!important;padding:10px 16px!important;border-radius:14px!important;font-size:17px!important}
+  .brand{gap:16px!important}
+  .brand b{font-size:clamp(20px,2.5vw,30px)!important;font-weight:900!important}
+  .brand small{font-size:clamp(12px,1.45vw,17px)!important;color:#f7f8fb!important}
+  .popular-card{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:12px!important}
+  .popular-card-copy{flex:1;min-width:0;text-align:left!important}
+  .popular-icon{width:54px!important;height:54px!important;flex:0 0 54px!important;font-size:34px!important}
+  .popular-card-copy strong{font-size:clamp(14px,1.55vw,19px)!important}
+  .popular-card-copy small{font-size:clamp(10px,1.05vw,13px)!important}
+  .ils-reference-hero-art{min-height:420px!important;border-radius:190px 18px 18px 18px!important}
+  .ils-reference-hero-art svg{width:112%!important;max-width:none!important;max-height:430px!important}
+}
+@media(max-width:620px){
+  .navlinks{display:none!important}
+  .menu{display:inline-flex!important;align-items:center;justify-content:center;margin-left:0!important;min-width:38px;min-height:38px}
+  .popular-card{flex-direction:row!important;align-items:center!important;text-align:left!important}
+  .popular-card-copy{text-align:left!important}
+}
