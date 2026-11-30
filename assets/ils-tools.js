@@ -2017,32 +2017,38 @@ Previous orders"></textarea>
   }
 
 
-  function gstCsvRows(text){
-    const lines=String(text||'').trim().split(/\\r?\\n/).filter(Boolean); if(!lines.length)return [];
-    const split=line=>{const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(ch===','&&!q){out.push(cur.trim());cur='';}else cur+=ch;}out.push(cur.trim());return out;};
-    const headers=split(lines[0]).map(x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'_'));
-    return lines.slice(1).map(line=>{const v=split(line),o={};headers.forEach((h,i)=>o[h]=v[i]??'');return o;}).filter(o=>Object.values(o).some(Boolean));
-  }
-  function gstNum(o,keys){for(const k of keys){if(o[k]!==undefined&&o[k]!==''){const n=Number(String(o[k]).replace(/[,₹ ]/g,''));if(Number.isFinite(n))return n;}}return 0;}
-  function gstKey(o){return String(o.invoice_number||o.invoice_no||o.document_number||o.doc_no||o.invoice||o.bill_no||'').trim().toUpperCase();}
   function gstReconcile(mode='itc'){
     const titles={itc:'ITC Reconciliation Tool',gstr2b:'GSTR-2B Reconciliation',purchase2b:'Purchase vs GSTR-2B Difference Finder',sales1:'Sales vs GSTR-1 Reconciliation',turnover:'GST-to-Turnover Reconciliation'};
     const descriptions={itc:'Compare two datasets document-by-document and identify missing, matched and amount-mismatched records.',gstr2b:'Reconcile your purchase register against downloaded GSTR-2B records.',purchase2b:'Find purchase invoices missing from GSTR-2B and tax/value mismatches.',sales1:'Compare your sales register with GSTR-1 data using invoice number and tax amounts.',turnover:'Compare books turnover against GST return turnover and quantify the difference.'};
-    const title=titles[mode],desc=descriptions[mode];
+    const reportSlugs={itc:'itc-reconciliation-tool',gstr2b:'gstr-2b-reconciliation',purchase2b:'purchase-vs-2b-difference-finder',sales1:'sales-vs-gstr-1-reconciliation',turnover:'gst-to-turnover-reconciliation'};
+    const api=window.ILS_GST_RECONCILIATION;
+    const title=titles[mode],desc=descriptions[mode],reportSlug=reportSlugs[mode];
+    if(!api||!title||!reportSlug){shell('GST Reconciliation','This GST tool is temporarily unavailable. Please try again later.','');return;}
     shell(title,desc+' Upload CSV files exported from your records/GST portal. This is a reconciliation aid, not a determination of ITC eligibility.',
-      `<label>Books / primary CSV</label><input id="grA" type="file" accept=".csv,text/csv"><label>GST / comparison CSV</label><input id="grB" type="file" accept=".csv,text/csv"><div class="notice"><small>Recommended columns: invoice_number, invoice_date, gstin, taxable_value, igst, cgst, sgst, cess. Invoice number is the primary match key.</small></div><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="grRun">Run reconciliation</button></div><div id="grResult" class="notice" style="margin-top:14px;display:none"></div>`);
-    const read=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(gstCsvRows(r.result));r.onerror=rej;r.readAsText(file);});
+      `<label>Books / primary CSV</label><input id="grA" type="file" accept=".csv,text/csv"><label>GST / comparison CSV</label><input id="grB" type="file" accept=".csv,text/csv"><div class="notice"><small>Recommended columns: supplier_gstin, invoice_number, taxable_value, igst, cgst, sgst and cess. GSTIN + invoice number are used as the matching key. Each file is limited to 10 MB and 20,000 data rows.</small><p style="margin:7px 0 0">Privacy: files are processed in this browser. Source CSV files and invoice-level rows are not uploaded or saved to account history; signed-in history stores aggregate totals only.</p></div><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="grRun">Run reconciliation</button></div><div id="grResult" class="notice" style="margin-top:14px;display:none"></div>`);
+    const read=file=>new Promise((resolve,reject)=>{
+      if(!file){reject(new Error('Upload both CSV files.'));return;}
+      if(file.size>api.MAX_FILE_BYTES){reject(new Error('Each CSV must be 10 MB or smaller.'));return;}
+      const reader=new FileReader();
+      reader.onload=()=>{try{resolve(api.parseCSV(reader.result));}catch(error){reject(error);}};
+      reader.onerror=()=>reject(new Error('A CSV file could not be read. Please re-export it and try again.'));
+      reader.readAsText(file);
+    });
     grRun.onclick=async()=>{
       if(!grA.files[0]||!grB.files[0]){status('Upload both CSV files.');return;}
+      grRun.disabled=true;grRun.textContent='Reconciling…';
       try{
-        const [a,b]=await Promise.all([read(grA.files[0]),read(grB.files[0])]), bm=new Map(b.map(x=>[gstKey(x),x])), am=new Map(a.map(x=>[gstKey(x),x]));
-        let matched=0,missing=0,mismatch=0,unmatchedGST=0,taxDiff=0,valueDiff=0; const details=[];
-        for(const [k,x] of am){if(!k){details.push({status:'NO_INVOICE_KEY'});continue;}const y=bm.get(k);if(!y){missing++;details.push({invoice:k,status:'Missing in GST dataset'});continue;}matched++;const xv=gstNum(x,['taxable_value','taxable','taxable_amount']),yv=gstNum(y,['taxable_value','taxable','taxable_amount']);const xt=gstNum(x,['igst'])+gstNum(x,['cgst'])+gstNum(x,['sgst'])+gstNum(x,['cess']),yt=gstNum(y,['igst'])+gstNum(y,['cgst'])+gstNum(y,['sgst'])+gstNum(y,['cess']);const vd=xv-yv,td=xt-yt;valueDiff+=vd;taxDiff+=td;if(Math.abs(vd)>0.01||Math.abs(td)>0.01){mismatch++;details.push({invoice:k,status:'Mismatch',taxable_difference:vd,tax_difference:td});}}
-        for(const [k] of bm)if(k&&!am.has(k))unmatchedGST++;
-        const r={mode,books_rows:a.length,gst_rows:b.length,matched,missing_from_gst:missing,unmatched_gst:unmatchedGST,mismatches:mismatch,total_taxable_difference:valueDiff,total_tax_difference:taxDiff};
-        grResult.style.display='block';grResult.innerHTML=`Books rows: <strong>${a.length}</strong> • GST rows: <strong>${b.length}</strong><br>Matched: <strong>${matched}</strong> • Missing in GST: <strong>${missing}</strong> • GST-only: <strong>${unmatchedGST}</strong> • Mismatched: <strong>${mismatch}</strong><br>Taxable difference: <strong>₹${valueDiff.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${taxDiff.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Review invoice keys, amendments, credit/debit notes and eligibility separately before filing or claiming ITC.</small>${exportCTA(mode+'-reconciliation',r,details,title+' Report')}`;
-        status('Reconciliation completed.',true);await logRun(mode+'-reconciliation',r,details);
-      }catch(e){status('Could not read CSV files. Please use valid UTF-8 CSV exports.');}
+        const [books,gst]=await Promise.all([read(grA.files[0]),read(grB.files[0])]);
+        const {summary:r,details}=api.reconcile(books,gst,mode);
+        grResult.style.display='block';
+        grResult.innerHTML=`Books rows: <strong>${r.books_rows}</strong> • GST rows: <strong>${r.gst_rows}</strong><br>Matched: <strong>${r.matched}</strong> • Missing in GST: <strong>${r.missing_from_gst}</strong> • GST-only: <strong>${r.unmatched_gst}</strong> • Mismatched: <strong>${r.mismatches}</strong><br>Duplicate rows (books / GST): <strong>${r.duplicates_in_books} / ${r.duplicates_in_gst}</strong> • Tax-component mismatches: <strong>${r.tax_component_mismatches}</strong><br>Rows without GSTIN (books / GST): <strong>${r.rows_without_gstin_books} / ${r.rows_without_gstin_gst}</strong> • Rows without invoice number: <strong>${r.rows_without_invoice_number_books+r.rows_without_invoice_number_gst}</strong><br>Matched without GSTIN: <strong>${r.matched_without_gstin}</strong><br>Taxable difference: <strong>₹${r.total_taxable_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${r.total_tax_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Duplicate keys are excluded from automatic matching. Verify supplier GSTIN, invoice amendments, credit/debit notes and ITC eligibility separately before filing or claiming ITC.</small>${exportCTA(reportSlug,r,details,title+' Report')}`;
+        status('Reconciliation completed. Review duplicate and unmatched rows before relying on the result.',true);
+        await logRun(reportSlug,r,r);
+      }catch(error){
+        status(error?.message||'Could not reconcile these CSV files. Check the file format and required columns.');
+      }finally{
+        grRun.disabled=false;grRun.textContent='Run reconciliation';
+      }
     };
   }
 
