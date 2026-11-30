@@ -2221,20 +2221,61 @@ function gstDocumentGenerator(type='invoice'){
   }
 
   function eInvoiceChecker(){
-    shell('E-Invoice Calculator / Checker','Check e-invoice reporting inputs and the 30-calendar-day reporting restriction for AATO ₹10 Cr+ cases. Applicability and IRP acceptance must be verified on the current portal.',
-      `<label>AATO category</label><select id="eiAato"><option value="unknown">Need to verify applicability</option><option value="10cr">₹10 Cr or above</option><option value="below">Below ₹10 Cr</option></select><label>Document type</label><select id="eiType"><option>Invoice</option><option>Credit Note</option><option>Debit Note</option></select><label>Document date</label><input id="eiDate" type="date"><label>IRN already generated?</label><select id="eiIrn"><option value="no">No</option><option value="yes">Yes</option></select><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="eiCheck">Check</button></div><div id="eiOut" class="notice" style="margin-top:14px;display:none"></div>`);
-    eiCheck.onclick=async()=>{
-      if(!eiDate.value){status('Enter document date.');return;}
-      try{
-        const referenceDate=window.ILS_GST_DATES.addCalendarDays(eiDate.value,30);
-        const applies=eiAato.value==='10cr';
-        const r={aato_category:eiAato.value,document_type:eiType.value,document_date:eiDate.value,reporting_deadline_30_day_rule:applies?referenceDate:null,reference_date_30_days:referenceDate,thirty_day_rule_applicable:applies?true:eiAato.value==='below'?false:null,irn_generated:eiIrn.value==='yes'};
-        const resultText=applies?'30-day planning deadline: <strong>'+referenceDate+'</strong>':eiAato.value==='below'?'30-day reporting restriction: <strong>Not triggered for the selected AATO category</strong><br>Verify the taxpayer category and current e-invoice applicability.':'AATO applicability is unknown. Date + 30 days reference: <strong>'+referenceDate+'</strong><br>Do not treat this reference date as a statutory deadline until the AATO category is confirmed.';
-        eiOut.style.display='block';
-        eiOut.innerHTML=resultText+'<br><small>The 30-day restriction applies from 1 April 2025 to AATO ₹10 Cr+ taxpayers for invoices, credit notes and debit notes. Verify current portal rules, exemptions and IRP validation.</small>'+exportCTA('einvoice-checker',r,r,'E-Invoice Check Report');
-        status('E-invoice check completed. Confirm AATO applicability before relying on a deadline.',true);
-        await logRun('einvoice-checker',r,r);
-      }catch(error){status(error?.message||'Enter a valid document date.');}
+    const IRP_MANDATE_URL='https://einvoice6.gst.gov.in/content/einvoice-mandate/';
+    const IRP_2023_URL='https://einvoice6.gst.gov.in/content/revised-deadline-for-invoice-reporting-on-the-irp-portal/';
+    const IRP_2025_URL='https://einvoice6.gst.gov.in/content/revised-time-limit-for-e-invoice-reporting-for-businesses-with-aato-of-%E2%82%B910-crores-above/';
+    const GSTN_ADVISORY_URL='https://services.gst.gov.in/services/advisoryandreleases/read/543';
+    const ENABLEMENT_URL='https://einvoice6.gst.gov.in/content/e-invoice-enablement-status/';
+    const html=[
+      '<label for="eiEntity">Taxpayer / entity category</label><select id="eiEntity"><option value="regular">Regular GST taxpayer</option><option value="sezDeveloper">SEZ developer</option><option value="other">Other / notified or exempt category</option><option value="unknown">Not sure — needs verification</option></select>',
+      '<label for="eiAato">Highest AATO in any preceding financial year from FY 2017–18 onwards</label><select id="eiAato"><option value="unknown">Not known / not verified</option><option value="below5">Below ₹5 crore</option><option value="5to10">₹5 crore to below ₹10 crore</option><option value="10to100">₹10 crore to below ₹100 crore</option><option value="100plus">₹100 crore or above</option></select>',
+      '<label for="eiType">Document type</label><select id="eiType"><option value="invoice">Tax invoice</option><option value="credit">Credit note</option><option value="debit">Debit note</option></select>',
+      '<label for="eiDate">Document date</label><input id="eiDate" type="date" required>',
+      '<label for="eiReportDate">Actual / planned IRP reporting date</label><input id="eiReportDate" type="date" required>',
+      '<label for="eiIrn">IRN already generated?</label><select id="eiIrn"><option value="no">No — planned reporting</option><option value="yes">Yes — verify the signed record</option></select>',
+      '<div class="notice"><strong>Important:</strong> use the highest AATO from any preceding FY starting FY 2017–18, not only the current year. This is a threshold screen; notified entity exclusions and portal enablement still need checking.</div>',
+      '<div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="eiCheck">Check applicability &amp; reporting window</button></div>',
+      '<div id="eiOut" class="notice" style="margin-top:14px;display:none" aria-live="polite"></div>',
+      '<div class="notice"><strong>Official source desk</strong><ul><li><a href="'+IRP_MANDATE_URL+'" target="_blank" rel="noopener noreferrer">IRIS IRP / GSTN — e-invoice mandate and AATO threshold</a></li><li><a href="'+IRP_2023_URL+'" target="_blank" rel="noopener noreferrer">IRP — original 30-day reporting rule for AATO ₹100 crore+</a></li><li><a href="'+IRP_2025_URL+'" target="_blank" rel="noopener noreferrer">IRP — 30-day restriction extended to AATO ₹10 crore+</a></li><li><a href="'+GSTN_ADVISORY_URL+'" target="_blank" rel="noopener noreferrer">GST Portal — GSTN Advisory 543</a></li><li><a href="'+ENABLEMENT_URL+'" target="_blank" rel="noopener noreferrer">IRP — check e-invoice enablement status</a></li></ul></div>',
+      '<p class="small">The current general threshold is ₹5 crore from 1 August 2023, subject to notified exclusions. The 30-day reporting restriction is a separate rule: ₹100 crore+ from 1 November 2023, extended to ₹10 crore+ from 1 April 2025. For the examples in the official advisories, a document dated 1 April must be reported by 30 April. The IRP response is authoritative.</p>'
+    ].join('');
+    shell('E-Invoice Applicability & 30-Day IRP Checker','Screen the e-invoice turnover threshold separately from the date-based IRP reporting restriction. This is a planning check, not live IRP acceptance or an exemption ruling.',html);
+    const el=id=>document.getElementById(id);
+    const validDate=value=>{try{window.ILS_GST_DATES.addCalendarDays(value,0);return true;}catch{return false;}};
+    el('eiCheck').onclick=async()=>{
+      const entity=el('eiEntity').value,aato=el('eiAato').value,type=el('eiType').value,docDate=el('eiDate').value,reportDate=el('eiReportDate').value,irn=el('eiIrn').value==='yes';
+      if(!validDate(docDate)||!validDate(reportDate)){status('Enter valid document and actual / planned reporting dates.');return;}
+      if(reportDate<docDate){status('Reporting date cannot be earlier than the document date.');return;}
+      const entityConfirmed=entity==='regular'||entity==='sezDeveloper';
+      let mandateStatus;
+      if(docDate<'2023-08-01') mandateStatus='Historical document date: do not apply the current ₹5 crore threshold. Check the notifications effective for that period.';
+      else if(!entityConfirmed) mandateStatus='Entity eligibility / notified-exclusion review required. This tool cannot determine the mandate for the selected entity category.';
+      else if(aato==='unknown') mandateStatus='AATO is unknown. Verify the highest AATO in any preceding FY from FY 2017–18 onwards before deciding applicability.';
+      else if(aato==='below5') mandateStatus='The entered AATO band is below the general ₹5 crore threshold. Check any specific notification, voluntary registration or other applicable requirement.';
+      else mandateStatus='The entered AATO band meets the general ₹5 crore threshold from 1 August 2023, subject to notified exclusions and confirmation of actual IRP enablement.';
+      let restrictionStart=null,restrictionReason='';
+      if(entityConfirmed&&aato==='100plus'){restrictionStart='2023-11-01';restrictionReason='AATO ₹100 crore or above — original 30-day restriction.';}
+      else if(entityConfirmed&&aato==='10to100'){restrictionStart='2025-04-01';restrictionReason='AATO ₹10 crore to below ₹100 crore — 30-day restriction extended from 1 April 2025.';}
+      const thresholdApplies=!!restrictionStart&&docDate>=restrictionStart;
+      let restrictionStatus,deadline=null,daysRemaining=null,late=null;
+      if(!entityConfirmed) restrictionStatus='Manual entity / exemption review required before applying the IRP time-limit screen.';
+      else if(aato==='unknown') restrictionStatus='Cannot determine the 30-day reporting restriction until AATO is verified.';
+      else if(aato==='below5'||aato==='5to10') restrictionStatus='The published GSTN advisory does not apply the 30-day restriction to the entered AATO band below ₹10 crore. Other e-invoice obligations may still apply.';
+      else if(!thresholdApplies) restrictionStatus='The 30-day restriction is not yet effective for this AATO band on the entered document date.';
+      else{
+        deadline=window.ILS_GST_DATES.addCalendarDays(docDate,29);
+        late=reportDate>deadline;
+        const ms=Date.UTC(Number(deadline.slice(0,4)),Number(deadline.slice(5,7))-1,Number(deadline.slice(8,10)))-Date.UTC(Number(reportDate.slice(0,4)),Number(reportDate.slice(5,7))-1,Number(reportDate.slice(8,10)));
+        daysRemaining=Math.trunc(ms/86400000);
+        restrictionStatus=late?'BEYOND THE 30-DAY IRP WINDOW — the IRP may reject IRN generation for this document. Do not assume a late report is accepted.':'Within the 30-day planning window for the entered dates. IRP validation and acceptance remain authoritative.';
+      }
+      const record={entity_category:entity,aato_band:aato,aato_lookback:'Any preceding FY from FY 2017-18 onwards',document_type:type,document_date:docDate,actual_or_planned_irp_reporting_date:reportDate,irn_already_generated:irn,e_invoice_mandate_screen:mandateStatus,reporting_restriction_effective_from:thresholdApplies?restrictionStart:null,reporting_restriction_reason:thresholdApplies?restrictionReason:null,thirty_day_deadline:deadline,reporting_window_status:restrictionStatus,days_remaining:daysRemaining,late_flag:late,verification_status:'PLANNING SCREEN — NOT AN IRP ACCEPTANCE OR LEGAL ELIGIBILITY CONFIRMATION'};
+      const statusHtml='<p><strong>Mandate threshold screen:</strong> '+mandateStatus+'</p><p><strong>30-day reporting check:</strong> '+restrictionStatus+'</p>'+(deadline?'<p><strong>Last permitted reporting date in the official example-based 30-day window:</strong> '+deadline+'</p>':'')+(irn?'<p><strong>IRN status:</strong> marked as already generated. Verify the signed invoice and QR code against the IRP record.</p>':'<p><strong>IRN status:</strong> not yet generated / planned. Complete reporting within the applicable window.</p>');
+      const sources='<ul><li><a href="'+IRP_MANDATE_URL+'" target="_blank" rel="noopener noreferrer">Official e-invoice mandate and threshold</a></li><li><a href="'+IRP_2023_URL+'" target="_blank" rel="noopener noreferrer">Original 30-day restriction (₹100 crore+)</a></li><li><a href="'+IRP_2025_URL+'" target="_blank" rel="noopener noreferrer">Extended restriction (₹10 crore+)</a></li><li><a href="'+GSTN_ADVISORY_URL+'" target="_blank" rel="noopener noreferrer">GSTN Advisory 543</a></li><li><a href="'+ENABLEMENT_URL+'" target="_blank" rel="noopener noreferrer">Check IRP enablement</a></li></ul>';
+      const warning='<small>Screening result only. AATO, entity exclusions, document eligibility, notification amendments and live IRP acceptance must be independently confirmed. This result is not a statutory approval.</small>';
+      const out=el('eiOut');out.style.display='block';out.innerHTML='<strong>E-invoice compliance screen prepared</strong>'+statusHtml+sources+warning+exportCTA('einvoice-checker',record,record,'E-Invoice Compliance Screen Report');
+      status('E-invoice threshold and reporting-window screen completed. Confirm the taxpayer and IRP status before relying on it.',true);
+      await logRun('einvoice-checker',record,record);
     };
   }
   function ewayValidityCalculator(){
