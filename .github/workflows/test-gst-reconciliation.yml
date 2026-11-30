@@ -1,4 +1,4 @@
-name: GST Reconciliation Accuracy and Privacy Tests
+name: GST Tools Accuracy, Privacy and Date Tests
 
 on:
   workflow_dispatch:
@@ -15,6 +15,8 @@ on:
   push:
     paths:
       - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-dates.js"
+      - "scripts/test-gst-dates.js"
       - "assets/ils-tools.js"
       - "tools.html"
       - "scripts/test-gst-reconciliation.js"
