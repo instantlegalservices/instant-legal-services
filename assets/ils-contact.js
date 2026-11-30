@@ -49,6 +49,20 @@ root.innerHTML=`<button id="ils-contact-fab" type="button" aria-expanded="false"
 document.body.appendChild(root);
 root.querySelector("#ils-contact-reference").textContent="Reference page: "+title;
 const fab=root.querySelector("#ils-contact-fab"),panel=root.querySelector("#ils-contact-panel");
+if(window.matchMedia("(max-width:560px)").matches&&"IntersectionObserver"in window){
+ const protectedSections=[...document.querySelectorAll(".hero,.intake,.account-entry")];
+ if(protectedSections.length){
+  fab.dataset.occlusionManaged="true";
+  const visibleSections=new Set();
+  const fabObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{if(entry.isIntersecting)visibleSections.add(entry.target);else visibleSections.delete(entry.target)});
+   const occupied=visibleSections.size>0;
+   fab.style.visibility=occupied?"hidden":"";
+   fab.style.pointerEvents=occupied?"none":"";
+  },{threshold:0.01});
+  protectedSections.forEach(section=>fabObserver.observe(section));
+ }
+}
 const message=root.querySelector("#ils-contact-message"),wa=root.querySelector("#ils-whatsapp"),email=root.querySelector("#ils-email");
 const categories=[...root.querySelectorAll(".ils-category")];let selected="";
 const close=()=>{panel.classList.remove("open");fab.setAttribute("aria-expanded","false")};
