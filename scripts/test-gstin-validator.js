@@ -9,6 +9,9 @@ const catalog=catalogSandbox.window.ILS_TOOL_CATALOG;
 assert.equal(catalog.length,209,'the existing 208 entries plus GSTIN Validator should be present');
 assert.equal(catalog.filter(tool=>tool.category==='gst').length,32);
 assert.equal(catalog.find(tool=>tool.slug==='gstin-validator')?.id,209);
+assert.equal(catalog.find(tool=>tool.slug==='gstin-validator')?.price,0,'basic GSTIN validation should be free');
+assert.equal(catalog.find(tool=>tool.slug==='gstin-validator')?.popular,true,'GSTIN validator should be discoverable as a popular GST tool');
+
 const api=sandbox.window.ILS_GSTIN_VALIDATOR;
 assert.ok(api);
 for(const gstin of ['27AAACR5055K1Z7','29AAACI1195H1ZI','07AABCU9603R1ZP'])assert.equal(api.validateGSTIN(gstin).valid,true,'valid sample: '+gstin);
