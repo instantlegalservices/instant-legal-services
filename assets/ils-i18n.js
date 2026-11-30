@@ -77,20 +77,23 @@ function observeDynamicContent(){
  if(window.__ilsI18nObserver || !document.body || !("MutationObserver" in window))return;
  window.__ilsI18nObserver=new MutationObserver(records=>{
    const lang=get();
-   records.forEach(record=>record.addedNodes.forEach(node=>{
-     if(node.nodeType!==1)return;
-     mark(node);
-     if(lang!=="en-IN"){
-       node.querySelectorAll?.("[data-ils-original]").forEach(el=>{
-         const translated=translateText(el.getAttribute("data-ils-original"),lang);
-         if(translated)el.textContent=translated;
-       });
-       if(node.matches?.("[data-ils-original]")){
-         const translated=translateText(node.getAttribute("data-ils-original"),lang);
-         if(translated)node.textContent=translated;
+   records.forEach(record=>{
+     const targets=[];
+     if(record.target?.nodeType===1)targets.push(record.target);
+     record.addedNodes.forEach(node=>{if(node.nodeType===1)targets.push(node);});
+     targets.forEach(node=>{
+       mark(node);
+       if(lang!=="en-IN"){
+         const candidates=[];
+         if(node.matches?.("[data-ils-original]"))candidates.push(node);
+         node.querySelectorAll?.("[data-ils-original]").forEach(el=>candidates.push(el));
+         candidates.forEach(el=>{
+           const translated=translateText(el.getAttribute("data-ils-original"),lang);
+           if(translated && el.textContent!==translated)el.textContent=translated;
+         });
        }
-     }
-   }));
+     });
+   });
  });
  window.__ilsI18nObserver.observe(document.body,{childList:true,subtree:true});
 }
