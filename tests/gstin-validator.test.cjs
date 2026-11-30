@@ -94,3 +94,9 @@ test('parser rejects duplicate headings and retains physical line numbers for CR
   const parsed = csv.parseCSV('GSTIN,Name\r\n27AAACR5055K1Z7,A\r\n\r\n27AAACR5055K1Z7,B');
   assert.deepEqual(Array.from(parsed.rowNumbers), [2, 4]);
 });
+
+test('GST reconciliation amount errors report the original physical CSV line', () => {
+  const books = csv.parseCSV('invoice_number,taxable_value\nA-1,100\n\nA-2,not-a-number');
+  const gstData = csv.parseCSV('invoice_number,taxable_value\nA-1,100\n\nA-2,100');
+  assert.throws(() => csv.reconcile(books, gstData, 'gstr2b'), /Invalid taxable value at CSV data row 4/);
+});
