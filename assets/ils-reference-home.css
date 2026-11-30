@@ -144,3 +144,18 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
   .hero-trust span{font-size:9px!important}
   .popular-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+/* AI search bar action placement from supplied reference. */
+.inputrow{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important}
+.inputrow textarea{min-width:0!important;border:0!important;background:transparent!important}
+.inputrow #understand{min-width:130px!important;min-height:50px!important;border-radius:999px!important;padding:10px 22px!important;white-space:nowrap!important;font-size:16px!important}
+.intake-actions{display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:7px!important;margin-top:6px!important}
+.intake-actions #voice{width:36px!important;min-width:36px!important;min-height:32px!important;height:32px!important;padding:0!important;border-radius:10px!important;flex-direction:row!important;background:rgba(92,197,255,.10)!important}
+.intake-actions #voice .voice-pulse{font-size:17px!important}
+.intake-actions #voice .voice-label,.intake-actions #voice .voice-arrow{display:none!important}
+.intake-actions #speak{min-height:32px!important;padding:5px 9px!important;font-size:10px!important}
+@media(max-width:620px){
+ .inputrow{grid-template-columns:minmax(0,1fr) 92px!important}
+ .inputrow #understand{min-width:0!important;width:100%!important;padding:8px 10px!important;font-size:13px!important}
+ .intake-actions{margin-top:5px!important}
+}
