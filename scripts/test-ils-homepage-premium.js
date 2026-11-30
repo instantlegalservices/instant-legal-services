@@ -65,6 +65,28 @@ window.supabase = {
     const base = process.env.BASE_URL || "http://127.0.0.1:4173/";
     await page.goto(base, { waitUntil: "domcontentloaded" });
 
+    // Footer WhatsApp label localizes across all five homepage locales without changing its destination or icon.
+    const footerWhatsapp = page.locator(".footer .ils-footer-whatsapp");
+    const footerWhatsappLabel = footerWhatsapp.locator('[data-t="footerWhatsapp"]');
+    const footerLocales = [
+      { value: "hi-IN", label: "WhatsApp पर संपर्क करें" },
+      { value: "en-IN", label: "Contact us on WhatsApp" },
+      { value: "hinglish", label: "WhatsApp par sampark karein" },
+      { value: "ur-IN", label: "WhatsApp پر رابطہ کریں" },
+      { value: "bn-IN", label: "WhatsApp-এ যোগাযোগ করুন" }
+    ];
+    for (const locale of footerLocales) {
+      await page.selectOption("#language", locale.value);
+      if ((await footerWhatsappLabel.innerText()).trim() !== locale.label ||
+          await footerWhatsapp.getAttribute("href") !== "https://wa.me/8445609837?text=Hello%20ILS%2C%20I%20need%20assistance." ||
+          await footerWhatsapp.getAttribute("target") !== "_blank" ||
+          !(await footerWhatsapp.getAttribute("rel")).includes("noopener") ||
+          await footerWhatsapp.locator('span[aria-hidden="true"]').innerText() !== "◉") {
+        throw new Error("Footer WhatsApp localization or safe-link contract failed for " + locale.value);
+      }
+    }
+    await page.selectOption("#language", "hi-IN");
+
     // Brand lockup: original logo asset and exact approved tagline.
     // Screenshot header notification affordance and working WhatsApp footer CTA.
     const notification = page.locator(".ils-header-notification");
