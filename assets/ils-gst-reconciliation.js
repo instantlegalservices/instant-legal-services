@@ -80,7 +80,7 @@
     let raw = String(value).trim().replace(/[₹,\s]/g,'');
     if(/^\(.*\)$/.test(raw)) raw = '-' + raw.slice(1,-1);
     const amount = Number(raw);
-    if(!Number.isFinite(amount)) throw new Error('Invalid ' + label + ' value at CSV data row ' + rowNumber + '.');
+    if(!Number.isFinite(amount)) throw new Error('Invalid ' + (/value$/i.test(label) ? label : label + ' value') + ' at CSV data row ' + rowNumber + '.');
     return amount;
   }
   function normaliseRecords(parsed, label){
