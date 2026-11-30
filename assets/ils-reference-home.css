@@ -204,3 +204,21 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
   .popular-card{flex-direction:row!important;align-items:center!important;text-align:left!important}
   .popular-card-copy{text-align:left!important}
 }
+
+/* Preserve the existing hamburger toggle: reveal the same original navigation links on demand. */
+.navlinks.open{
+  display:flex!important;
+  position:absolute!important;
+  top:calc(100% + 1px)!important;
+  right:14px!important;
+  z-index:1001!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  min-width:min(280px,calc(100vw - 28px))!important;
+  padding:9px!important;
+  border:1px solid rgba(242,195,78,.35)!important;
+  border-radius:14px!important;
+  background:#071827!important;
+  box-shadow:0 18px 38px rgba(0,0,0,.4)!important;
+}
+.navlinks.open a{display:block!important;padding:12px 14px!important;font-size:13px!important}
