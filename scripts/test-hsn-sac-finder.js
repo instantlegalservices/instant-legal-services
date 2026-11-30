@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('assets/ils-tools.js', 'utf8');
+const page = fs.readFileSync('gst-tools/index.html', 'utf8');
+const official = 'https://services.gst.gov.in/services/searchhsnsac';
+const cbic = 'https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html';
+assert.ok(source.includes('function gstClassificationFinder()'));
+assert.ok(source.includes(official), 'must link to official GSTN HSN search');
+assert.ok(source.includes(cbic), 'must link to official CBIC GST rate schedule');
+assert.ok(source.includes('/^\\\\d{3,8}$/'), 'code search must validate 3–8 digits');
+assert.ok(source.includes('maxlength="40"'), 'description search must cap at 40 characters');
+assert.ok(source.includes('window.open(GSTN_HSN_URL'), 'official search action must open GSTN');
+assert.ok(source.includes('window.open(CBIC_RATES_URL'), 'rate action must open CBIC');
+assert.ok(!source.includes('Prepare verification record'), 'placeholder-only finder must be removed');
+assert.ok(page.includes('official GST Portal HSN facility'));
+assert.ok(page.includes('Does the ILS HSN/SAC Finder show a verified GST rate?'));
+console.log('PASS: HSN/SAC Finder links to official GSTN and CBIC sources without inventing search results or rates.');
