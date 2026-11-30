@@ -5,12 +5,16 @@ const source = fs.readFileSync("assets/ils-i18n.js", "utf8");
 const portal = fs.readFileSync("customer-portal.html", "utf8");
 const professionalPortal = fs.readFileSync("portal.html", "utf8");
 const assistance = fs.readFileSync("assistance.html", "utf8");
+const advocateRegistration = fs.readFileSync("advocate-register.html", "utf8");
+const judgmentPage = fs.readFileSync("judgment.html", "utf8");
 new vm.Script(source, { filename: "assets/ils-i18n.js" });
 
 const checks = [
   ["professional portal loads the shared language layer and navigation switcher host", /assets\/ils-core\.js/.test(professionalPortal) && /class="wrap navbar"/.test(professionalPortal)],
   ["professional portal fixed UI labels have explicit Hindi translations", ["Professional Login","Sign In","Forgot Password","Join ILS Network","Assigned Client Matters","Professional workspace","Client Matter Portal","Open My Matter"].every(v => source.includes(JSON.stringify(v)))],
   ["assistance page loads shared language engine and has translated checkout labels", /assets\/ils-core\.js/.test(assistance) && ["Open official portal","Continue to payment","Submit a Legal Requirement","Enquiry saved. Preparing your ₹299 initial enquiry payment…"].every(v => source.includes(JSON.stringify(v)))],
+  ["advocate registration page loads shared language layer and key form copy is translated", /assets\/ils-core\.js/.test(advocateRegistration) && ["Join ILS Network","Advocate Name","Enrollment Number","Practising State / UT","District list not available","Submitting registration…"].every(v => source.includes(JSON.stringify(v)))],
+  ["judgment detail interface labels are translated without translating case-specific judgment content", /assets\/ils-core\.js/.test(judgmentPage) && ["Judgment Research","Verified Legal Research","Loading verified judgment details…","Related Indian Law Sections","Verified judgment not available","Key legal issues"].every(v => source.includes(JSON.stringify(v)))],
   ["customer portal loads the shared language layer", /assets\/ils-i18n\.js\?v=/.test(portal)],
   ["customer portal exposes all five language choices", /data-ils-lang-select/.test(portal) && ["en-IN","hi-IN","hinglish","ur-IN","bn-IN"].every(v => portal.includes('value="'+v+'"'))],
   ["client account core labels have Hindi translations", ["Client Account","Create account","My orders & payments","Notifications"].every(v => source.includes(JSON.stringify(v)))],
