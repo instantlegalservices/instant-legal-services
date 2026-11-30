@@ -8,20 +8,20 @@
     hsn:'https://services.gst.gov.in/services/searchhsnsac'
   };
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-  const isoDate=s=>typeof s==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s+'T00:00:00Z'));
+  const isoDate=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;};
   const validRate=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
   function validateRecord(r){
     const errors=[];
     if(!r||typeof r!=='object') return {valid:false,errors:['record must be an object']};
     if(!['goods','services'].includes(r.supplyType)) errors.push('supplyType must be goods or services');
-    if(typeof r.code!=='string'||!(r.supplyType==='goods'?/^(\\d{4}|\\d{6}|\\d{8})$/:/^\\d{6}$/).test(r.code)) errors.push('code must be an exact supported HSN/SAC length');
+    if(typeof r.code!=='string'||!(r.supplyType==='goods'?/^(\d{4}|\d{6}|\d{8})$/:/^\d{6}$/).test(r.code)) errors.push('code must be an exact supported HSN/SAC length');
     if(!r.description||typeof r.description!=='string') errors.push('technical description is required');
     if(!isoDate(r.effectiveFrom)) errors.push('effectiveFrom must be YYYY-MM-DD');
     if(r.effectiveTo!==null&&r.effectiveTo!==undefined&&!isoDate(r.effectiveTo)) errors.push('effectiveTo must be YYYY-MM-DD or null');
     if(r.effectiveTo&&r.effectiveFrom&&r.effectiveTo<=r.effectiveFrom) errors.push('effectiveTo must be after effectiveFrom');
     if(!r.notification||typeof r.notification.number!=='string'||!r.notification.number.trim()) errors.push('notification number is required');
     if(!isoDate(r.notification.issuedOn)) errors.push('notification issuedOn is required');
-    if(!/^https:\\/\\/(taxinformation\\.cbic\\.gov\\.in|cbic-gst\\.gov\\.in|gstcouncil\\.gov\\.in)\\//i.test(r.notification.url||'')) errors.push('notification URL must use an official CBIC/GST Council domain');
+    if(!/^https:\/\/(taxinformation\.cbic\.gov\.in|cbic-gst\.gov\.in|gstcouncil\.gov\.in)\//i.test(r.notification.url||'')) errors.push('notification URL must use an official CBIC/GST Council domain');
     if(!r.verified||!isoDate(r.verifiedAt)||!r.verifiedBy) errors.push('record must have verification status, date and verifier');
     const t=r.tax||{};
     for(const k of ['cgst','sgst','igst']) if(!validRate(t[k])) errors.push('tax.'+k+' must be a percentage from 0 to 100');
@@ -57,7 +57,7 @@
     const esc=s=>String(s??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
     document.getElementById('gfrSearch').onclick=()=>{
       const c=(code.value||'').trim(),kind=supply.value;
-      const valid=kind==='goods'?/^(\\d{4}|\\d{6}|\\d{8})$/.test(c):/^\\d{6}$/.test(c);
+      const valid=kind==='goods'?/^(\d{4}|\d{6}|\d{8})$/.test(c):/^\d{6}$/.test(c);
       if(!valid){status(kind==='goods'?'Enter an exact 4, 6 or 8 digit HSN code.':'Enter an exact 6 digit SAC code.');return;}
       const result=resolveRate({code:c,supplyType:kind,asOf:date.value||undefined});
       out.style.display='block';
