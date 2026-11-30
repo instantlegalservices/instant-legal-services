@@ -89,6 +89,8 @@ test('GSTIN CSV row numbers preserve physical lines after blank and multiline qu
 
 test('parser rejects duplicate headings and retains physical line numbers for CRLF', () => {
   assert.throws(() => csv.parseCSV('GSTIN,GSTIN\nA,B'), /duplicate column headings/);
+  assert.throws(() => csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7'), /contains 1 columns; expected 2/);
+  assert.throws(() => csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7,Vendor,Extra'), /contains 3 columns; expected 2/);
   const parsed = csv.parseCSV('GSTIN,Name\r\n27AAACR5055K1Z7,A\r\n\r\n27AAACR5055K1Z7,B');
   assert.deepEqual(Array.from(parsed.rowNumbers), [2, 4]);
 });
