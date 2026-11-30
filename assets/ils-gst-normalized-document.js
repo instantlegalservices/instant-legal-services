@@ -31,7 +31,12 @@
     if(!DOCUMENT_TYPES.has(documentType)) throw new Error('Unsupported normalized documentType: '+documentType);
     if(!ITC_BUCKETS.has(itcBucket)) throw new Error('Unsupported ITC bucket: '+itcBucket);
     if(!documentNumber) throw new Error('documentNumber is required.');
-    if(documentDate){\n      if(!DATE_RE.test(documentDate)) throw new Error('documentDate must use YYYY-MM-DD format or be empty.');\n      const [year,month,day]=documentDate.split('-').map(Number);\n      const date=new Date(Date.UTC(year,month-1,day));\n      if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day) throw new Error('documentDate must be a valid calendar date.');\n    }
+    if(documentDate){
+      if(!DATE_RE.test(documentDate)) throw new Error('documentDate must use YYYY-MM-DD format or be empty.');
+      const [year,month,day]=documentDate.split('-').map(Number);
+      const date=new Date(Date.UTC(year,month-1,day));
+      if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day) throw new Error('documentDate must be a valid calendar date.');
+    }
     const taxes={};
     for(const field of TAX_FIELDS) taxes[field]=amount(input.taxes?.[field],field);
     const sourceRow=input.sourceRow===null||input.sourceRow===undefined?null:Number(input.sourceRow);
