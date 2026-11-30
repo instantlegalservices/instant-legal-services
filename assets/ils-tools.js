@@ -236,7 +236,7 @@ window.ILS_TOOLS = (() => {
     }
 
     if(options.autoPay===true){
-      await startRazorpay(data,onPaid,true,options.paymentContainerId||"toolStatus");
+      await startUpiPayment(data,onPaid,true,options.paymentContainerId||"toolStatus");
       return;
     }
 
@@ -245,53 +245,17 @@ window.ILS_TOOLS = (() => {
     if(box){
       box.className='status ok';
       box.innerHTML=`Order <strong>${esc(data.order_number)}</strong> created for <strong>₹${Number(data.amount).toLocaleString('en-IN')}</strong>. <button type="button" class="btn btn-primary btn-small" id="payNowBtn" style="margin-left:8px">Pay Securely</button>`;
-      document.getElementById('payNowBtn').onclick=()=>startRazorpay(data,onPaid,options.forceQr===true,options.paymentContainerId||'toolStatus');
+      document.getElementById('payNowBtn').onclick=()=>startUpiPayment(data,onPaid,options.forceQr===true,options.paymentContainerId||'toolStatus');
     }
   }
 
-// Temporary production payment mode: use the existing ILS UPI QR/proof flow for all paid tool orders.
-// Keep the Razorpay implementation intact so it can be re-enabled later by changing this flag.
-const QR_ONLY_PAYMENT_MODE = true;
-
-async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolStatus'){
+// UPI-only checkout: payment proof is verified by ILS before access is unlocked.
+async function startUpiPayment(data,onPaid=null,containerId='toolStatus'){
   try {
     const sb = window.ILS?.ready?.();
-
-    if (!sb) {
-      status('Service connection unavailable.',false,options.paymentContainerId);
-      return;
-    }
-
-    if (!data?.order_id) {
-      status('Internal order ID missing. Please try again.',false,containerId);
-      return;
-    }
-
-    // Create Razorpay gateway order from our internal order
-    status('Preparing secure payment…',false,containerId);
-
-    let paymentData = null;
-    let paymentError = null;
-
-    if(QR_ONLY_PAYMENT_MODE || forceQr){
-      paymentError = { message: 'QR_PAYMENT_MODE' };
-    }else{
-      ({ data: paymentData, error: paymentError } =
-        await sb.functions.invoke('razorpay-payments', {
-          body: {
-            action: 'create',
-            order_id: data.order_id
-          }
-        }));
-    }
-
-    if (paymentError || !paymentData?.ok) {
-
-  console.warn(
-    'Razorpay unavailable. Using temporary UPI payment fallback.',
-    paymentError || paymentData
-  );
-
+    if (!sb) { status('Service connection unavailable.',false,containerId); return; }
+    if (!data?.order_id) { status('Internal order ID missing. Please try again.',false,containerId); return; }
+    status('Preparing UPI payment…',false,containerId);
   const box = document.getElementById(containerId) || document.getElementById('toolStatus');
   const amount = Number(data.amount || 0);
   const upiId = '8445609837@axl';
@@ -317,7 +281,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
 
       <h3>Secure Payment</h3>
 
-      <p>${forceQr ? 'Pay using the existing Instant Legal Services UPI QR.' : 'Razorpay is temporarily unavailable. The existing ILS UPI QR payment option is available.'}</p>
+      <p>${'Pay using the Instant Legal Services UPI QR or UPI ID.'}</p>
 
       <p style="font-size:24px;font-weight:700">
         ₹${amount.toLocaleString('en-IN')}
@@ -590,108 +554,9 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   }
 
   return;
-}
-
-    // Load Razorpay Checkout if not already loaded
-    if (!window.Razorpay) {
-      await new Promise((resolve, reject) => {
-        const sc = document.createElement('script');
-        sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
-        sc.onload = resolve;
-        sc.onerror = reject;
-        document.head.appendChild(sc);
-      });
-    }
-
-    if (!window.Razorpay) {
-      status('Payment checkout could not be loaded. Please try again.');
-      return;
-    }
-
-    const options = {
-      key: paymentData.key_id,
-      amount: Math.round(Number(paymentData.amount) * 100),
-      currency: paymentData.currency || 'INR',
-      name: 'Instant Legal Services',
-      description: data.service_name || 'ILS Legal Service',
-      order_id: paymentData.razorpay_order_id,
-
-      handler: async function(response) {
-        status('Verifying payment securely…');
-
-        const verifyResult =
-          await sb.functions.invoke('razorpay-payments', {
-            body: {
-              action: 'verify',
-              order_id: data.order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
-            }
-          });
-
-        const verified = verifyResult.data;
-        const verifyError = verifyResult.error;
-
-        if (verifyError || !verified?.ok) {
-          console.error(
-            'Payment verification error:',
-            verifyError || verified
-          );
-
-          status(
-            verifyError?.message ||
-            verified?.error ||
-            'Payment verification failed. Please check your order status before paying again.'
-          );
-          return;
-        }
-
-        const box = document.getElementById('toolStatus');
-
-        if (box) {
-          box.className = 'status ok';
-          box.innerHTML =
-            `Payment verified successfully. ` +
-            `Order <strong>${esc(
-              verified.order_number || data.order_number
-            )}</strong> is now paid.`;
-        }
-
-        if(typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:verified.order_number||data.order_number||''});
-      },
-
-      modal: {
-        ondismiss: function() {
-          status(
-            'Payment window closed. Your order remains pending.'
-          );
-        }
-      },
-
-      theme: {
-        color: '#0b5cff'
-      }
-    };
-
-    const rzp = new Razorpay(options);
-
-    rzp.on('payment.failed', function(r) {
-      console.error('Razorpay payment failed:', r);
-
-      status(
-        r?.error?.description ||
-        'Payment failed. Your order remains pending.'
-      );
-    });
-
-    rzp.open();
-
   } catch (err) {
-    console.error('startRazorpay error:', err);
-    status(
-      err?.message ||
-      'Unable to start payment. Please try again.'
-    );
+    console.error('UPI payment flow error:', err);
+    status(err?.message || 'Unable to prepare UPI payment. Please try again.',false,containerId);
   }
 }
 
