@@ -3,6 +3,7 @@ name: GST Reconciliation Accuracy and Privacy Tests
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     paths:
       - "assets/ils-gst-reconciliation.js"
       - "assets/ils-tools.js"
