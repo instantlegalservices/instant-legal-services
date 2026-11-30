@@ -2435,7 +2435,7 @@ Previous orders"></textarea>
     document.querySelectorAll('[data-sort]').forEach(b=>b.addEventListener('click',()=>{sort=b.dataset.sort||'smart';document.querySelectorAll('[data-sort]').forEach(x=>x.classList.toggle('active',x===b));apply();}));
     document.querySelectorAll('.tool-open').forEach(b=>b.addEventListener('click',()=>open(b.dataset.tool)));
     const requestedToolSlug=new URLSearchParams(window.location.search).get('tool');
-    const requestedTool=window.ILS_TOOL_CATALOG.find(tool=>tool.slug===requestedToolSlug);
+    const requestedTool=Array.isArray(window.ILS_TOOL_CATALOG)?window.ILS_TOOL_CATALOG.find(tool=>tool.slug===requestedToolSlug):null;
     if(requestedTool){
       profession=requestedTool.category;
       document.querySelectorAll('.tool-category-card').forEach(button=>button.classList.toggle('active',button.dataset.profession===profession));
