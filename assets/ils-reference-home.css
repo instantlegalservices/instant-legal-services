@@ -155,7 +155,7 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 .intake-actions #voice .voice-label,.intake-actions #voice .voice-arrow{display:none!important}
 .intake-actions #speak{min-height:32px!important;padding:5px 9px!important;font-size:10px!important}
 @media(max-width:620px){
- .inputrow{grid-template-columns:minmax(0,1fr) 92px!important}
+ .inputrow{grid-template-columns:minmax(0,1fr) 108px!important}
  .inputrow #understand{min-width:0!important;width:100%!important;padding:8px 10px!important;font-size:13px!important}
  .intake-actions{margin-top:5px!important}
 }
