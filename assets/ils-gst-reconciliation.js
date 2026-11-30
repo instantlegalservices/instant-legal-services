@@ -248,7 +248,7 @@
       const x=a[0], y=b[0];
       summary.matched++;
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
-      const documentDateMismatch = Boolean(x.documentDate && y.documentDate && x.documentDate !== y.documentDate);
+      const documentDateMismatch = Boolean(x.documentDate || y.documentDate) && x.documentDate !== y.documentDate;
       if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
       const taxDifference = diff(totalTax(x),totalTax(y));
