@@ -96,6 +96,14 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#ewOut').waitFor({ state: 'visible', timeout: 5000 });
     let metroText = await page.locator('#ewOut').innerText();
     if (!metroText.includes('Metro Rail') || !metroText.includes('MR-2026-001')) throw new Error('Metro Rail transport document number was not captured in the validity report');
+    await page.locator('#ewTransportMode').selectOption('rail');
+    await page.locator('#ewTransportDocNo').fill('');
+    await page.locator('#ewCalc').click();
+    if (await page.locator('#ewOut').isVisible()) throw new Error('Rail mode must require a transport document number');
+    await page.locator('#ewTransportDocNo').fill('RAIL-2026-001');
+    await page.locator('#ewCalc').click();
+    ewText = await page.locator('#ewOut').innerText();
+    if (!ewText.includes('Railway') || !ewText.includes('RAIL-2026-001')) throw new Error('Rail transport document number was not captured');
     await page.locator('#ewTransportMode').selectOption('road');
     await page.locator('#ewKm').fill('200');
     await page.locator('#ewMode').selectOption('regular');
@@ -117,6 +125,9 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#ewMode').selectOption('regular');
     await page.locator('#ewKm').fill('200');
     await page.locator('#ewGenerated').fill('2026-11-30');
+    await page.locator('#ewFromPlace').fill('Meerut');
+    await page.locator('#ewFromState').fill('09');
+    await page.locator('#ewFromPin').fill('250001');
     await page.locator('#ewExpiry').fill('2026-12-01T23:59');
     await page.locator('#ewRequest').fill('2026-12-01T16:00');
     await page.locator('#ewRemaining').fill('150');
