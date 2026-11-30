@@ -77,3 +77,11 @@ The current `assets/ils-gstr2b-json-intake.js` module is deliberately schema-agn
 The local file API reads a user-selected `.json` file in the browser only. No server upload or raw-document persistence is performed by this module.
 
 **Do not change `import_ready` to true until the authoritative fixture set and all acceptance gates above pass.**
+
+## Official references reviewed
+
+- GSTN, [Manual — Viewing Form GSTR-2B](https://tutorial.gst.gov.in/userguide/returns/Manual_gstr2b.htm): portal JSON download workflow, summary categories, table descriptions and period-specific table-selector changes.
+- GSTN, [FAQ — Form GSTR-2B](https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm): purpose of the statement, availability and source systems.
+- GSTN, [Matching Offline Tool manual](https://tutorial.gst.gov.in/downloads/matchingtool.pdf): offline JSON workflow, purchase-register matching and official matching behavior.
+
+These sources document product behavior and business meaning. They are not treated as a complete JSON schema.
