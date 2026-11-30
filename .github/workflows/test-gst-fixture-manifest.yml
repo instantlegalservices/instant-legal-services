@@ -1,0 +1,28 @@
+name: GST Fixture Provenance Manifest Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-fixture-manifest.js"
+      - "scripts/test-gst-fixture-manifest.js"
+      - ".github/workflows/test-gst-fixture-manifest.yml"
+  push:
+    paths:
+      - "assets/ils-gst-fixture-manifest.js"
+      - "scripts/test-gst-fixture-manifest.js"
+      - ".github/workflows/test-gst-fixture-manifest.yml"
+
+jobs:
+  fixture-manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GST fixture provenance manifest tests
+        run: node scripts/test-gst-fixture-manifest.js
+      - name: Validate module syntax
+        run: node --check assets/ils-gst-fixture-manifest.js
