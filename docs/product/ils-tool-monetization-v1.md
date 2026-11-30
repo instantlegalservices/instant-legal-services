@@ -19,6 +19,18 @@ GST and business compliance are the first vertical. Legal-professional work must
 - The same file hydrates report prices from active `services` and `service_prices` rows. The frontend fallback is not proof of the live configured price.
 - Existing checkout uses `ils_create_service_order` and the `razorpay-payments` Edge Function; the latter verifies Razorpay signatures server-side. The current tool flow also has a UPI QR/payment-proof mode enabled in `assets/ils-tools.js`.
 - Professional members have a 50-use quota through `ils_professional_tool_usage`, `ils_get_professional_tool_usage()`, and `ils_consume_professional_tool_use(text)`.
+
+### Professional 50-use eligibility policy (owner-confirmed requirement)
+
+The 50 free uses are an **onboarded-professional benefit only**. They are not a public-user promotion and must never be granted merely because a visitor creates an account or selects a professional role in the browser.
+
+- Eligible: an ILS professional whose registration/profile has been reviewed, approved, linked to the authenticated account, and is currently active. Initial eligible groups are onboarded Advocates, CAs and CSs; any additional professional category must be explicitly enabled by ILS policy.
+- Not eligible: public users/clients, anonymous visitors, applicants with pending verification, rejected or suspended professionals, and accounts whose professional identity cannot be verified server-side.
+- The server must derive eligibility from the authoritative onboarding/approval record and authenticated user ID. Never trust client role, profile text, query parameters, local storage, or a frontend flag.
+- The 50-use allowance applies only to eligible professional accounts. Public users follow the public free-tool and paid per-use rules; they do not inherit the professional allowance.
+- When the professional allowance is exhausted, show the applicable paid top-up/monthly plan options. Do not silently convert a public user into a professional or grant extra uses.
+- The reset period must follow an explicitly configured quota policy. Do not label it “50 per month” until a monthly reset is implemented and verified.
+- Add automated negative tests proving that public, pending, rejected, suspended, and role-tampered accounts receive zero professional free quota, alongside positive tests for approved active professionals.
 - The current quota is consumed when a tool is opened, not when a billable operation successfully completes. A quota RPC error currently degrades to non-member behavior and preserves access. This is a reliability/monetization gap: failed opens can consume quota, while quota service failure is fail-open.
 - When the 50-use allowance is exhausted, the current UI offers a return-to-tools action; it does not show a complete paid top-up or subscription-upgrade path.
 - No subscription-plan, recurring-invoice, renewal, or subscription-entitlement schema/flow was found in the inspected repository tree. This is a repository inspection finding, not a claim about external payment-provider account configuration.
