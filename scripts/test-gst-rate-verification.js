@@ -7,6 +7,7 @@ assert.ok(source.includes("'gst-rate-finder':gstRateVerificationAssistant"), 'ra
 assert.ok(source.includes('https://taxinformation.cbic.gov.in/'));
 assert.ok(source.includes('https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html'));
 assert.ok(source.includes('https://gstcouncil.gov.in/cgst-rate-notification'));
+assert.ok(source.includes('https://cbic-gst.gov.in/hindi/integrated-tax-rate.html'));
 assert.ok(source.includes('https://services.gst.gov.in/services/searchhsnsac'));
 assert.ok(source.includes('Date of supply / tax point'));
 assert.ok(source.includes('NOT VERIFIED — no GST rate is asserted by this brief'));
