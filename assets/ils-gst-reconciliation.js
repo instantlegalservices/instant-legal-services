@@ -274,10 +274,19 @@
     for(const record of gst) if(totalTax(record) === null) details.push({invoice:record.invoice,gstin:record.gstin,status:'Tax data unavailable in GST data',gst_row:record.rowNumber});
     for(const record of left.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in books'});
     for(const record of right.missingInvoice) details.push({row:record.rowNumber,gstin:record.gstin,status:'Missing invoice number in GST data'});
+    const probablePairs = findProbablePairs(left.groups,right.groups);
+    const consumedProbableRight = new Set();
     const keys = new Set([...left.groups.keys(),...right.groups.keys()]);
     for(const key of keys){
+      if(consumedProbableRight.has(key)) continue;
       const a = left.groups.get(key) || [];
-      const b = right.groups.get(key) || [];
+      let b = right.groups.get(key) || [];
+      let isProbablePair = false;
+      if(a.length===1 && b.length===0 && probablePairs.has(key)){
+        const probableRightKey=probablePairs.get(key);
+        b=right.groups.get(probableRightKey) || [];
+        if(b.length===1){ isProbablePair=true; consumedProbableRight.add(probableRightKey); }
+      }
       if(a.length > 1 || b.length > 1){
         if(a.length > 1) summary.duplicates_in_books += a.length;
         if(b.length > 1) summary.duplicates_in_gst += b.length;
@@ -291,6 +300,22 @@
       if(!b.length){ summary.missing_from_gst++; details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Missing in GST dataset',books_row:a[0].rowNumber}); continue; }
       const x=a[0], y=b[0];
       summary.matched++;
+      if(isProbablePair){
+        summary.probable_matches++;
+        details.push({
+          invoice:x.invoice,
+          books_gstin:x.gstin,
+          gst_gstin:y.gstin,
+          books_document_type:x.documentType,
+          gst_document_type:y.documentType,
+          books_row:x.rowNumber,
+          gst_row:y.rowNumber,
+          status:'Probable match',
+          match_category:'Probable match',
+          reason:x.gstin!==y.gstin?'GSTIN differs; other required comparison fields match':'Document type differs; other required comparison fields match'
+        });
+        continue;
+      }
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
       const documentDateMismatch = Boolean(x.documentDate || y.documentDate) && x.documentDate !== y.documentDate;
       if(documentDateMismatch) summary.document_date_mismatches++;
