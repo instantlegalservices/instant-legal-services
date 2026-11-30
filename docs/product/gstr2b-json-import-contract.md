@@ -171,3 +171,16 @@ The branch adds `assets/ils-gst-section-itc-evidence.js` with a dedicated regres
 - Missing, unknown, mismatched or unsupported evidence remains insufficient. The validator never infers ITC eligibility: `itcEligibility` is always `not_assessed`.
 
 A passing test establishes only deterministic behavior of this internal evidence gate. It does not verify that a particular source record actually came from GSTN, establish legal ITC entitlement, or enable GSTR-2B import. A future fixture-backed mapper must populate the evidence contract from genuine, redacted portal JSON and must retain a verifiable source trail.
+
+## GSTN-style multi-dimensional reconciliation: current code boundary
+
+The CSV reconciliation engine has been extended conservatively, with evidence-completeness gates:
+
+- An Exact classification requires GSTIN, document type, document number, document date, taxable value, an explicitly supplied total-tax value, and all four tax heads on both sides. The total-tax parameter is not fabricated by summing tax heads.
+- A missing explicit total-tax value prevents an Exact classification and remains insufficient evidence, even when component tax values exist.
+- Probable pairing requires a unique one-to-one candidate, exactly one differing identity field (GSTIN or document type), and matching document number, date, taxable value, explicit total tax and all tax heads within configured per-head tolerances. Ambiguous candidates remain unpaired.
+- GSTN-style Unmatched is emitted only when identity (GSTIN, document type and document number) and document date are present/equal, and at least one reported tax value differs beyond its applicable tolerance. Unknown tax operands do not create Unmatched.
+- A single document-date variance with otherwise complete equal evidence remains Partial. Other incomplete or multi-parameter cases retain explicit insufficient/multi-parameter review outcomes.
+- Optional document-number approximation remains off by default and collision-protected.
+
+The engine still consumes the ILS-supported CSV format. It is not yet a complete GSTN Matching Offline Tool clone: it does not ingest authenticated GSTR-2B JSON, enforce the official purchase-register template, model all portal section/IMS/amendment states, or prove official parity for every matching edge case. UI labels and marketing must preserve that limitation.
