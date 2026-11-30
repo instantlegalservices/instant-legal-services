@@ -3,6 +3,16 @@ const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const tools = fs.readFileSync("assets/ils-tools.js", "utf8");
 const payments = fs.readFileSync("assets/ils-payments.js", "utf8");
+const checkoutPages = ["assistance.html", "tools.html", "customer-portal.html"]
+  .map((path) => ({ path, source: fs.readFileSync(path, "utf8") }));
+
+for (const page of checkoutPages) {
+  assert.doesNotMatch(
+    page.source,
+    /razorpay|checkout\.razorpay\.com/i,
+    `${page.path} must not expose a Razorpay checkout path`
+  );
+}
 
 assert.match(tools, /async function startUpiPayment\(/, "tool checkout must use the UPI payment flow");
 assert.match(tools, /ils_submit_upi_payment_proof/, "UPI proof must be submitted through the server RPC");
