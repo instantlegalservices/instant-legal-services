@@ -47,8 +47,8 @@ if (!Array.isArray(jsonLd) || !jsonLd.some(item => item['@type'] === 'ItemList' 
   throw new Error('GST ItemList JSON-LD is invalid or incomplete.');
 }
 const source = read('assets/ils-tools.js');
-if (!source.includes('requestedToolSlug') || !source.includes('requestAnimationFrame(()=>open(requestedTool.slug))')) {
-  throw new Error('Tool deep-link handler missing.');
+if (!source.includes('requestedToolSlug') || !source.includes('requestAnimationFrame(()=>open(requestedTool.slug))') || !source.includes('Array.isArray(window.ILS_TOOL_CATALOG)')) {
+  throw new Error('Safe tool deep-link handler or missing-catalogue guard missing.');
 }
 console.log('PASS: 208-tool catalogue unchanged; 31 GST category tools; 32 valid GST deep links; canonical, ItemList, FAQ and sitemap contracts.');
 
