@@ -101,13 +101,16 @@ assert.equal(result.summary.insufficient_data_matches,1,'missing GSTIN must neve
 
 const toleranceBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,TOL-1,2026-04-01,100,18,18,0,0,0');
 const toleranceGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,TOL-1,2026-04-01,100,18,15,3,0,0');
-result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:0.01});
+result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{igst:0.01,cgst:0.01,sgst:0.01,cess:0.01}});
 assert.equal(result.summary.mismatches,1,'tax-head differences beyond configured tolerance must be flagged');
-result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:3});
+result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{igst:3,cgst:3,sgst:3,cess:3}});
 assert.equal(result.summary.mismatches,0,'tax-head differences within configured tolerance must be accepted');
-assert.equal(result.summary.tax_head_tolerance,3);
-assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:10.01}),/from 0 to 10/);
-assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:-1}),/from 0 to 10/);
+assert.deepEqual(result.summary.tax_head_tolerance,{igst:3,cgst:3,sgst:3,cess:3});
+assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{igst:10.01}}),/from 0 to 10/);
+assert.throws(()=>api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{cgst:-1}}),/from 0 to 10/);
+result = api.reconcile(toleranceBooks,toleranceGST,'gstr2b',{taxHeadTolerance:{igst:2,cgst:3,sgst:0,cess:0}});
+assert.equal(result.summary.mismatches,1,'per-head tolerances must be applied independently to each tax component');
+assert.deepEqual(result.summary.tax_head_tolerance,{igst:2,cgst:3,sgst:0,cess:0});
 const probableGSTINBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
 const probableGSTINGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n29BBBBB0000B1Z4,INV,PROB-1,2026-04-01,100,18,18,0,0,0');
 result = api.reconcile(probableGSTINBooks,probableGSTINGST,'gstr2b');
