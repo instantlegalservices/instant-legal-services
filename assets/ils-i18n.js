@@ -54,7 +54,9 @@ function apply(lang){
  document.querySelectorAll("[data-ils-original]").forEach(el=>{
    const original=el.getAttribute("data-ils-original");
    const translated=translateText(original,lang);
-   if(translated) el.textContent=translated; else if(lang==="en-IN") el.textContent=original;
+   const output=translated || (lang==="en-IN"?original:null);
+   if(output && el.textContent!==output)el.textContent=output;
+   if(output)el.setAttribute("data-ils-rendered",output);
  });
  document.querySelectorAll("[data-ils-lang-select]").forEach(s=>s.value=lang);
 }
@@ -66,9 +68,12 @@ function mark(root=document){
  if(scope.querySelectorAll)candidates.push(...scope.querySelectorAll("body *:not(script):not(style):not(option):not(input):not(textarea):not(select)"));
  candidates.forEach(el=>{
    if(el.children.length===0 && !el.closest("script,style,option,input,textarea,select,[contenteditable='true'],[data-ils-user-content]")){
-     const original=el.textContent.trim();
-     if(original && original.length<120 && T[original] && !el.hasAttribute("data-ils-original")){
-       el.setAttribute("data-ils-original",original);
+     const current=el.textContent.trim();
+     const previousRendered=el.getAttribute("data-ils-rendered");
+     if(current && current.length<120 && T[current] && !el.hasAttribute("data-ils-original")){
+       el.setAttribute("data-ils-original",current);
+     }else if(current && previousRendered && current!==previousRendered && current.length<120 && T[current]){
+       el.setAttribute("data-ils-original",current);
      }
    }
  });
@@ -90,6 +95,7 @@ function observeDynamicContent(){
          candidates.forEach(el=>{
            const translated=translateText(el.getAttribute("data-ils-original"),lang);
            if(translated && el.textContent!==translated)el.textContent=translated;
+           if(translated)el.setAttribute("data-ils-rendered",translated);
          });
        }
      });
