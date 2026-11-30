@@ -6,15 +6,6 @@ on:
       - "assets/ils-payments.js"
       - "scripts/test-upi-only-checkout.js"
       - ".github/workflows/test-upi-only-checkout.yml"
-  push:
-    branches:
-      - main
-      - "fix/upi-only-checkout-*"
-    paths:
-      - "assets/ils-tools.js"
-      - "assets/ils-payments.js"
-      - "scripts/test-upi-only-checkout.js"
-      - ".github/workflows/test-upi-only-checkout.yml"
 permissions:
   contents: read
 jobs:
