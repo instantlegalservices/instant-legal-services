@@ -274,6 +274,7 @@
       document_date_mismatches: 0,
       exact_matches: 0,
       probable_matches: 0,
+      document_number_approximate_matches: 0,
       partial_matches: 0,
       insufficient_data_matches: 0,
       multi_parameter_variances: 0,
@@ -321,6 +322,8 @@
       summary.matched++;
       if(isProbablePair){
         summary.probable_matches++;
+        const probableInvoiceApproximation = applyDocumentNumberApproximation && x.invoice !== y.invoice && invoiceMatchKey(x.invoice,true) === invoiceMatchKey(y.invoice,true);
+        if(probableInvoiceApproximation) summary.document_number_approximate_matches++;
         details.push({
           invoice:x.invoice,
           books_gstin:x.gstin,
@@ -331,12 +334,14 @@
           gst_row:y.rowNumber,
           status:'Probable match',
           match_category:'Probable match',
+          document_number_approximate_match:probableInvoiceApproximation,
           reason:x.gstin!==y.gstin?'GSTIN differs; other required comparison fields match':'Document type differs; other required comparison fields match'
         });
         continue;
       }
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
       const documentNumberApproximateMatch = applyDocumentNumberApproximation && x.invoice !== y.invoice && invoiceMatchKey(x.invoice,true) === invoiceMatchKey(y.invoice,true);
+      if(documentNumberApproximateMatch) summary.document_number_approximate_matches++;
       const documentDateMismatch = Boolean(x.documentDate || y.documentDate) && x.documentDate !== y.documentDate;
       if(documentDateMismatch) summary.document_date_mismatches++;
       const taxableDifference = diff(x.taxable,y.taxable);
@@ -365,6 +370,9 @@
         summary.insufficient_data_matches++;
       }
       const mismatch = parameterMismatchCount > 0;
+      if(!mismatch && documentNumberApproximateMatch){
+        details.push({invoice:x.invoice,gstin:x.gstin||y.gstin||'',books_invoice:x.invoice,gst_invoice:y.invoice,status:matchCategory,match_category:matchCategory,document_number_approximate_match:true,books_row:x.rowNumber,gst_row:y.rowNumber,reason:'Document number matched using optional GSTN approximation rules'});
+      }
       if(componentMismatch) summary.tax_component_mismatches++;
       if(mismatch){
         summary.mismatches++;
