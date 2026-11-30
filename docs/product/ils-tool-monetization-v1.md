@@ -39,6 +39,36 @@ The existing admin approval handler updates both `status` and `verification_stat
 This is a quota entitlement rule only; it does not alter public listing or portal visibility. A registration account being created is not the same as an approved, onboarded professional.
 
 
+
+### GSTIN Validator engine audit — additional correctness defects
+
+**Authoritative format reference:** CBIC's current registration-rules page states that Rule 10 GSTIN format uses two State-code characters, ten PAN or TAN characters, two entity-code characters, and one checksum character. Its wording does not make the 14th character universally `Z`. The GST training material published by the UT Administration of Daman & Diu documents category-specific 13th/14th positions, including Tax Deductor `D`, Tax Collector `C`, ISD `S`, and other notified categories. Therefore the current engine must be labelled as a limited standard-format checker or upgraded to a category-aware parser; it must not claim universal GSTIN coverage. References: CBIC registration rules (https://cbic-gst.gov.in/gst-registration-rules.html) and the departmental GST TDS training presentation (https://ddvat.gov.in/docs/User_Manuals/GST%20User%20Manual/Taxpayer%20TDS%20%28Department%29-Presentation.pdf).
+
+**Observed defects in `assets/ils-gstin-validator.js`:**
+
+1. The embedded identifier logic accepts either PAN or TAN patterns, and the UI explicitly says PAN/TAN, but `reservedPosition` and the overall regex always require character 14 to be `Z`. This is inconsistent with the official category-specific GSTIN structures (for example, tax deductor category uses `D` at position 14). Result: valid category-specific registrations may be falsely rejected, while the UI suggests they are supported.
+2. The engine hardcodes a single general format: position 13 is `[1-9A-Z]`, position 14 is `Z`, and position 15 is a check digit. That does not cover all category-specific GST identifiers described in the departmental format guide. Either explicitly scope the tool to standard PAN-based GSTINs and remove misleading TAN/general claims, or implement category-aware patterns with verified official test vectors.
+3. `clean()` strips all whitespace and hyphens anywhere in the supplied value. This is a normalization policy and must be explicitly tested/documented; it should not silently turn arbitrary malformed input into an accepted identifier without showing the normalized value and explaining the normalization.
+
+**Observed defects in `assets/ils-gst-reconciliation.js` CSV parser:**
+
+1. A quote inside an unquoted field is accepted as a literal character instead of being rejected as malformed CSV.
+2. After a closing quote, arbitrary characters before the delimiter are appended to the field rather than rejected (for example, `"ABC"XYZ`).
+3. Rows with more fields than the header are silently truncated when mapped to header keys; field-count mismatch should be surfaced as a row-specific parse error.
+4. Blank records are removed before the GSTIN validator assigns `rowNumber=index+2`, so issue row numbers can point to the wrong physical CSV line when blank lines exist.
+5. The parser must preserve correct physical line tracking for CRLF, LF, quoted multiline fields, and blank rows, or report logical record numbers explicitly rather than calling them CSV row numbers.
+
+**Required regression tests before the validator is described as production-grade:**
+
+- Standard PAN-based GSTIN: known official positive and negative vectors, including check digit mutation and each state-code boundary.
+- Tax Deductor/TCS/ISD and other supported identifier classes: one verified positive and negative vector per class; if not supported, reject with a clear “category not supported by this checker” message rather than generic “invalid GSTIN”.
+- PAN/TAN mismatch with position-14 category marker: confirm the intended Rule 10/category-specific behavior.
+- Input normalization: lowercase, leading/trailing spaces, embedded spaces, hyphens, Unicode lookalike characters, punctuation, and non-ASCII digits.
+- CSV: quote in unquoted field, characters after closing quote, escaped quotes, quoted commas, quoted CRLF/LF, too many/few fields, blank physical lines, BOM, duplicate normalized headers, empty headers, malformed terminal quote, 20,000/20,001 rows, and 10 MB boundary.
+- For every CSV exception, assert the physical line/record number and ensure no misleading preview/export is produced.
+
+**Release decision:** The current engine is not yet proven to be a universal GSTIN validator. Keep it as an explicitly scoped structural pre-check until category coverage and parser defects are fixed and independently tested. No code or Production behavior is changed by this audit note.
+
 ### GSTIN Validator pilot — source-audited baseline and acceptance gates
 
 The current GSTIN Validator is a suitable first pilot because its input processing is local and its result scope is intentionally limited to structure/check-digit validation. The current UI explicitly states that it does not check live registration status, taxpayer identity, cancellation/suspension status, or ITC eligibility. Keep those boundaries visible in every language and in exported reports.
