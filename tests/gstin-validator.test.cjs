@@ -1,0 +1,77 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function loadBrowserModule(relativePath, globalName) {
+  const source = fs.readFileSync(relativePath, 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(source, sandbox, { timeout: 2000, filename: relativePath });
+  assert.ok(sandbox.window[globalName], globalName + ' was not exported');
+  return sandbox.window[globalName];
+}
+
+const gstin = loadBrowserModule('assets/ils-gstin-validator.js', 'ILS_GSTIN_VALIDATOR');
+const csv = loadBrowserModule('assets/ils-gst-reconciliation.js', 'ILS_GST_RECONCILIATION');
+
+test('known UI example passes structural and checksum validation', () => {
+  const result = gstin.validateGSTIN('27AAACR5055K1Z7');
+  assert.equal(result.valid, true);
+  assert.equal(result.stateCode, '27');
+  assert.equal(result.identifierType, 'PAN');
+  assert.equal(result.checks.checksum, true);
+});
+
+test('normalises lower-case and whitespace before validating', () => {
+  const result = gstin.validateGSTIN(' 27aaacr5055k1z7 ');
+  assert.equal(result.valid, true);
+  assert.equal(result.gstin, '27AAACR5055K1Z7');
+});
+
+test('rejects invalid length, state code, embedded identifier and checksum', () => {
+  assert.equal(gstin.validateGSTIN('27AAACR5055K1Z').checks.length, false);
+  assert.equal(gstin.validateGSTIN('00AAACR5055K1Z7').checks.stateCode, false);
+  assert.equal(gstin.validateGSTIN('27ABCDE12345Z7').checks.embeddedIdentifier, false);
+  assert.equal(gstin.validateGSTIN('27AAACR5055K1Z8').checks.checksum, false);
+});
+
+test('accepts the supported TAN-shaped identifier when the checksum is correct', () => {
+  const result = gstin.validateGSTIN('27ABCD12345A1ZH');
+  assert.equal(result.valid, true);
+  assert.equal(result.identifierType, 'TAN');
+});
+
+test('CSV parser handles BOM, CRLF, quoted commas and escaped quotes', () => {
+  const parsed = csv.parseCSV('\uFEFFGSTIN,Notes\r\n27AAACR5055K1Z7,"vendor, north"\r\n27ABCD12345A1ZH,"said ""verified"""');
+  assert.deepEqual(Array.from(parsed.headers), ['gstin', 'notes']);
+  assert.equal(parsed.rows.length, 2);
+  assert.equal(parsed.rows[0].notes, 'vendor, north');
+  assert.equal(parsed.rows[1].notes, 'said "verified"');
+});
+
+test('CSV validation returns aggregate counts and duplicate flags', () => {
+  const source = 'GSTIN,Name\n27AAACR5055K1Z7,Vendor A\n27AAACR5055K1Z7,Vendor B\n27AAACR5055K1Z8,Vendor C';
+  const result = gstin.validateCSV(csv, source);
+  assert.equal(result.summary.total, 3);
+  assert.equal(result.summary.valid, 2);
+  assert.equal(result.summary.invalid, 1);
+  assert.equal(result.summary.duplicates, 1);
+  assert.equal(result.rows[1].duplicate, true);
+});
+
+test('rejects missing GSTIN column and unfinished quoted fields', () => {
+  assert.throws(() => gstin.validateCSV(csv, 'Name\nVendor A'), /GSTIN column/);
+  assert.throws(() => csv.parseCSV('GSTIN,Name\n27AAACR5055K1Z7,"unfinished'), /unfinished quoted field/);
+});
+
+test('enforces bulk row ceiling', () => {
+  const rows = Array.from({ length: gstin.MAX_ROWS + 1 }, () => '27AAACR5055K1Z7').join('\n');
+  const source = 'GSTIN\n' + rows;
+  assert.throws(() => gstin.validateCSV(csv, source), /limited to 20,000 rows/);
+});
+
+test.todo('strict CSV parsing rejects a quote inside an unquoted field and rejects non-whitespace after a closing quote');
+test.todo('CSV rowNumber preserves original physical source line numbers when blank lines or quoted newlines occur');
+test.todo('validator test vectors cover every legally supported two-character entity-code category, not only the common Z convention');
