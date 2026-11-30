@@ -32,6 +32,18 @@ const path = require("path");
       await page.locator("#language").waitFor({ state: "visible" });
       await page.locator("#language").selectOption("hi-IN");
       await page.waitForFunction(() => window.innerWidth > 560 || document.querySelector("#ils-contact-fab")?.dataset.occlusionManaged === "true");
+      if (viewport.name === "mobile") {
+        await page.waitForFunction(() => {
+          const fab = document.querySelector("#ils-contact-fab");
+          const protectedVisible = [".hero", ".intake", ".account-entry"].some(selector => {
+            const el = document.querySelector(selector);
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            return r.bottom > 0 && r.top < window.innerHeight;
+          });
+          return !protectedVisible || getComputedStyle(fab).visibility === "hidden";
+        });
+      }
       await page.evaluate(() => document.fonts && document.fonts.ready);
       await page.screenshot({
         path: path.join(out, "ils-homepage-" + viewport.name + ".png"),
