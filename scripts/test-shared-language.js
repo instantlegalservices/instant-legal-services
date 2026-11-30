@@ -29,7 +29,7 @@ const checks = [
   ["observer scans newly inserted elements", /record\.addedNodes\.forEach/.test(source) && /mark\(node\)/.test(source)],
   ["dynamic translated strings use the selected locale", /translateText\(el\.getAttribute\("data-ils-original"\),lang\)/.test(source)],
   ["editable and user-provided content is excluded", /contenteditable='true'/.test(source) && /data-ils-user-content/.test(source)],
-  ["homepage-owned language selector is excluded from the shared reload handler", /if\(s\.id==="language"\s*\|\|s\.dataset\.ilsLanguageBound==="1"\)return/.test(source) && /const existing=document\.querySelector\("#language"\);\s*if\(existing\)existing\.setAttribute\("data-ils-lang-select",""\);/.test(source)],
+  ["homepage-owned language selector is excluded from the shared reload handler", /if\(s\.id==="language"\s*\|\|\s*s\.dataset\.ilsLanguageBound==="1"\)return/.test(source) && /const existing=document\.querySelector\("#language"\);\s*if\(existing\)existing\.setAttribute\("data-ils-lang-select",""\);/.test(source)],
   ["observer watches only added child nodes", /observe\(document\.body,\{childList:true,subtree:true\}\)/.test(source)]
 ];
 for (const [label, ok] of checks) {
