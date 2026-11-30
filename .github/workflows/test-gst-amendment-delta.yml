@@ -1,0 +1,28 @@
+name: GST Amendment Delta Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-amendment-delta.js"
+      - "scripts/test-gst-amendment-delta.js"
+      - ".github/workflows/test-gst-amendment-delta.yml"
+  push:
+    paths:
+      - "assets/ils-gst-amendment-delta.js"
+      - "scripts/test-gst-amendment-delta.js"
+      - ".github/workflows/test-gst-amendment-delta.yml"
+
+jobs:
+  amendment-delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GST amendment delta tests
+        run: node --test scripts/test-gst-amendment-delta.js
+      - name: Validate module syntax
+        run: node --check assets/ils-gst-amendment-delta.js

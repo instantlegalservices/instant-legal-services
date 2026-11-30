@@ -1,0 +1,30 @@
+name: GSTR-2B JSON Intake Safety Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gstr2b-json-intake.js"
+      - "scripts/test-gstr2b-json-intake.js"
+      - "tools.html"
+      - ".github/workflows/test-gstr2b-json-intake.yml"
+  push:
+    paths:
+      - "assets/ils-gstr2b-json-intake.js"
+      - "scripts/test-gstr2b-json-intake.js"
+      - "tools.html"
+      - ".github/workflows/test-gstr2b-json-intake.yml"
+
+jobs:
+  json-intake-safety:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run schema-agnostic JSON safety and privacy tests
+        run: node scripts/test-gstr2b-json-intake.js
+      - name: Validate intake module syntax
+        run: node --check assets/ils-gstr2b-json-intake.js

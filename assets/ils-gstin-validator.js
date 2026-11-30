@@ -42,7 +42,7 @@
     const rows=parsed.rows.map((row,index)=>{
       const result=validateGSTIN(row[column]),prior=seen.get(result.gstin)||0;
       if(result.gstin)seen.set(result.gstin,prior+1);
-      return {rowNumber:index+2,...result,duplicate:prior>0};
+      return {rowNumber:parsed.rowNumbers?.[index] ?? index+2,...result,duplicate:prior>0};
     });
     const valid=rows.filter(row=>row.valid).length,invalid=rows.length-valid,duplicates=rows.filter(row=>row.duplicate).length;
     return {summary:{total:rows.length,valid,invalid,duplicates,validPercent:rows.length?Number((valid*100/rows.length).toFixed(2)):0},rows};
