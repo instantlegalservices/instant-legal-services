@@ -128,6 +128,39 @@ const { chromium } = require("playwright");
       }
       console.log("PASS homepage-owned locale " + locale.value + " changes copy without shared-handler reload or duplicate binding");
     }
+    await homeSelector.selectOption("hi-IN");
+    const referenceHindi = await home.evaluate(() => ({
+      heading: document.querySelector("#popular-assistance-title")?.textContent.trim(),
+      legal: document.querySelector('[data-popular-t="legalTitle"]')?.textContent.trim(),
+      gst: document.querySelector('[data-popular-t="gstTitle"]')?.textContent.trim(),
+      tax: document.querySelector('[data-popular-t="taxTitle"]')?.textContent.trim(),
+      registration: document.querySelector('[data-popular-t="recoveryTitle"]')?.textContent.trim(),
+      advisory: document.querySelector('[data-popular-t="trafficTitle"]')?.textContent.trim(),
+      family: document.querySelector('[data-popular-t="familyTitle"]')?.textContent.trim(),
+      property: document.querySelector('[data-popular-t="propertyTitle"]')?.textContent.trim(),
+      consumer: document.querySelector('[data-popular-t="consumerTitle"]')?.textContent.trim(),
+      allServices: document.querySelector('[data-popular-t="cyberTitle"]')?.textContent.trim(),
+      allServicesHref: document.querySelector(".popular-card.cyber")?.getAttribute("href"),
+      catalogue: document.querySelector('[data-popular-t="catalogueLink"]')?.textContent.trim()
+    }));
+    const expectedHindi = {
+      heading: "हमारी प्रमुख सेवाएँ", legal: "कानूनी सेवाएँ", gst: "GST एवं अनुपालन",
+      tax: "कर सेवाएँ", registration: "व्यवसाय पंजीकरण", advisory: "व्यावसायिक सलाह",
+      family: "वैवाहिक एवं पारिवारिक मामले", property: "संपत्ति एवं भूमि विवाद",
+      consumer: "उपभोक्ता मामले", allServices: "सभी सेवाएँ देखें",
+      allServicesHref: "catalog/", catalogue: "सभी सेवाएँ देखें →"
+    };
+    for (const [key, value] of Object.entries(expectedHindi)) {
+      if (referenceHindi[key] !== value) {
+        throw new Error("HOMEPAGE_REFERENCE_HINDI_COPY_MISMATCH " + key + " " + JSON.stringify(referenceHindi));
+      }
+    }
+    await homeSelector.selectOption("en-IN");
+    const englishAllServices = await home.locator('[data-popular-t="cyberTitle"]').textContent();
+    if (englishAllServices.trim() !== "View All Services") {
+      throw new Error("HOMEPAGE_ENGLISH_ALL_SERVICES_COPY_MISMATCH " + englishAllServices);
+    }
+    console.log("PASS homepage reference service-card wording and View All Services route in Hindi and English");
     if (homeErrors.length) throw new Error("HOMEPAGE_BROWSER_RUNTIME_ERRORS " + JSON.stringify(homeErrors));
     await homeContext.close();
     console.log("PASS homepage selector regression verified across all five locales");
