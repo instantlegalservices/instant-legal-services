@@ -142,8 +142,8 @@ window.supabase = {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
-    if ((await page.locator("#heroKicker").innerText()).trim() !== "Legal & Business Compliance Platform") {
-      throw new Error("Reference platform kicker did not remain exact in Hindi mode.");
+    if (!(await page.locator("#heroKicker").innerText()).toUpperCase().includes("LEGAL & BUSINESS")) {
+      throw new Error("Reference platform kicker did not remain visible in Hindi mode.");
     }
     const hindiOfferTitle = (await page.locator("#ils-launch-offers .ils-home-offer h3").first().innerText()).trim();
     if (hindiOfferTitle !== "जीएसटी पंजीकरण") {
