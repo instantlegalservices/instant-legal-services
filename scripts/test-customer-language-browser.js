@@ -25,11 +25,11 @@ const { chromium } = require("playwright");
     const selector = page.locator("#clientLanguage");
     if (await selector.count() !== 1) throw new Error("CUSTOMER_LANGUAGE_SELECTOR_MISSING");
     const locales = [
-      { value: "hi-IN", brandTag: "अधिवक्ताओं का पैनल | पूरे भारत में मामलों का संचालन", intakeTitle: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", intakeSmall: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", heading: "क्लाइंट खाता", lang: "hi-IN", dir: "ltr" },
-      { value: "en-IN", brandTag: "Panel of advocates | handling matters pan India", intakeTitle: "Tell us your legal or compliance need", intakeSmall: "AI-powered guidance, relevant service suggestions and quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr" },
-      { value: "hinglish", brandTag: "Advocates ka panel | poore Bharat mein matters handle karte hain", intakeTitle: "Apni legal ya compliance need bataiye", intakeSmall: "AI guidance, sahi service suggestions aur quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr" },
-      { value: "ur-IN", brandTag: "وکلاء کا پینل | پورے بھارت میں مقدمات کی پیروی", intakeTitle: "اپنی قانونی یا ضابطہ جاتی ضرورت بتائیں", intakeSmall: "AI پر مبنی رہنمائی، مناسب خدمات کی تجاویز اور فوری حل", heading: "کلائنٹ اکاؤنٹ", lang: "ur-IN", dir: "rtl" },
-      { value: "bn-IN", brandTag: "আইনজীবীদের প্যানেল | সারা ভারতে মামলা পরিচালনা", intakeTitle: "আপনার আইনি বা কমপ্লায়েন্সের প্রয়োজন জানান", intakeSmall: "AI-ভিত্তিক নির্দেশনা, উপযুক্ত পরিষেবার পরামর্শ এবং দ্রুত সমাধান", heading: "ক্লায়েন্ট অ্যাকাউন্ট", lang: "bn-IN", dir: "ltr" }
+      { value: "hi-IN", brandTag: "अधिवक्ताओं का पैनल | पूरे भारत में मामलों का संचालन", intakeTitle: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", intakeSmall: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", heading: "क्लाइंट खाता", lang: "hi-IN", dir: "ltr"  kicker: "कानूनी एवं व्यावसायिक अनुपालन मंच",},
+      { value: "en-IN", brandTag: "Panel of advocates | handling matters pan India", intakeTitle: "Tell us your legal or compliance need", intakeSmall: "AI-powered guidance, relevant service suggestions and quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr"  kicker: "Legal & Business Compliance Platform",},
+      { value: "hinglish", brandTag: "Advocates ka panel | poore Bharat mein matters handle karte hain", intakeTitle: "Apni legal ya compliance need bataiye", intakeSmall: "AI guidance, sahi service suggestions aur quick solutions", heading: "Client Account", lang: "en-IN", dir: "ltr"  kicker: "Legal aur Business Compliance Platform",},
+      { value: "ur-IN", brandTag: "وکلاء کا پینل | پورے بھارت میں مقدمات کی پیروی", intakeTitle: "اپنی قانونی یا ضابطہ جاتی ضرورت بتائیں", intakeSmall: "AI پر مبنی رہنمائی، مناسب خدمات کی تجاویز اور فوری حل", heading: "کلائنٹ اکاؤنٹ", lang: "ur-IN", dir: "rtl"  kicker: "قانونی اور کاروباری تعمیل کا پلیٹ فارم",},
+      { value: "bn-IN", brandTag: "আইনজীবীদের প্যানেল | সারা ভারতে মামলা পরিচালনা", intakeTitle: "আপনার আইনি বা কমপ্লায়েন্সের প্রয়োজন জানান", intakeSmall: "AI-ভিত্তিক নির্দেশনা, উপযুক্ত পরিষেবার পরামর্শ এবং দ্রুত সমাধান", heading: "ক্লায়েন্ট অ্যাকাউন্ট", lang: "bn-IN", dir: "ltr"  kicker: "আইনি ও ব্যবসায়িক কমপ্লায়েন্স প্ল্যাটফর্ম",}
     ];
 
     for (const locale of locales) {
