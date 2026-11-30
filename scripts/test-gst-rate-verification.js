@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('assets/ils-tools.js', 'utf8');
+const page = fs.readFileSync('gst-tools/index.html', 'utf8');
+assert.ok(source.includes('function gstRateVerificationAssistant()'));
+assert.ok(source.includes("'gst-rate-finder':gstRateVerificationAssistant"), 'rate finder must have its own implementation');
+assert.ok(source.includes('https://taxinformation.cbic.gov.in/'));
+assert.ok(source.includes('https://cbic-gst.gov.in/hindi/gst-goods-services-rates.html'));
+assert.ok(source.includes('https://gstcouncil.gov.in/cgst-rate-notification'));
+assert.ok(source.includes('https://services.gst.gov.in/services/searchhsnsac'));
+assert.ok(source.includes('Date of supply / tax point'));
+assert.ok(source.includes('NOT VERIFIED — no GST rate is asserted by this brief'));
+assert.ok(source.includes('original rate notification and every amendment/corrigendum'));
+assert.ok(page.includes('date-specific rate verification brief'));
+assert.ok(page.includes('Does the ILS GST Rate Finder automatically certify a rate?'));
+console.log('PASS: date-specific GST rate verification assistant is separated from HSN finder and uses official CBIC/GST source links without asserting an unverified rate.');
