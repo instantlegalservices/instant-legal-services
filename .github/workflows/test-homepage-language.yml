@@ -16,5 +16,5 @@ jobs:
         with:
           node-version: 22
       - name: Check homepage inline JavaScript syntax
-        run: node -e 'const fs=require("node:fs");const vm=require("node:vm");const h=fs.readFileSync("index.html","utf8");const blocks=[...h.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());new vm.Script(blocks.at(-1));'
+        run: node -e 'const fs=require("node:fs");const vm=require("node:vm");const h=fs.readFileSync("index.html","utf8");const start=h.lastIndexOf("<script");const open=h.indexOf(">",start);const end=h.indexOf("</script>",open);if(start<0||open<0||end<0)throw new Error("Homepage inline script not found");new vm.Script(h.slice(open+1,end));'
       - run: node scripts/test-homepage-language.js
