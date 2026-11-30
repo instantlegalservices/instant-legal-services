@@ -40,6 +40,8 @@ test('flags section and document-type inconsistency for review, not automatic re
  const result=api.validateDocumentContext(doc({sourceSection:'ISD',documentType:'invoice'}),proof({sourceSection:'ISD'}));
  assert.equal(result.sectionDocumentTypeStatus,'review_required');
  assert.equal(result.itcEligibility,'not_assessed');
+ assert.equal(result.itcEvidenceStatus,'insufficient');
+ assert.ok(result.issues.includes('section_document_type_review_required'));
 });
 test('keeps unknown section unmapped and does not guess a family',()=>{
  const result=api.validateDocumentContext(doc({sourceSection:'FUTURE_TABLE'}),proof({sourceSection:'FUTURE_TABLE'}));
