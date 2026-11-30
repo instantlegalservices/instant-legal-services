@@ -37,7 +37,8 @@ test('rejects invalid length, state code, embedded identifier and checksum', () 
   assert.equal(gstin.validateGSTIN('27AAACR5055K1Z8').checks.checksum, false);
 });
 
-test('accepts the supported TAN-shaped identifier when the checksum is correct', () => {
+// Synthetic shape/checksum fixture only; this does not prove category-specific TDS/TCS GSTIN eligibility.
+test('records the current engine behaviour for a TAN-shaped synthetic fixture (not an official category vector)', () => {
   const result = gstin.validateGSTIN('27ABCD12345A1ZH');
   assert.equal(result.valid, true);
   assert.equal(result.identifierType, 'TAN');
