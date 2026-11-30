@@ -195,6 +195,8 @@
       rows_without_invoice_number_gst: right.missingInvoice.length,
       rows_without_gstin_books: books.filter(record=>!record.gstin).length,
       rows_without_gstin_gst: gst.filter(record=>!record.gstin).length,
+      rows_without_tax_data_books: books.filter(record=>totalTax(record) === null).length,
+      rows_without_tax_data_gst: gst.filter(record=>totalTax(record) === null).length,
       total_taxable_difference: 0,
       total_tax_difference: 0
     };
