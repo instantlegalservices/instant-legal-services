@@ -217,7 +217,7 @@
       exact_matches: 0,
       partial_matches: 0,
       insufficient_data_matches: 0,
-      unmatched_parameter_matches: 0,
+      multi_parameter_variances: 0,
       duplicates_in_books: 0,
       duplicates_in_gst: 0,
       rows_without_invoice_number_books: left.missingInvoice.length,
@@ -275,7 +275,7 @@
       if(hasSevenParameterEvidence){
         if(parameterMismatchCount===0){ matchCategory='Exact match'; summary.exact_matches++; }
         else if(parameterMismatchCount===1){ matchCategory='Partial match'; summary.partial_matches++; }
-        else { matchCategory='Unmatched'; summary.unmatched_parameter_matches++; }
+        else { matchCategory='Multi-parameter variance'; summary.multi_parameter_variances++; }
       }else{
         summary.insufficient_data_matches++;
       }
