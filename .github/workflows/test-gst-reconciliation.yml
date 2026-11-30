@@ -6,6 +6,8 @@ on:
     types: [opened, synchronize, reopened, edited]
     paths:
       - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gstin-validator.js"
+      - "scripts/test-gstin-validator.js"
       - "assets/ils-gst-dates.js"
       - "scripts/test-gst-dates.js"
       - "assets/ils-tools.js"
@@ -35,3 +37,5 @@ jobs:
         run: node scripts/test-gst-reconciliation.js
       - name: Run GST due-date and timezone tests
         run: node scripts/test-gst-dates.js
+      - name: Run GSTIN validator tests
+        run: node scripts/test-gstin-validator.js
