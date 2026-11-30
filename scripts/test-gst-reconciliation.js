@@ -86,12 +86,12 @@ assert.equal(result.details.filter(item => item.status === 'Tax data unavailable
 assert.equal(result.details.filter(item => item.status === 'Tax data unavailable in GST data').length,1,'unknown GST tax values must appear in exception report');
 
 
-const officialExactBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,18,18,0,0,0');
-const officialExactGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,18,18,0,0,0');
+const officialExactBooks = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,18,18,0,0,0');
+const officialExactGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,100,18,18,0,0,0');
 result = api.reconcile(officialExactBooks,officialExactGST,'gstr2b');
 assert.equal(result.summary.exact_matches,1,'all seven official parameters must classify as exact');
 assert.equal(result.summary.partial_matches,0);
-const officialPartialGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,101,18,18,0,0,0');
+const officialPartialGST = api.parseCSV('gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,INV,EXACT-1,2026-04-01,101,18,18,0,0,0');
 result = api.reconcile(officialExactBooks,officialPartialGST,'gstr2b');
 assert.equal(result.summary.partial_matches,1,'one differing parameter among the evidence-complete seven must classify as partial');
 assert.equal(result.details.find(item=>item.status==='Mismatch').match_category,'Partial match');
