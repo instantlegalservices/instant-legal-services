@@ -16,6 +16,13 @@ assert.equal(api.validateGSTIN('27AAACR5055K1Z8').checks.checksum,false);
 assert.equal(api.validateGSTIN('00AAACR5055K1Z7').checks.stateCode,false);
 assert.equal(api.validateGSTIN('27AAACR5055K1A7').checks.reservedPosition,false);
 assert.equal(api.validateGSTIN('27AAACR5055K1Z').checks.length,false);
+assert.equal(api.validateGSTIN('27-aaacr5055k1z7').valid,true,'lowercase, spaces and hyphens should be normalised safely');
+const toolsSource=fs.readFileSync('assets/ils-tools.js','utf8');
+const toolsHtml=fs.readFileSync('tools.html','utf8');
+assert.ok(toolsSource.includes('function gstinValidator()'),'GSTIN tool UI handler should exist');
+assert.ok(toolsSource.includes("'gstin-validator':gstinValidator"),'GSTIN tool should be routed from the existing workspace');
+assert.ok(toolsHtml.indexOf('ils-gstin-validator.js')<toolsHtml.indexOf('ils-tools.js'),'GSTIN module must load before the tool UI');
+
 const parser={parseCSV(text){const lines=text.trim().split('\n');const headers=lines.shift().toLowerCase().split(',');return{headers,rows:lines.map(line=>Object.fromEntries(line.split(',').map((v,i)=>[headers[i],v])))}}};
 const bulk=api.validateCSV(parser,'gstin,supplier\n27AAACR5055K1Z7,A\n27AAACR5055K1Z7,B\n27AAACR5055K1Z8,C');
 assert.deepEqual(JSON.parse(JSON.stringify(bulk.summary)),{total:3,valid:2,invalid:1,duplicates:1,validPercent:66.67});
