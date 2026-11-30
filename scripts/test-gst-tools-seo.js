@@ -107,6 +107,21 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     await page.locator('#eiCheck').click();
     eiText = await page.locator('#eiOut').innerText();
     if (!eiText.includes('2023-11-30') || !eiText.includes('original 30-day restriction')) throw new Error('Original ₹100 crore reporting restriction timeline failed');
+    await page.locator('#eiEntity').selectOption('other');
+    await page.locator('#eiDate').fill('2025-04-01');
+    await page.locator('#eiReportDate').fill('2025-04-30');
+    await page.locator('#eiCheck').click();
+    eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('Manual entity / exemption review required') || eiText.includes('Last permitted reporting date')) throw new Error('E-invoice entity exclusion guard failed');
+    await page.locator('#eiEntity').selectOption('regular');
+    await page.locator('#eiAato').selectOption('10to100');
+    await page.locator('#eiIrn').selectOption('yes');
+    await page.locator('#eiDate').fill('2025-04-01');
+    await page.locator('#eiReportDate').fill('2025-05-01');
+    await page.locator('#eiCheck').click();
+    eiText = await page.locator('#eiOut').innerText();
+    if (!eiText.includes('Important inconsistency') || !eiText.includes('IRN status')) throw new Error('E-invoice late IRN consistency warning failed');
+
 
     await page.goto(base + '/tools.html?tool=gst-rate-finder#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => {
