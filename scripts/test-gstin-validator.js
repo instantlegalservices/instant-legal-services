@@ -14,7 +14,7 @@ assert.equal(catalog.find(tool=>tool.slug==='gstin-validator')?.popular,true,'GS
 
 const api=sandbox.window.ILS_GSTIN_VALIDATOR;
 assert.ok(api);
-for(const gstin of ['27AAACR5055K1Z7','29AAACI1195H1ZI','07AABCU9603R1ZP'])assert.equal(api.validateGSTIN(gstin).valid,true,'valid sample: '+gstin);
+for(const gstin of ['27AAACR5055K1Z7','29AAACI1195H1ZI','07AABCU9603R1ZP','27ABCD12345A1ZH'])assert.equal(api.validateGSTIN(gstin).valid,true,'valid sample: '+gstin);
 assert.equal(api.validateGSTIN('27AAACR5055K1Z8').checks.checksum,false);
 assert.equal(api.validateGSTIN('00AAACR5055K1Z7').checks.stateCode,false);
 assert.equal(api.validateGSTIN('27AAACR5055K1A7').checks.reservedPosition,false);
