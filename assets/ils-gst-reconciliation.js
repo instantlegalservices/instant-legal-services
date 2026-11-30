@@ -132,7 +132,7 @@
       const gstin = normaliseGSTIN(pick(row,parsed.headers,ALIASES.gstin));
       const componentValue = (key,label) => {
         const column = findColumn(parsed.headers,ALIASES[key]);
-        return column ? parseAmount(row[column] === '' ? '0' : row[column],label,parsed.rowNumbers?.[index] ?? index+2) : null;
+        return column ? parseAmount(row[column],label,parsed.rowNumbers?.[index] ?? index+2) : null;
       };
       const components = {
         igst: componentValue('igst','IGST'),
@@ -140,6 +140,11 @@
         sgst: componentValue('sgst','SGST/UTGST'),
         cess: componentValue('cess','cess')
       };
+      // Blank tax-component cells mean zero only when at least one component is actually supplied.
+      // If every component cell is blank, keep the tax amount unknown instead of inventing zero.
+      if(Object.values(components).some(value => value !== null)){
+        for(const key of Object.keys(components)) if(components[key] === null) components[key] = 0;
+      }
       return {
         invoice,
         gstin,
@@ -209,8 +214,8 @@
         if(b.length>1 && a.length===1) details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Ambiguous: duplicate key in GST data',row:a[0].rowNumber});
         continue;
       }
-      if(!a.length){ summary.unmatched_gst++; details.push({invoice:b[0].invoice,gstin:b[0].gstin,status:'GST-only invoice'}); continue; }
-      if(!b.length){ summary.missing_from_gst++; details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Missing in GST dataset'}); continue; }
+      if(!a.length){ summary.unmatched_gst++; details.push({invoice:b[0].invoice,gstin:b[0].gstin,status:'GST-only invoice',gst_row:b[0].rowNumber}); continue; }
+      if(!b.length){ summary.missing_from_gst++; details.push({invoice:a[0].invoice,gstin:a[0].gstin,status:'Missing in GST dataset',books_row:a[0].rowNumber}); continue; }
       const x=a[0], y=b[0];
       summary.matched++;
       if(!x.gstin && !y.gstin) summary.matched_without_gstin++;
@@ -236,6 +241,8 @@
         details.push({
           invoice:x.invoice,gstin:x.gstin||y.gstin||'',
           status:'Mismatch',
+          books_row:x.rowNumber,
+          gst_row:y.rowNumber,
           match_confidence:x.gstin&&y.gstin?'GSTIN + invoice number':'Invoice number only; GSTIN missing',
           taxable_difference:taxableDifference,
           tax_difference:taxDifference,
