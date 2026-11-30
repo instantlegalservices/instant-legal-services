@@ -2314,6 +2314,7 @@ function gstDocumentGenerator(type='invoice'){
     const validDateTime=value=>{const d=new Date(value);return !!value&&!Number.isNaN(d.getTime());};
     const kmPerDay=()=>el('ewMode').value==='odc'?20:200;
     el('ewCalc').onclick=async()=>{
+      el('ewOut').style.display='none';
       const km=Number(el('ewKm').value),startValue=el('ewStart').value,start=new Date(startValue),div=kmPerDay(),transportMode=el('ewTransportMode').value,transportDocNo=el('ewTransportDocNo').value.trim(),docRequired=['rail','air','ship','metroRail'].includes(transportMode);
       const transportModeLabel=({road:'Road',rail:'Railway',metroRail:'Metro Rail',air:'Air',ship:'Ship / vessel',other:'Other permitted mode'})[transportMode]||'Other permitted mode';
       if(!Number.isFinite(km)||km<=0||!validDateTime(startValue)){status('Enter a positive distance and valid first Part-B date/time.');return;}
@@ -2329,6 +2330,7 @@ function gstDocumentGenerator(type='invoice'){
       }catch(error){status(error?.message||'Unable to calculate the planning expiry.');}
     };
     el('ewExtensionCheck').onclick=()=>{
+      el('ewExtensionOut').style.display='none';
       const generatedDate=el('ewGenerated').value,expiryValue=el('ewExpiry').value,requestValue=el('ewRequest').value,remaining=Number(el('ewRemaining').value),originalDistance=Number(el('ewKm').value),role=el('ewRole').value,reason=el('ewReason').value,details=el('ewReasonDetails').value.trim(),div=kmPerDay(),transportMode=el('ewTransportMode').value,transportDocNo=el('ewTransportDocNo').value.trim(),fromPlace=el('ewFromPlace').value.trim(),fromState=el('ewFromState').value.trim(),fromPin=el('ewFromPin').value.trim(),docRequired=['rail','air','ship','metroRail'].includes(transportMode);
       if(!validDateTime(generatedDate+'T00:00')||!validDateTime(expiryValue)||!validDateTime(requestValue)||!Number.isFinite(remaining)||remaining<=0||!Number.isFinite(originalDistance)||originalDistance<=0||!reason||details.length<8||fromPlace.length<2||fromPlace.length>50||!/^\d{2}$/.test(fromState)||!/^\d{6}$/.test(fromPin)||(docRequired&&!transportDocNo)){status('Enter original generation date, expiry, request date/time, valid distances, current place, 2-digit State/UT code, 6-digit PIN, any required transport document number, exceptional reason and at least 8 characters of explanation.');return;}
       const expiry=new Date(expiryValue),request=new Date(requestValue),delta=request.getTime()-expiry.getTime(),hoursFromExpiry=delta/3600000,windowOpen=hoursFromExpiry>=-8&&hoursFromExpiry<=8,authorised=role==='transporter'||role==='generator',remainingDays=Math.max(1,Math.ceil(remaining/div)),generationLimit=window.ILS_GST_DATES.addCalendarDays(generatedDate,360),beyond360=requestValue.slice(0,10)>generationLimit,remainingExceeds=remaining>originalDistance;
