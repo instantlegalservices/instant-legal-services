@@ -64,6 +64,25 @@ assert.throws(()=>api.parseCSV('invoice_number,taxable_value\n"unfinished,100'),
 assert.throws(()=>api.reconcile(api.parseCSV('invoice_number,description\nA-1,test'),api.parseCSV('invoice_number,description\nA-1,test'),'gstr2b'),/tax amount column/);
 assert.throws(()=>api.reconcile(api.parseCSV('invoice_number,taxable_value\nA-1,not-a-number'),api.parseCSV('invoice_number,taxable_value\nA-1,100'),'gstr2b'),/Invalid taxable value/);
 
+
+const rowBooks = api.parseCSV('gstin,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,MISMATCH-1,100,18\n27AAAAA0000A1Z5,BOOKS-ONLY,50,9');
+const rowGST = api.parseCSV('gstin,invoice_number,taxable_value,igst\n27AAAAA0000A1Z5,MISMATCH-1,101,18\n27AAAAA0000A1Z5,GST-ONLY,75,13');
+result = api.reconcile(rowBooks,rowGST,'gstr2b');
+const mismatchDetail = result.details.find(item => item.status === 'Mismatch');
+const booksOnlyDetail = result.details.find(item => item.status === 'Missing in GST dataset');
+const gstOnlyDetail = result.details.find(item => item.status === 'GST-only invoice');
+assert.equal(mismatchDetail.books_row,2,'mismatch report must retain books physical CSV row');
+assert.equal(mismatchDetail.gst_row,2,'mismatch report must retain GST physical CSV row');
+assert.equal(booksOnlyDetail.books_row,3,'missing-in-GST report must retain books physical CSV row');
+assert.equal(gstOnlyDetail.gst_row,3,'GST-only report must retain GST physical CSV row');
+
+const noTaxBooks = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,NO-TAX-1,100,,,,');
+const noTaxGST = api.parseCSV('gstin,invoice_number,taxable_value,igst,cgst,sgst,cess\n27AAAAA0000A1Z5,NO-TAX-1,100,,,,');
+result = api.reconcile(noTaxBooks,noTaxGST,'gstr2b');
+assert.equal(result.summary.rows_without_tax_data_books,1,'all-blank tax columns must be disclosed as unavailable');
+assert.equal(result.summary.rows_without_tax_data_gst,1,'all-blank tax columns must be disclosed as unavailable');
+assert.equal(result.details.some(item => item.status === 'Mismatch'),false,'unknown tax values must not be reported as zero-tax matches');
+
 const toolSource = fs.readFileSync('assets/ils-tools.js','utf8');
 const toolsHtml = fs.readFileSync('tools.html','utf8');
 assert.ok(toolSource.includes('await logRun(reportSlug,r,r)'), 'account history must receive aggregate summary only');
