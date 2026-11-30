@@ -59,7 +59,7 @@ console.log('PASS: 209-tool catalogue; 32 GST category tools; 33 valid GST deep 
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.goto(base + '/tools.html?tool=gstr-2b-reconciliation#toolWorkspace', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(() => Array.isArray(window.ILS_TOOL_CATALOG) && window.ILS_TOOL_CATALOG.length === 209, null, { timeout: 30000 });
     await page.waitForFunction(() => {
