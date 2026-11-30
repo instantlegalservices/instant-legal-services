@@ -1,0 +1,37 @@
+name: GST Tools Accuracy, Privacy and Date Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-dates.js"
+      - "scripts/test-gst-dates.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gst-reconciliation.js"
+      - ".github/workflows/test-gst-reconciliation.yml"
+  push:
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-dates.js"
+      - "scripts/test-gst-dates.js"
+      - "assets/ils-tools.js"
+      - "tools.html"
+      - "scripts/test-gst-reconciliation.js"
+      - ".github/workflows/test-gst-reconciliation.yml"
+
+jobs:
+  gst-reconciliation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GST reconciliation accuracy and privacy tests
+        run: node scripts/test-gst-reconciliation.js
+      - name: Run GST due-date and timezone tests
+        run: node scripts/test-gst-dates.js
