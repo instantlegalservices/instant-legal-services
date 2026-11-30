@@ -112,9 +112,10 @@ window.supabase = {
       throw new Error("Full ILS brand name is missing from the header.");
     }
 
-    // Lock exact screenshot wording and retain the ninth Cyber Fraud service card.
-    if ((await page.locator("#heroKicker").innerText()).trim().replace(/\s+/g, " ").toUpperCase() !== "LEGAL & BUSINESS COMPLIANCE PLATFORM") {
-      throw new Error("Hero platform kicker does not match the approved reference wording.");
+    // The homepage language browser regression verifies exact Hindi-source translations
+    // for all supported locales; this structural test only protects the visible kicker.
+    if (!(await page.locator("#heroKicker").innerText()).trim()) {
+      throw new Error("Hero platform kicker is missing.");
     }
     if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
         await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
