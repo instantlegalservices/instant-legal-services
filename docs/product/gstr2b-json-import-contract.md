@@ -1,0 +1,79 @@
+# GSTR-2B JSON Import Contract — Evidence Gate
+
+Status: **discovery contract only — no invoice import enabled**.
+
+## Why this gate exists
+
+GSTN's public GSTR-2B user guide confirms that the portal provides a JSON download for viewing in the GSTN Matching Offline Tool. The public manual describes the operational download path and business sections, but the public material reviewed for this change does not provide a complete, versioned JSON schema or a downloadable representative portal JSON fixture.
+
+Therefore, ILS must not promote a community schema, GSTR-1 upload schema, or a guessed field layout to an authoritative GSTR-2B import contract. A JSON file that parses successfully is not proof that its invoice records have been correctly understood.
+
+## Officially documented business-section inventory
+
+The GST Portal GSTR-2B manual describes the following document tables. The list below is a business-scope inventory, not a claim that the exact JSON property names are confirmed.
+
+| Business section | Meaning | Mapping gate |
+|---|---|---|
+| B2B | Inward supplies from registered persons | Official JSON fixture required |
+| B2BA | Amendments to B2B invoices | Original/amended document linkage required |
+| B2B CDNR / CDNR | Debit and credit notes from registered persons | Note type and document identity required |
+| B2B CDNRA / CDNRA | Amendments to debit/credit notes | Original/amended note linkage required |
+| ISD | ITC from Input Service Distributors | ISD-specific document/tax treatment required |
+| ISDA | Amendments to ISD credits | Original/amended ISD linkage required |
+| IMPG | Import of goods | ICEGATE/customs reference and tax-head semantics required |
+| IMPGSEZ | Imports from SEZ | SEZ-specific document/tax treatment required |
+| IMPG amendments | Amendments to import tables (manual lists them from October 2025) | Versioned amendment fixture required |
+| Other ECO / special tables | As shown in the portal's current table selector and period-specific manual | Inspect actual portal fixture and period version |
+
+The exact table selector and business semantics can evolve. Do not hardcode the list as exhaustive for all financial periods.
+
+## Classification is not a single flat field
+
+The official GSTR-2B guide distinguishes ITC Available, ITC Not Available, ITC Reversal and ITC Rejected summaries, with table-level document details. ILS must preserve source-section and eligibility/reversal/rejection context when the downloaded JSON provides it. It must not infer eligibility from the mere presence of an invoice or from a boolean guessed from a third-party schema.
+
+## Evidence hierarchy
+
+1. **Authoritative for the parser:** redacted GSTR-2B JSON files downloaded by a taxpayer from the authenticated GST Portal, across representative periods and sections; record the portal download date and return period.
+2. **Authoritative for the offline workflow:** GSTN's Matching Offline Tool manual and the official purchase-register template/installer package.
+3. **Supporting only:** official GSTR-2B portal user guide and FAQ for business meaning, section inventory and download process.
+4. **Discovery only, never parser authority:** public GitHub schemas, third-party GSP examples, blogs, or GSTR-1 upload JSON examples. These can help form questions but cannot establish the taxpayer portal download schema.
+
+## Required redacted fixtures before implementation
+
+Collect at least one genuine portal JSON fixture for each available section and period variant, including:
+
+- B2B invoice with multiple tax-rate line items and reverse-charge/ITC context where applicable.
+- B2BA amended invoice with original-document references.
+- CDNR credit note and debit note examples.
+- CDNRA amended note with original-document references.
+- ISD and ISDA examples.
+- IMPG and IMPGSEZ examples, including amendments if present.
+- ITC Available, Not Available, Reversal and Rejected examples.
+- Empty/absent sections and a multi-document file.
+
+Redaction must retain the exact key names, data types, array/object nesting, date formats, enum values and null/absent-field patterns. Replace GSTINs, invoice numbers, names, addresses, customs references and monetary values with synthetic values while preserving valid formats and cross-record relationships. Never upload unredacted taxpayer data to a public repository.
+
+## Parser acceptance gates
+
+A section is importable only after its fixture-backed mapping has tests for:
+
+- Exact root/envelope version and required keys.
+- Field type, nullability, date and amount parsing.
+- Section-to-document mapping and source provenance.
+- Original/amended linkage without losing either document.
+- Credit/debit note polarity and tax-head treatment.
+- IGST/CGST/SGST/cess component preservation.
+- ITC availability/reversal/rejection context.
+- Duplicate detection that does not silently discard source rows.
+- Unknown keys retained as warnings, not silently misinterpreted.
+- Unsupported section/version rejected or explicitly marked incomplete.
+- Deterministic totals reconciled to official file summary where available.
+- Privacy: no raw taxpayer data in logs, telemetry, test output or analytics.
+
+## Current ILS implementation boundary
+
+The current `assets/ils-gstr2b-json-intake.js` module is deliberately schema-agnostic. It validates file size, JSON syntax and structural safety, and reports key/array shape without returning data values. It returns `schema_unmapped`, `schema_mapped: false`, and `import_ready: false`. It does not extract invoices, compute ITC, classify sections, or create a reconciliation result.
+
+The local file API reads a user-selected `.json` file in the browser only. No server upload or raw-document persistence is performed by this module.
+
+**Do not change `import_ready` to true until the authoritative fixture set and all acceptance gates above pass.**
