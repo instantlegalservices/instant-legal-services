@@ -2314,7 +2314,7 @@ function gstDocumentGenerator(type='invoice'){
         const expiry=new Date(expiryDate+'T23:59:00');
         const r={distance_km:km,transport_category:el('ewMode').value,km_per_day:div,validity_days:days,validity_start:'First Part-B entry',first_part_b_entry_local:startValue,planning_expiry_date:expiryDate,planning_expiry_local:expiryDate+' 23:59'};
         el('ewOut').style.display='block';
-        el('ewOut').innerHTML='<strong>Planning validity: '+days+' day(s)</strong><p>Distance band: '+div+' km or part thereof per day</p><p>First Part-B entry: '+start.toLocaleString('en-IN')+'</p><p><strong>Planning expiry: '+expiry.toLocaleString('en-IN')+'</strong> (midnight at the end of the last validity date)</p><small>Confirm the exact expiry shown by the E-Way Bill portal. Subsequent Part-B changes do not restart the validity.</small>'+exportCTA('eway-validity-calculator',r,r,'E-Way Bill Validity Report');
+        el('ewOut').innerHTML='<strong>Planning validity: '+days+' day(s)</strong><p>Distance band: '+div+' km or part thereof per day</p><p>First Part-B entry: '+start.toLocaleString('en-IN')+'</p><p><strong>Planning expiry: '+r.planning_expiry_local+' (local time)</strong> — midnight at the end of the last validity date</p><small>Confirm the exact expiry shown by the E-Way Bill portal. Subsequent Part-B changes do not restart the validity.</small>'+exportCTA('eway-validity-calculator',r,r,'E-Way Bill Validity Report');
         status('E-Way Bill validity planning completed. Confirm the portal expiry before movement.',true);
         await logRun('eway-validity-calculator',r,r);
       }catch(error){status(error?.message||'Unable to calculate the planning expiry.');}
