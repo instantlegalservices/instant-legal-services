@@ -78,6 +78,22 @@ window.supabase = {
       throw new Error("Full ILS brand name is missing from the header.");
     }
 
+    // Lock exact screenshot wording and retain the ninth Cyber Fraud service card.
+    if (await page.locator("#heroKicker").innerText() !== "Legal & Business Compliance Platform") {
+      throw new Error("Hero platform kicker does not match the approved reference wording.");
+    }
+    if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
+        await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
+      throw new Error("AI intake heading/supporting copy does not match the approved reference.");
+    }
+    if (await page.locator("#clientDescription").innerText() !== "कानूनी व अनुपालन सेवाओं के लिए" ||
+        await page.locator("#professionalDescription").innerText() !== "एडवोकेट एवं पंजीकृत विशेषज्ञों के लिए") {
+      throw new Error("Client/Professional access descriptions do not match the approved reference.");
+    }
+    if (await page.locator("#popular-assistance .popular-card.cyber").getAttribute("href") !== "services/cyber-fraud-assistance/") {
+      throw new Error("Cyber Fraud Assistance must remain directly accessible in the nine-card homepage grid.");
+    }
+
     // Existing intake controls must remain functional and appear before account cards.
     for (const selector of ["#problem", "#voice", "#understand", "#speak", "#hint"]) {
       if (await page.locator(selector).count() !== 1) {
@@ -142,6 +158,10 @@ window.supabase = {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
+    if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
+        await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
+      throw new Error("Hindi localization must preserve the exact approved AI intake copy.");
+    }
     if (!(await page.locator("#heroKicker").innerText()).toUpperCase().includes("LEGAL & BUSINESS")) {
       throw new Error("Reference platform kicker did not remain visible in Hindi mode.");
     }
