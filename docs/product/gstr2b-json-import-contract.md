@@ -142,3 +142,19 @@ The branch now includes `assets/ils-gst-amendment-parent-resolver.js`. It accept
 It returns explicit statuses: `resolved`, `parent_not_found`, `ambiguous_parent`, `parent_is_amendment`, `cycle_detected`, and `not_amendment`. Duplicate IDs are rejected. More than one original candidate is never auto-paired. An amendment pointing to another amendment is not silently chained.
 
 This helper is deliberately not connected to the JSON intake or live reconciliation. The meaning and normalization of GSTN original-document references must be established from genuine redacted portal JSON fixtures before a mapper may populate this internal contract. The helper does not establish GSTN parity by itself.
+
+## Normalized document contract (implemented, isolated)
+
+The branch also contains `assets/ils-gst-normalized-document.js`. This is an internal, schema-independent contract for downstream processing after a separately verified section mapper has interpreted an authoritative portal fixture. It is **not** a declaration of raw GSTN JSON property names and is not connected to the JSON intake or reconciliation UI.
+
+The contract preserves:
+- stable internal record id, original source-section identifier, return period and source row;
+- normalized document type (invoice, debit note, credit note, ISD invoice/credit note, import Bill of Entry, SEZ import, e-commerce supply, other, unknown);
+- distinct ITC buckets (available, not available, reversal, rejected, unknown);
+- document number/date and supplier GSTIN when supplied;
+- taxable value and each tax head as a finite number or `null`; negative values are retained;
+- explicit amendment flag and original-document reference. An amendment without an explicit reference is rejected rather than guessed.
+
+Batch validation rejects duplicate internal record ids. Missing tax amounts remain `null`; the helper never converts missing values to zero and does not infer ITC eligibility. The `mappingStatus` field defaults to `normalized_contract_only` to make the evidence boundary explicit.
+
+A dedicated Node test workflow validates the contract. Passing these tests establishes only internal contract behavior; it does not establish GSTN schema mapping, section completeness, tax calculation parity, ITC eligibility, amendment-parent resolution, or importer readiness.
