@@ -28,11 +28,19 @@ async function inflateRaw(bytes){
  for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength;}
  return out;
 }
-async function extractWorkbookMetadataParts(input,filename){
+async function extractWorkbookMetadataParts(input,filename,requestedParts=[]){
  const inspector=root&&root.ILS_GST_XLSX_PACKAGE_PREFLIGHT;
  if(!inspector||typeof inspector.inspectOOXMLPackage!=='function')return fail('package_inspector_unavailable');
- const checked=inspector.inspectOOXMLPackage(input,filename);
+ const checked=inspector.inspectOOXMLPackage(input,filename,{includeEntryInventory:true});
  if(!checked.ok)return fail(checked.error);
+ if(!Array.isArray(requestedParts)||requestedParts.length>512)return fail('requested_part_list_invalid');
+ const requested=new Set();
+ for(const name of requestedParts){
+  if(typeof name!=='string'||!/^xl\\/worksheets\\/[^/\\\\]+\\.xml$/i.test(name)||requested.has(name))return fail('requested_part_name_invalid');
+  if(!checked.entry_inventory.includes(name))return fail('requested_part_missing');
+  requested.add(name);
+ }
+ const targetParts=new Set([...TARGET_PARTS,...requested]);
  const bytes=input,view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  let eocd=-1;
  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){
@@ -49,7 +57,7 @@ async function extractWorkbookMetadataParts(input,filename){
    const nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true);
    const nameStart=cursor+46,nameEnd=nameStart+nameLength,next=nameEnd+extraLength+commentLength;
    const name=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(nameStart,nameEnd));
-   if(TARGET_PARTS.has(name)){
+   if(targetParts.has(name)){
     if(uncompressed>MAX_PART_BYTES)return fail('part_uncompressed_limit_exceeded');
     total+=uncompressed;if(total>MAX_TOTAL_BYTES)return fail('metadata_total_limit_exceeded');
     const local=view.getUint32(cursor+42,true),localName=view.getUint16(local+26,true),localExtra=view.getUint16(local+28,true);
@@ -71,7 +79,8 @@ async function extractWorkbookMetadataParts(input,filename){
   }
  }catch(e){return fail(e&&e.message==='part_uncompressed_limit_exceeded'?e.message:'metadata_decompression_failed');}
  if(!parts['[Content_Types].xml']||!parts['xl/workbook.xml'])return fail('required_metadata_parts_missing');
- return {ok:true,status:'workbook_metadata_parts_extracted',parts,part_count:Object.keys(parts).length,total_uncompressed_bytes:total,privacy:'in_memory_only_no_upload_or_persistence'};
+ for(const name of requested)if(!parts[name])return fail('requested_part_not_extracted');
+ return {ok:true,status:'workbook_metadata_parts_extracted',parts,part_count:Object.keys(parts).length,total_uncompressed_bytes:total,requested_worksheet_count:requested.size,privacy:'in_memory_only_no_upload_or_persistence'};
 }
 const api={MAX_PART_BYTES,MAX_TOTAL_BYTES,TARGET_PARTS,crc32,extractWorkbookMetadataParts};
 if(root)root.ILS_GST_OOXML_METADATA_EXTRACTOR=api;
