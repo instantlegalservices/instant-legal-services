@@ -68,9 +68,9 @@ test('handles 20k duplicate-heavy rows without arbitrary invoice pairing',()=>{
  assert.equal(result.error,'gst_data_quality_review_required');
  assert.equal(result.quality_issues.filter(issue=>issue.code==='duplicate_document_identity').length,size);
  assert.equal(result.quality_summary.books.blocking_issue_count,size/2);
- assert.equal(result.quality_summary.gst.blocking_issue_count,size-1);
+ assert.equal(result.quality_summary.gst.blocking_issue_count,size/2);
  assert.ok(elapsedMs<60000,'20k duplicate-heavy benchmark should complete within a generous 60-second CI safety ceiling');
- console.log('GST_DUPLICATE_BENCHMARK '+JSON.stringify({records_per_side:size,elapsed_ms:elapsedMs,duplicates_in_books:result.summary.duplicates_in_books,duplicates_in_gst:result.summary.duplicates_in_gst,detail_rows:result.details.length}));
+ console.log('GST_DUPLICATE_BENCHMARK '+JSON.stringify({records_per_side:size,elapsed_ms:elapsedMs,blocking_issues:result.quality_issues.length,books_blocking:result.quality_summary.books.blocking_issue_count,gst_blocking:result.quality_summary.gst.blocking_issue_count}));
 });
 test('preserves probable-match outcomes and ambiguity after indexed candidate lookup',()=>{
  const csv='gstin,document_type,invoice_number,document_date,taxable_value,total_tax,igst,cgst,sgst,cess';
