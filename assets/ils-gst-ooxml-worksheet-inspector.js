@@ -16,7 +16,7 @@ function inspectWorksheetXml(xml,options={}){
   const doc=parser.parseXml(xml),rows=parser.descendants?parser.descendants(doc,'row'):[];
   const rowNodes=rows.length?rows:findDescendants(doc,'row');
   if(rowNodes.length>MAX_ROWS)return fail('row_limit_exceeded');
-  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,maxRow=0,maxColumn=0,lastRow=0;
+  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,maxRow=0,maxColumn=0,lastRow=0;
   const seenCells=new Set(),rowSummaries=[];
   for(const row of rowNodes){
    const rowNum=Number(attr(row,'r'));
@@ -33,6 +33,12 @@ function inspectWorksheetXml(xml,options={}){
     if(position.column<=lastColumn)return fail('cell_order_invalid');
     lastColumn=position.column;
     cellRefs.add(ref);seenCells.add(ref);maxColumn=Math.max(maxColumn,position.column);
+    const styleId=attr(cell,'s');
+    if(styleId!==null){
+     const numericStyle=Number(styleId);
+     if(!/^\\d+$/.test(styleId)||!Number.isSafeInteger(numericStyle)||numericStyle<0||(Number.isSafeInteger(options.cellStyleCount)&&numericStyle>=options.cellStyleCount))return fail('cell_style_index_invalid');
+     styledCellCount++;
+    }
     const type=attr(cell,'t')||'n';
     if(!['n','s','inlineStr','str','b','e','d'].includes(type))return fail('cell_type_unsupported');
     const formula=findDescendants(cell,'f');
@@ -55,7 +61,7 @@ function inspectWorksheetXml(xml,options={}){
    }
    rowSummaries.push({row:rowNum,cell_count:cells.length});
   }
-  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
+  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
  }catch(e){return fail(e&&e.message?e.message:'worksheet_xml_invalid');}
 }
 function findDescendants(node,name,out=[]){for(const child of node.children||[]){if(localName(child.name)===name)out.push(child);findDescendants(child,name,out);}return out;}
