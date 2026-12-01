@@ -150,7 +150,8 @@ declare
   usage_row record;
 begin
   if uid is null then raise exception 'AUTH_REQUIRED'; end if;
-  if p_reservation_id is null or p_outcome not in ('succeeded', 'failed') then
+  if p_reservation_id is null or p_outcome is null
+     or p_outcome not in ('succeeded', 'failed') then
     raise exception 'INVALID_SETTLEMENT_INPUT';
   end if;
 
