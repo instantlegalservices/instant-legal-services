@@ -11,6 +11,8 @@ const inventory=['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.x
 const result=inspectWorkbookMetadata(parts,inventory);
 assert.equal(result.ok,true);
 assert.equal(result.sheet_count,2);
+assert.equal(result.date_system,'1904');
+assert.equal(result.defined_name_count,1);
 assert.equal(result.sheets[0].target,'xl/worksheets/sheet1.xml');
 assert.equal(result.sheets[1].visibility,'veryHidden');
 assert.equal(result.shared_strings.count,15);
