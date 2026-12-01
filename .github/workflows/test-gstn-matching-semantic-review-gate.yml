@@ -1,0 +1,27 @@
+name: GSTN matching output semantic review gate
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-matching-semantic-review-gate.js"
+      - "scripts/test-gstn-matching-semantic-review-gate.js"
+      - ".github/workflows/test-gstn-matching-semantic-review-gate.yml"
+  push:
+    branches:
+      - "feat/gstn-matching-semantic-review-gate-20261201"
+    paths:
+      - "assets/ils-gstn-matching-semantic-review-gate.js"
+      - "scripts/test-gstn-matching-semantic-review-gate.js"
+      - ".github/workflows/test-gstn-matching-semantic-review-gate.yml"
+jobs:
+  gstn-matching-semantic-review-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run semantic review gate tests
+        run: node --test scripts/test-gstn-matching-semantic-review-gate.js
+      - name: Check semantic review gate syntax
+        run: node --check assets/ils-gstn-matching-semantic-review-gate.js
