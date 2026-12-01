@@ -32,5 +32,14 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData/><sheetData/></worksheet
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><ext><row r="1"/></ext></sheetData></worksheet>').error,'sheet_data_child_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><ext><c r="A1"/></ext></row></sheetData></worksheet>').error,'row_child_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').error,'cell_child_invalid');
+const advanced=inspectWorksheetXml('<worksheet><cols><col min="2" max="4" hidden="1"/></cols><sheetData><row r="1" hidden="true"><c r="A1"/></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells><dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations></worksheet>');
+assert.equal(advanced.ok,true);
+assert.equal(advanced.hidden_rows,1);
+assert.equal(advanced.hidden_columns,3);
+assert.equal(advanced.merged_ranges,1);
+assert.equal(advanced.data_validations,1);
+assert.equal(inspectWorksheetXml('<worksheet><cols><col min="4" max="2"/></cols><sheetData/></worksheet>').error,'column_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="B2:A1"/></mergeCells></worksheet>').error,'merged_range_invalid');
+
 
 console.log('GST OOXML worksheet inspector tests passed.');
