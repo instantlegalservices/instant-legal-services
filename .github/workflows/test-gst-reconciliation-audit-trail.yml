@@ -1,0 +1,27 @@
+name: GST reconciliation audit trail
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-reconciliation-audit-trail.js"
+      - "scripts/test-gst-reconciliation-audit-trail.js"
+      - ".github/workflows/test-gst-reconciliation-audit-trail.yml"
+  push:
+    branches:
+      - "feat/gst-reconciliation-audit-trail-20261201"
+    paths:
+      - "assets/ils-gst-reconciliation-audit-trail.js"
+      - "scripts/test-gst-reconciliation-audit-trail.js"
+      - ".github/workflows/test-gst-reconciliation-audit-trail.yml"
+jobs:
+  gst-reconciliation-audit-trail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run audit trail tests
+        run: node --test scripts/test-gst-reconciliation-audit-trail.js
+      - name: Check audit trail syntax
+        run: node --check assets/ils-gst-reconciliation-audit-trail.js
