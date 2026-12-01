@@ -45,7 +45,10 @@ try {
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
-  assert.equal(await page.locator("#businessType option").count(), 7, "business-type choices must be available");
+  const businessTypeOptions = await page.locator("#businessType option").allTextContents();
+  assert.ok(businessTypeOptions.includes("Wholesale / Trading"), "wholesale/trading business type must be available");
+  assert.ok(businessTypeOptions.includes("Retail shop"), "retail business type must be available");
+  assert.ok(businessTypeOptions.length > 10, "the complete business-type catalogue must be available");
   assert.equal(await page.locator("#serviceOption option").count(), 9, "business service choices must be available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
