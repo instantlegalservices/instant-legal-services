@@ -39,20 +39,18 @@ test('end-to-end duplicate invoice collision is reported and never auto-paired',
  const second=doc({recordId:'book-dup-2',sourceRow:8});
  const portal=doc({recordId:'portal-dup-1',sourceSection:'GSTR2B',sourceRow:29});
  const result=adapter.reconcileNormalized([first,second],[portal],'gstr2b');
- assert.equal(result.ok,true);
- assert.equal(result.summary.matched,0);
- assert.equal(result.summary.duplicates_in_books,2);
- assert.equal(result.details.some(row=>row.status==='Duplicate key in books'),true);
- assert.equal(result.details.some(row=>row.status==='Ambiguous: duplicate key in books'),true);
+ assert.equal(result.ok,false);
+ assert.equal(result.error,'gst_data_quality_review_required');
+ assert.equal(result.quality_issues.filter(issue=>issue.code==='duplicate_document_identity').length,1);
 });
 test('approximation-key collisions remain duplicate exceptions, not arbitrary matches',()=>{
  const first=doc({recordId:'book-collision-1',documentNumber:'INV/001'});
  const second=doc({recordId:'book-collision-2',documentNumber:'INV-001'});
  const portal=doc({recordId:'portal-collision-1',documentNumber:'INV001',sourceSection:'GSTR2B'});
  const result=adapter.reconcileNormalized([first,second],[portal],'gstr2b',{documentNumberApproximation:true});
- assert.equal(result.ok,true);
- assert.equal(result.summary.matched,0);
- assert.equal(result.summary.duplicates_in_books,2);
+ assert.equal(result.ok,false);
+ assert.equal(result.error,'gst_data_quality_review_required');
+ assert.equal(result.quality_issues.filter(issue=>issue.code==='duplicate_document_identity').length,1);
 });
 test('amendment parent resolution and amendment delta remain separate from invoice pairing',()=>{
  const original=doc({recordId:'original-1',documentNumber:'INV-001',taxes:{taxable:1000,igst:180,cgst:0,sgst:0,cess:0,totalTax:180}});
