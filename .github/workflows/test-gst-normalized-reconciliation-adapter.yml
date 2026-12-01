@@ -1,0 +1,35 @@
+name: GST Normalized Reconciliation Adapter Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "scripts/test-gst-normalized-reconciliation-adapter.js"
+      - ".github/workflows/test-gst-normalized-reconciliation-adapter.yml"
+  push:
+    paths:
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "scripts/test-gst-normalized-reconciliation-adapter.js"
+      - ".github/workflows/test-gst-normalized-reconciliation-adapter.yml"
+
+jobs:
+  normalized-reconciliation-adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run normalized reconciliation adapter tests
+        run: node scripts/test-gst-normalized-reconciliation-adapter.js
+      - name: Validate module syntax
+        run: |
+          node --check assets/ils-gst-normalized-document.js
+          node --check assets/ils-gst-reconciliation.js
+          node --check assets/ils-gst-normalized-reconciliation-adapter.js
