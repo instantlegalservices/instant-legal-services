@@ -11,7 +11,7 @@ const checks = [
   ['per-user idempotency key is unique', /unique\s*\(user_id,\s*idempotency_key\)/],
   ['reservation has a finite expiry', /interval '20 minutes'/],
   ['reserve requires authenticated identity', /if uid is null then\s*raise exception 'auth_required'/],
-  ['reserve validates SHA-256 request fingerprint', /p_request_fingerprint[^;]*\^\[a-f0-9\]\{64\\}\$/s],
+  ['reserve validates SHA-256 request fingerprint', sql.includes("coalesce(p_request_fingerprint, '') !~ '^[a-fa-f0-9]{64}$'")],
   ['reserve serializes quota with row lock', /where user_id = uid\s+for update/],
   ['active reservations count against quota', /usage_row\.free_used \+ active_count >= usage_row\.free_limit/],
   ['idempotency key cannot change request', /idempotency_key_reused_with_different_request/],
