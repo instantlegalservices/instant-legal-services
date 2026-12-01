@@ -36,7 +36,7 @@ async function extractWorkbookMetadataParts(input,filename,requestedParts=[]){
  if(!Array.isArray(requestedParts)||requestedParts.length>512)return fail('requested_part_list_invalid');
  const requested=new Set();
  for(const name of requestedParts){
-  if(typeof name!=='string'||!/^xl\\/worksheets\\/[^/\\\\]+\\.xml$/i.test(name)||requested.has(name))return fail('requested_part_name_invalid');
+  if(typeof name!=='string'||!name.startsWith('xl/worksheets/')||!name.endsWith('.xml')||name.slice('xl/worksheets/'.length).includes('/')||name.includes('\\\\')||requested.has(name))return fail('requested_part_name_invalid');
   if(!checked.entry_inventory.includes(name))return fail('requested_part_missing');
   requested.add(name);
  }
