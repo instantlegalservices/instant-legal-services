@@ -43,8 +43,8 @@ function makeZip(entries,deflate=false){
   assert.equal(Object.keys(result.parts).some(x=>x.includes('sheet1')),false,'worksheet payload must not be extracted in metadata phase');
   assert.equal(result.privacy,'in_memory_only_no_upload_or_persistence');
  }
- const corrupt=makeZip(entries,false);const eocd=corrupt.length-22,cd=new DataView(corrupt.buffer).getUint32(eocd+16,true);
- new DataView(corrupt.buffer).setUint32(cd+16,123,true);
+ const corrupt=makeZip(entries,false);const firstName=enc.encode('[Content_Types].xml');
+ corrupt[30+firstName.length]^=1;
  const bad=await extractWorkbookMetadataParts(corrupt,'template.xlsx');
  assert.equal(bad.ok,false);
  assert.equal(bad.error,'part_crc_mismatch');
