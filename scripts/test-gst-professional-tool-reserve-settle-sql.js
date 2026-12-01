@@ -16,6 +16,7 @@ const checks = [
   ['active reservations count against quota', /usage_row\.free_used \+ active_count >= usage_row\.free_limit/],
   ['idempotency key cannot change request', /idempotency_key_reused_with_different_request/],
   ['settlement is owner-bound', /reservation_user <> uid/],
+  ['settlement rejects null outcomes', /p_outcome is null/],
   ['settlement consumes only on success', /if p_outcome = 'succeeded' then/],
   ['failed settlement does not increment quota', /if p_outcome = 'succeeded' then[\s\S]*?free_used = free_used \+ 1/],
   ['successful event is uniquely tied to reservation', /unique index if not exists ils_professional_tool_usage_events_reservation_uidx/],
