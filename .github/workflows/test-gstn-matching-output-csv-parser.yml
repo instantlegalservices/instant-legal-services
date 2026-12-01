@@ -1,0 +1,27 @@
+name: GSTN matching output CSV parser
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-matching-output-csv-parser.js"
+      - "scripts/test-gstn-matching-output-csv-parser.js"
+      - ".github/workflows/test-gstn-matching-output-csv-parser.yml"
+  push:
+    branches:
+      - "feat/gstn-matching-output-csv-parser-20261201"
+    paths:
+      - "assets/ils-gstn-matching-output-csv-parser.js"
+      - "scripts/test-gstn-matching-output-csv-parser.js"
+      - ".github/workflows/test-gstn-matching-output-csv-parser.yml"
+jobs:
+  gstn-matching-output-csv-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run CSV parser regression tests
+        run: node --test scripts/test-gstn-matching-output-csv-parser.js
+      - name: Check parser module syntax
+        run: node --check assets/ils-gstn-matching-output-csv-parser.js
