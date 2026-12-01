@@ -56,7 +56,7 @@ function normalizeTarget(target){
  if(!normalized.startsWith('xl/'))throw new Error('relationship_target_outside_xl');
  return normalized;
 }
-function inspectWorkbookMetadata(parts){
+function inspectWorkbookMetadata(parts,entryInventory){
  try{
   if(!parts||typeof parts!=='object'||!parts['xl/workbook.xml']||!parts['xl/_rels/workbook.xml.rels'])return fail('workbook_or_relationships_missing');
   const workbook=parseXml(parts['xl/workbook.xml']),rels=parseXml(parts['xl/_rels/workbook.xml.rels']);
@@ -64,10 +64,10 @@ function inspectWorkbookMetadata(parts){
   if(relNodes.length>MAX_RELATIONSHIPS)return fail('relationship_count_exceeded');
   const relationships=new Map();
   for(const node of relNodes){
-   const id=attr(node,'Id'),target=attr(node,'Target'),mode=attr(node,'TargetMode');
+   const id=attr(node,'Id'),target=attr(node,'Target'),mode=attr(node,'TargetMode'),type=attr(node,'Type');
    if(!id||!target||relationships.has(id))return fail('relationship_invalid_or_duplicate');
    if(mode&&mode.toLowerCase()==='external')return fail('external_relationship_forbidden');
-   relationships.set(id,normalizeTarget(target));
+   relationships.set(id,{target:normalizeTarget(target),type});
   }
   const sheetNodes=descendants(workbook,'sheet');
   if(!sheetNodes.length||sheetNodes.length>MAX_SHEETS)return fail('sheet_count_invalid');
@@ -80,7 +80,10 @@ function inspectWorkbookMetadata(parts){
    seenNames.add(key);
    const state=attr(node,'state')||'visible';
    if(!['visible','hidden','veryHidden'].includes(state))return fail('sheet_visibility_invalid');
-   sheets.push({name,sheet_id:sheetId,relationship_id:rid,target:relationships.get(rid),visibility:state});
+   const relationship=relationships.get(rid);
+   if(!relationship.type||!relationship.type.endsWith('/worksheet'))return fail('sheet_relationship_type_invalid');
+   if(!Array.isArray(entryInventory)||!entryInventory.includes(relationship.target))return fail('worksheet_relationship_target_missing');
+   sheets.push({name,sheet_id:sheetId,relationship_id:rid,target:relationship.target,visibility:state});
   }
   let sharedStringCount=null,sharedStringUniqueCount=null;
   if(parts['xl/sharedStrings.xml']){
