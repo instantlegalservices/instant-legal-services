@@ -49,7 +49,10 @@ try {
   assert.ok(businessTypeOptions.includes("Wholesale / Trading"), "wholesale/trading business type must be available");
   assert.ok(businessTypeOptions.includes("Retail shop"), "retail business type must be available");
   assert.ok(businessTypeOptions.length > 10, "the complete business-type catalogue must be available");
-  assert.equal(await page.locator("#serviceOption option").count(), 9, "business service choices must be available");
+  const businessServiceOptions = await page.locator("#serviceOption option").allTextContents();
+  assert.ok(businessServiceOptions.includes("GST return / notice / portal issue"), "GST assistance option must be available");
+  assert.ok(businessServiceOptions.includes("Monthly / recurring compliance"), "recurring compliance option must be available");
+  assert.ok(businessServiceOptions.length > 15, "the full business-service catalogue must be available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
   // A previously free business option must still create the existing CRM enquiry
