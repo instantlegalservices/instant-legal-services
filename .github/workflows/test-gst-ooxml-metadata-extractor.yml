@@ -7,7 +7,9 @@ on:
       - "assets/ils-gst-ooxml-metadata-extractor.js"
       - "assets/ils-gst-xlsx-package-preflight.js"
       - "assets/ils-gst-ooxml-workbook-inspector.js"
+      - "assets/ils-gst-ooxml-worksheet-inspector.js"
       - "scripts/test-gst-ooxml-workbook-inspector.js"
+      - "scripts/test-gst-ooxml-worksheet-inspector.js"
       - "scripts/test-gst-ooxml-metadata-extractor.js"
       - ".github/workflows/test-gst-ooxml-metadata-extractor.yml"
   push:
@@ -32,5 +34,7 @@ jobs:
         run: node scripts/test-gst-ooxml-metadata-extractor.js
       - name: Run workbook structure inspector tests
         run: node scripts/test-gst-ooxml-workbook-inspector.js
+      - name: Run worksheet structure inspector tests
+        run: node scripts/test-gst-ooxml-worksheet-inspector.js
       - name: Validate module syntax
-        run: node --check assets/ils-gst-ooxml-metadata-extractor.js && node --check assets/ils-gst-ooxml-workbook-inspector.js
+        run: node --check assets/ils-gst-ooxml-metadata-extractor.js && node --check assets/ils-gst-ooxml-workbook-inspector.js && node --check assets/ils-gst-ooxml-worksheet-inspector.js
