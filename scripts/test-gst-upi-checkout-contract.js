@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {prepare,GST_SERVICE_BY_TOOL}=require('../assets/ils-gst-upi-checkout-contract.js');
+const valid=()=>({tool_slug:'gst-calculator',service_slug:'professional-report-basic',order:{order_id:'order-1',order_number:'ILS-1001',amount:299,currency:'INR',status:'pending'}});
+test('routes GST paid checkout to the existing ILS UPI proof lifecycle',()=>{const r=prepare(valid());assert.equal(r.ok,true);assert.equal(r.checkout.rail,'ils_existing_upi_qr_manual_proof');assert.equal(r.checkout.create_order_rpc,'ils_create_service_order');assert.equal(r.checkout.submit_proof_rpc,'ils_submit_upi_payment_proof');assert.equal(r.checkout.status_rpc,'ils_get_upi_proof_status');assert.equal(r.checkout.requires_admin_verification,true);});
+test('never selects Razorpay or an alternative gateway',()=>{const r=prepare(valid());assert.equal(r.checkout.razorpay,false);assert.equal(r.checkout.alternative_gateway,false);});
+test('unlocks only from server-confirmed paid order state',()=>{const r=prepare(valid());assert.equal(r.checkout.unlock_condition,'server_confirmed_order_status_paid');assert.equal(r.checkout.client_claim_is_payment,false);});
+test('only currently mapped GST tool slugs are accepted',()=>{for(const slug of Object.keys(GST_SERVICE_BY_TOOL)){const x=valid();x.tool_slug=slug;assert.equal(prepare(x).ok,true);}const x=valid();x.tool_slug='unknown-gst-tool';assert.equal(prepare(x).error,'gst_tool_not_checkout_enabled');});
+test('rejects client-substituted service mapping and invalid orders',()=>{const x=valid();x.service_slug='different-service';assert.equal(prepare(x).error,'service_mapping_mismatch');const y=valid();y.order.currency='USD';assert.equal(prepare(y).error,'inr_order_amount_invalid');const z=valid();z.order.status='paid';assert.equal(prepare(z).error,'order_not_payable');});
+test('requires an existing server-created ILS order',()=>{const x=valid();x.order=null;assert.equal(prepare(x).error,'existing_ils_order_required');});
+console.log('GST UPI checkout contract tests passed.');

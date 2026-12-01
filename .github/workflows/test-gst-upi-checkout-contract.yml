@@ -1,0 +1,27 @@
+name: GST UPI-only checkout contract
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-upi-checkout-contract.js"
+      - "scripts/test-gst-upi-checkout-contract.js"
+      - ".github/workflows/test-gst-upi-checkout-contract.yml"
+  push:
+    branches:
+      - "feat/gst-checkout-existing-upi-only-contract-20261201"
+    paths:
+      - "assets/ils-gst-upi-checkout-contract.js"
+      - "scripts/test-gst-upi-checkout-contract.js"
+      - ".github/workflows/test-gst-upi-checkout-contract.yml"
+jobs:
+  gst-upi-checkout-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run UPI checkout contract tests
+        run: node --test scripts/test-gst-upi-checkout-contract.js
+      - name: Check UPI checkout contract syntax
+        run: node --check assets/ils-gst-upi-checkout-contract.js
