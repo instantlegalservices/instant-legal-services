@@ -29,8 +29,8 @@ const base={
  'xl/workbook.xml':'<workbook xmlns:r="urn:rel"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
  'xl/sharedStrings.xml':'<sst count="2" uniqueCount="2"><si><t>redacted</t></si><si><t>redacted</t></si></sst>',
- 'xl/styles.xml':'<styleSheet/>',
- 'xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>SUM(A1:A1)</f><v>1</v></c></row><row r="3"><c r="C3" t="b"><v>1</v></c></row></sheetData></worksheet>'
+ 'xl/styles.xml':'<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>',
+ 'xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1"><f>SUM(A1:A1)</f><v>1</v></c></row><row r="3"><c r="C3" t="b"><v>1</v></c></row></sheetData></worksheet>'
 };
 (async()=>{
  for(const deflate of [false,true]){
@@ -41,6 +41,9 @@ const base={
   assert.equal(result.sheets[0].row_count,2);
   assert.equal(result.sheets[0].cell_count,3);
   assert.equal(result.sheets[0].formula_count,1);
+  assert.equal(result.sheets[0].styled_cells,1);
+  assert.equal(result.cell_style_count,2);
+  assert.equal(result.custom_number_format_count,1);
   assert.equal(result.shared_string_unique_count,2);
   assert.equal(JSON.stringify(result).includes('SUM(A1:A1)'),false);
   assert.equal(JSON.stringify(result).includes('redacted'),false);
