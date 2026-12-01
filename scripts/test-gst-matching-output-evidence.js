@@ -1,4 +1,5 @@
 'use strict';
+const test=require('node:test');
 const assert=require('node:assert/strict');
 const api=require('../assets/ils-gst-matching-output-evidence.js');
 const sha='a'.repeat(64);
