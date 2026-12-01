@@ -10,6 +10,7 @@ on:
       - "scripts/test-gst-reconciliation.js"
       - "scripts/test-gst-reconciliation-e2e.js"
       - "scripts/test-gst-reconciliation-performance.js"
+      - "scripts/test-gst-reconciliation-memory-stress.js"
       - ".github/workflows/test-gst-reconciliation-performance.yml"
   push:
     paths:
@@ -19,6 +20,7 @@ on:
       - "scripts/test-gst-reconciliation.js"
       - "scripts/test-gst-reconciliation-e2e.js"
       - "scripts/test-gst-reconciliation-performance.js"
+      - "scripts/test-gst-reconciliation-memory-stress.js"
       - ".github/workflows/test-gst-reconciliation-performance.yml"
 
 jobs:
@@ -36,6 +38,8 @@ jobs:
         run: node scripts/test-gst-reconciliation-e2e.js
       - name: Run 1k, 5k and 20k scale benchmarks
         run: node scripts/test-gst-reconciliation-performance.js
+      - name: Run CSV memory and concurrency stress tests
+        run: node --expose-gc scripts/test-gst-reconciliation-memory-stress.js
       - name: Validate module syntax
         run: |
           node --check assets/ils-gst-reconciliation.js
