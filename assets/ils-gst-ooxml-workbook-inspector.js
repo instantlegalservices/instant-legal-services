@@ -143,7 +143,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
    const id=attr(node,'Id'),target=attr(node,'Target'),mode=attr(node,'TargetMode'),type=attr(node,'Type');
    if(!id||!target||relationships.has(id))return fail('relationship_invalid_or_duplicate');
    if(mode&&mode.toLowerCase()==='external')return fail('external_relationship_forbidden');
-   if(type&&/\\/externalLink(?:Path)?$/i.test(type))return fail('external_workbook_link_relationship_forbidden');
+   if(type&&(type.endsWith('/externalLink')||type.endsWith('/externalLinkPath')))return fail('external_workbook_link_relationship_forbidden');
    relationships.set(id,{target:normalizeTarget(target),type});
   }
   const workbookPr=descendants(workbook,'workbookPr');
