@@ -91,14 +91,20 @@ function inspectWorksheetXml(xml,options={}){
   let mergedRangeCount=0;
   if(mergeSections.length){
    const mergeNodes=mergeSections[0].children||[];
-   if(mergeNodes.length>10000)return fail('merged_range_limit_exceeded');
+   if(mergeNodes.length>2000)return fail('merged_range_limit_exceeded');
+   const ranges=[];
    for(const merge of mergeNodes){
     if(localName(merge.name)!=='mergeCell')return fail('merged_cell_child_invalid');
     const ref=attr(merge,'ref'),parts=typeof ref==='string'?ref.split(':'):[];
     if(parts.length!==2)return fail('merged_range_invalid');
     const start=colIndex(parts[0]),end=colIndex(parts[1]);
     if(!start||!end||start.row>end.row||start.column>end.column||(start.row===end.row&&start.column===end.column))return fail('merged_range_invalid');
+    ranges.push({startRow:start.row,endRow:end.row,startColumn:start.column,endColumn:end.column});
     mergedRangeCount++;
+   }
+   ranges.sort((a,b)=>a.startRow-b.startRow||a.startColumn-b.startColumn);
+   for(let i=0;i<ranges.length;i++)for(let j=i+1;j<ranges.length&&ranges[j].startRow<=ranges[i].endRow;j++){
+    if(ranges[i].startColumn<=ranges[j].endColumn&&ranges[j].startColumn<=ranges[i].endColumn)return fail('merged_range_overlap');
    }
    const declared=attr(mergeSections[0],'count');
    if(declared!==null&&Number(declared)!==mergedRangeCount)return fail('merged_range_count_invalid');
