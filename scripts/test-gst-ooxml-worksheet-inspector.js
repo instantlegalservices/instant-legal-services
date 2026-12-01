@@ -27,4 +27,10 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/>
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" s="2"/></row></sheetData></worksheet>',{cellStyleCount:2}).error,'cell_style_index_invalid');
+assert.equal(inspectWorksheetXml('<workbook><sheetData><row r="1"/></sheetData></workbook>').error,'worksheet_root_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><sheetData/></worksheet>').error,'sheet_data_section_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><ext><row r="1"/></ext></sheetData></worksheet>').error,'sheet_data_child_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><ext><c r="A1"/></ext></row></sheetData></worksheet>').error,'row_child_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').ok,true);
+
 console.log('GST OOXML worksheet inspector tests passed.');
