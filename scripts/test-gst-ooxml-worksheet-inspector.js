@@ -19,6 +19,8 @@ assert.equal(JSON.stringify(result).includes('SUM(A1:A2)'),false);
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A2"><v>1</v></c></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_reference_duplicate');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>not-index</v></c></row></sheetData></worksheet>').error,'shared_string_index_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>2</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).error,'shared_string_index_out_of_range');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).ok,true);
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="b"><v>2</v></c></row></sheetData></worksheet>').error,'boolean_cell_value_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
