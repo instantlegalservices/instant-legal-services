@@ -6,7 +6,7 @@ const REQUIRED=['supplierGstin','documentType','documentNumber','documentDate'];
 function fail(code,extra){return Object.assign({ok:false,status:'comparison_not_ready',error:code},extra||{});}
 function finite(value){return typeof value==='number'&&Number.isFinite(value);}
 function validDate(value){
- if(typeof value!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
  const d=new Date(value+'T00:00:00Z');
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
 }
@@ -23,7 +23,7 @@ function normalize(input){
   if(heads[head]===null)missing.push('taxHeads.'+head);
  }
  if(missing.length)return fail('required_comparison_evidence_missing',{missing_fields:[...new Set(missing)]});
- const supplierGstin=input.supplierGstin.trim().toUpperCase().replace(/\\s+/g,'');
+ const supplierGstin=input.supplierGstin.trim().toUpperCase().replace(/\s+/g,'');
  const documentType=input.documentType.trim().toLowerCase();
  const documentNumber=input.documentNumber.trim().toUpperCase();
  const derivedTotalTax=TAX_HEADS.reduce((sum,head)=>sum+heads[head],0);
