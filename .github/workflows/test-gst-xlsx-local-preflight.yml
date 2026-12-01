@@ -9,6 +9,7 @@ on:
       - "assets/ils-gst-xlsx-package-preflight.js"
       - "assets/ils-gst-xlsx-local-preflight.js"
       - "scripts/test-gst-xlsx-local-preflight.js"
+      - "scripts/test-gst-xlsx-preflight-e2e.js"
       - ".github/workflows/test-gst-xlsx-local-preflight.yml"
   push:
     paths:
@@ -30,5 +31,7 @@ jobs:
           node-version: 20
       - name: Run local XLSX preflight regression tests
         run: node scripts/test-gst-xlsx-local-preflight.js
+      - name: Run full local workbook preflight integration tests
+        run: node scripts/test-gst-xlsx-preflight-e2e.js
       - name: Validate module syntax
-        run: node --check assets/ils-gst-xlsx-local-preflight.js
+        run: node --check assets/ils-gst-xlsx-local-preflight.js && node --check assets/ils-gst-xlsx-structure-preflight.js
