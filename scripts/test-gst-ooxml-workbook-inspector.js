@@ -42,4 +42,5 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':invalidSheetId}
 
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
+assert.throws(()=>parseXml('<x>'.repeat(130)+'</x>'.repeat(130)),/xml_depth_limit_exceeded/,'excessive XML nesting must be rejected');
 console.log('GST OOXML workbook inspector tests passed.');
