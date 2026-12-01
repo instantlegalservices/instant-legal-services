@@ -222,13 +222,29 @@
     if(!sameAmount(totalTax(a),totalTax(b))) return false;
     return ['igst','cgst','sgst','cess'].every(key=>sameAmount(a.components[key],b.components[key],componentTolerances[key]));
   }
+  function probableCandidateBucketKey(record,applyDocumentNumberApproximation){
+    // Probable matches must share invoice number and document date. Index only
+    // these invariant fields first; the full tax/identity predicate remains authoritative.
+    return JSON.stringify([
+      invoiceMatchKey(record.invoice,applyDocumentNumberApproximation),
+      record.documentDate
+    ]);
+  }
   function findProbablePairs(leftGroups,rightGroups,componentTolerances,applyDocumentNumberApproximation){
+    const rightIndex = new Map();
+    for(const [rightKey,rightRows] of rightGroups){
+      if(rightRows.length !== 1) continue;
+      const key=probableCandidateBucketKey(rightRows[0],applyDocumentNumberApproximation);
+      if(!rightIndex.has(key)) rightIndex.set(key,[]);
+      rightIndex.get(key).push([rightKey,rightRows[0]]);
+    }
     const candidates = new Map();
     for(const [leftKey,leftRows] of leftGroups){
       if(leftRows.length !== 1) continue;
-      for(const [rightKey,rightRows] of rightGroups){
-        if(rightRows.length !== 1 || leftKey === rightKey) continue;
-        if(probableMatchCandidate(leftRows[0],rightRows[0],componentTolerances,applyDocumentNumberApproximation)){
+      const bucket=rightIndex.get(probableCandidateBucketKey(leftRows[0],applyDocumentNumberApproximation))||[];
+      for(const [rightKey,rightRecord] of bucket){
+        if(leftKey===rightKey) continue;
+        if(probableMatchCandidate(leftRows[0],rightRecord,componentTolerances,applyDocumentNumberApproximation)){
           if(!candidates.has(leftKey)) candidates.set(leftKey,[]);
           candidates.get(leftKey).push(rightKey);
         }
