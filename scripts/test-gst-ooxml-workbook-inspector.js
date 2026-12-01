@@ -2,21 +2,23 @@ const assert=require('node:assert/strict');
 const {inspectWorkbookMetadata,parseXml}=require('../assets/ils-gst-ooxml-workbook-inspector.js');
 const parts={
  'xl/workbook.xml':'<?xml version="1.0"?><workbook xmlns="urn:test" xmlns:r="urn:rel"><sheets><sheet name="Purchase Register" sheetId="1" r:id="rId1"/><sheet name="Hidden Notes" sheetId="2" state="veryHidden" r:id="rId2"/></sheets></workbook>',
- 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="urn:rels"><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="urn:rels"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
  'xl/sharedStrings.xml':'<sst count="15" uniqueCount="9"><si><t>Confidential value</t></si></sst>',
  'xl/styles.xml':'<styleSheet/>'
 };
-const result=inspectWorkbookMetadata(parts);
+const inventory=['xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml'];
+const result=inspectWorkbookMetadata(parts,inventory);
 assert.equal(result.ok,true);
 assert.equal(result.sheet_count,2);
 assert.equal(result.sheets[0].target,'xl/worksheets/sheet1.xml');
 assert.equal(result.sheets[1].visibility,'veryHidden');
 assert.equal(result.shared_strings.count,15);
 assert.equal(JSON.stringify(result).includes('Confidential value'),false,'shared-string values must not escape');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="https://evil.example/x" TargetMode="External"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'}).error,'external_relationship_forbidden');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="../../outside.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'}).error,'relationship_target_escapes_package');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="missing"/></sheets></workbook>'}).error,'sheet_relationship_unresolved');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="a" sheetId="2" r:id="rId2"/></sheets></workbook>'}).error,'sheet_name_duplicate');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets>'}).error,'xml_document_unbalanced');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="https://evil.example/x" TargetMode="External"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'},inventory).error,'external_relationship_forbidden');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="../../outside.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'},inventory).error,'relationship_target_escapes_package');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="missing"/></sheets></workbook>'},inventory).error,'sheet_relationship_unresolved');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="a" sheetId="2" r:id="rId2"/></sheets></workbook>'},inventory).error,'sheet_name_duplicate');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets>'},inventory).error,'xml_document_unbalanced');
+assert.equal(inspectWorkbookMetadata(parts,['xl/worksheets/sheet1.xml']).error,'worksheet_relationship_target_missing');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
 console.log('GST OOXML workbook inspector tests passed.');
