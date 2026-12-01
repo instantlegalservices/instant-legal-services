@@ -20,8 +20,25 @@
     return String(value ?? '').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
   }
 
+  function utf8ByteLengthWithinLimit(value,limit){
+    let bytes=0;
+    for(let i=0;i<value.length;i++){
+      const code=value.charCodeAt(i);
+      if(code<=0x7f) bytes++;
+      else if(code<=0x7ff) bytes+=2;
+      else if(code>=0xd800 && code<=0xdbff && i+1<value.length){
+        const next=value.charCodeAt(i+1);
+        if(next>=0xdc00 && next<=0xdfff){bytes+=4;i++;}
+        else bytes+=3;
+      }else bytes+=3;
+      if(bytes>limit) return bytes;
+    }
+    return bytes;
+  }
+
   function parseCSV(text){
     const source = String(text ?? '').replace(/^\uFEFF/,'');
+    if(utf8ByteLengthWithinLimit(source,MAX_FILE_BYTES)>MAX_FILE_BYTES) throw new Error('Each CSV is limited to 10 MB for safe browser processing.');
     if(!source.trim()) throw new Error('The CSV file is empty.');
     const records = [];
     let row = [], field = '', quoted = false, afterQuote = false;
