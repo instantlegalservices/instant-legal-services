@@ -42,7 +42,37 @@ function parseXml(xml){
   }else if(token)stack[stack.length-1].text+=decodeEntities(token);
  }
  if(stack.length!==1||rootNode.children.length!==1)throw new Error('xml_document_unbalanced');
- return rootNode.children[0];
+ const document=rootNode.children[0];validateNamespaces(document);
+ return document;
+}
+function validateNamespaces(node,inherited={'xml':'http://www.w3.org/XML/1998/namespace'}){
+ const ns={...inherited},attrs=node.attrs||{};
+ for(const [key,value] of Object.entries(attrs)){
+  if(key==='xmlns')ns['']=value;
+  else if(key.startsWith('xmlns:')){
+   const prefix=key.slice(6);
+   if(!prefix||prefix==='xmlns'||(prefix==='xml'&&value!=='http://www.w3.org/XML/1998/namespace')||(prefix!=='xml'&&!value))throw new Error('xml_namespace_declaration_invalid');
+   ns[prefix]=value;
+  }
+ }
+ const resolve=(name,isAttribute)=>{
+  const parts=name.split(':');
+  if(parts.length>2||parts.some(part=>! /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(part)))throw new Error('xml_qualified_name_invalid');
+  if(parts.length===1)return isAttribute?'':(ns['']||'');
+  const prefix=parts[0];
+  if(prefix==='xmlns')throw new Error('xml_namespace_prefix_reserved');
+  if(!Object.prototype.hasOwnProperty.call(ns,prefix))throw new Error('xml_namespace_prefix_unbound');
+  return ns[prefix];
+ };
+ resolve(node.name,false);
+ const expanded=new Set();
+ for(const key of Object.keys(attrs)){
+  if(key==='xmlns'||key.startsWith('xmlns:'))continue;
+  const uri=resolve(key,true),local=key.split(':').pop(),expandedKey=uri+'|'+local;
+  if(expanded.has(expandedKey))throw new Error('xml_attribute_expanded_duplicate');
+  expanded.add(expandedKey);
+ }
+ for(const child of node.children||[])validateNamespaces(child,ns);
 }
 function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
 function descendants(node,name,out=[]){for(const child of node.children){if(localName(child.name)===name)out.push(child);descendants(child,name,out);}return out;}
@@ -199,7 +229,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
   return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,date_system:dateSystem,defined_name_count:definedNameNodes.length,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
  }catch(e){return fail(e&&e.message?e.message:'xml_metadata_invalid');}
 }
-const api={MAX_XML_NODES,MAX_XML_DEPTH,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,validateDefinedNameReferences,inspectWorkbookMetadata};
+const api={MAX_XML_NODES,MAX_XML_DEPTH,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,validateNamespaces,validateDefinedNameReferences,inspectWorkbookMetadata};
 if(root)root.ILS_GST_OOXML_WORKBOOK_INSPECTOR=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
