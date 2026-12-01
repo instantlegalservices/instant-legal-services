@@ -79,7 +79,7 @@ function validateContentTypes(xml,entryInventory,requiredParts){
   if(!entryInventory.includes(path))return {ok:false,error:'content_type_required_part_missing'};
   const type=overrides.get(path)||defaults.get(path.split('.').pop().toLowerCase());
   if(!type)return {ok:false,error:'content_type_declaration_missing'};
-  if(path==='xl/workbook.xml'&&!/(workbook\.main\+xml|workbook\.macroEnabled\.main\+xml)$/.test(type))return {ok:false,error:'workbook_content_type_invalid'};
+  if(path==='xl/workbook.xml'&&!/(spreadsheetml\.sheet\.main\+xml|ms-excel\.sheet\.macroEnabled\.main\+xml)$/.test(type))return {ok:false,error:'workbook_content_type_invalid'};
   if(path.startsWith('xl/worksheets/')&&!/worksheet\+xml$/.test(type))return {ok:false,error:'worksheet_content_type_invalid'};
   if(path==='xl/styles.xml'&&!/styles\+xml$/.test(type))return {ok:false,error:'styles_content_type_invalid'};
   if(path==='xl/sharedStrings.xml'&&!/sharedStrings\+xml$/.test(type))return {ok:false,error:'shared_strings_content_type_invalid'};
