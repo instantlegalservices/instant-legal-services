@@ -80,7 +80,7 @@ async function extractWorkbookMetadataParts(input,filename,requestedParts=[]){
  }catch(e){return fail(e&&e.message==='part_uncompressed_limit_exceeded'?e.message:'metadata_decompression_failed');}
  if(!parts['[Content_Types].xml']||!parts['xl/workbook.xml'])return fail('required_metadata_parts_missing');
  for(const name of requested)if(!parts[name])return fail('requested_part_not_extracted');
- return {ok:true,status:'workbook_metadata_parts_extracted',parts,part_count:Object.keys(parts).length,total_uncompressed_bytes:total,requested_worksheet_count:requested.size,privacy:'in_memory_only_no_upload_or_persistence'};
+ return {ok:true,status:'workbook_metadata_parts_extracted',parts,part_count:Object.keys(parts).length,total_uncompressed_bytes:total,requested_worksheet_count:requested.size,entry_inventory:checked.entry_inventory,privacy:'in_memory_only_no_upload_or_persistence'};
 }
 const api={MAX_PART_BYTES,MAX_TOTAL_BYTES,TARGET_PARTS,crc32,extractWorkbookMetadataParts};
 if(root)root.ILS_GST_OOXML_METADATA_EXTRACTOR=api;
