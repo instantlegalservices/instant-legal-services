@@ -24,5 +24,8 @@ const checks = [
   ['expiry consumes no use', /status = 'expired'[\s\S]*?used', usage_row\.free_used/],
   ['RPCs are authenticated-only', /grant execute on function public\.ils_reserve_professional_tool_use\(text, uuid, text\) to authenticated/]
 ];
-for (const [name, pattern] of checks) assert.match(sql, pattern, name);
+for (const [name, pattern] of checks) {
+  if (pattern instanceof RegExp) assert.match(sql, pattern, name);
+  else assert.equal(pattern, true, name);
+}
 console.log('GST reserve/settle SQL contract: ' + checks.length + '/' + checks.length + ' checks passed');
