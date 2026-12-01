@@ -13,9 +13,14 @@ function inspectWorksheetXml(xml,options={}){
  try{
   const parser=root&&root.ILS_GST_OOXML_WORKBOOK_INSPECTOR;
   if(!parser||typeof parser.parseXml!=='function')return fail('xml_parser_unavailable');
-  const doc=parser.parseXml(xml),rows=parser.descendants?parser.descendants(doc,'row'):[];
-  const rowNodes=rows.length?rows:findDescendants(doc,'row');
+  const doc=parser.parseXml(xml);
+  if(localName(doc.name)!=='worksheet')return fail('worksheet_root_invalid');
+  const sheetDataNodes=(doc.children||[]).filter(node=>localName(node.name)==='sheetData');
+  if(sheetDataNodes.length!==1)return fail('sheet_data_section_invalid');
+  const rowNodes=(sheetDataNodes[0].children||[]).filter(node=>localName(node.name)==='row');
   if(rowNodes.length>MAX_ROWS)return fail('row_limit_exceeded');
+  if((sheetDataNodes[0].children||[]).some(node=>localName(node.name)!=='row'))return fail('sheet_data_child_invalid');
+
   let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,maxRow=0,maxColumn=0,lastRow=0;
   const seenCells=new Set(),rowSummaries=[];
   for(const row of rowNodes){
@@ -24,7 +29,8 @@ function inspectWorksheetXml(xml,options={}){
    if(rowNum<=lastRow)return fail('row_order_invalid');
    lastRow=rowNum;
    maxRow=Math.max(maxRow,rowNum);
-   const cells=findDescendants(row,'c'),cellRefs=new Set();let lastColumn=0;
+   const cells=(row.children||[]).filter(node=>localName(node.name)==='c'),cellRefs=new Set();let lastColumn=0;
+   if((row.children||[]).some(node=>localName(node.name)!=='c'))return fail('row_child_invalid');
    for(const cell of cells){
     if(++cellCount>MAX_CELLS)return fail('cell_limit_exceeded');
     const ref=attr(cell,'r'),position=colIndex(ref);
@@ -41,13 +47,13 @@ function inspectWorksheetXml(xml,options={}){
     }
     const type=attr(cell,'t')||'n';
     if(!['n','s','inlineStr','str','b','e','d'].includes(type))return fail('cell_type_unsupported');
-    const formula=findDescendants(cell,'f');
+    const formula=(cell.children||[]).filter(node=>localName(node.name)==='f');
     if(formula.length>1)return fail('cell_formula_duplicate');
     if(formula.length)formulaCount++;
     if(type==='s')sharedCount++;
     if(type==='inlineStr')inlineCount++;
     if(type==='e')errorCount++;
-    const value=findDescendants(cell,'v');
+    const value=(cell.children||[]).filter(node=>localName(node.name)==='v');
     if(value.length>1)return fail('cell_value_duplicate');
     if(value.length&&String(value[0].text||'').length>MAX_CELL_TEXT)return fail('cell_value_length_exceeded');
     if(type==='s'&&value.length){
@@ -64,7 +70,6 @@ function inspectWorksheetXml(xml,options={}){
   return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
  }catch(e){return fail(e&&e.message?e.message:'worksheet_xml_invalid');}
 }
-function findDescendants(node,name,out=[]){for(const child of node.children||[]){if(localName(child.name)===name)out.push(child);findDescendants(child,name,out);}return out;}
 function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
 function attr(node,name){for(const key of Object.keys(node.attrs||{})){if(localName(key)===name)return node.attrs[key];}return null;}
 const api={MAX_ROWS,MAX_CELLS,MAX_CELL_TEXT,colIndex,inspectWorksheetXml};
