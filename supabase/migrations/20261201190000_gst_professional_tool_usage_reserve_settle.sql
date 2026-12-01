@@ -99,7 +99,7 @@ begin
     return jsonb_build_object(
       'ok', reservation_row.status = 'reserved' or reservation_row.status = 'succeeded',
       'eligible', true, 'reservation_id', reservation_row.id,
-      'status', reservation_row.status, 'replayed', true,
+      'status', reservation_row.status, 'replayed', true, 'can_execute', false,
       'free_limit', usage_row.free_limit, 'used', usage_row.free_used,
       'remaining', greatest(usage_row.free_limit - usage_row.free_used, 0),
       'expires_at', reservation_row.expires_at
@@ -126,7 +126,7 @@ begin
 
   return jsonb_build_object(
     'ok', true, 'eligible', true, 'reservation_id', reservation_row.id,
-    'status', reservation_row.status, 'replayed', false,
+    'status', reservation_row.status, 'replayed', false, 'can_execute', true,
     'free_limit', usage_row.free_limit, 'used', usage_row.free_used,
     'remaining', greatest(usage_row.free_limit - usage_row.free_used - active_count - 1, 0),
     'expires_at', reservation_row.expires_at
