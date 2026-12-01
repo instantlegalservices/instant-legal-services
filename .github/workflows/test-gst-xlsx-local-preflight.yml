@@ -8,6 +8,11 @@ on:
       - "assets/ils-gst-fixture-integrity.js"
       - "assets/ils-gst-xlsx-package-preflight.js"
       - "assets/ils-gst-xlsx-local-preflight.js"
+      - "assets/ils-gst-xlsx-header-inspector.js"
+      - "assets/ils-gst-ooxml-metadata-extractor.js"
+      - "assets/ils-gst-ooxml-workbook-inspector.js"
+      - "assets/ils-gst-ooxml-worksheet-inspector.js"
+      - "scripts/test-gst-xlsx-header-inspector.js"
       - "scripts/test-gst-xlsx-local-preflight.js"
       - ".github/workflows/test-gst-xlsx-local-preflight.yml"
   push:
@@ -30,5 +35,9 @@ jobs:
           node-version: 20
       - name: Run local XLSX preflight regression tests
         run: node scripts/test-gst-xlsx-local-preflight.js
+      - name: Run selected header inspection tests
+        run: node scripts/test-gst-xlsx-header-inspector.js
       - name: Validate module syntax
-        run: node --check assets/ils-gst-xlsx-local-preflight.js
+        run: |
+          node --check assets/ils-gst-xlsx-local-preflight.js
+          node --check assets/ils-gst-xlsx-header-inspector.js
