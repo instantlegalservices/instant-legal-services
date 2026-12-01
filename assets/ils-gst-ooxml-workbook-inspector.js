@@ -102,6 +102,22 @@ function inspectWorkbookMetadata(parts,entryInventory){
    if(mode&&mode.toLowerCase()==='external')return fail('external_relationship_forbidden');
    relationships.set(id,{target:normalizeTarget(target),type});
   }
+  const workbookPr=descendants(workbook,'workbookPr');
+  if(workbookPr.length>1)return fail('workbook_properties_duplicate');
+  let dateSystem='1900';
+  if(workbookPr.length){
+   const date1904=attr(workbookPr[0],'date1904');
+   if(date1904!==null&&!['0','1','true','false'].includes(date1904))return fail('date_system_flag_invalid');
+   if(date1904==='1'||date1904==='true')dateSystem='1904';
+  }
+  const definedNameNodes=descendants(workbook,'definedName');
+  if(definedNameNodes.length>10000)return fail('defined_name_limit_exceeded');
+  const definedNames=new Set();
+  for(const node of definedNameNodes){
+   const name=attr(node,'name');
+   if(!name||definedNames.has(name.toLocaleLowerCase())||String(node.text||'').length>8192)return fail('defined_name_invalid_or_duplicate');
+   definedNames.add(name.toLocaleLowerCase());
+  }
   const sheetNodes=descendants(workbook,'sheet');
   if(!sheetNodes.length||sheetNodes.length>MAX_SHEETS)return fail('sheet_count_invalid');
   const seenNames=new Set(),sheets=[];
@@ -160,7 +176,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
     }
    }
   }
-  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
+  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,date_system:dateSystem,defined_name_count:definedNameNodes.length,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
  }catch(e){return fail(e&&e.message?e.message:'xml_metadata_invalid');}
 }
 const api={MAX_XML_NODES,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,inspectWorkbookMetadata};
