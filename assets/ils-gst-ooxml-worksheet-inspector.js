@@ -9,6 +9,18 @@ function colIndex(ref){
  if(n<1||n>16384||Number(m[2])>MAX_ROWS)return null;
  return {column:n,row:Number(m[2])};
 }
+function parseSqref(value){
+ if(typeof value!=='string'||!value.trim())return null;
+ const tokens=value.trim().split(/\\s+/),ranges=[];
+ for(const token of tokens){
+  const parts=token.split(':');
+  if(parts.length>2)return null;
+  const start=colIndex(parts[0]),end=parts.length===2?colIndex(parts[1]):start;
+  if(!start||!end||start.row>end.row||start.column>end.column)return null;
+  ranges.push({startRow:start.row,endRow:end.row,startColumn:start.column,endColumn:end.column});
+ }
+ return ranges;
+}
 function inspectWorksheetXml(xml,options={}){
  try{
   const parser=root&&root.ILS_GST_OOXML_WORKBOOK_INSPECTOR;
@@ -168,6 +180,8 @@ function inspectWorksheetXml(xml,options={}){
   conditionalFormattingCount=conditionalSections.length;
   if(conditionalFormattingCount>10000)return fail('conditional_formatting_limit_exceeded');
   for(const section of conditionalSections){
+   const sqref=parseSqref(attr(section,'sqref'));
+   if(!sqref)return fail('conditional_formatting_range_invalid');
    const rules=section.children||[];
    if(!rules.length||rules.some(node=>localName(node.name)!=='cfRule'))return fail('conditional_formatting_structure_invalid');
    conditionalRuleCount+=rules.length;
@@ -183,6 +197,7 @@ function inspectWorksheetXml(xml,options={}){
   if(validationSections.length){
    const nodes=validationSections[0].children||[];
    if(nodes.length>10000||nodes.some(node=>localName(node.name)!=='dataValidation'))return fail('data_validation_structure_invalid');
+   for(const node of nodes)if(!parseSqref(attr(node,'sqref')))return fail('data_validation_range_invalid');
    dataValidationCount=nodes.length;
    const declared=attr(validationSections[0],'count');
    if(declared!==null&&Number(declared)!==dataValidationCount)return fail('data_validation_count_invalid');
@@ -192,7 +207,7 @@ function inspectWorksheetXml(xml,options={}){
 }
 function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
 function attr(node,name){for(const key of Object.keys(node.attrs||{})){if(localName(key)===name)return node.attrs[key];}return null;}
-const api={MAX_ROWS,MAX_CELLS,MAX_CELL_TEXT,colIndex,inspectWorksheetXml};
+const api={MAX_ROWS,MAX_CELLS,MAX_CELL_TEXT,colIndex,parseSqref,inspectWorksheetXml};
 if(root)root.ILS_GST_OOXML_WORKSHEET_INSPECTOR=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
