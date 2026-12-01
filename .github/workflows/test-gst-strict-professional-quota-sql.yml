@@ -1,0 +1,21 @@
+name: GST strict professional quota SQL contract
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
+      - 'scripts/test-gst-strict-professional-quota-sql.js'
+      - '.github/workflows/test-gst-strict-professional-quota-sql.yml'
+  push:
+    paths:
+      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
+      - 'scripts/test-gst-strict-professional-quota-sql.js'
+      - '.github/workflows/test-gst-strict-professional-quota-sql.yml'
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/test-gst-strict-professional-quota-sql.js
