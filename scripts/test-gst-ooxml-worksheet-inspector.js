@@ -21,4 +21,6 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"/><c
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>not-index</v></c></row></sheetData></worksheet>').error,'shared_string_index_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="b"><v>2</v></c></row></sheetData></worksheet>').error,'boolean_cell_value_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
 console.log('GST OOXML worksheet inspector tests passed.');
