@@ -51,6 +51,11 @@ assert.equal(advanced.conditional_formatting_rules,1);
 assert.equal(inspectWorksheetXml('<worksheet><cols><col min="4" max="2"/></cols><sheetData/></worksheet>').error,'column_range_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="B2:A1"/></mergeCells></worksheet>').error,'merged_range_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells></worksheet>').error,'merged_range_overlap');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"/><c r="B1"/></row></sheetData><mergeCells><mergeCell ref="A1:B2"/></mergeCells></worksheet>').error,'merged_range_contains_non_anchor_cell');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData></worksheet>').error,'array_formula_anchor_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row><row r="2"><c r="A2"><f t="array" ref="A2:B3">SUM(A2:B3)</f></c></row></sheetData></worksheet>').error,'array_formula_range_overlap');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData><mergeCells><mergeCell ref="A1:B2"/></mergeCells></worksheet>').error,'merged_range_array_formula_conflict');
+
 
 
 console.log('GST OOXML worksheet inspector tests passed.');
