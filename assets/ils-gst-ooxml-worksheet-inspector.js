@@ -22,7 +22,7 @@ function inspectWorksheetXml(xml,options={}){
   if((sheetDataNodes[0].children||[]).some(node=>localName(node.name)!=='row'))return fail('sheet_data_child_invalid');
 
   let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,hiddenRowCount=0,conditionalFormattingCount=0,conditionalRuleCount=0,maxRow=0,maxColumn=0,lastRow=0;
-  const seenCells=new Set(),rowSummaries=[],sharedFormulaGroups=new Map(),arrayFormulaRanges=[];
+  const seenCells=new Set(),rowSummaries=[],sharedFormulaGroups=new Map(),arrayFormulaRanges=[],formulaCells=new Set();
   for(const row of rowNodes){
    const rowNum=Number(attr(row,'r'));
    if(!Number.isSafeInteger(rowNum)||rowNum<1||rowNum>MAX_ROWS)return fail('row_reference_invalid');
@@ -56,6 +56,7 @@ function inspectWorksheetXml(xml,options={}){
     const formula=(cell.children||[]).filter(node=>localName(node.name)==='f');
     if(formula.length>1)return fail('cell_formula_duplicate');
     if(formula.length){
+     formulaCells.add(ref);
      formulaCount++;
      if(String(formula[0].text||'').length>8192)return fail('formula_length_exceeded');
      const formulaType=attr(formula[0],'t');
@@ -74,7 +75,7 @@ function inspectWorksheetXml(xml,options={}){
      if(formulaType==='array'){
       const formulaRef=attr(formula[0],'ref');
       if(!formulaRef)return fail('array_formula_range_missing');
-      arrayFormulaRanges.push(formulaRef);
+      arrayFormulaRanges.push({ref:formulaRef,cell:ref});
      }
     }
     if(type==='s')sharedCount++;
@@ -105,11 +106,18 @@ function inspectWorksheetXml(xml,options={}){
     if(!position||position.row<start.row||position.row>end.row||position.column<start.column||position.column>end.column)return fail('shared_formula_follower_outside_range');
    }
   }
-  for(const ref of arrayFormulaRanges){
-   const parts=ref.split(':');
+  const parsedArrayRanges=[];
+  for(const item of arrayFormulaRanges){
+   const parts=item.ref.split(':');
    if(parts.length!==2)return fail('array_formula_range_invalid');
-   const start=colIndex(parts[0]),end=colIndex(parts[1]);
-   if(!start||!end||start.row>end.row||start.column>end.column)return fail('array_formula_range_invalid');
+   const start=colIndex(parts[0]),end=colIndex(parts[1]),anchor=colIndex(item.cell);
+   if(!start||!end||!anchor||start.row>end.row||start.column>end.column)return fail('array_formula_range_invalid');
+   if(anchor.row!==start.row||anchor.column!==start.column)return fail('array_formula_anchor_invalid');
+   parsedArrayRanges.push({startRow:start.row,endRow:end.row,startColumn:start.column,endColumn:end.column});
+  }
+  for(let i=0;i<parsedArrayRanges.length;i++)for(let j=i+1;j<parsedArrayRanges.length;j++){
+   const a=parsedArrayRanges[i],b=parsedArrayRanges[j];
+   if(a.startRow<=b.endRow&&b.startRow<=a.endRow&&a.startColumn<=b.endColumn&&b.startColumn<=a.endColumn)return fail('array_formula_range_overlap');
   }
   const worksheetChildren=doc.children||[];
   const colsSections=worksheetChildren.filter(node=>localName(node.name)==='cols');
@@ -143,6 +151,15 @@ function inspectWorksheetXml(xml,options={}){
    ranges.sort((a,b)=>a.startRow-b.startRow||a.startColumn-b.startColumn);
    for(let i=0;i<ranges.length;i++)for(let j=i+1;j<ranges.length&&ranges[j].startRow<=ranges[i].endRow;j++){
     if(ranges[i].startColumn<=ranges[j].endColumn&&ranges[j].startColumn<=ranges[i].endColumn)return fail('merged_range_overlap');
+   }
+   for(const range of ranges){
+    for(const cellRef of seenCells){
+     const position=colIndex(cellRef);
+     if(position&&position.row>=range.startRow&&position.row<=range.endRow&&position.column>=range.startColumn&&position.column<=range.endColumn&&!(position.row===range.startRow&&position.column===range.startColumn))return fail('merged_range_contains_non_anchor_cell');
+    }
+   }
+   for(const range of ranges)for(const arrayRange of parsedArrayRanges){
+    if(range.startRow<=arrayRange.endRow&&arrayRange.startRow<=range.endRow&&range.startColumn<=arrayRange.endColumn&&arrayRange.startColumn<=range.endColumn)return fail('merged_range_array_formula_conflict');
    }
    const declared=attr(mergeSections[0],'count');
    if(declared!==null&&Number(declared)!==mergedRangeCount)return fail('merged_range_count_invalid');
