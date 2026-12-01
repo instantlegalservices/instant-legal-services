@@ -1,0 +1,28 @@
+name: GST Normalized Reconciliation Contract Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-normalized-reconciliation-contract.js"
+      - "scripts/test-gst-normalized-reconciliation-contract.js"
+      - ".github/workflows/test-gst-normalized-reconciliation-contract.yml"
+  push:
+    paths:
+      - "assets/ils-gst-normalized-reconciliation-contract.js"
+      - "scripts/test-gst-normalized-reconciliation-contract.js"
+      - ".github/workflows/test-gst-normalized-reconciliation-contract.yml"
+
+jobs:
+  normalized-reconciliation-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run normalized reconciliation contract tests
+        run: node scripts/test-gst-normalized-reconciliation-contract.js
+      - name: Validate module syntax
+        run: node --check assets/ils-gst-normalized-reconciliation-contract.js
