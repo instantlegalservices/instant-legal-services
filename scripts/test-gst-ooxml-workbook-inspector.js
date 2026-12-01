@@ -22,7 +22,7 @@ assert.deepEqual(result.built_in_number_format_references,[0]);
 assert.equal(JSON.stringify(result).includes('Confidential value'),false,'shared-string values must not escape');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="https://evil.example/x" TargetMode="External"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'},inventory).error,'external_relationship_forbidden');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Target="../../outside.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'},inventory).error,'relationship_target_escapes_package');
-assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="missing"/></sheets></workbook>'},inventory).error,'sheet_relationship_unresolved');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook xmlns:r="urn:rel"><sheets><sheet name="A" sheetId="1" r:id="missing"/></sheets></workbook>'},inventory).error,'sheet_relationship_unresolved');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="a" sheetId="2" r:id="rId2"/></sheets></workbook>'},inventory).error,'sheet_name_duplicate');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets>'},inventory).error,'xml_document_unbalanced');
 assert.equal(inspectWorkbookMetadata(parts,['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']).error,'content_type_part_missing');
@@ -50,6 +50,10 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':externalReferen
 
 
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
+
+assert.throws(()=>parseXml('<x:root/>'),/xml_namespace_prefix_unbound/,'undeclared element prefixes must be rejected');
+assert.throws(()=>parseXml('<root xmlns:a="urn:same" xmlns:b="urn:same" a:id="1" b:id="2"/>'),/xml_attribute_expanded_duplicate/,'duplicate expanded attribute names must be rejected');
+assert.throws(()=>parseXml('<root xmlns:xml="urn:wrong"/>'),/xml_namespace_declaration_invalid/,'reserved xml namespace binding must be protected');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
 assert.throws(()=>parseXml('<x>'.repeat(130)+'</x>'.repeat(130)),/xml_depth_limit_exceeded/,'excessive XML nesting must be rejected');
 console.log('GST OOXML workbook inspector tests passed.');
