@@ -29,6 +29,10 @@ async function inspectWorkbookStructure(input,filename){
    max_column:inspected.max_column,
    formula_count:inspected.formula_count,
    styled_cells:inspected.styled_cells,
+   hidden_rows:inspected.hidden_rows,
+   hidden_columns:inspected.hidden_columns,
+   merged_ranges:inspected.merged_ranges,
+   data_validations:inspected.data_validations,
    shared_string_cells:inspected.shared_string_cells,
    inline_string_cells:inspected.inline_string_cells,
    error_cells:inspected.error_cells
