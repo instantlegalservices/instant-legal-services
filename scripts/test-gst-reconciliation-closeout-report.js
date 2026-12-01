@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const audit=require('../assets/ils-gst-reconciliation-audit-trail.js');
+const api=require('../assets/ils-gst-reconciliation-closeout-report.js');
+const taskId='TASK-1',at='2026-12-01T16:00:00Z',prov={fixture_id:'fixture-1',fixture_sha256:'a'.repeat(64),tool_version:'synthetic-v1',return_period:'2026-11'};
+function add(c,type,data,actor='operator'){const r=audit.append(c,{task_id:taskId,event_type:type,occurred_at_utc:at,actor_id:actor,data});assert.equal(r.ok,true,r.error);return r.chain;}
+function chain(resolved=true){let c=add([],'task_created',{checklist_item_ids:[1],...prov},'system');c=add(c,'checklist_item_completed',{item_id:1});c=add(c,'evidence_attached',{evidence_reference:'evidence#1',evidence_sha256:'b'.repeat(64),evidence_kind:'supporting_document'});if(resolved)c=add(c,'resolved',{reviewer_id:'independent-reviewer'});return c;}
+function input(){return {generated_at_utc:at,provenance:prov,tasks:[{task_id:taskId,audit_chain:chain()}],manual_review:[{row_number:4,reason_code:'unknown_exception'}]};}
+test('builds a deterministic evidence-bound closeout summary',()=>{const r=api.build(input());assert.equal(r.ok,true,r.error);assert.equal(r.report.summary.resolved_count,1);assert.equal(r.report.summary.manual_review_count,1);assert.equal(api.verifyReport(r.report).ok,true);});
+test('rejects invalid or mismatched audit evidence',()=>{const x=input();x.tasks[0].audit_chain[0].data.fixture_id='other';assert.equal(api.build(x).error,'task_audit_chain_invalid');const y=input();y.provenance.fixture_sha256='c'.repeat(64);assert.equal(api.build(y).error,'task_provenance_mismatch');});
+test('rejects duplicate task IDs, malformed manual review and oversized input',()=>{const x=input();x.tasks.push(x.tasks[0]);assert.equal(api.build(x).error,'task_identity_or_chain_invalid');const y=input();y.manual_review=[{row_number:0,reason_code:'bad'}];assert.equal(api.build(y).error,'manual_review_item_invalid');const z=input();z.tasks=Array(5001).fill(z.tasks[0]);assert.equal(api.build(z).error,'closeout_limit_exceeded');});
+test('counts unresolved work without falsely marking it complete',()=>{const x=input();x.tasks=[{task_id:taskId,audit_chain:chain(false)}];const r=api.build(x);assert.equal(r.ok,true);assert.equal(r.report.summary.open_count,1);assert.equal(r.report.summary.resolved_count,0);});
+test('detects report tampering and omits arbitrary taxpayer fields',()=>{const x=input();x.gstin='PRIVATE';const r=api.build(x);assert.equal(r.ok,true);assert.equal('gstin' in r.report,false);const tampered={...r.report,summary:{...r.report.summary,resolved_count:999}};assert.equal(api.verifyReport(tampered).status,'report_hash_mismatch');});
+test('requires explicit provenance and UTC generation timestamp',()=>{const x=input();delete x.provenance;assert.equal(api.build(x).error,'provenance_required');const y=input();y.generated_at_utc='later';assert.equal(api.build(y).error,'invalid_closeout_input');});
+console.log('GST reconciliation closeout report tests passed.');
