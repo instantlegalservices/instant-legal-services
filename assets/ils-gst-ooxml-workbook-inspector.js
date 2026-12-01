@@ -118,7 +118,7 @@ function validateContentTypes(xml,entryInventory,requiredParts){
 }
 function validateDefinedNameReferences(formula,sheetNames){
  if(typeof formula!=='string'||!formula.trim())return false;
- if(/#REF!|\\[[^\\]]+\\]/i.test(formula))return false;
+ if(/#REF!|[\\[\\]]/.test(formula))return false;
  const refs=[];
  const quoted=/'((?:[^']|'')+)'!/g;let match;
  while((match=quoted.exec(formula))!==null)refs.push(match[1].replace(/''/g,"'"));
@@ -136,15 +136,32 @@ function inspectWorkbookMetadata(parts,entryInventory){
   const workbook=parseXml(parts['xl/workbook.xml']),rels=parseXml(parts['xl/_rels/workbook.xml.rels']);
   const relNodes=descendants(rels,'Relationship');
   if(relNodes.length>MAX_RELATIONSHIPS)return fail('relationship_count_exceeded');
+  if(entryInventory.some(path=>/^xl\\/externalLinks\\//i.test(path)))return fail('external_workbook_link_part_forbidden');
+  if(descendants(workbook,'externalReference').length)return fail('external_workbook_reference_forbidden');
   const relationships=new Map();
   for(const node of relNodes){
    const id=attr(node,'Id'),target=attr(node,'Target'),mode=attr(node,'TargetMode'),type=attr(node,'Type');
    if(!id||!target||relationships.has(id))return fail('relationship_invalid_or_duplicate');
    if(mode&&mode.toLowerCase()==='external')return fail('external_relationship_forbidden');
+   if(type&&/\\/externalLink(?:Path)?$/i.test(type))return fail('external_workbook_link_relationship_forbidden');
    relationships.set(id,{target:normalizeTarget(target),type});
   }
   const workbookPr=descendants(workbook,'workbookPr');
   if(workbookPr.length>1)return fail('workbook_properties_duplicate');
+  const calcPr=descendants(workbook,'calcPr');
+  if(calcPr.length>1)return fail('calculation_properties_duplicate');
+  if(calcPr.length){
+   const mode=attr(calcPr[0],'calcMode');
+   if(mode!==null&&!['auto','manual','autoNoTable'].includes(mode))return fail('calculation_mode_invalid');
+   for(const flag of ['fullCalcOnLoad','forceFullCalc','iterate','iterateOnly']){
+    const value=attr(calcPr[0],flag);
+    if(value!==null&&!['0','1','true','false'].includes(value))return fail('calculation_flag_invalid');
+   }
+   for(const number of ['iterateCount','iterateDelta']){
+    const value=attr(calcPr[0],number);
+    if(value!==null&&(!Number.isFinite(Number(value))||Number(value)<0))return fail('calculation_numeric_setting_invalid');
+   }
+  }
   let dateSystem='1900';
   if(workbookPr.length){
    const date1904=attr(workbookPr[0],'date1904');
@@ -226,7 +243,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
     }
    }
   }
-  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,date_system:dateSystem,defined_name_count:definedNameNodes.length,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
+  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,date_system:dateSystem,defined_name_count:definedNameNodes.length,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],calculation_mode:calcPr.length?(attr(calcPr[0],'calcMode')||'auto'):'default',external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
  }catch(e){return fail(e&&e.message?e.message:'xml_metadata_invalid');}
 }
 const api={MAX_XML_NODES,MAX_XML_DEPTH,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,validateNamespaces,validateDefinedNameReferences,inspectWorkbookMetadata};
