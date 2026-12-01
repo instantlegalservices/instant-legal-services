@@ -27,6 +27,7 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><she
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets>'},inventory).error,'xml_document_unbalanced');
 assert.equal(inspectWorkbookMetadata(parts,['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']).error,'content_type_part_missing');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/><xf/></cellXfs></styleSheet>'},inventory).cell_style_count,2);
+assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="1"><xf numFmtId="165"/></cellXfs></styleSheet>'},inventory).error,'custom_number_format_reference_missing');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/></cellXfs></styleSheet>'},inventory).error,'cell_style_count_invalid');
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
