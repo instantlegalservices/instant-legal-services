@@ -1,0 +1,28 @@
+name: GST Local OOXML Package Preflight Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-xlsx-package-preflight.js"
+      - "scripts/test-gst-xlsx-package-preflight.js"
+      - ".github/workflows/test-gst-xlsx-package-preflight.yml"
+  push:
+    paths:
+      - "assets/ils-gst-xlsx-package-preflight.js"
+      - "scripts/test-gst-xlsx-package-preflight.js"
+      - ".github/workflows/test-gst-xlsx-package-preflight.yml"
+
+jobs:
+  xlsx-package-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run OOXML package preflight tests
+        run: node scripts/test-gst-xlsx-package-preflight.js
+      - name: Validate module syntax
+        run: node --check assets/ils-gst-xlsx-package-preflight.js
