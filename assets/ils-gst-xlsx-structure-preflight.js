@@ -33,6 +33,8 @@ async function inspectWorkbookStructure(input,filename){
    hidden_columns:inspected.hidden_columns,
    merged_ranges:inspected.merged_ranges,
    data_validations:inspected.data_validations,
+   conditional_formatting_sections:inspected.conditional_formatting_sections,
+   conditional_formatting_rules:inspected.conditional_formatting_rules,
    shared_string_cells:inspected.shared_string_cells,
    inline_string_cells:inspected.inline_string_cells,
    error_cells:inspected.error_cells
@@ -47,6 +49,8 @@ async function inspectWorkbookStructure(input,filename){
   shared_string_unique_count:workbook.shared_strings.unique_count,
   styles_part_present:workbook.styles_part_present,
   cell_style_count:workbook.cell_style_count,
+  date_system:workbook.date_system,
+  defined_name_count:workbook.defined_name_count,
   custom_number_format_count:workbook.custom_number_format_count,
   next_step:'official_gstn_template_contract_mapping_required',
   privacy:'in_memory_only_no_cell_values_or_formulas_returned'
