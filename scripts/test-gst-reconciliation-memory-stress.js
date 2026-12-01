@@ -28,7 +28,7 @@ test('enforces exact 10 MiB UTF-8 CSV boundary and rejects one byte over',()=>{
 test('counts multibyte UTF-8 characters correctly at the file-size boundary',()=>{
  const prefix='invoice_number,taxable_value\n';
  const suffix=',1\n';
- const fill=api.MAX_FILE_BYTES-Buffer.byteLength(prefix)-Buffer.byteLength(suffix)-4;
+ const fill=api.MAX_FILE_BYTES-Buffer.byteLength(prefix)-Buffer.byteLength(suffix);
  const exact=prefix+'😀'.repeat(fill/4)+suffix;
  assert.equal(Buffer.byteLength(exact),api.MAX_FILE_BYTES);
  assert.equal(api.parseCSV(exact).rows.length,1);
