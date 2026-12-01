@@ -63,7 +63,7 @@ begin
     raise exception 'AUTH_REQUIRED';
   end if;
   if slug = '' or p_idempotency_key is null
-     or coalesce(p_request_fingerprint, '') !~ '^[a-f0-9]{64} then
+     or coalesce(p_request_fingerprint, '') !~ '^[a-f0-9]{64}$' then
     raise exception 'INVALID_RESERVATION_INPUT';
   end if;
 
