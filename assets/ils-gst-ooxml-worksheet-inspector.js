@@ -29,9 +29,9 @@ function inspectWorksheetXml(xml,options={}){
     if(++cellCount>MAX_CELLS)return fail('cell_limit_exceeded');
     const ref=attr(cell,'r'),position=colIndex(ref);
     if(!position||position.row!==rowNum)return fail('cell_reference_invalid');
+    if(cellRefs.has(ref)||seenCells.has(ref))return fail('cell_reference_duplicate');
     if(position.column<=lastColumn)return fail('cell_order_invalid');
     lastColumn=position.column;
-    if(cellRefs.has(ref)||seenCells.has(ref))return fail('cell_reference_duplicate');
     cellRefs.add(ref);seenCells.add(ref);maxColumn=Math.max(maxColumn,position.column);
     const type=attr(cell,'t')||'n';
     if(!['n','s','inlineStr','str','b','e','d'].includes(type))return fail('cell_type_unsupported');
