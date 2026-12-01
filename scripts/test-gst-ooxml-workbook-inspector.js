@@ -29,6 +29,17 @@ assert.equal(inspectWorkbookMetadata(parts,['[Content_Types].xml','xl/workbook.x
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/><xf/></cellXfs></styleSheet>'},inventory).cell_style_count,2);
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="1"><xf numFmtId="165"/></cellXfs></styleSheet>'},inventory).error,'custom_number_format_reference_missing');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/></cellXfs></styleSheet>'},inventory).error,'cell_style_count_invalid');
+const scopedNames=parts['xl/workbook.xml'].replace('<definedName name="Taxable_Total">SUM(A1:A2)</definedName>','<definedName name="Taxable_Total">SUM(A1:A2)</definedName><definedName name="Local_Total" localSheetId="0">SUM(A1:A2)</definedName><definedName name="Local_Total" localSheetId="1">SUM(A1:A2)</definedName>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':scopedNames},inventory).ok,true,'same local name is valid in different sheet scopes');
+const invalidScope=parts['xl/workbook.xml'].replace('name="Taxable_Total"','name="Taxable_Total" localSheetId="2"');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':invalidScope},inventory).error,'defined_name_scope_invalid');
+const duplicateScope=parts['xl/workbook.xml'].replace('<definedName name="Taxable_Total">SUM(A1:A2)</definedName>','<definedName name="Taxable_Total">SUM(A1:A2)</definedName><definedName name="taxable_total">SUM(B1:B2)</definedName>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':duplicateScope},inventory).error,'defined_name_duplicate_in_scope');
+const duplicateSheetId=parts['xl/workbook.xml'].replace('sheetId="2"','sheetId="1"');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':duplicateSheetId},inventory).error,'sheet_id_invalid_or_duplicate');
+const invalidSheetId=parts['xl/workbook.xml'].replace('sheetId="1"','sheetId="0"');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':invalidSheetId},inventory).error,'sheet_id_invalid_or_duplicate');
+
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
 console.log('GST OOXML workbook inspector tests passed.');
