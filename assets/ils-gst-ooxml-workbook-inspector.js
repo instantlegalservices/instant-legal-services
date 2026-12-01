@@ -136,7 +136,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
   const workbook=parseXml(parts['xl/workbook.xml']),rels=parseXml(parts['xl/_rels/workbook.xml.rels']);
   const relNodes=descendants(rels,'Relationship');
   if(relNodes.length>MAX_RELATIONSHIPS)return fail('relationship_count_exceeded');
-  if(entryInventory.some(path=>/^xl\\/externalLinks\\//i.test(path)))return fail('external_workbook_link_part_forbidden');
+  if(entryInventory.some(path=>String(path).toLowerCase().startsWith('xl/externallinks/')))return fail('external_workbook_link_part_forbidden');
   if(descendants(workbook,'externalReference').length)return fail('external_workbook_reference_forbidden');
   const relationships=new Map();
   for(const node of relNodes){
