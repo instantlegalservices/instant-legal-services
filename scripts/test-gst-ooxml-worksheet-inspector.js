@@ -4,13 +4,14 @@ const {inspectWorksheetXml,colIndex}=require('../assets/ils-gst-ooxml-worksheet-
 assert.deepEqual(colIndex('$AB$25'),{column:28,row:25});
 assert.equal(colIndex('XFE1'),null);
 assert.equal(colIndex('A0'),null);
-const xml='<worksheet xmlns="urn:test"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Private taxpayer value</t></is></c><c r="C1"><f>SUM(A1:A2)</f><v>3</v></c><c r="D1" t="e"><v>#N/A</v></c></row><row r="2"><c r="A2" t="b"><v>1</v></c></row></sheetData></worksheet>';
-const result=inspectWorksheetXml(xml);
+const xml='<worksheet xmlns="urn:test"><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Private taxpayer value</t></is></c><c r="C1"><f>SUM(A1:A2)</f><v>3</v></c><c r="D1" t="e"><v>#N/A</v></c></row><row r="2"><c r="A2" t="b"><v>1</v></c></row></sheetData></worksheet>';
+const result=inspectWorksheetXml(xml,{cellStyleCount:2});
 if(!result.ok)console.error('worksheet inspector diagnostic:',result);
 assert.equal(result.ok,true);
 assert.equal(result.row_count,2);
 assert.equal(result.cell_count,5);
 assert.equal(result.formula_count,1);
+assert.equal(result.styled_cells,1);
 assert.equal(result.shared_string_cells,1);
 assert.equal(result.inline_string_cells,1);
 assert.equal(result.error_cells,1);
@@ -25,4 +26,5 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" s="2"/></row></sheetData></worksheet>',{cellStyleCount:2}).error,'cell_style_index_invalid');
 console.log('GST OOXML worksheet inspector tests passed.');
