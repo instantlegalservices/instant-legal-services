@@ -1,0 +1,21 @@
+name: GST professional tool reserve-settle SQL contract
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
+      - 'scripts/test-gst-professional-tool-reserve-settle-sql.js'
+      - '.github/workflows/test-gst-professional-tool-reserve-settle-sql.yml'
+  push:
+    paths:
+      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
+      - 'scripts/test-gst-professional-tool-reserve-settle-sql.js'
+      - '.github/workflows/test-gst-professional-tool-reserve-settle-sql.yml'
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/test-gst-professional-tool-reserve-settle-sql.js
