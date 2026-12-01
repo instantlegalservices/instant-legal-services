@@ -21,13 +21,16 @@ function inspectWorksheetXml(xml,options={}){
   if(rowNodes.length>MAX_ROWS)return fail('row_limit_exceeded');
   if((sheetDataNodes[0].children||[]).some(node=>localName(node.name)!=='row'))return fail('sheet_data_child_invalid');
 
-  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,maxRow=0,maxColumn=0,lastRow=0;
+  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,hiddenRowCount=0,maxRow=0,maxColumn=0,lastRow=0;
   const seenCells=new Set(),rowSummaries=[];
   for(const row of rowNodes){
    const rowNum=Number(attr(row,'r'));
    if(!Number.isSafeInteger(rowNum)||rowNum<1||rowNum>MAX_ROWS)return fail('row_reference_invalid');
    if(rowNum<=lastRow)return fail('row_order_invalid');
    lastRow=rowNum;
+   const hidden=attr(row,'hidden');
+   if(hidden!==null&&!['0','1','true','false'].includes(hidden))return fail('row_hidden_flag_invalid');
+   if(hidden==='1'||hidden==='true')hiddenRowCount++;
    maxRow=Math.max(maxRow,rowNum);
    const cells=(row.children||[]).filter(node=>localName(node.name)==='c'),cellRefs=new Set();let lastColumn=0;
    if((row.children||[]).some(node=>localName(node.name)!=='c'))return fail('row_child_invalid');
@@ -70,7 +73,47 @@ function inspectWorksheetXml(xml,options={}){
    }
    rowSummaries.push({row:rowNum,cell_count:cells.length});
   }
-  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
+  const worksheetChildren=doc.children||[];
+  const colsSections=worksheetChildren.filter(node=>localName(node.name)==='cols');
+  if(colsSections.length>1)return fail('column_sections_duplicate');
+  let hiddenColumnCount=0,hiddenColumnRanges=0;
+  if(colsSections.length){
+   for(const col of colsSections[0].children||[]){
+    if(localName(col.name)!=='col')return fail('column_section_child_invalid');
+    const min=Number(attr(col,'min')),max=Number(attr(col,'max')),flag=attr(col,'hidden');
+    if(!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||min<1||max<min||max>16384)return fail('column_range_invalid');
+    if(flag!==null&&!['0','1','true','false'].includes(flag))return fail('column_hidden_flag_invalid');
+    if(flag==='1'||flag==='true'){hiddenColumnCount+=max-min+1;hiddenColumnRanges++;}
+   }
+  }
+  const mergeSections=worksheetChildren.filter(node=>localName(node.name)==='mergeCells');
+  if(mergeSections.length>1)return fail('merged_cell_sections_duplicate');
+  let mergedRangeCount=0;
+  if(mergeSections.length){
+   const mergeNodes=mergeSections[0].children||[];
+   if(mergeNodes.length>10000)return fail('merged_range_limit_exceeded');
+   for(const merge of mergeNodes){
+    if(localName(merge.name)!=='mergeCell')return fail('merged_cell_child_invalid');
+    const ref=attr(merge,'ref'),parts=typeof ref==='string'?ref.split(':'):[];
+    if(parts.length!==2)return fail('merged_range_invalid');
+    const start=colIndex(parts[0]),end=colIndex(parts[1]);
+    if(!start||!end||start.row>end.row||start.column>end.column||(start.row===end.row&&start.column===end.column))return fail('merged_range_invalid');
+    mergedRangeCount++;
+   }
+   const declared=attr(mergeSections[0],'count');
+   if(declared!==null&&Number(declared)!==mergedRangeCount)return fail('merged_range_count_invalid');
+  }
+  const validationSections=worksheetChildren.filter(node=>localName(node.name)==='dataValidations');
+  if(validationSections.length>1)return fail('data_validation_sections_duplicate');
+  let dataValidationCount=0;
+  if(validationSections.length){
+   const nodes=validationSections[0].children||[];
+   if(nodes.length>10000||nodes.some(node=>localName(node.name)!=='dataValidation'))return fail('data_validation_structure_invalid');
+   dataValidationCount=nodes.length;
+   const declared=attr(validationSections[0],'count');
+   if(declared!==null&&Number(declared)!==dataValidationCount)return fail('data_validation_count_invalid');
+  }
+  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,hidden_rows:hiddenRowCount,hidden_columns:hiddenColumnCount,hidden_column_ranges:hiddenColumnRanges,merged_ranges:mergedRangeCount,data_validations:dataValidationCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
  }catch(e){return fail(e&&e.message?e.message:'worksheet_xml_invalid');}
 }
 function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
