@@ -48,9 +48,9 @@ test('approximation-key collisions remain duplicate exceptions, not arbitrary ma
  const second=doc({recordId:'book-collision-2',documentNumber:'INV-001'});
  const portal=doc({recordId:'portal-collision-1',documentNumber:'INV001',sourceSection:'GSTR2B'});
  const result=adapter.reconcileNormalized([first,second],[portal],'gstr2b',{documentNumberApproximation:true});
- assert.equal(result.ok,false);
- assert.equal(result.error,'gst_data_quality_review_required');
- assert.equal(result.quality_issues.filter(issue=>issue.code==='duplicate_document_identity').length,1);
+ assert.equal(result.ok,true);
+ assert.equal(result.summary.matched,0);
+ assert.equal(result.summary.duplicates_in_books,2);
 });
 test('amendment parent resolution and amendment delta remain separate from invoice pairing',()=>{
  const original=doc({recordId:'original-1',documentNumber:'INV-001',taxes:{taxable:1000,igst:180,cgst:0,sgst:0,cess:0,totalTax:180}});
