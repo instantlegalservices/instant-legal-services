@@ -1,0 +1,32 @@
+name: GST fixture review preflight
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-fixture-review-preflight.js"
+      - "assets/ils-gst-fixture-integrity.js"
+      - "assets/ils-gst-fixture-coverage.js"
+      - "assets/ils-gst-fixture-manifest.js"
+      - "scripts/test-gst-fixture-review-preflight.js"
+      - ".github/workflows/test-gst-fixture-review-preflight.yml"
+  push:
+    branches:
+      - "feat/gst-fixture-review-preflight-20261201"
+    paths:
+      - "assets/ils-gst-fixture-review-preflight.js"
+      - "assets/ils-gst-fixture-integrity.js"
+      - "assets/ils-gst-fixture-coverage.js"
+      - "assets/ils-gst-fixture-manifest.js"
+      - "scripts/test-gst-fixture-review-preflight.js"
+      - ".github/workflows/test-gst-fixture-review-preflight.yml"
+jobs:
+  gst-fixture-review-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run composed fixture review preflight tests
+        run: node scripts/test-gst-fixture-review-preflight.js
+      - name: Check module syntax
+        run: node --check assets/ils-gst-fixture-review-preflight.js
