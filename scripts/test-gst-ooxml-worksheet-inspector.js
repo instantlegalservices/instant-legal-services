@@ -40,6 +40,7 @@ assert.equal(advanced.merged_ranges,1);
 assert.equal(advanced.data_validations,1);
 assert.equal(inspectWorksheetXml('<worksheet><cols><col min="4" max="2"/></cols><sheetData/></worksheet>').error,'column_range_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="B2:A1"/></mergeCells></worksheet>').error,'merged_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells></worksheet>').error,'merged_range_overlap');
 
 
 console.log('GST OOXML worksheet inspector tests passed.');
