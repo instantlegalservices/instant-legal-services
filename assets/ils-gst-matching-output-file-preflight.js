@@ -19,7 +19,7 @@ function validateManifest(input){
  if(typeof input.return_period!=='string'||!PERIOD.test(input.return_period))return {ok:false,error:'return_period_invalid'};
  if(typeof input.tool_version!=='string'||!input.tool_version.trim()||input.tool_version.length>80)return {ok:false,error:'tool_version_invalid'};
  if(typeof input.original_filename!=='string'||input.original_filename.length>160||
-    !/^[A-Za-z0-9][A-Za-z0-9._ -]*\\.csv$/i.test(input.original_filename)||
+    !/^[A-Za-z0-9][A-Za-z0-9._ -]*\.csv$/i.test(input.original_filename)||
     input.original_filename.includes('..'))return {ok:false,error:'filename_must_be_safe_csv_basename'};
  if(typeof input.sha256!=='string'||!HASH.test(input.sha256))return {ok:false,error:'sha256_invalid'};
  const redaction=input.redaction;
