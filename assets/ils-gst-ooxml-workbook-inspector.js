@@ -1,0 +1,100 @@
+(function(root){
+'use strict';
+const MAX_XML_NODES=200000,MAX_SHEETS=512,MAX_RELATIONSHIPS=2048;
+function fail(error){return {ok:false,status:'workbook_structure_rejected',error};}
+function decodeEntities(value){
+ return value.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,(all,entity)=>{
+  if(entity==='amp')return '&';if(entity==='lt')return '<';if(entity==='gt')return '>';
+  if(entity==='quot')return '"';if(entity==='apos')return "'";
+  const cp=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);
+  if(!Number.isInteger(cp)||cp<=0||cp>0x10ffff||(cp>=0xd800&&cp<=0xdfff))throw new Error('xml_entity_invalid');
+  return String.fromCodePoint(cp);
+ }).replace(/&[^;\s]+;/g,()=>{throw new Error('xml_entity_unsupported');});
+}
+function parseXml(xml){
+ if(typeof xml!=='string'||xml.length>5*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(xml))throw new Error('xml_input_rejected');
+ const rootNode={name:'#document',attrs:{},children:[],text:''},stack=[rootNode];
+ const tokens=xml.match(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<[^>]*>|[^<]+/g)||[];
+ if(tokens.join('')!==xml)throw new Error('xml_tokenization_failed');
+ let count=0;
+ for(const token of tokens){
+  if(token.startsWith('<!--')||token.startsWith('<?'))continue;
+  if(token.startsWith('<![CDATA[')){stack[stack.length-1].text+=token.slice(9,-3);continue;}
+  if(token.startsWith('</')){
+   const name=token.slice(2,-1).trim();
+   if(stack.length<2||stack[stack.length-1].name!==name)throw new Error('xml_tag_mismatch');
+   stack.pop();continue;
+  }
+  if(token.startsWith('<!'))throw new Error('xml_declaration_unsupported');
+  if(token.startsWith('<')){
+   const selfClosing=/\/\s*>$/.test(token),inside=token.slice(1,selfClosing?-2:-1).trim();
+   const m=inside.match(/^([^\s/>]+)/);if(!m)throw new Error('xml_tag_invalid');
+   const name=m[1],rest=inside.slice(name.length),attrs={};
+   const attrRe=/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/gy;let pos=0,match;
+   while(pos<rest.length){while(/\s/.test(rest[pos]||' '))pos++;if(pos>=rest.length)break;
+    attrRe.lastIndex=pos;match=attrRe.exec(rest);if(!match)throw new Error('xml_attribute_invalid');
+    if(Object.prototype.hasOwnProperty.call(attrs,match[1]))throw new Error('xml_attribute_duplicate');
+    attrs[match[1]]=decodeEntities(match[3]!==undefined?match[3]:match[4]);pos=attrRe.lastIndex;
+   }
+   const node={name,attrs,children:[],text:''};stack[stack.length-1].children.push(node);
+   if(++count>MAX_XML_NODES)throw new Error('xml_node_limit_exceeded');
+   if(!selfClosing)stack.push(node);
+  }else if(token)stack[stack.length-1].text+=decodeEntities(token);
+ }
+ if(stack.length!==1||rootNode.children.length!==1)throw new Error('xml_document_unbalanced');
+ return rootNode.children[0];
+}
+function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
+function descendants(node,name,out=[]){for(const child of node.children){if(localName(child.name)===name)out.push(child);descendants(child,name,out);}return out;}
+function attr(node,name){for(const key of Object.keys(node.attrs)){if(localName(key)===name)return node.attrs[key];}return null;}
+function normalizeTarget(target){
+ if(typeof target!=='string'||!target||/[?#\\]/.test(target))throw new Error('relationship_target_invalid');
+ let path=target.startsWith('/')?target.slice(1):'xl/'+target;
+ const out=[];
+ for(const segment of path.split('/')){if(!segment||segment==='.')continue;if(segment==='..'){if(!out.length)throw new Error('relationship_target_escapes_package');out.pop();}else out.push(segment);}
+ const normalized=out.join('/');
+ if(!normalized.startsWith('xl/'))throw new Error('relationship_target_outside_xl');
+ return normalized;
+}
+function inspectWorkbookMetadata(parts){
+ try{
+  if(!parts||typeof parts!=='object'||!parts['xl/workbook.xml']||!parts['xl/_rels/workbook.xml.rels'])return fail('workbook_or_relationships_missing');
+  const workbook=parseXml(parts['xl/workbook.xml']),rels=parseXml(parts['xl/_rels/workbook.xml.rels']);
+  const relNodes=descendants(rels,'Relationship');
+  if(relNodes.length>MAX_RELATIONSHIPS)return fail('relationship_count_exceeded');
+  const relationships=new Map();
+  for(const node of relNodes){
+   const id=attr(node,'Id'),target=attr(node,'Target'),mode=attr(node,'TargetMode');
+   if(!id||!target||relationships.has(id))return fail('relationship_invalid_or_duplicate');
+   if(mode&&mode.toLowerCase()==='external')return fail('external_relationship_forbidden');
+   relationships.set(id,normalizeTarget(target));
+  }
+  const sheetNodes=descendants(workbook,'sheet');
+  if(!sheetNodes.length||sheetNodes.length>MAX_SHEETS)return fail('sheet_count_invalid');
+  const seenNames=new Set(),sheets=[];
+  for(const node of sheetNodes){
+   const name=attr(node,'name'),sheetId=attr(node,'sheetId'),rid=attr(node,'id');
+   if(!name||!sheetId||!rid||!relationships.has(rid))return fail('sheet_relationship_unresolved');
+   const key=name.toLocaleLowerCase();
+   if(seenNames.has(key))return fail('sheet_name_duplicate');
+   seenNames.add(key);
+   const state=attr(node,'state')||'visible';
+   if(!['visible','hidden','veryHidden'].includes(state))return fail('sheet_visibility_invalid');
+   sheets.push({name,sheet_id:sheetId,relationship_id:rid,target:relationships.get(rid),visibility:state});
+  }
+  let sharedStringCount=null,sharedStringUniqueCount=null;
+  if(parts['xl/sharedStrings.xml']){
+   const shared=parseXml(parts['xl/sharedStrings.xml']);
+   const rootAttrs=shared.attrs||{};
+   sharedStringCount=rootAttrs.count?Number(rootAttrs.count):null;
+   sharedStringUniqueCount=rootAttrs.uniqueCount?Number(rootAttrs.uniqueCount):descendants(shared,'si').length;
+   if((sharedStringCount!==null&&!Number.isSafeInteger(sharedStringCount))||!Number.isSafeInteger(sharedStringUniqueCount))return fail('shared_string_count_invalid');
+  }
+  const stylePartPresent=!!parts['xl/styles.xml'];
+  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
+ }catch(e){return fail(e&&e.message?e.message:'xml_metadata_invalid');}
+}
+const api={MAX_XML_NODES,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,inspectWorkbookMetadata};
+if(root)root.ILS_GST_OOXML_WORKBOOK_INSPECTOR=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
