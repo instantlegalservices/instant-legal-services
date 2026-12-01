@@ -120,6 +120,10 @@ function inspectWorksheetXml(xml,options={}){
    if(!start||!end||start.row>end.row||start.column>end.column)return fail('shared_formula_range_invalid');
    const master=colIndex(group.masters[0].cell);
    if(master.row!==start.row||master.column!==start.column)return fail('shared_formula_master_anchor_invalid');
+   for(const follower of group.followers){
+    const position=colIndex(follower);
+    if(!position||position.row<start.row||position.row>end.row||position.column<start.column||position.column>end.column)return fail('shared_formula_follower_outside_range');
+   }
    const area=(end.row-start.row+1)*(end.column-start.column+1);
    if(!Number.isSafeInteger(area)||area>MAX_CELLS||area!==group.members.length)return fail('shared_formula_range_coverage_invalid');
    const memberSet=new Set(group.members);
@@ -129,10 +133,6 @@ function inspectWorksheetXml(xml,options={}){
     if(!memberSet.has(letters+row))return fail('shared_formula_range_coverage_invalid');
    }
    sharedRanges.push({startRow:start.row,endRow:end.row,startColumn:start.column,endColumn:end.column});
-   for(const follower of group.followers){
-    const position=colIndex(follower);
-    if(!position||position.row<start.row||position.row>end.row||position.column<start.column||position.column>end.column)return fail('shared_formula_follower_outside_range');
-   }
   }
   for(let i=0;i<sharedRanges.length;i++)for(let j=i+1;j<sharedRanges.length;j++){
    const a=sharedRanges[i],b=sharedRanges[j];
