@@ -4,7 +4,7 @@ const {inspectWorksheetXml,colIndex}=require('../assets/ils-gst-ooxml-worksheet-
 assert.deepEqual(colIndex('$AB$25'),{column:28,row:25});
 assert.equal(colIndex('XFE1'),null);
 assert.equal(colIndex('A0'),null);
-const xml='<worksheet xmlns="urn:test"><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Private taxpayer value</t></is></c><c r="C1"><f>SUM(A1:A2)</f><v>3</v></c><c r="D1" t="e"><v>#N/A</v></c></row><row r="2"><c r="A2" t="b"><v>1</v></c></row></sheetData></worksheet>';
+const xml='<worksheet xmlns="urn:test"><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Private taxpayer value</t></is></c><c r="C1"><f t="normal">SUM(A1:A2)</f><v>3</v></c><c r="D1" t="e"><v>#N/A</v></c></row><row r="2"><c r="A2" t="b"><v>1</v></c></row></sheetData></worksheet>';
 const result=inspectWorksheetXml(xml,{cellStyleCount:2});
 if(!result.ok)console.error('worksheet inspector diagnostic:',result);
 assert.equal(result.ok,true);
@@ -23,6 +23,8 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>2</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).error,'shared_string_index_out_of_range');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).ok,true);
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="b"><v>2</v></c></row></sheetData></worksheet>').error,'boolean_cell_value_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="bad">A1</f></c></row></sheetData></worksheet>').error,'formula_shared_index_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="0"/></conditionalFormatting></worksheet>').error,'conditional_rule_metadata_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
@@ -32,12 +34,14 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData/><sheetData/></worksheet
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><ext><row r="1"/></ext></sheetData></worksheet>').error,'sheet_data_child_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><ext><c r="A1"/></ext></row></sheetData></worksheet>').error,'row_child_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').error,'cell_child_invalid');
-const advanced=inspectWorksheetXml('<worksheet><cols><col min="2" max="4" hidden="1"/></cols><sheetData><row r="1" hidden="true"><c r="A1"/></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells><dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations></worksheet>');
+const advanced=inspectWorksheetXml('<worksheet><cols><col min="2" max="4" hidden="1"/></cols><sheetData><row r="1" hidden="true"><c r="A1"/></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells><dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>');
 assert.equal(advanced.ok,true);
 assert.equal(advanced.hidden_rows,1);
 assert.equal(advanced.hidden_columns,3);
 assert.equal(advanced.merged_ranges,1);
 assert.equal(advanced.data_validations,1);
+assert.equal(advanced.conditional_formatting_sections,1);
+assert.equal(advanced.conditional_formatting_rules,1);
 assert.equal(inspectWorksheetXml('<worksheet><cols><col min="4" max="2"/></cols><sheetData/></worksheet>').error,'column_range_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="B2:A1"/></mergeCells></worksheet>').error,'merged_range_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells></worksheet>').error,'merged_range_overlap');
