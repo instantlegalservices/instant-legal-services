@@ -1,0 +1,26 @@
+name: GST fixture coverage evidence gate
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-fixture-coverage.js"
+      - "scripts/test-gst-fixture-coverage.js"
+      - ".github/workflows/test-gst-fixture-coverage.yml"
+  push:
+    branches:
+      - "feat/gst-fixture-coverage-evidence-gate-20261201"
+    paths:
+      - "assets/ils-gst-fixture-coverage.js"
+      - "scripts/test-gst-fixture-coverage.js"
+      - ".github/workflows/test-gst-fixture-coverage.yml"
+jobs:
+  gst-fixture-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run fixture coverage evidence tests
+        run: node --test scripts/test-gst-fixture-coverage.js
+      - name: Check module syntax
+        run: node --check assets/ils-gst-fixture-coverage.js
