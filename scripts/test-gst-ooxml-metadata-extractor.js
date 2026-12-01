@@ -42,6 +42,13 @@ function makeZip(entries,deflate=false){
   assert.equal(result.parts['xl/workbook.xml'],'<?xml version="1.0"?><workbook/>');
   assert.equal(Object.keys(result.parts).some(x=>x.includes('sheet1')),false,'worksheet payload must not be extracted in metadata phase');
   assert.equal(result.privacy,'in_memory_only_no_upload_or_persistence');
+  const withSheet=await extractWorkbookMetadataParts(zip,'official-template.xlsx',['xl/worksheets/sheet1.xml']);
+  assert.equal(withSheet.ok,true);
+  assert.equal(withSheet.requested_worksheet_count,1);
+  assert.equal(withSheet.parts['xl/worksheets/sheet1.xml'],'<worksheet><sheetData/></worksheet>');
+  const missingSheet=await extractWorkbookMetadataParts(zip,'official-template.xlsx',['xl/worksheets/missing.xml']);
+  assert.equal(missingSheet.ok,false);
+  assert.equal(missingSheet.error,'requested_part_missing');
  }
  const corrupt=makeZip(entries,false);const firstName=enc.encode('[Content_Types].xml');
  corrupt[30+firstName.length]^=1;
