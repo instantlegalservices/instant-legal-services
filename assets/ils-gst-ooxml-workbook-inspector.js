@@ -112,18 +112,24 @@ function inspectWorkbookMetadata(parts,entryInventory){
   }
   const definedNameNodes=descendants(workbook,'definedName');
   if(definedNameNodes.length>10000)return fail('defined_name_limit_exceeded');
-  const definedNames=new Set();
-  for(const node of definedNameNodes){
-   const name=attr(node,'name');
-   if(!name||definedNames.has(name.toLocaleLowerCase())||String(node.text||'').length>8192)return fail('defined_name_invalid_or_duplicate');
-   definedNames.add(name.toLocaleLowerCase());
-  }
   const sheetNodes=descendants(workbook,'sheet');
   if(!sheetNodes.length||sheetNodes.length>MAX_SHEETS)return fail('sheet_count_invalid');
-  const seenNames=new Set(),sheets=[];
+  const definedNames=new Set();
+  for(const node of definedNameNodes){
+   const name=attr(node,'name'),localSheetId=attr(node,'localSheetId');
+   if(!name||String(node.text||'').length>8192)return fail('defined_name_invalid');
+   if(localSheetId!==null&&(!/^\\d+$/.test(localSheetId)||!Number.isSafeInteger(Number(localSheetId))||Number(localSheetId)>=sheetNodes.length))return fail('defined_name_scope_invalid');
+   const scope=localSheetId===null?'workbook':localSheetId;
+   const key=name.toLocaleLowerCase()+'::'+scope;
+   if(definedNames.has(key))return fail('defined_name_duplicate_in_scope');
+   definedNames.add(key);
+  }
+  const seenNames=new Set(),seenSheetIds=new Set(),sheets=[];
   for(const node of sheetNodes){
    const name=attr(node,'name'),sheetId=attr(node,'sheetId'),rid=attr(node,'id');
    if(!name||!sheetId||!rid||!relationships.has(rid))return fail('sheet_relationship_unresolved');
+   if(!/^\\d+$/.test(sheetId)||!Number.isSafeInteger(Number(sheetId))||Number(sheetId)<1||seenSheetIds.has(sheetId))return fail('sheet_id_invalid_or_duplicate');
+   seenSheetIds.add(sheetId);
    const key=name.toLocaleLowerCase();
    if(seenNames.has(key))return fail('sheet_name_duplicate');
    seenNames.add(key);
