@@ -1,17 +1,20 @@
 const assert=require('node:assert/strict');
 const {inspectOOXMLPackage,MAX_ENTRIES}=require('../assets/ils-gst-xlsx-package-preflight.js');
 const encoder=new TextEncoder();
-function zip(names){
+function zip(names,withDescriptor=false){
  const locals=[],centrals=[];let offset=0;
  for(const name of names){
   const n=encoder.encode(name),data=encoder.encode('x');
-  const local=new Uint8Array(31+n.length),lv=new DataView(local.buffer);
+  const local=new Uint8Array(31+n.length+(withDescriptor?16:0)),lv=new DataView(local.buffer);
   lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0,true);lv.setUint16(8,0,true);
-  lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,n.length,true);
-  local.set(n,30);local.set(data,30+n.length);locals.push(local);
+  lv.setUint32(18,withDescriptor?0:data.length,true);lv.setUint32(22,withDescriptor?0:data.length,true);lv.setUint16(26,n.length,true);
+  if(withDescriptor)lv.setUint16(6,8,true);
+  local.set(n,30);local.set(data,30+n.length);
+  if(withDescriptor){const dv=new DataView(local.buffer);const d=30+n.length+data.length;dv.setUint32(d,0x08074b50,true);dv.setUint32(d+4,0,true);dv.setUint32(d+8,data.length,true);dv.setUint32(d+12,data.length,true);}
+  locals.push(local);
   const central=new Uint8Array(46+n.length),cv=new DataView(central.buffer);
   cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
-  cv.setUint16(8,0,true);cv.setUint16(10,0,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+  cv.setUint16(8,withDescriptor?8:0,true);cv.setUint16(10,0,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
   cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);central.set(n,46);centrals.push(central);
   offset+=local.length;
  }
@@ -29,6 +32,8 @@ let result=inspectOOXMLPackage(valid,'purchase-register.xlsx');
 assert.equal(result.ok,true);
 assert.equal(result.status,'ooxml_package_structure_verified');
 assert.equal(result.package.entry_count,3);
+const descriptorPackage=inspectOOXMLPackage(zip(validNames,true),'purchase-register.xlsx');
+assert.equal(descriptorPackage.ok,true,'valid ZIP data descriptors must be accepted');
 assert.equal(JSON.stringify(result).includes('sheet1.xml'),false,'package report must not expose internal paths');
 assert.equal(inspectOOXMLPackage(valid,'purchase-register.xls').error,'xlsx_or_xlsm_required');
 assert.equal(inspectOOXMLPackage(new Uint8Array([1,2,3]),'purchase-register.xlsx').error,'zip_end_record_missing');
@@ -57,4 +62,9 @@ const unsupportedFlags=valid.slice();
 const flagsCd=new DataView(unsupportedFlags.buffer).getUint32(unsupportedFlags.length-22+16,true);
 new DataView(unsupportedFlags.buffer).setUint16(flagsCd+8,0x0040,true);
 assert.equal(inspectOOXMLPackage(unsupportedFlags,'purchase-register.xlsx').error,'encrypted_zip_entry_unsupported');
+const badDescriptor=zip(validNames,true);
+const badCd=new DataView(badDescriptor.buffer).getUint32(badDescriptor.length-22+16,true);
+const firstLocalEnd=30+encoder.encode(validNames[0]).length+1;
+new DataView(badDescriptor.buffer).setUint32(firstLocalEnd+8,99,true);
+assert.equal(inspectOOXMLPackage(badDescriptor,'purchase-register.xlsx').error,'data_descriptor_mismatch');
 console.log('GST OOXML package preflight tests passed.');
