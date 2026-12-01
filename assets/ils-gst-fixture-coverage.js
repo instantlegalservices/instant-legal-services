@@ -1,11 +1,11 @@
 (function(root){
 'use strict';
 const HEX=/^[a-f0-9]{64}$/;
-const UTC=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/;
+const UTC=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const JSON_SCENARIOS=['b2b_invoice','b2ba_amendment','cdnr_credit_note','cdnr_debit_note','isd_distribution','impg_import','impgsez_import','itc_available','itc_not_available','itc_reversal','itc_rejected','empty_or_absent_section','null_or_omitted_fields','multi_document','amendment_reference'];
 const WORKBOOK_SCENARIOS=['sheet_inventory','header_rows','column_order','cell_data_types','date_and_number_formats','tax_head_columns','formula_cells','data_validations','hidden_rows_columns','named_ranges','blank_cell_behavior','protected_sheet_behavior','import_acceptance','exported_match_output'];
 function fail(error){return {ok:false,status:'fixture_coverage_rejected',error};}
-function isBasename(value){return typeof value==='string'&&value.length>0&&value.length<=160&&value!=='.'&&value!=='..'&&!value.includes('/')&&!value.includes('\\\\')&&!/[\\u0000-\\u001f]/.test(value)&&!value.includes('..');}
+function isBasename(value){return typeof value==='string'&&value.length>0&&value.length<=160&&value!=='.'&&value!=='..'&&!value.includes('/')&&!value.includes('\\')&&!/[\u0000-\u001f]/.test(value)&&!value.includes('..');}
 function validUtc(value){if(typeof value!=='string'||!UTC.test(value))return false;const date=new Date(value);return Number.isFinite(date.getTime())&&date.toISOString().replace('.000Z','Z')===value;}
 function validateFixtureCoverage(provenance,review){
  if(!provenance||typeof provenance!=='object'||!review||typeof review!=='object')return fail('coverage_inputs_invalid');
