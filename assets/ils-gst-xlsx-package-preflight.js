@@ -6,7 +6,7 @@ const MAX_ENTRY_UNCOMPRESSED_BYTES=25*1024*1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES=100*1024*1024;
 const MAX_COMPRESSION_RATIO=200;
 function reject(error){return {ok:false,status:'package_rejected',error};}
-function inspectOOXMLPackage(input,filename){
+function inspectOOXMLPackage(input,filename,options={}){
  if(typeof filename!=='string'||!/\.(xlsx|xlsm)$/i.test(filename))return reject('xlsx_or_xlsm_required');
  if(!(input instanceof Uint8Array))return reject('byte_array_required');
  const bytes=input;
@@ -29,7 +29,7 @@ function inspectOOXMLPackage(input,filename){
  if(totalEntries<1||totalEntries>MAX_ENTRIES)return reject('zip_entry_count_out_of_range');
  if(cdSize>MAX_CENTRAL_DIRECTORY_BYTES||cdOffset+cdSize>eocd)return reject('central_directory_bounds_invalid');
  let cursor=cdOffset,totalUncompressed=0;
- const names=new Set(),localRanges=[];
+ const names=new Set(),entryInventory=[],localRanges=[];
  let hasContentTypes=false,hasWorkbook=false,hasVba=false;
  for(let n=0;n<totalEntries;n++){
   if(cursor+46>cdOffset+cdSize||view.getUint32(cursor,true)!==0x02014b50)return reject('central_directory_entry_invalid');
@@ -55,6 +55,7 @@ function inspectOOXMLPackage(input,filename){
   const key=name.toLowerCase();
   if(names.has(key))return reject('duplicate_zip_entry_name');
   names.add(key);
+  entryInventory.push(name);
   const localOffset=view.getUint32(cursor+42,true);
   if(localOffset+30>cdOffset||view.getUint32(localOffset,true)!==0x04034b50)return reject('local_file_header_invalid');
   const localFlags=view.getUint16(localOffset+6,true),localMethod=view.getUint16(localOffset+8,true);
@@ -89,7 +90,8 @@ function inspectOOXMLPackage(input,filename){
  return {
   ok:true,status:'ooxml_package_structure_verified',
   package:{container:'zip_ooxml',entry_count:totalEntries,has_content_types:true,has_workbook:true,contains_vba_project:hasVba,file_extension:filename.toLowerCase().endsWith('.xlsm')?'xlsm':'xlsx'},
-  message:'OOXML package structure was inspected without extracting worksheet cells, formulas, names, or taxpayer data. Workbook compatibility remains unverified.'
+  message:'OOXML package structure was inspected without extracting worksheet cells, formulas, names, or taxpayer data. Workbook compatibility remains unverified.',
+  ...(options.includeEntryInventory===true?{entry_inventory:entryInventory}: {})
  };
 }
 const api={MAX_ENTRIES,MAX_CENTRAL_DIRECTORY_BYTES,MAX_ENTRY_UNCOMPRESSED_BYTES,MAX_TOTAL_UNCOMPRESSED_BYTES,MAX_COMPRESSION_RATIO,inspectOOXMLPackage};
