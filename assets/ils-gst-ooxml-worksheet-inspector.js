@@ -16,17 +16,21 @@ function inspectWorksheetXml(xml,options={}){
   const doc=parser.parseXml(xml),rows=parser.descendants?parser.descendants(doc,'row'):[];
   const rowNodes=rows.length?rows:findDescendants(doc,'row');
   if(rowNodes.length>MAX_ROWS)return fail('row_limit_exceeded');
-  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,maxRow=0,maxColumn=0;
+  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,maxRow=0,maxColumn=0,lastRow=0;
   const seenCells=new Set(),rowSummaries=[];
   for(const row of rowNodes){
    const rowNum=Number(attr(row,'r'));
    if(!Number.isSafeInteger(rowNum)||rowNum<1||rowNum>MAX_ROWS)return fail('row_reference_invalid');
+   if(rowNum<=lastRow)return fail('row_order_invalid');
+   lastRow=rowNum;
    maxRow=Math.max(maxRow,rowNum);
-   const cells=findDescendants(row,'c'),cellRefs=new Set();
+   const cells=findDescendants(row,'c'),cellRefs=new Set();let lastColumn=0;
    for(const cell of cells){
     if(++cellCount>MAX_CELLS)return fail('cell_limit_exceeded');
     const ref=attr(cell,'r'),position=colIndex(ref);
     if(!position||position.row!==rowNum)return fail('cell_reference_invalid');
+    if(position.column<=lastColumn)return fail('cell_order_invalid');
+    lastColumn=position.column;
     if(cellRefs.has(ref)||seenCells.has(ref))return fail('cell_reference_duplicate');
     cellRefs.add(ref);seenCells.add(ref);maxColumn=Math.max(maxColumn,position.column);
     const type=attr(cell,'t')||'n';
