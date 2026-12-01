@@ -50,6 +50,18 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':externalReferen
 
 
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
+const validCalc=parts['xl/workbook.xml'].replace('<workbookPr date1904="1"/>','<workbookPr date1904="1"/><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="true" iterate="0"/>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':validCalc},inventory).calculation_mode,'auto');
+const badCalcMode=parts['xl/workbook.xml'].replace('<workbookPr date1904="1"/>','<workbookPr date1904="1"/><calcPr calcMode="unsafe"/>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':badCalcMode},inventory).error,'calculation_mode_invalid');
+const badCalcFlag=parts['xl/workbook.xml'].replace('<workbookPr date1904="1"/>','<workbookPr date1904="1"/><calcPr iterate="yes"/>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':badCalcFlag},inventory).error,'calculation_flag_invalid');
+const duplicateCalc=parts['xl/workbook.xml'].replace('<workbookPr date1904="1"/>','<calcPr calcMode="auto"/><calcPr calcMode="manual"/>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':duplicateCalc},inventory).error,'calculation_properties_duplicate');
+const workbookExternalRef=parts['xl/workbook.xml'].replace('<sheets>','<externalReferences><externalReference r:id="rId9"/></externalReferences><sheets>');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':workbookExternalRef},inventory).error,'external_workbook_reference_forbidden');
+assert.equal(inspectWorkbookMetadata(parts,[...inventory,'xl/externalLinks/externalLink1.xml']).error,'external_workbook_link_part_forbidden');
+
 
 assert.throws(()=>parseXml('<x:root/>'),/xml_namespace_prefix_unbound/,'undeclared element prefixes must be rejected');
 assert.throws(()=>parseXml('<root xmlns:a="urn:same" xmlns:b="urn:same" a:id="1" b:id="2"/>'),/xml_attribute_expanded_duplicate/,'duplicate expanded attribute names must be rejected');
