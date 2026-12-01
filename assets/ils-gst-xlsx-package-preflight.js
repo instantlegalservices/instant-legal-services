@@ -47,7 +47,10 @@ function inspectOOXMLPackage(input,filename){
   names.add(key);
   const localOffset=view.getUint32(cursor+42,true);
   if(localOffset+30>cdOffset||view.getUint32(localOffset,true)!==0x04034b50)return reject('local_file_header_invalid');
+  const localFlags=view.getUint16(localOffset+6,true),localMethod=view.getUint16(localOffset+8,true);
   const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true);
+  if(localFlags!==flags||localMethod!==method||localNameLength!==nameLength)return reject('local_central_header_mismatch');
+  for(let j=0;j<nameLength;j++)if(bytes[localOffset+30+j]!==bytes[start+j])return reject('local_central_header_mismatch');
   const dataStart=localOffset+30+localNameLength+localExtraLength;
   if(dataStart+compressed>cdOffset)return reject('local_file_data_bounds_invalid');
   if(name==='[Content_Types].xml')hasContentTypes=true;
