@@ -1,0 +1,27 @@
+name: GSTN matching output mapping adapter
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-matching-output-mapping.js"
+      - "scripts/test-gstn-matching-output-mapping.js"
+      - ".github/workflows/test-gstn-matching-output-mapping.yml"
+  push:
+    branches:
+      - "feat/gstn-matching-output-mapping-adapter-20261201"
+    paths:
+      - "assets/ils-gstn-matching-output-mapping.js"
+      - "scripts/test-gstn-matching-output-mapping.js"
+      - ".github/workflows/test-gstn-matching-output-mapping.yml"
+jobs:
+  gstn-matching-output-mapping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run mapping adapter regression tests
+        run: node --test scripts/test-gstn-matching-output-mapping.js
+      - name: Check module syntax
+        run: node --check assets/ils-gstn-matching-output-mapping.js
