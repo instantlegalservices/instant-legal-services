@@ -25,7 +25,7 @@ function zip(entries,deflate=false){
  const v=new DataView(out.buffer);v.setUint32(p,0x06054b50,true);v.setUint16(p+8,locals.length,true);v.setUint16(p+10,locals.length,true);v.setUint32(p+12,cdSize,true);v.setUint32(p+16,offset,true);return out;
 }
 const base={
- '[Content_Types].xml':'<Types/>',
+ '[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
  'xl/workbook.xml':'<workbook xmlns:r="urn:rel"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
  'xl/sharedStrings.xml':'<sst count="2" uniqueCount="2"><si><t>redacted</t></si><si><t>redacted</t></si></sst>',
