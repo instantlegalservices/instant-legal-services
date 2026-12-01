@@ -56,9 +56,42 @@ function normalizeTarget(target){
  if(!normalized.startsWith('xl/'))throw new Error('relationship_target_outside_xl');
  return normalized;
 }
+function validateContentTypes(xml,entryInventory,requiredParts){
+ const root=parseXml(xml);
+ if(localName(root.name)!=='Types')return {ok:false,error:'content_types_root_invalid'};
+ const defaults=new Map(),overrides=new Map();
+ for(const node of root.children||[]){
+  const kind=localName(node.name);
+  if(kind==='Default'){
+   const ext=attr(node,'Extension'),type=attr(node,'ContentType');
+   if(!ext||!type||defaults.has(ext.toLowerCase()))return {ok:false,error:'content_type_default_invalid'};
+   defaults.set(ext.toLowerCase(),type);
+  }else if(kind==='Override'){
+   const part=attr(node,'PartName'),type=attr(node,'ContentType');
+   if(!part||!part.startsWith('/')||!type)return {ok:false,error:'content_type_override_invalid'};
+   const path=part.slice(1);
+   if(path.split('/').some(segment=>!segment||segment==='.'||segment==='..')||overrides.has(path))return {ok:false,error:'content_type_override_duplicate_or_unsafe'};
+   if(!entryInventory.includes(path))return {ok:false,error:'content_type_part_missing'};
+   overrides.set(path,type);
+  }else return {ok:false,error:'content_type_element_unsupported'};
+ }
+ for(const path of requiredParts){
+  if(!entryInventory.includes(path))return {ok:false,error:'content_type_required_part_missing'};
+  const type=overrides.get(path)||defaults.get(path.split('.').pop().toLowerCase());
+  if(!type)return {ok:false,error:'content_type_declaration_missing'};
+  if(path==='xl/workbook.xml'&&!/(workbook\.main\+xml|workbook\.macroEnabled\.main\+xml)$/.test(type))return {ok:false,error:'workbook_content_type_invalid'};
+  if(path.startsWith('xl/worksheets/')&&!/worksheet\+xml$/.test(type))return {ok:false,error:'worksheet_content_type_invalid'};
+  if(path==='xl/styles.xml'&&!/styles\+xml$/.test(type))return {ok:false,error:'styles_content_type_invalid'};
+  if(path==='xl/sharedStrings.xml'&&!/sharedStrings\+xml$/.test(type))return {ok:false,error:'shared_strings_content_type_invalid'};
+ }
+ return {ok:true,count:overrides.size};
+}
 function inspectWorkbookMetadata(parts,entryInventory){
  try{
   if(!parts||typeof parts!=='object'||!parts['xl/workbook.xml']||!parts['xl/_rels/workbook.xml.rels'])return fail('workbook_or_relationships_missing');
+  const contentTypeParts=['xl/workbook.xml','xl/styles.xml','xl/sharedStrings.xml'].filter(path=>!!parts[path]);
+  const declaredTypes=validateContentTypes(parts['[Content_Types].xml'],entryInventory,contentTypeParts);
+  if(!declaredTypes.ok)return fail(declaredTypes.error);
   const workbook=parseXml(parts['xl/workbook.xml']),rels=parseXml(parts['xl/_rels/workbook.xml.rels']);
   const relNodes=descendants(rels,'Relationship');
   if(relNodes.length>MAX_RELATIONSHIPS)return fail('relationship_count_exceeded');
@@ -85,6 +118,8 @@ function inspectWorkbookMetadata(parts,entryInventory){
    if(!Array.isArray(entryInventory)||!entryInventory.includes(relationship.target))return fail('worksheet_relationship_target_missing');
    sheets.push({name,sheet_id:sheetId,relationship_id:rid,target:relationship.target,visibility:state});
   }
+  const worksheetTypes=validateContentTypes(parts['[Content_Types].xml'],entryInventory,sheets.map(sheet=>sheet.target));
+  if(!worksheetTypes.ok)return fail(worksheetTypes.error);
   let sharedStringCount=null,sharedStringUniqueCount=null;
   if(parts['xl/sharedStrings.xml']){
    const shared=parseXml(parts['xl/sharedStrings.xml']);
