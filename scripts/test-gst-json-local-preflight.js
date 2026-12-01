@@ -26,9 +26,14 @@ const {preflightJSON,MAX_JSON_BYTES}=require('../assets/ils-gst-json-local-prefl
  assert.equal(result.inspection.status,'schema_unmapped');
  assert.equal(result.inspection.schema_mapped,false);
  assert.equal(result.inspection.import_ready,false);
+ assert.equal(result.inspection.root_key_count,3);
  const output=JSON.stringify(result);
- assert.equal(output.includes('27PRIVATEGSTIN'),false);
- assert.equal(output.includes('PRIVATE-INVOICE-77'),false);
+ for(const sensitive of ['27PRIVATEGSTIN','PRIVATE-INVOICE-77','root_keys','object_shapes','gstin','b2b'])assert.equal(output.includes(sensitive),false,'preflight output must not expose structural labels or taxpayer values');
+ let reads=0;
+ const changingFile={name:manifest.original_filename,size:bytes.byteLength,arrayBuffer:async()=>{reads++;return bytes.buffer.slice(0);},text:async()=>'{"tampered":true}'};
+ result=await preflightJSON(changingFile,manifest,webcrypto);
+ assert.equal(result.ok,true,'inspection must use the same byte snapshot that was hash-verified');
+ assert.equal(reads,1,'source file must be read only once');
  result=await preflightJSON(file(manifest.original_filename,new TextEncoder().encode('tampered'),'tampered'),manifest,webcrypto);
  assert.equal(result.status,'integrity_rejected');
  assert.equal(result.error,'sha256_mismatch');
@@ -44,5 +49,7 @@ const {preflightJSON,MAX_JSON_BYTES}=require('../assets/ils-gst-json-local-prefl
  assert.equal(result.error,'source_kind_not_gstr2b_json');
  result=await preflightJSON(file(manifest.original_filename),manifest,{});
  assert.equal(result.status,'integrity_rejected');
+ result=await preflightJSON(file(manifest.original_filename,new Uint8Array([0xff,0xfe]),''),manifest,webcrypto);
+ assert.equal(result.error,'invalid_utf8');
  console.log('GST local JSON preflight tests passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
