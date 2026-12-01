@@ -144,7 +144,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
    sharedStringUniqueCount=rootAttrs.uniqueCount?Number(rootAttrs.uniqueCount):descendants(shared,'si').length;
    if((sharedStringCount!==null&&!Number.isSafeInteger(sharedStringCount))||!Number.isSafeInteger(sharedStringUniqueCount))return fail('shared_string_count_invalid');
   }
-  let stylePartPresent=!!parts['xl/styles.xml'],cellStyleCount=null,customNumberFormatCount=0,builtInFormatReferences=[];
+  let stylePartPresent=!!parts['xl/styles.xml'],cellStyleCount=null,customNumberFormatCount=0,builtInFormatReferences=[],customNumberFormatIds=new Set();
   if(stylePartPresent){
    const styles=parseXml(parts['xl/styles.xml']);
    const xfs=descendants(styles,'cellXfs');
@@ -161,7 +161,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
     for(const format of formats){
      const id=Number(attr(format,'numFmtId')),code=attr(format,'formatCode');
      if(!Number.isSafeInteger(id)||id<164||id>65535||!code||ids.has(id))return fail('custom_number_format_invalid');
-     ids.add(id);
+     ids.add(id);customNumberFormatIds.add(id);
     }
     customNumberFormatCount=ids.size;
     const declaredFormats=attr(numFmts[0],'count');
@@ -172,6 +172,7 @@ function inspectWorkbookMetadata(parts,entryInventory){
     if(numFmtId!==null){
      const id=Number(numFmtId);
      if(!Number.isSafeInteger(id)||id<0||id>65535)return fail('cell_number_format_reference_invalid');
+     if(id>=164&&!customNumberFormatIds.has(id))return fail('custom_number_format_reference_missing');
      if(id<164)builtInFormatReferences.push(id);
     }
    }
