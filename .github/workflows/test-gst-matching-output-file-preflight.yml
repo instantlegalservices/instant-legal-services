@@ -1,0 +1,28 @@
+name: GST matching output file preflight
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-matching-output-file-preflight.js"
+      - "assets/ils-gst-matching-output-evidence.js"
+      - "scripts/test-gst-matching-output-file-preflight.js"
+      - ".github/workflows/test-gst-matching-output-file-preflight.yml"
+  push:
+    branches:
+      - "feat/gst-matching-output-file-preflight-20261201"
+    paths:
+      - "assets/ils-gst-matching-output-file-preflight.js"
+      - "assets/ils-gst-matching-output-evidence.js"
+      - "scripts/test-gst-matching-output-file-preflight.js"
+      - ".github/workflows/test-gst-matching-output-file-preflight.yml"
+jobs:
+  gst-matching-output-file-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run output file preflight tests
+        run: node --test scripts/test-gst-matching-output-file-preflight.js
+      - name: Check module syntax
+        run: node --check assets/ils-gst-matching-output-file-preflight.js
