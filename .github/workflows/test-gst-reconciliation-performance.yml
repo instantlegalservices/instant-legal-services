@@ -1,0 +1,43 @@
+name: GST Reconciliation Performance and Scale Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "scripts/test-gst-reconciliation.js"
+      - "scripts/test-gst-reconciliation-e2e.js"
+      - "scripts/test-gst-reconciliation-performance.js"
+      - ".github/workflows/test-gst-reconciliation-performance.yml"
+  push:
+    paths:
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "scripts/test-gst-reconciliation.js"
+      - "scripts/test-gst-reconciliation-e2e.js"
+      - "scripts/test-gst-reconciliation-performance.js"
+      - ".github/workflows/test-gst-reconciliation-performance.yml"
+
+jobs:
+  gst-reconciliation-performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run existing reconciliation regression suite
+        run: node scripts/test-gst-reconciliation.js
+      - name: Run integrated reconciliation regression suite
+        run: node scripts/test-gst-reconciliation-e2e.js
+      - name: Run 1k, 5k and 20k scale benchmarks
+        run: node scripts/test-gst-reconciliation-performance.js
+      - name: Validate module syntax
+        run: |
+          node --check assets/ils-gst-reconciliation.js
+          node --check assets/ils-gst-normalized-document.js
+          node --check assets/ils-gst-normalized-reconciliation-adapter.js
