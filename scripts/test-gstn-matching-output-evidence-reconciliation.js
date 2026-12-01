@@ -30,7 +30,7 @@ test('rejects a manifest hash or source mismatch against preflight',()=>{
  assert.equal(run({manifest:{...manifest,source_kind:'other'}}).error,'verified_manifest_context_required');
 });
 test('rejects parser provenance mismatch and row-count inconsistency',()=>{
- assert.equal(run({parserResult:{...parsed,provenance:{...parsed.provenance,fixture_id:'other'}}).error,'parser_manifest_provenance_mismatch');
+ assert.equal(run({parserResult:{...parsed,provenance:{...parsed.provenance,fixture_id:'other'}}}).error,'parser_manifest_provenance_mismatch');
  assert.equal(run({parserResult:{...parsed,row_count:99}}).error,'parser_row_count_inconsistent');
 });
 test('rejects mapping entries tied to another fixture or hash',()=>{
