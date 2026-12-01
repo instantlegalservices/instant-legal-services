@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {inspectWorkbookMetadata,parseXml}=require('../assets/ils-gst-ooxml-workbook-inspector.js');
 const parts={
  'xl/workbook.xml':'<?xml version="1.0"?><workbook xmlns="urn:test" xmlns:r="urn:rel"><sheets><sheet name="Purchase Register" sheetId="1" r:id="rId1"/><sheet name="Hidden Notes" sheetId="2" state="veryHidden" r:id="rId2"/></sheets></workbook>',
- 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="urn:rels"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="urn:rels"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
  'xl/sharedStrings.xml':'<sst count="15" uniqueCount="9"><si><t>Confidential value</t></si></sst>',
  'xl/styles.xml':'<styleSheet/>'
 };
