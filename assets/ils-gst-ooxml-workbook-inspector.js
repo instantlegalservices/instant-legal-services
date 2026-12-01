@@ -93,8 +93,39 @@ function inspectWorkbookMetadata(parts,entryInventory){
    sharedStringUniqueCount=rootAttrs.uniqueCount?Number(rootAttrs.uniqueCount):descendants(shared,'si').length;
    if((sharedStringCount!==null&&!Number.isSafeInteger(sharedStringCount))||!Number.isSafeInteger(sharedStringUniqueCount))return fail('shared_string_count_invalid');
   }
-  const stylePartPresent=!!parts['xl/styles.xml'];
-  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
+  let stylePartPresent=!!parts['xl/styles.xml'],cellStyleCount=null,customNumberFormatCount=0,builtInFormatReferences=[];
+  if(stylePartPresent){
+   const styles=parseXml(parts['xl/styles.xml']);
+   const xfs=descendants(styles,'cellXfs');
+   if(xfs.length!==1)return fail('cell_xfs_section_invalid');
+   const xfNodes=descendants(xfs[0],'xf');
+   cellStyleCount=xfNodes.length;
+   const declared=attr(xfs[0],'count');
+   if(!cellStyleCount||cellStyleCount>65536||(declared!==null&&Number(declared)!==cellStyleCount))return fail('cell_style_count_invalid');
+   const numFmts=descendants(styles,'numFmts');
+   if(numFmts.length>1)return fail('number_format_section_duplicate');
+   if(numFmts.length){
+    const formats=descendants(numFmts[0],'numFmt');
+    const ids=new Set();
+    for(const format of formats){
+     const id=Number(attr(format,'numFmtId')),code=attr(format,'formatCode');
+     if(!Number.isSafeInteger(id)||id<164||id>65535||!code||ids.has(id))return fail('custom_number_format_invalid');
+     ids.add(id);
+    }
+    customNumberFormatCount=ids.size;
+    const declaredFormats=attr(numFmts[0],'count');
+    if(declaredFormats!==null&&Number(declaredFormats)!==customNumberFormatCount)return fail('custom_number_format_count_invalid');
+   }
+   for(const xf of xfNodes){
+    const numFmtId=attr(xf,'numFmtId');
+    if(numFmtId!==null){
+     const id=Number(numFmtId);
+     if(!Number.isSafeInteger(id)||id<0||id>65535)return fail('cell_number_format_reference_invalid');
+     if(id<164)builtInFormatReferences.push(id);
+    }
+   }
+  }
+  return {ok:true,status:'workbook_structure_inspected',sheet_count:sheets.length,sheets,relationship_count:relationships.size,shared_strings:{present:!!parts['xl/sharedStrings.xml'],count:sharedStringCount,unique_count:sharedStringUniqueCount},styles_part_present:stylePartPresent,cell_style_count:cellStyleCount,custom_number_format_count:customNumberFormatCount,built_in_number_format_references:[...new Set(builtInFormatReferences)],external_relationships_allowed:false,privacy:'metadata_only_no_cell_values_returned'};
  }catch(e){return fail(e&&e.message?e.message:'xml_metadata_invalid');}
 }
 const api={MAX_XML_NODES,MAX_SHEETS,MAX_RELATIONSHIPS,parseXml,inspectWorkbookMetadata};
