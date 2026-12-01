@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {evaluate}=require('../assets/ils-gst-professional-eligibility-gate.js');
+const base=()=>({identity:{authenticated_user_id:'user-1'},onboarding:{auth_user_id:'user-1',professional_record_id:'pro-1',profession:'ca',status:'approved',verification_status:'approved',undertaking_required:true,undertaking_accepted:true}});
+test('grants quota only to an authenticated owner with fully approved onboarding',()=>{const r=evaluate(base());assert.equal(r.eligible,true);assert.equal(r.quota,50);assert.equal(r.quota_scope,'onboarded_professional_only');});
+test('pending or rejected onboarding never receives free quota',()=>{for(const status of ['pending','submitted','rejected','cancelled','']){const x=base();x.onboarding.status=status;assert.equal(evaluate(x).eligible,false);}});
+test('pending or rejected verification never receives free quota',()=>{for(const status of ['pending','submitted','rejected','cancelled','']){const x=base();x.onboarding.verification_status=status;assert.equal(evaluate(x).eligible,false);}});
+test('auth metadata or profession name alone cannot qualify without a professional record',()=>{const x=base();x.onboarding.professional_record_id='';assert.equal(evaluate(x).error,'professional_record_required');});
+test('rejects a professional record linked to another authenticated user',()=>{const x=base();x.onboarding.auth_user_id='user-2';assert.equal(evaluate(x).error,'professional_record_owner_mismatch');});
+test('requires signed undertaking when the onboarding record says it is mandatory',()=>{const x=base();x.onboarding.undertaking_accepted=false;assert.equal(evaluate(x).reason,'professional_undertaking_required');});
+test('public users and unsupported professional categories cannot qualify',()=>{const x=base();x.onboarding.profession='public';assert.equal(evaluate(x).error,'profession_not_supported');const y=base();y.identity.authenticated_user_id='';assert.equal(evaluate(y).error,'authenticated_user_required');});
+console.log('GST professional eligibility gate tests passed.');
