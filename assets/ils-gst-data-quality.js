@@ -46,7 +46,7 @@ function auditDocuments(inputs,side='input',options={}){
   }
   referenceRecords.push({id:doc.recordId,referenceKey:doc.documentNumber,isAmendment:doc.isAmendment,originalRef:doc.originalReference});
  });
- const amendmentResolution=resolver.resolveAmendmentParents(referenceRecords);
+ const amendmentResolution=options.checkAmendmentParents===false?{total:referenceRecords.length,resolved:0,parent_not_found:0,ambiguous_parent:0,parent_is_amendment:0,cycle_detected:0,records:[]}:resolver.resolveAmendmentParents(referenceRecords);
  amendmentResolution.records.forEach((entry,index)=>{
   if(entry.status==='parent_not_found'||entry.status==='ambiguous_parent'||entry.status==='parent_is_amendment'||entry.status==='cycle_detected'){
    issues.push(resultIssue('amendment_parent_'+entry.status,'blocking',side,index,{parent_status:entry.status}));
