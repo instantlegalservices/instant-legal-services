@@ -92,7 +92,7 @@ function validateDefinedNameReferences(formula,sheetNames){
  const refs=[];
  const quoted=/'((?:[^']|'')+)'!/g;let match;
  while((match=quoted.exec(formula))!==null)refs.push(match[1].replace(/''/g,"'"));
- const unquoted=/(^|[=+\\-*/,( ])([A-Za-z_][A-Za-z0-9_.]*)!/g;
+ const unquoted=/(^|[-=+*/,( ])([A-Za-z_][A-Za-z0-9_.]*)!/g;
  while((match=unquoted.exec(formula))!==null)refs.push(match[2]);
  const known=new Set(sheetNames.map(name=>name.toLocaleLowerCase()));
  return refs.every(name=>known.has(name.toLocaleLowerCase()));
