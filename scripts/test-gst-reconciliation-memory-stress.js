@@ -47,7 +47,7 @@ test('rejects malformed near-limit CSV and row-count overflow without returning 
 test('records parser and reconciliation heap/RSS deltas for repeat 5k batches',()=>{
  if(global.gc)global.gc();
  const before=process.memoryUsage();
- const records=Array.from({length:5000},(_,i)=>({recordId:'mem-'+i,sourceSection:'B2B',returnPeriod:'2026-10',documentType:'invoice',itcBucket:'available',documentNumber:'MEM-'+i,documentDate:'2026-10-05',supplierGstin:'27AAAAA0000A1Z5',sourceRow:i+2,taxes:{taxable:100,igst:18,cgst:0,sgst:0,cess:0,totalTax:18}}));
+ const records=Array.from({length:5000},(_,i)=>({recordId:'mem-'+i,sourceSection:'B2B',returnPeriod:'2026-10',documentType:'invoice',itcBucket:'available',documentNumber:'MEM-'+i,documentDate:'2026-10-05',supplierGstin:'27AAACR5055K1Z7',sourceRow:i+2,taxes:{taxable:100,igst:18,cgst:0,sgst:0,cess:0,totalTax:18}}));
  const afterBuild=process.memoryUsage();
  const buildHeap=Math.max(0,afterBuild.heapUsed-before.heapUsed);
  const buildRss=Math.max(0,afterBuild.rss-before.rss);
@@ -59,10 +59,10 @@ test('runs independent 5k reconciliations concurrently in isolated worker thread
  const {parentPort}=require('node:worker_threads');
  const fs=require('node:fs'),vm=require('node:vm'),{performance}=require('node:perf_hooks');
  const sandbox={window:{}};
- for(const file of ['assets/ils-gst-normalized-document.js','assets/ils-gst-reconciliation.js','assets/ils-gst-normalized-reconciliation-adapter.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),sandbox,{timeout:10000});
+ for(const file of ['assets/ils-gstin-validator.js','assets/ils-gst-normalized-document.js','assets/ils-gst-amendment-parent-resolver.js','assets/ils-gst-data-quality.js','assets/ils-gst-reconciliation.js','assets/ils-gst-normalized-reconciliation-adapter.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),sandbox,{timeout:10000});
  const adapter=sandbox.window.ILS_GST_NORMALIZED_RECONCILIATION_ADAPTER;
  const size=5000;
- const make=(side)=>Array.from({length:size},(_,i)=>({recordId:side+'-'+i,sourceSection:side,returnPeriod:'2026-10',documentType:'invoice',itcBucket:'available',documentNumber:'CON-'+i,documentDate:'2026-10-05',supplierGstin:'27AAAAA0000A1Z5',sourceRow:i+2,taxes:{taxable:100+i%100,igst:18,cgst:0,sgst:0,cess:0,totalTax:18}}));
+ const make=(side)=>Array.from({length:size},(_,i)=>({recordId:side+'-'+i,sourceSection:side,returnPeriod:'2026-10',documentType:'invoice',itcBucket:'available',documentNumber:'CON-'+i,documentDate:'2026-10-05',supplierGstin:'27AAACR5055K1Z7',sourceRow:i+2,taxes:{taxable:100+i%100,igst:18,cgst:0,sgst:0,cess:0,totalTax:18}}));
  const books=make('books'),gst=make('gst');
  const before=process.memoryUsage(),start=performance.now();
  const result=adapter.reconcileNormalized(books,gst,'gstr2b');

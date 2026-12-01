@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "assets/ils-gstin-validator.js"
       - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-data-quality.js"
       - "assets/ils-gst-reconciliation.js"
       - "assets/ils-gst-normalized-reconciliation-adapter.js"
       - "assets/ils-gst-amendment-parent-resolver.js"
@@ -34,7 +36,9 @@ jobs:
         run: node scripts/test-gst-reconciliation-e2e.js
       - name: Validate module syntax
         run: |
+          node --check assets/ils-gstin-validator.js
           node --check assets/ils-gst-normalized-document.js
+          node --check assets/ils-gst-data-quality.js
           node --check assets/ils-gst-reconciliation.js
           node --check assets/ils-gst-normalized-reconciliation-adapter.js
           node --check assets/ils-gst-amendment-parent-resolver.js
