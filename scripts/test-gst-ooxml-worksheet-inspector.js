@@ -31,6 +31,6 @@ assert.equal(inspectWorksheetXml('<workbook><sheetData><row r="1"/></sheetData><
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><sheetData/></worksheet>').error,'sheet_data_section_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><ext><row r="1"/></ext></sheetData></worksheet>').error,'sheet_data_child_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><ext><c r="A1"/></ext></row></sheetData></worksheet>').error,'row_child_invalid');
-assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').ok,true);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').error,'cell_child_invalid');
 
 console.log('GST OOXML worksheet inspector tests passed.');
