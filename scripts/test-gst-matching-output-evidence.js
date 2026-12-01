@@ -7,7 +7,7 @@ const fixture={fixture_id:'matching-output-fixture-01',sha256:sha,tool_version:'
 const review=(overrides={})=>({fixture_id:fixture.fixture_id,fixture_sha256:sha,tool_version:fixture.tool_version,reviewer_alias:'reviewer',reviewed_at_utc:'2026-12-01T07:30:00Z',categories:api.CATEGORIES.map(key=>({key,status:'observed',observed_label:key,evidence_ref:key+'.txt'})),parameters:api.PARAMETERS.map(key=>({key,status:'observed',observed_label:key,evidence_ref:key+'.txt'})),terminology:{mismatch_label_status:'not_reviewed'},...overrides});
 test('accepts complete output category and parameter evidence without claiming semantics',()=>{
  const result=api.validateMatchingOutputEvidence(fixture,review());
- assert.equal(result.ok,true);assert.equal(result.mapping_ready,true);
+ assert.equal(result.ok,true,JSON.stringify(result));assert.equal(result.mapping_ready,true);
  assert.equal(result.next_step,'independent_matching_output_semantics_review_required');
  assert.equal(result.privacy,'metadata_only_no_output_rows_or_taxpayer_values_returned');
 });
