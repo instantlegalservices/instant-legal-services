@@ -1,0 +1,30 @@
+name: GST Local Fixture Integrity Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-fixture-manifest.js"
+      - "assets/ils-gst-fixture-integrity.js"
+      - "scripts/test-gst-fixture-integrity.js"
+      - ".github/workflows/test-gst-fixture-integrity.yml"
+  push:
+    paths:
+      - "assets/ils-gst-fixture-manifest.js"
+      - "assets/ils-gst-fixture-integrity.js"
+      - "scripts/test-gst-fixture-integrity.js"
+      - ".github/workflows/test-gst-fixture-integrity.yml"
+
+jobs:
+  fixture-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run local fixture SHA-256 integrity tests
+        run: node scripts/test-gst-fixture-integrity.js
+      - name: Validate module syntax
+        run: node --check assets/ils-gst-fixture-integrity.js
