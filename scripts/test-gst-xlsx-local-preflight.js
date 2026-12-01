@@ -31,7 +31,7 @@ function zip(names){
  const bytes=zip(['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']);
  const hash=Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
  const manifest={
-  fixture_id:'synthetic-workbook-01',source_kind:'gstn_purchase_register_template',source_authority:'GST Portal',
+  fixture_id:'synthetic-workbook-01',source_kind:'gstn_purchase_register_template',source_authority:'Synthetic test fixture',
   downloaded_at_utc:'2026-12-01T10:30:00Z',return_period:'2026-04',tool_version:'unknown',
   original_filename:'purchase-register.xlsx',
   redaction:{performed:true,reviewed_by:'reviewer-01',structure_preserved:true,sensitive_values_replaced:true},
