@@ -1,0 +1,27 @@
+name: GSTN exception intelligence
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-exception-intelligence.js"
+      - "scripts/test-gstn-exception-intelligence.js"
+      - ".github/workflows/test-gstn-exception-intelligence.yml"
+  push:
+    branches:
+      - "feat/gstn-exception-intelligence-analysis-20261201"
+    paths:
+      - "assets/ils-gstn-exception-intelligence.js"
+      - "scripts/test-gstn-exception-intelligence.js"
+      - ".github/workflows/test-gstn-exception-intelligence.yml"
+jobs:
+  gstn-exception-intelligence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run exception intelligence tests
+        run: node --test scripts/test-gstn-exception-intelligence.js
+      - name: Check exception intelligence syntax
+        run: node --check assets/ils-gstn-exception-intelligence.js
