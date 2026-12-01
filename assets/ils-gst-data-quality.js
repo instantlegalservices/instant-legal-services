@@ -42,7 +42,7 @@ function auditDocuments(inputs,side='input',options={}){
   if(doc.taxes.totalTax!==null&&heads.every(field=>doc.taxes[field]!==null)){
    const derived=heads.reduce((sum,field)=>sum+doc.taxes[field],0);
    const difference=doc.taxes.totalTax-derived;
-   if(Math.abs(difference)>roundingTolerance)issues.push(resultIssue('reported_total_tax_variance','warning',side,index,{difference:Number(difference.toFixed(4)),tolerance:roundingTolerance,reason:'Retain source total and tax-head-derived total separately'}));
+   if(Math.abs(difference)-roundingTolerance>1e-9)issues.push(resultIssue('reported_total_tax_variance','warning',side,index,{difference:Number(difference.toFixed(4)),tolerance:roundingTolerance,reason:'Retain source total and tax-head-derived total separately'}));
   }
   referenceRecords.push({id:doc.recordId,referenceKey:doc.documentNumber,isAmendment:doc.isAmendment,originalRef:doc.originalReference});
  });
