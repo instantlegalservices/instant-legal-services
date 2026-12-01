@@ -36,7 +36,7 @@ function inspectWorksheetXml(xml,options={}){
     const styleId=attr(cell,'s');
     if(styleId!==null){
      const numericStyle=Number(styleId);
-     if(!/^\\d+$/.test(styleId)||!Number.isSafeInteger(numericStyle)||numericStyle<0||(Number.isSafeInteger(options.cellStyleCount)&&numericStyle>=options.cellStyleCount))return fail('cell_style_index_invalid');
+     if(!/^\d+$/.test(styleId)||!Number.isSafeInteger(numericStyle)||numericStyle<0||(Number.isSafeInteger(options.cellStyleCount)&&numericStyle>=options.cellStyleCount))return fail('cell_style_index_invalid');
      styledCellCount++;
     }
     const type=attr(cell,'t')||'n';
