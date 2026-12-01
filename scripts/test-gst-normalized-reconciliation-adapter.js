@@ -61,18 +61,16 @@ test('blocks unknown tax heads instead of letting legacy CSV normalization coerc
  const incomplete=doc({taxes:{taxable:1000,igst:180,cgst:null,sgst:0,cess:0,totalTax:180}});
  const r=api.reconcileNormalized([doc()],[incomplete],'gstr2b');
  assert.equal(r.ok,false);
- assert.equal(r.error,'gst_data_quality_review_required');
- assert.ok(r.quality_issues.some(issue=>issue.code==='supplier_gstin_missing'));
- assert.ok(r.quality_issues.some(issue=>issue.code==='document_date_missing'));
+ assert.equal(r.error,'required_comparison_evidence_missing');
  assert.ok(r.evidence_issues[0].missing_fields.includes('cgst'));
 });
 test('blocks missing identity and date evidence before legacy classification',()=>{
  const incomplete=doc({documentDate:null,supplierGstin:null});
  const r=api.reconcileNormalized([incomplete],[doc()],'gstr2b');
  assert.equal(r.ok,false);
- assert.equal(r.error,'required_comparison_evidence_missing');
- assert.ok(r.evidence_issues[0].missing_fields.includes('documentDate'));
- assert.ok(r.evidence_issues[0].missing_fields.includes('supplierGstin'));
+ assert.equal(r.error,'gst_data_quality_review_required');
+ assert.ok(r.quality_issues.some(issue=>issue.code==='document_date_missing'));
+ assert.ok(r.quality_issues.some(issue=>issue.code==='supplier_gstin_missing'));
 });
 test('derives total tax from four heads and reports source total discrepancy',()=>{
  const source=doc({taxes:{taxable:1000,igst:180,cgst:0,sgst:0,cess:0,totalTax:181}});
