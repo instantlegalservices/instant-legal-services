@@ -1,0 +1,27 @@
+name: GST tool usage entitlement policy
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-tool-usage-entitlement-policy.js"
+      - "scripts/test-gst-tool-usage-entitlement-policy.js"
+      - ".github/workflows/test-gst-tool-usage-entitlement-policy.yml"
+  push:
+    branches:
+      - "feat/gst-tool-usage-entitlement-policy-20261201"
+    paths:
+      - "assets/ils-gst-tool-usage-entitlement-policy.js"
+      - "scripts/test-gst-tool-usage-entitlement-policy.js"
+      - ".github/workflows/test-gst-tool-usage-entitlement-policy.yml"
+jobs:
+  gst-tool-usage-entitlement-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run entitlement policy tests
+        run: node --test scripts/test-gst-tool-usage-entitlement-policy.js
+      - name: Check entitlement policy syntax
+        run: node --check assets/ils-gst-tool-usage-entitlement-policy.js
