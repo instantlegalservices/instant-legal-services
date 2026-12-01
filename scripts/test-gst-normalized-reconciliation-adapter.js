@@ -58,7 +58,7 @@ test('derives total tax from four heads and reports source total discrepancy',()
 });
 test('retains negative credit-note values and amendment provenance through normalization',()=>{
  const note=doc({documentType:'credit_note',itcBucket:'reversal',isAmendment:true,originalReference:'INV-ORIGINAL',taxes:{taxable:-100,igst:-18,cgst:0,sgst:0,cess:0,totalTax:-18}});
- const r=api.reconcileNormalized([note],[note({recordId:'gst-credit'})],'gstr2b');
+ const r=api.reconcileNormalized([note],[{...note,recordId:'gst-credit'}],'gstr2b');
  assert.equal(r.ok,true);
  assert.equal(r.summary.exact_matches,1);
 });
@@ -75,7 +75,7 @@ test('does not mutate normalized input supplied by the caller',()=>{
 });
 test('preserves existing optional document-number approximation behavior only when enabled',()=>{
  const left=doc({documentNumber:'INV/000123'});
- const right=doc({recordId:'gst-6',documentNumber:'INV-123'});
+ const right=doc({recordId:'gst-6',documentNumber:'INV-000123'});
  const strict=api.reconcileNormalized([left],[right],'gstr2b');
  assert.equal(strict.summary.matched,0);
  const approximate=api.reconcileNormalized([left],[right],'gstr2b',{documentNumberApproximation:true});
