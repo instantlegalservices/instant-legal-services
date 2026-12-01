@@ -181,7 +181,7 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 do $$
 declare v jsonb; reservation_id uuid;
 begin
-  select v into reservation_id from pg_temp.test_state where k='expired_reservation';
+  select test_state.v::uuid into reservation_id from pg_temp.test_state where k='expired_reservation';
   v := public.ils_settle_professional_tool_use(reservation_id,'succeeded');
   if v->>'status' <> 'expired' or (v->>'used')::integer <> 1 then
     raise exception 'expired reservation consumed quota or stayed active: %',v;
