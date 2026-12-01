@@ -44,7 +44,12 @@ function inspectWorksheetXml(xml,options={}){
     const value=findDescendants(cell,'v');
     if(value.length>1)return fail('cell_value_duplicate');
     if(value.length&&String(value[0].text||'').length>MAX_CELL_TEXT)return fail('cell_value_length_exceeded');
-    if(type==='s'&&value.length&&!/^\d+$/.test(String(value[0].text||'')))return fail('shared_string_index_invalid');
+    if(type==='s'&&value.length){
+     const indexText=String(value[0].text||'');
+     if(!/^\d+$/.test(indexText))return fail('shared_string_index_invalid');
+     const index=Number(indexText);
+     if(!Number.isSafeInteger(index)||(Number.isSafeInteger(options.sharedStringCount)&&index>=options.sharedStringCount))return fail('shared_string_index_out_of_range');
+    }
     if(type==='b'&&value.length&&!['0','1'].includes(String(value[0].text||'')))return fail('boolean_cell_value_invalid');
     if(type==='e'&&value.length&&!String(value[0].text||'').trim())return fail('error_cell_value_missing');
    }
