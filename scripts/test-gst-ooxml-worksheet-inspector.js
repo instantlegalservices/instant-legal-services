@@ -31,6 +31,12 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f 
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData></worksheet>').array_formula_count,1);
 
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="0"/></conditionalFormatting></worksheet>').error,'conditional_rule_metadata_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1 B2:C3"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').conditional_formatting_sections,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A0"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').error,'conditional_formatting_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1:XFE2"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').error,'conditional_formatting_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><dataValidations count="1"><dataValidation type="list" sqref="A1 B2:C3"/></dataValidations></worksheet>').data_validations,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><dataValidations count="1"><dataValidation type="list" sqref="A0"/></dataValidations></worksheet>').error,'data_validation_range_invalid');
+
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
