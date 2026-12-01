@@ -39,7 +39,7 @@ const entries={
 };
 (async()=>{
  const bytes=makeZip(entries),hash=Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
- const manifest={fixture_id:'synthetic-e2e-01',source_kind:'gstn_purchase_register_template',source_authority:'GST Portal',downloaded_at_utc:'2026-12-01T10:30:00Z',return_period:'2026-04',tool_version:'synthetic-fixture',original_filename:'purchase-register.xlsx',redaction:{performed:true,reviewed_by:'test-reviewer',structure_preserved:true,sensitive_values_replaced:true},sha256:hash,notes:'Synthetic end-to-end fixture; not official GSTN evidence.'};
+ const manifest={fixture_id:'synthetic-e2e-01',source_kind:'gstn_purchase_register_template',source_authority:'Synthetic test fixture',downloaded_at_utc:'2026-12-01T10:30:00Z',return_period:'2026-04',tool_version:'synthetic-fixture',original_filename:'purchase-register.xlsx',redaction:{performed:true,reviewed_by:'test-reviewer',structure_preserved:true,sensitive_values_replaced:true},sha256:hash,notes:'Synthetic end-to-end fixture; not official GSTN evidence.'};
  let reads=0;
  const result=await preflightWorkbook({name:manifest.original_filename,size:bytes.byteLength,arrayBuffer:async()=>{reads++;return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}},manifest,webcrypto);
  assert.equal(result.ok,true,JSON.stringify(result));
