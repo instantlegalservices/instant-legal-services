@@ -58,12 +58,24 @@ function inspectOOXMLPackage(input,filename){
   const localOffset=view.getUint32(cursor+42,true);
   if(localOffset+30>cdOffset||view.getUint32(localOffset,true)!==0x04034b50)return reject('local_file_header_invalid');
   const localFlags=view.getUint16(localOffset+6,true),localMethod=view.getUint16(localOffset+8,true);
+  const localCrc=view.getUint32(localOffset+14,true),localCompressed=view.getUint32(localOffset+18,true),localUncompressed=view.getUint32(localOffset+22,true);
   const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true);
   if(localFlags!==flags||localMethod!==method||localNameLength!==nameLength)return reject('local_central_header_mismatch');
+  if(flags&0x0008){
+   if((localCrc!==0&&localCrc!==view.getUint32(cursor+16,true))||(localCompressed!==0&&localCompressed!==compressed)||(localUncompressed!==0&&localUncompressed!==uncompressed))return reject('local_central_header_mismatch');
+  }else if(localCrc!==view.getUint32(cursor+16,true)||localCompressed!==compressed||localUncompressed!==uncompressed)return reject('local_central_header_mismatch');
   for(let j=0;j<nameLength;j++)if(bytes[localOffset+30+j]!==bytes[start+j])return reject('local_central_header_mismatch');
   const dataStart=localOffset+30+localNameLength+localExtraLength;
   if(dataStart+compressed>cdOffset)return reject('local_file_data_bounds_invalid');
-  localRanges.push([localOffset,dataStart+compressed]);
+  let recordEnd=dataStart+compressed;
+  if(flags&0x0008){
+   let descriptorStart=recordEnd;
+   if(descriptorStart+4<=cdOffset&&view.getUint32(descriptorStart,true)===0x08074b50)descriptorStart+=4;
+   if(descriptorStart+12>cdOffset)return reject('data_descriptor_bounds_invalid');
+   if(view.getUint32(descriptorStart,true)!==view.getUint32(cursor+16,true)||view.getUint32(descriptorStart+4,true)!==compressed||view.getUint32(descriptorStart+8,true)!==uncompressed)return reject('data_descriptor_mismatch');
+   recordEnd=descriptorStart+12;
+  }
+  localRanges.push([localOffset,recordEnd]);
   if(name==='[Content_Types].xml')hasContentTypes=true;
   if(name==='xl/workbook.xml')hasWorkbook=true;
   if(key==='xl/vbaproject.bin')hasVba=true;
