@@ -1,0 +1,27 @@
+name: GSTN matching result comparison engine
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-matching-result-comparison.js"
+      - "scripts/test-gstn-matching-result-comparison.js"
+      - ".github/workflows/test-gstn-matching-result-comparison.yml"
+  push:
+    branches:
+      - "feat/gstn-matching-result-comparison-engine-20261201"
+    paths:
+      - "assets/ils-gstn-matching-result-comparison.js"
+      - "scripts/test-gstn-matching-result-comparison.js"
+      - ".github/workflows/test-gstn-matching-result-comparison.yml"
+jobs:
+  gstn-matching-result-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run comparison engine regression tests
+        run: node --test scripts/test-gstn-matching-result-comparison.js
+      - name: Check module syntax
+        run: node --check assets/ils-gstn-matching-result-comparison.js
