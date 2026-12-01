@@ -1,0 +1,27 @@
+name: GST professional eligibility gate
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gst-professional-eligibility-gate.js"
+      - "scripts/test-gst-professional-eligibility-gate.js"
+      - ".github/workflows/test-gst-professional-eligibility-gate.yml"
+  push:
+    branches:
+      - "feat/gst-professional-eligibility-hardening-audit-20261201"
+    paths:
+      - "assets/ils-gst-professional-eligibility-gate.js"
+      - "scripts/test-gst-professional-eligibility-gate.js"
+      - ".github/workflows/test-gst-professional-eligibility-gate.yml"
+jobs:
+  gst-professional-eligibility-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run professional eligibility tests
+        run: node --test scripts/test-gst-professional-eligibility-gate.js
+      - name: Check eligibility module syntax
+        run: node --check assets/ils-gst-professional-eligibility-gate.js
