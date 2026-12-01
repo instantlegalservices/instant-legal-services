@@ -45,6 +45,9 @@ function inspectWorksheetXml(xml,options={}){
      if(!/^\d+$/.test(styleId)||!Number.isSafeInteger(numericStyle)||numericStyle<0||(Number.isSafeInteger(options.cellStyleCount)&&numericStyle>=options.cellStyleCount))return fail('cell_style_index_invalid');
      styledCellCount++;
     }
+    if((cell.children||[]).some(node=>!['f','v','is','extLst'].includes(localName(node.name))))return fail('cell_child_invalid');
+    const inlineParts=(cell.children||[]).filter(node=>localName(node.name)==='is');
+    if(inlineParts.length>1)return fail('inline_string_section_duplicate');
     const type=attr(cell,'t')||'n';
     if(!['n','s','inlineStr','str','b','e','d'].includes(type))return fail('cell_type_unsupported');
     const formula=(cell.children||[]).filter(node=>localName(node.name)==='f');
