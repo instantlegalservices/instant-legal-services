@@ -25,7 +25,7 @@ const {preflightFixtureReview}=require('../assets/ils-gst-fixture-review-preflig
  assert.equal(result.next_step,'collect_missing_fixture_evidence');
  result=await preflightFixtureReview(file,manifest,{...review,fixture_sha256:'0'.repeat(64)},webcrypto);
  assert.equal(result.ok,false);assert.equal(result.stage,'coverage');assert.equal(result.error,'fixture_sha256_mismatch');
- result=await preflightFixtureReview({...file,arrayBuffer:async()=>{reads++;return new TextEncoder().encode('tampered').buffer;}},manifest,review,webcrypto);
+ result=await preflightFixtureReview({...file,arrayBuffer:async()=>{reads++;return new TextEncoder().encode('X'.repeat(bytes.byteLength)).buffer;}},manifest,review,webcrypto);
  assert.equal(result.ok,false);assert.equal(result.stage,'integrity');assert.equal(result.error,'sha256_mismatch');
  console.log('GST fixture review preflight tests passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
