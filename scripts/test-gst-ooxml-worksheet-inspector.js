@@ -1,0 +1,71 @@
+const assert=require('node:assert/strict');
+global.ILS_GST_OOXML_WORKBOOK_INSPECTOR=require('../assets/ils-gst-ooxml-workbook-inspector.js');
+const {inspectWorksheetXml,colIndex}=require('../assets/ils-gst-ooxml-worksheet-inspector.js');
+assert.deepEqual(colIndex('$AB$25'),{column:28,row:25});
+assert.equal(colIndex('XFE1'),null);
+assert.equal(colIndex('A0'),null);
+const xml='<worksheet xmlns="urn:test"><sheetData><row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Private taxpayer value</t></is></c><c r="C1"><f t="normal">SUM(A1:A2)</f><v>3</v></c><c r="D1" t="e"><v>#N/A</v></c></row><row r="2"><c r="A2" t="b"><v>1</v></c></row></sheetData></worksheet>';
+const result=inspectWorksheetXml(xml,{cellStyleCount:2});
+if(!result.ok)console.error('worksheet inspector diagnostic:',result);
+assert.equal(result.ok,true);
+assert.equal(result.row_count,2);
+assert.equal(result.cell_count,5);
+assert.equal(result.formula_count,1);
+assert.equal(result.styled_cells,1);
+assert.equal(result.shared_string_cells,1);
+assert.equal(result.inline_string_cells,1);
+assert.equal(result.error_cells,1);
+assert.equal(JSON.stringify(result).includes('Private taxpayer value'),false);
+assert.equal(JSON.stringify(result).includes('SUM(A1:A2)'),false);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A2"><v>1</v></c></row></sheetData></worksheet>').error,'cell_reference_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_reference_duplicate');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>not-index</v></c></row></sheetData></worksheet>').error,'shared_string_index_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>2</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).error,'shared_string_index_out_of_range');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).ok,true);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="b"><v>2</v></c></row></sheetData></worksheet>').error,'boolean_cell_value_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="bad">A1</f></c></row></sheetData></worksheet>').error,'formula_shared_index_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:B1">A1+1</f></c><c r="B1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').shared_formula_groups,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"><f t="shared" si="0" ref="A1:B1">B1+1</f></c><c r="C1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').error,'shared_formula_master_anchor_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:C1">A1+1</f></c><c r="B1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').error,'shared_formula_range_coverage_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:B1">A1+1</f></c><c r="B1"><f t="shared" si="0" ref="A1:B1"/></c></row></sheetData></worksheet>').error,'shared_formula_follower_range_unexpected');
+
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0">A1+1</f></c></row></sheetData></worksheet>').error,'shared_formula_master_range_missing');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:B1">A1+1</f></c><c r="C1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').error,'shared_formula_follower_outside_range');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array">SUM(A1:A2)</f></c></row></sheetData></worksheet>').error,'array_formula_range_missing');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData></worksheet>').array_formula_count,1);
+
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="0"/></conditionalFormatting></worksheet>').error,'conditional_rule_metadata_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1 B2:C3"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').conditional_formatting_sections,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A0"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').error,'conditional_formatting_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1:XFE2"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>').error,'conditional_formatting_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><dataValidations count="1"><dataValidation type="list" sqref="A1 B2:C3"/></dataValidations></worksheet>').data_validations,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><dataValidations count="1"><dataValidation type="list" sqref="A0"/></dataValidations></worksheet>').error,'data_validation_range_invalid');
+
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="2"/><row r="1"/></sheetData></worksheet>').error,'row_order_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" s="2"/></row></sheetData></worksheet>',{cellStyleCount:2}).error,'cell_style_index_invalid');
+assert.equal(inspectWorksheetXml('<workbook><sheetData><row r="1"/></sheetData></workbook>').error,'worksheet_root_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><sheetData/></worksheet>').error,'sheet_data_section_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><ext><row r="1"/></ext></sheetData></worksheet>').error,'sheet_data_child_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><ext><c r="A1"/></ext></row></sheetData></worksheet>').error,'row_child_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><ext><v>5</v></ext></c></row></sheetData></worksheet>').error,'cell_child_invalid');
+const advanced=inspectWorksheetXml('<worksheet><cols><col min="2" max="4" hidden="1"/></cols><sheetData><row r="1" hidden="true"><c r="A1"/></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells><dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="1"/></conditionalFormatting></worksheet>');
+assert.equal(advanced.ok,true);
+assert.equal(advanced.hidden_rows,1);
+assert.equal(advanced.hidden_columns,3);
+assert.equal(advanced.merged_ranges,1);
+assert.equal(advanced.data_validations,1);
+assert.equal(advanced.conditional_formatting_sections,1);
+assert.equal(advanced.conditional_formatting_rules,1);
+assert.equal(inspectWorksheetXml('<worksheet><cols><col min="4" max="2"/></cols><sheetData/></worksheet>').error,'column_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="B2:A1"/></mergeCells></worksheet>').error,'merged_range_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData/><mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells></worksheet>').error,'merged_range_overlap');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"/><c r="B1"/></row></sheetData><mergeCells><mergeCell ref="A1:B2"/></mergeCells></worksheet>').error,'merged_range_contains_non_anchor_cell');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData></worksheet>').error,'array_formula_anchor_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row><row r="2"><c r="A2"><f t="array" ref="A2:B3">SUM(A2:B3)</f></c></row></sheetData></worksheet>').error,'array_formula_range_overlap');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData><mergeCells><mergeCell ref="A1:B2"/></mergeCells></worksheet>').error,'merged_range_array_formula_conflict');
+
+
+
+console.log('GST OOXML worksheet inspector tests passed.');
