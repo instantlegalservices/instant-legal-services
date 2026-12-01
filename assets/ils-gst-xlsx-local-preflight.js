@@ -21,12 +21,20 @@ async function preflightWorkbook(file,manifest,cryptoProvider){
  if(!verified.ok)return {ok:false,status:'integrity_rejected',error:verified.error||'invalid_manifest',errors:verified.errors||[]};
  const packageResult=packageInspector.inspectOOXMLPackage(new Uint8Array(bytes),file.name);
  if(!packageResult.ok)return {ok:false,status:'package_rejected',error:packageResult.error};
+ const structureInspector=root&&root.ILS_GST_XLSX_STRUCTURE_PREFLIGHT;
+ let structure=null;
+ if(structureInspector&&typeof structureInspector.inspectWorkbookStructure==='function'){
+  structure=await structureInspector.inspectWorkbookStructure(new Uint8Array(bytes),file.name);
+  if(!structure.ok)return {ok:false,status:'structure_rejected',error:structure.error,stage:structure.status||'workbook_structure_rejected'};
+ }
+ const structureInspected=!!structure;
  return {
-  ok:true,status:'local_workbook_preflight_complete',
+  ok:true,status:structureInspected?'local_workbook_structure_preflight_complete':'local_workbook_preflight_complete',
   integrity:{algorithm:verified.verification.algorithm,file_bytes:verified.verification.file_bytes,sha256:verified.verification.sha256},
   package:{container:packageResult.package.container,entry_count:packageResult.package.entry_count,has_content_types:packageResult.package.has_content_types,has_workbook:packageResult.package.has_workbook,contains_vba_project:packageResult.package.contains_vba_project,file_extension:packageResult.package.file_extension},
-  next_step:'official_workbook_contract_inspection_required',
-  message:'Local workbook integrity and OOXML container checks passed. Worksheet data, headers, formulas, validations, named ranges and GSTN compatibility have not been inspected.'
+  structure:structureInspected?structure:null,
+  next_step:structureInspected?'official_gstn_template_contract_mapping_required':'local_workbook_structure_inspector_not_loaded',
+  message:structureInspected?'Local integrity, OOXML package and bounded workbook structure checks passed. GSTN template compatibility and matching parity remain unverified.':'Local workbook integrity and OOXML container checks passed. Workbook structure inspection was not run because its module is not loaded; GSTN compatibility remains unverified.'
  };
 }
 const api={MAX_XLSX_BYTES,preflightWorkbook};
