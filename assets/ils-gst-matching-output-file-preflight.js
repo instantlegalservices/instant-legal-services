@@ -2,8 +2,8 @@
 'use strict';
 const MAX_FILE_BYTES=25*1024*1024;
 const HASH=/^[a-f0-9]{64}$/;
-const PERIOD=/^\\d{4}-(0[1-9]|1[0-2])$/;
-const UTC=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/;
+const PERIOD=/^\d{4}-(0[1-9]|1[0-2])$/;
+const UTC=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 function fail(error){return {ok:false,status:'matching_output_file_rejected',error};}
 function validUtc(value){
  if(typeof value!=='string'||!UTC.test(value))return false;
