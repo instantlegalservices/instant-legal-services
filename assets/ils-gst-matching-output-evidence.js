@@ -44,7 +44,7 @@ function validateMatchingOutputEvidence(fixture,review){
  const categoryGaps=categories.items.filter(x=>x.status==='not_observed').length;
  const parameterGaps=parameters.items.filter(x=>x.status==='not_observed').length;
  const terminology=review.terminology&&typeof review.terminology==='object'?review.terminology:{};
- if(terminology.mismatch_label_status!==undefined&&!['observed','not_observed','not_applicable'].includes(terminology.mismatch_label_status))return fail('terminology_status_invalid');
+ if(terminology.mismatch_label_status!==undefined&&!['observed','not_observed','not_applicable','not_reviewed'].includes(terminology.mismatch_label_status))return fail('terminology_status_invalid');
  if(terminology.mismatch_label_status==='observed'&&(!safeRef(terminology.evidence_ref)||typeof terminology.observed_label!=='string'||!terminology.observed_label.trim()))return fail('terminology_evidence_invalid');
  if(terminology.mismatch_label_status&&terminology.mismatch_label_status!=='observed'&&(typeof terminology.rationale!=='string'||!terminology.rationale.trim()))return fail('terminology_rationale_required');
  const complete=categoryGaps===0&&parameterGaps===0;
