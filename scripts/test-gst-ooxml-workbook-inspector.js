@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict');
 const {inspectWorkbookMetadata,parseXml}=require('../assets/ils-gst-ooxml-workbook-inspector.js');
-const parts={
+const parts={\n '[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
  'xl/workbook.xml':'<?xml version="1.0"?><workbook xmlns="urn:test" xmlns:r="urn:rel"><sheets><sheet name="Purchase Register" sheetId="1" r:id="rId1"/><sheet name="Hidden Notes" sheetId="2" state="veryHidden" r:id="rId2"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="urn:rels"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
  'xl/sharedStrings.xml':'<sst count="15" uniqueCount="9"><si><t>Confidential value</t></si></sst>',
  'xl/styles.xml':'<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>'
 };
-const inventory=['xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml'];
+const inventory=['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml','xl/sharedStrings.xml','xl/styles.xml'];
 const result=inspectWorkbookMetadata(parts,inventory);
 assert.equal(result.ok,true);
 assert.equal(result.sheet_count,2);
@@ -22,8 +22,8 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/_rels/workbook.xml.rels':'<Re
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="missing"/></sheets></workbook>'},inventory).error,'sheet_relationship_unresolved');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="a" sheetId="2" r:id="rId2"/></sheets></workbook>'},inventory).error,'sheet_name_duplicate');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets>'},inventory).error,'xml_document_unbalanced');
-assert.equal(inspectWorkbookMetadata(parts,['xl/worksheets/sheet1.xml']).error,'worksheet_relationship_target_missing');
+assert.equal(inspectWorkbookMetadata(parts,['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']).error,'worksheet_relationship_target_missing');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/><xf/></cellXfs></styleSheet>'},inventory).cell_style_count,2);
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/></cellXfs></styleSheet>'},inventory).error,'cell_style_count_invalid');
-assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
+assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');\nassert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
 console.log('GST OOXML workbook inspector tests passed.');
