@@ -14,7 +14,9 @@ on:
     paths:
       - "assets/ils-gst-ooxml-metadata-extractor.js"
       - "assets/ils-gst-xlsx-package-preflight.js"
+      - "assets/ils-gst-ooxml-workbook-inspector.js"
       - "scripts/test-gst-ooxml-metadata-extractor.js"
+      - "scripts/test-gst-ooxml-workbook-inspector.js"
       - ".github/workflows/test-gst-ooxml-metadata-extractor.yml"
 
 jobs:
