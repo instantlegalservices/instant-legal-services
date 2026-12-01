@@ -44,4 +44,17 @@ const macro=inspectOOXMLPackage(zip(['[Content_Types].xml','xl/workbook.xml','xl
 assert.equal(macro.ok,true);
 assert.equal(macro.package.contains_vba_project,true);
 assert.equal(MAX_ENTRIES,5000);
+const perEntryBomb=valid.slice();
+const validCd=new DataView(perEntryBomb.buffer).getUint32(perEntryBomb.length-22+16,true);
+new DataView(perEntryBomb.buffer).setUint32(validCd+24,25*1024*1024+1,true);
+assert.equal(inspectOOXMLPackage(perEntryBomb,'purchase-register.xlsx').error,'zip_entry_uncompressed_limit_exceeded');
+const ratioBomb=valid.slice();
+const ratioCd=new DataView(ratioBomb.buffer).getUint32(ratioBomb.length-22+16,true);
+new DataView(ratioBomb.buffer).setUint32(ratioCd+20,0,true);
+new DataView(ratioBomb.buffer).setUint32(ratioCd+24,5000,true);
+assert.equal(inspectOOXMLPackage(ratioBomb,'purchase-register.xlsx').error,'zip_compression_ratio_exceeded');
+const unsupportedFlags=valid.slice();
+const flagsCd=new DataView(unsupportedFlags.buffer).getUint32(unsupportedFlags.length-22+16,true);
+new DataView(unsupportedFlags.buffer).setUint16(flagsCd+8,0x0040,true);
+assert.equal(inspectOOXMLPackage(unsupportedFlags,'purchase-register.xlsx').error,'encrypted_zip_entry_unsupported');
 console.log('GST OOXML package preflight tests passed.');
