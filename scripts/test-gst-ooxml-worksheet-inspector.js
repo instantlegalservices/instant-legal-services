@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+global.ILS_GST_OOXML_WORKBOOK_INSPECTOR=require('../assets/ils-gst-ooxml-workbook-inspector.js');
 const {inspectWorksheetXml,colIndex}=require('../assets/ils-gst-ooxml-worksheet-inspector.js');
 assert.deepEqual(colIndex('$AB$25'),{column:28,row:25});
 assert.equal(colIndex('XFE1'),null);
