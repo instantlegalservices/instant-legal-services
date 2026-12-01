@@ -8,6 +8,10 @@ on:
       - "assets/ils-gst-fixture-integrity.js"
       - "assets/ils-gst-xlsx-package-preflight.js"
       - "assets/ils-gst-xlsx-local-preflight.js"
+      - "assets/ils-gst-xlsx-structure-preflight.js"
+      - "assets/ils-gst-ooxml-metadata-extractor.js"
+      - "assets/ils-gst-ooxml-workbook-inspector.js"
+      - "assets/ils-gst-ooxml-worksheet-inspector.js"
       - "scripts/test-gst-xlsx-local-preflight.js"
       - "scripts/test-gst-xlsx-preflight-e2e.js"
       - ".github/workflows/test-gst-xlsx-local-preflight.yml"
@@ -17,7 +21,12 @@ on:
       - "assets/ils-gst-fixture-integrity.js"
       - "assets/ils-gst-xlsx-package-preflight.js"
       - "assets/ils-gst-xlsx-local-preflight.js"
+      - "assets/ils-gst-xlsx-structure-preflight.js"
+      - "assets/ils-gst-ooxml-metadata-extractor.js"
+      - "assets/ils-gst-ooxml-workbook-inspector.js"
+      - "assets/ils-gst-ooxml-worksheet-inspector.js"
       - "scripts/test-gst-xlsx-local-preflight.js"
+      - "scripts/test-gst-xlsx-preflight-e2e.js"
       - ".github/workflows/test-gst-xlsx-local-preflight.yml"
 
 jobs:
