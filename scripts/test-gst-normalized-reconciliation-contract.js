@@ -33,15 +33,15 @@ test('does not mistake equal consolidated tax for equal tax-head allocation',()=
  const right=doc({taxes:{taxable:1000,igst:0,cgst:90,sgst:90,cess:0,totalTax:180}});
  const r=api.compareDocuments(left,right);
  assert.equal(r.status,'comparison_variance');
- assert.deepEqual({...r.mismatched_tax_heads},['igst','cgst','sgst']);
+ assert.deepEqual([...r.mismatched_tax_heads],['igst','cgst','sgst']);
  assert.equal(r.differences.totalTax,0);
 });
 test('applies independent per-head tolerances and defaults to strict comparison',()=>{
  const left=doc();
  const right=doc({taxes:{taxable:1000,igst:179.5,cgst:0.5,sgst:0,cess:0,totalTax:180}});
- assert.deepEqual({...api.compareDocuments(left,right).mismatched_tax_heads},['igst','cgst']);
+ assert.deepEqual([...api.compareDocuments(left,right).mismatched_tax_heads],['igst','cgst']);
  const tolerated=api.compareDocuments(left,right,{taxHeadTolerance:{igst:0.5,cgst:0.5,sgst:0,cess:0}});
- assert.deepEqual({...tolerated.mismatched_tax_heads},[]);
+ assert.deepEqual([...tolerated.mismatched_tax_heads],[]);
  assert.equal(tolerated.status,'all_parameters_equal');
 });
 test('does not infer missing tax heads as zero',()=>{
