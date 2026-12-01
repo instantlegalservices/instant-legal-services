@@ -26,5 +26,6 @@ assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':'<workbook><she
 assert.equal(inspectWorkbookMetadata(parts,['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']).error,'content_type_part_missing');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/><xf/></cellXfs></styleSheet>'},inventory).cell_style_count,2);
 assert.equal(inspectWorkbookMetadata({...parts,'xl/styles.xml':'<styleSheet><cellXfs count="2"><xf/></cellXfs></styleSheet>'},inventory).error,'cell_style_count_invalid');
-assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');\nassert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
+assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
+assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
 console.log('GST OOXML workbook inspector tests passed.');
