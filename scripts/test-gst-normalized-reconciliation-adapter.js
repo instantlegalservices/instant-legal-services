@@ -61,7 +61,9 @@ test('blocks unknown tax heads instead of letting legacy CSV normalization coerc
  const incomplete=doc({taxes:{taxable:1000,igst:180,cgst:null,sgst:0,cess:0,totalTax:180}});
  const r=api.reconcileNormalized([doc()],[incomplete],'gstr2b');
  assert.equal(r.ok,false);
- assert.equal(r.error,'required_comparison_evidence_missing');
+ assert.equal(r.error,'gst_data_quality_review_required');
+ assert.ok(r.quality_issues.some(issue=>issue.code==='supplier_gstin_missing'));
+ assert.ok(r.quality_issues.some(issue=>issue.code==='document_date_missing'));
  assert.ok(r.evidence_issues[0].missing_fields.includes('cgst'));
 });
 test('blocks missing identity and date evidence before legacy classification',()=>{
@@ -82,9 +84,11 @@ test('derives total tax from four heads and reports source total discrepancy',()
 });
 test('retains negative credit-note values and amendment provenance through normalization',()=>{
  const note=doc({documentType:'credit_note',itcBucket:'reversal',isAmendment:true,originalReference:'INV-ORIGINAL',taxes:{taxable:-100,igst:-18,cgst:0,sgst:0,cess:0,totalTax:-18}});
- const r=api.reconcileNormalized([note],[{...note,recordId:'gst-credit'}],'gstr2b');
+ const original=doc({recordId:'credit-parent',documentNumber:'INV-ORIGINAL'});
+ const gstOriginal={...original,recordId:'gst-credit-parent',sourceSection:'GSTR2B'};
+ const r=api.reconcileNormalized([original,note],[gstOriginal,{...note,recordId:'gst-credit',sourceSection:'GSTR2B'}],'gstr2b');
  assert.equal(r.ok,true);
- assert.equal(r.summary.exact_matches,1);
+ assert.equal(r.summary.exact_matches,2);
 });
 test('rejects duplicate record identifiers within each source batch',()=>{
  const duplicate=doc();
