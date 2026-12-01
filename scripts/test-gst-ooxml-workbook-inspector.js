@@ -39,6 +39,15 @@ const duplicateSheetId=parts['xl/workbook.xml'].replace('sheetId="2"','sheetId="
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':duplicateSheetId},inventory).error,'sheet_id_invalid_or_duplicate');
 const invalidSheetId=parts['xl/workbook.xml'].replace('sheetId="1"','sheetId="0"');
 assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':invalidSheetId},inventory).error,'sheet_id_invalid_or_duplicate');
+const validSheetReference=parts['xl/workbook.xml'].replace('SUM(A1:A2)',"'Purchase Register'!$A$1:$A$2");
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':validSheetReference},inventory).ok,true);
+const unknownSheetReference=parts['xl/workbook.xml'].replace('SUM(A1:A2)',"'Missing Sheet'!$A$1");
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':unknownSheetReference},inventory).error,'defined_name_reference_invalid');
+const invalidReference=parts['xl/workbook.xml'].replace('SUM(A1:A2)','#REF!');
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':invalidReference},inventory).error,'defined_name_reference_invalid');
+const externalReference=parts['xl/workbook.xml'].replace('SUM(A1:A2)',"'[Other.xlsx]Sheet1'!$A$1");
+assert.equal(inspectWorkbookMetadata({...parts,'xl/workbook.xml':externalReference},inventory).error,'defined_name_reference_invalid');
+
 
 assert.equal(inspectWorkbookMetadata({...parts,'[Content_Types].xml':'<Types><Override PartName="/xl/workbook.xml" ContentType="text/plain"/></Types>'},inventory).error,'workbook_content_type_invalid');
 assert.throws(()=>parseXml('<!DOCTYPE x [<!ENTITY e "bad">]><x/>'));
