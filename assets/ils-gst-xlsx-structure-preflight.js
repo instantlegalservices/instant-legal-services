@@ -18,7 +18,7 @@ async function inspectWorkbookStructure(input,filename){
  for(let i=0;i<workbook.sheets.length;i++){
   const sheet=workbook.sheets[i],xml=extracted.parts[sheet.target];
   if(typeof xml!=='string')return fail('worksheet_part_missing','worksheet_rejected');
-  const inspected=worksheetInspector.inspectWorksheetXml(xml,{sharedStringCount:workbook.shared_strings.unique_count});
+  const inspected=worksheetInspector.inspectWorksheetXml(xml,{sharedStringCount:workbook.shared_strings.unique_count,cellStyleCount:workbook.cell_style_count});
   if(!inspected.ok)return fail(inspected.error,'worksheet_rejected');
   sheets.push({
    sheet_index:i+1,
@@ -28,6 +28,7 @@ async function inspectWorkbookStructure(input,filename){
    max_row:inspected.max_row,
    max_column:inspected.max_column,
    formula_count:inspected.formula_count,
+   styled_cells:inspected.styled_cells,
    shared_string_cells:inspected.shared_string_cells,
    inline_string_cells:inspected.inline_string_cells,
    error_cells:inspected.error_cells
@@ -41,6 +42,8 @@ async function inspectWorkbookStructure(input,filename){
   shared_strings_present:workbook.shared_strings.present,
   shared_string_unique_count:workbook.shared_strings.unique_count,
   styles_part_present:workbook.styles_part_present,
+  cell_style_count:workbook.cell_style_count,
+  custom_number_format_count:workbook.custom_number_format_count,
   next_step:'official_gstn_template_contract_mapping_required',
   privacy:'in_memory_only_no_cell_values_or_formulas_returned'
  };
