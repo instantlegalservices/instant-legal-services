@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const {webcrypto}=require('node:crypto');
+// The existing browser intake module registers its API on window.
+global.window=globalThis;
 require('../assets/ils-gst-fixture-manifest.js');
 require('../assets/ils-gst-fixture-integrity.js');
 require('../assets/ils-gstr2b-json-intake.js');
@@ -27,14 +29,16 @@ const {preflightJSON,MAX_JSON_BYTES}=require('../assets/ils-gst-json-local-prefl
  const output=JSON.stringify(result);
  assert.equal(output.includes('27PRIVATEGSTIN'),false);
  assert.equal(output.includes('PRIVATE-INVOICE-77'),false);
- result=await preflightJSON(file(manifest.original_filename,new TextEncoder().encode('tampered'), 'tampered'),manifest,webcrypto);
+ result=await preflightJSON(file(manifest.original_filename,new TextEncoder().encode('tampered'),'tampered'),manifest,webcrypto);
  assert.equal(result.status,'integrity_rejected');
  assert.equal(result.error,'sha256_mismatch');
  result=await preflightJSON(file('wrong.txt'),manifest,webcrypto);
  assert.equal(result.error,'json_file_required');
  result=await preflightJSON(file(manifest.original_filename,new Uint8Array(MAX_JSON_BYTES+1),''),manifest,webcrypto);
  assert.equal(result.error,'json_exceeds_10mb_limit');
- result=await preflightJSON(file(manifest.original_filename,new TextEncoder().encode('{bad json'),'{bad json'),{...manifest,sha256:Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode('{bad json'))).toString('hex')},webcrypto);
+ const badBytes=new TextEncoder().encode('{bad json');
+ const badHash=Buffer.from(await webcrypto.subtle.digest('SHA-256',badBytes)).toString('hex');
+ result=await preflightJSON(file(manifest.original_filename,badBytes,'{bad json'),{...manifest,sha256:badHash},webcrypto);
  assert.equal(result.status,'json_rejected');
  result=await preflightJSON(file(manifest.original_filename),{...manifest,source_kind:'gstn_purchase_register_template'},webcrypto);
  assert.equal(result.error,'source_kind_not_gstr2b_json');
