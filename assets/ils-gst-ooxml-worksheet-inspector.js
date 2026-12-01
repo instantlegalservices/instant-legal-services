@@ -11,7 +11,7 @@ function colIndex(ref){
 }
 function parseSqref(value){
  if(typeof value!=='string'||!value.trim())return null;
- const tokens=value.trim().split(/\\s+/),ranges=[];
+ const tokens=value.trim().split(/\s+/),ranges=[];
  for(const token of tokens){
   const parts=token.split(':');
   if(parts.length>2)return null;
