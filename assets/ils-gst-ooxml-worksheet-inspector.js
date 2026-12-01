@@ -21,7 +21,7 @@ function inspectWorksheetXml(xml,options={}){
   if(rowNodes.length>MAX_ROWS)return fail('row_limit_exceeded');
   if((sheetDataNodes[0].children||[]).some(node=>localName(node.name)!=='row'))return fail('sheet_data_child_invalid');
 
-  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,hiddenRowCount=0,maxRow=0,maxColumn=0,lastRow=0;
+  let cellCount=0,formulaCount=0,inlineCount=0,sharedCount=0,errorCount=0,styledCellCount=0,hiddenRowCount=0,conditionalFormattingCount=0,conditionalRuleCount=0,maxRow=0,maxColumn=0,lastRow=0;
   const seenCells=new Set(),rowSummaries=[];
   for(const row of rowNodes){
    const rowNum=Number(attr(row,'r'));
@@ -55,7 +55,14 @@ function inspectWorksheetXml(xml,options={}){
     if(!['n','s','inlineStr','str','b','e','d'].includes(type))return fail('cell_type_unsupported');
     const formula=(cell.children||[]).filter(node=>localName(node.name)==='f');
     if(formula.length>1)return fail('cell_formula_duplicate');
-    if(formula.length)formulaCount++;
+    if(formula.length){
+     formulaCount++;
+     if(String(formula[0].text||'').length>8192)return fail('formula_length_exceeded');
+     const formulaType=attr(formula[0],'t');
+     if(formulaType!==null&&!['normal','shared','array','dataTable'].includes(formulaType))return fail('formula_type_invalid');
+     const sharedIndex=attr(formula[0],'si');
+     if(sharedIndex!==null&&!/^\\d+$/.test(sharedIndex))return fail('formula_shared_index_invalid');
+    }
     if(type==='s')sharedCount++;
     if(type==='inlineStr')inlineCount++;
     if(type==='e')errorCount++;
@@ -109,6 +116,19 @@ function inspectWorksheetXml(xml,options={}){
    const declared=attr(mergeSections[0],'count');
    if(declared!==null&&Number(declared)!==mergedRangeCount)return fail('merged_range_count_invalid');
   }
+  const conditionalSections=worksheetChildren.filter(node=>localName(node.name)==='conditionalFormatting');
+  conditionalFormattingCount=conditionalSections.length;
+  if(conditionalFormattingCount>10000)return fail('conditional_formatting_limit_exceeded');
+  for(const section of conditionalSections){
+   const rules=section.children||[];
+   if(!rules.length||rules.some(node=>localName(node.name)!=='cfRule'))return fail('conditional_formatting_structure_invalid');
+   conditionalRuleCount+=rules.length;
+   if(conditionalRuleCount>20000)return fail('conditional_rule_limit_exceeded');
+   for(const rule of rules){
+    const priority=attr(rule,'priority'),type=attr(rule,'type');
+    if(!type||!priority||!Number.isSafeInteger(Number(priority))||Number(priority)<1)return fail('conditional_rule_metadata_invalid');
+   }
+  }
   const validationSections=worksheetChildren.filter(node=>localName(node.name)==='dataValidations');
   if(validationSections.length>1)return fail('data_validation_sections_duplicate');
   let dataValidationCount=0;
@@ -119,7 +139,7 @@ function inspectWorksheetXml(xml,options={}){
    const declared=attr(validationSections[0],'count');
    if(declared!==null&&Number(declared)!==dataValidationCount)return fail('data_validation_count_invalid');
   }
-  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,hidden_rows:hiddenRowCount,hidden_columns:hiddenColumnCount,hidden_column_ranges:hiddenColumnRanges,merged_ranges:mergedRangeCount,data_validations:dataValidationCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
+  return {ok:true,status:'worksheet_structure_inspected',row_count:rowNodes.length,cell_count:cellCount,max_row:maxRow,max_column:maxColumn,formula_count:formulaCount,styled_cells:styledCellCount,hidden_rows:hiddenRowCount,hidden_columns:hiddenColumnCount,hidden_column_ranges:hiddenColumnRanges,merged_ranges:mergedRangeCount,data_validations:dataValidationCount,conditional_formatting_sections:conditionalFormattingCount,conditional_formatting_rules:conditionalRuleCount,shared_string_cells:sharedCount,inline_string_cells:inlineCount,error_cells:errorCount,rows:options.includeRowSummaries===true?rowSummaries:undefined,privacy:'cell_values_and_formulas_not_returned'};
  }catch(e){return fail(e&&e.message?e.message:'worksheet_xml_invalid');}
 }
 function localName(name){const i=name.indexOf(':');return i<0?name:name.slice(i+1);}
