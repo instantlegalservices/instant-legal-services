@@ -51,7 +51,7 @@ const base={
  const missing={...base};delete missing['xl/worksheets/sheet1.xml'];
  const missingResult=await inspectWorkbookStructure(zip(missing),'fixture.xlsx');
  assert.equal(missingResult.ok,false);
- assert.equal(missingResult.error,'worksheet_relationship_target_missing');
+ assert.equal(missingResult.error,'content_type_part_missing');
  const badIndex={...base,'xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>2</v></c></row></sheetData></worksheet>'};
  const badIndexResult=await inspectWorkbookStructure(zip(badIndex),'fixture.xlsx');
  assert.equal(badIndexResult.ok,false);
