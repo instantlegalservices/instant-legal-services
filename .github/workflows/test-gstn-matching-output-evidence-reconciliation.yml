@@ -1,0 +1,27 @@
+name: GSTN matching output evidence reconciliation
+on:
+  pull_request:
+    paths:
+      - "assets/ils-gstn-matching-output-evidence-reconciliation.js"
+      - "scripts/test-gstn-matching-output-evidence-reconciliation.js"
+      - ".github/workflows/test-gstn-matching-output-evidence-reconciliation.yml"
+  push:
+    branches:
+      - "feat/gstn-matching-output-evidence-reconciliation-20261201"
+    paths:
+      - "assets/ils-gstn-matching-output-evidence-reconciliation.js"
+      - "scripts/test-gstn-matching-output-evidence-reconciliation.js"
+      - ".github/workflows/test-gstn-matching-output-evidence-reconciliation.yml"
+jobs:
+  gstn-matching-output-evidence-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run evidence reconciliation regression tests
+        run: node --test scripts/test-gstn-matching-output-evidence-reconciliation.js
+      - name: Check reconciliation module syntax
+        run: node --check assets/ils-gstn-matching-output-evidence-reconciliation.js
