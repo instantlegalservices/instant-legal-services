@@ -1,0 +1,41 @@
+name: GST Reconciliation End-to-End Regression Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "assets/ils-gst-amendment-parent-resolver.js"
+      - "assets/ils-gst-amendment-delta.js"
+      - "scripts/test-gst-reconciliation-e2e.js"
+      - ".github/workflows/test-gst-reconciliation-e2e.yml"
+  push:
+    paths:
+      - "assets/ils-gst-normalized-document.js"
+      - "assets/ils-gst-reconciliation.js"
+      - "assets/ils-gst-normalized-reconciliation-adapter.js"
+      - "assets/ils-gst-amendment-parent-resolver.js"
+      - "assets/ils-gst-amendment-delta.js"
+      - "scripts/test-gst-reconciliation-e2e.js"
+      - ".github/workflows/test-gst-reconciliation-e2e.yml"
+
+jobs:
+  gst-reconciliation-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run GST reconciliation end-to-end regression tests
+        run: node scripts/test-gst-reconciliation-e2e.js
+      - name: Validate module syntax
+        run: |
+          node --check assets/ils-gst-normalized-document.js
+          node --check assets/ils-gst-reconciliation.js
+          node --check assets/ils-gst-normalized-reconciliation-adapter.js
+          node --check assets/ils-gst-amendment-parent-resolver.js
+          node --check assets/ils-gst-amendment-delta.js
