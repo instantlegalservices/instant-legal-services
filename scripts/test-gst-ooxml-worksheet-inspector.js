@@ -24,6 +24,12 @@ assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row></sheetData></worksheet>',{sharedStringCount:2}).ok,true);
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1" t="b"><v>2</v></c></row></sheetData></worksheet>').error,'boolean_cell_value_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="bad">A1</f></c></row></sheetData></worksheet>').error,'formula_shared_index_invalid');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:B1">A1+1</f></c><c r="B1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').shared_formula_groups,1);
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0">A1+1</f></c></row></sheetData></worksheet>').error,'shared_formula_master_range_missing');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="shared" si="0" ref="A1:B1">A1+1</f></c><c r="C1"><f t="shared" si="0"/></c></row></sheetData></worksheet>').error,'shared_formula_follower_outside_range');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array">SUM(A1:A2)</f></c></row></sheetData></worksheet>').error,'array_formula_range_missing');
+assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:B2">SUM(A1:B2)</f></c></row></sheetData></worksheet>').array_formula_count,1);
+
 assert.equal(inspectWorksheetXml('<worksheet><sheetData/><conditionalFormatting sqref="A1"><cfRule type="cellIs" priority="0"/></conditionalFormatting></worksheet>').error,'conditional_rule_metadata_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="XFE1"/></row></sheetData></worksheet>').error,'cell_reference_invalid');
 assert.equal(inspectWorksheetXml('<worksheet><sheetData><row r="1"><c r="B1"/><c r="A1"/></row></sheetData></worksheet>').error,'cell_order_invalid');
