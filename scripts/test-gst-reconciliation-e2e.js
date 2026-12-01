@@ -5,7 +5,9 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const sandbox={window:{}};
 for(const file of [
+ 'assets/ils-gstin-validator.js',
  'assets/ils-gst-normalized-document.js',
+ 'assets/ils-gst-data-quality.js',
  'assets/ils-gst-reconciliation.js',
  'assets/ils-gst-normalized-reconciliation-adapter.js',
  'assets/ils-gst-amendment-parent-resolver.js',
@@ -17,7 +19,7 @@ const parentResolver=sandbox.window.ILS_GST_AMENDMENT_PARENT_RESOLVER;
 const delta=sandbox.window.ILS_GST_AMENDMENT_DELTA;
 const doc=(overrides={})=>({
  recordId:'book-1',sourceSection:'B2B',returnPeriod:'2026-10',documentType:'invoice',itcBucket:'available',
- documentNumber:'INV-001',documentDate:'2026-10-05',supplierGstin:'27AAAAA0000A1Z5',sourceRow:7,
+ documentNumber:'INV-001',documentDate:'2026-10-05',supplierGstin:'27AAACR5055K1Z7',sourceRow:7,
  taxes:{taxable:1000,igst:180,cgst:0,sgst:0,cess:0,totalTax:180},...overrides
 });
 test('end-to-end exact match preserves source rows across normalization and legacy reconciliation',()=>{
@@ -68,9 +70,10 @@ test('amendment parent resolution and amendment delta remain separate from invoi
  assert.equal(amendmentDelta.delta.taxable,-100);
  assert.equal(amendmentDelta.delta.igst,-18);
  const portalAmendment={...amended,recordId:'portal-amendment-1',sourceSection:'GSTR2B',sourceRow:40};
- const reconciled=adapter.reconcileNormalized([amended],[portalAmendment],'gstr2b');
+ const originalPortal={...original,recordId:'portal-original-1',sourceSection:'GSTR2B',sourceRow:39};
+ const reconciled=adapter.reconcileNormalized([original,amended],[originalPortal,portalAmendment],'gstr2b');
  assert.equal(reconciled.ok,true);
- assert.equal(reconciled.summary.exact_matches,1);
+ assert.equal(reconciled.summary.exact_matches,2);
  assert.equal(reconciled.gstn_parity_claimed,false);
 });
 test('ambiguous and chained amendment references remain unresolved during integrated evidence checks',()=>{
