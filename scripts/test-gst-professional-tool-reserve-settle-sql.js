@@ -15,6 +15,8 @@ const checks = [
   ['reserve serializes quota with row lock', /where user_id = uid\s+for update/],
   ['active reservations count against quota', /usage_row\.free_used \+ active_count >= usage_row\.free_limit/],
   ['idempotency key cannot change request', /idempotency_key_reused_with_different_request/],
+  ['replayed reservation cannot execute again', /replayed', true, 'can_execute', false/],
+  ['fresh reservation may execute once', /replayed', false, 'can_execute', true/],
   ['settlement is owner-bound', /reservation_user <> uid/],
   ['settlement rejects null outcomes', /p_outcome is null/],
   ['settlement consumes only on success', /if p_outcome = 'succeeded' then/],
