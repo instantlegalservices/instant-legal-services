@@ -62,7 +62,7 @@ function inspectWorksheetXml(xml,options={}){
      if(formulaType!==null&&!['normal','shared','array','dataTable'].includes(formulaType))return fail('formula_type_invalid');
      const sharedIndex=attr(formula[0],'si');
      if(formulaType==='shared'){
-      if(sharedIndex===null||!/^\\d+$/.test(sharedIndex))return fail('formula_shared_index_invalid');
+      if(sharedIndex===null||!/^\d+$/.test(sharedIndex))return fail('formula_shared_index_invalid');
       const group=sharedFormulaGroups.get(sharedIndex)||{masters:[],followers:[]};
       const formulaRef=attr(formula[0],'ref');
       if(String(formula[0].text||'').trim()){
