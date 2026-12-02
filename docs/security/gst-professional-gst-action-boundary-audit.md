@@ -88,5 +88,5 @@
 - This audit does not authorize frontend changes.
 - PR #264 PostgreSQL CI success is not hosted Supabase TEST E2E.
 - TEST requires a controlled approved/verified professional identity before a real-account reservation/settlement E2E can pass.
-- All 31 catalogue actions above need browser-level success/failure/retry/double-click tests before enabling quota.
+- All 32 catalogue actions above need browser-level success/failure/retry/double-click tests before enabling quota.
 - No Production migration, merge, or deployment is included.
