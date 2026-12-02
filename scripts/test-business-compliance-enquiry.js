@@ -46,7 +46,18 @@ try {
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
   assert.equal(await page.locator("#businessType option").count(), 7, "business-type choices must be available");
-  assert.equal(await page.locator("#serviceOption option").count(), 9, "business service choices must be available");
+  const businessServiceOptions = await page.locator("#serviceOption option").allTextContents();
+  for (const requiredOption of [
+    "GST Registration – Launch Offer",
+    "GST Return Filing – Launch Offer",
+    "GST registration / amendment",
+    "GST return / notice / portal issue",
+    "GST input tax credit / reconciliation",
+    "Business registration",
+    "Monthly / recurring compliance"
+  ]) {
+    assert.ok(businessServiceOptions.includes(requiredOption), `business service option must be available: ${requiredOption}`);
+  }
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
   // A previously free business option must still create the existing CRM enquiry
