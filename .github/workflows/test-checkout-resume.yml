@@ -7,20 +7,14 @@ on:
       - "index.html"
       - "customer-portal.html"
       - "assistance.html"
-      - "scripts/test-popular-assistance.js"
-      - "admin.html"
-      - ".github/workflows/test-checkout-resume.yml"
-  push:
-    paths:
-      - "customer-portal.html"
-      - "portal.html"
-      - "supabase/functions/professional-portal/index.ts"
-      - "assistance.html"
-      - "admin.html"
       - "assets/ils-tools.js"
-      - "assets/ils-core.js"
+      - "assets/ils-payments.js"
       - "scripts/test-popular-assistance.js"
+      - "admin.html"
       - ".github/workflows/test-checkout-resume.yml"
+concurrency:
+  group: ils-test-supabase-checkout-e2e
+  cancel-in-progress: false
 
 jobs:
   checkout-resume:
@@ -614,9 +608,42 @@ jobs:
                 const row = Array.from(body.querySelectorAll('tr')).find(tr => tr.innerText.includes('ILSTEST'));
                 if (!row || !row.innerText.toLowerCase().includes('pending')) return { ok: false, reason: 'PENDING_TEST_PROOF_NOT_RENDERED: filter=' + document.getElementById('upiProofStatusFilter')?.value + '; table=' + (body?.innerText || '').slice(0,500) + '; rpcRows=' + (Array.isArray(upiProofRows) ? upiProofRows.length : 'not-array') + '; matching=' + JSON.stringify((Array.isArray(upiProofRows) ? upiProofRows : []).filter(x => String(x.transaction_ref || '').startsWith('ILSTEST')).map(x => ({status:x.status,ref:x.transaction_ref,order:x.order_id}))).slice(0,700) };
 
-                // The private object and admin RPC must not be available to an anonymous visitor.
+                // A normal authenticated customer must not be able to make an admin decision.
                 const proofRow = upiProofRows.find(x => x.transaction_ref?.startsWith('ILSTEST') && x.status === 'pending');
                 if (!proofRow?.screenshot_path) return { ok: false, reason: 'PENDING_TEST_PROOF_PATH_MISSING' };
+                const nonAdminLogin = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+                  method: 'POST',
+                  headers: { apikey: window.ILS_SUPABASE_KEY, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    email: customerEmail,
+                    password: customerPassword
+                  })
+                });
+                const nonAdminSession = await nonAdminLogin.json().catch(() => ({}));
+                if (!nonAdminLogin.ok || !nonAdminSession.access_token || nonAdminSession.user?.id !== proofRow.user_id) {
+                  return { ok: false, reason: 'NONADMIN_TEST_CUSTOMER_AUTH_FAILED' };
+                }
+                const nonAdminDecision = await fetch(SUPABASE_URL + '/rest/v1/rpc/ils_admin_verify_upi_payment_proof', {
+                  method: 'POST',
+                  headers: {
+                    apikey: window.ILS_SUPABASE_KEY,
+                    Authorization: 'Bearer ' + nonAdminSession.access_token,
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    p_proof_id: proofRow.id,
+                    p_decision: 'rejected',
+                    p_notes: 'Security test: customer must not be allowed to make admin decisions.'
+                  })
+                });
+                if (nonAdminDecision.ok) return { ok: false, reason: 'NONADMIN_CUSTOMER_WAS_ALLOWED_TO_DECIDE_PROOF' };
+                await loadUpiProofs();
+                const afterNonAdmin = upiProofRows.find(x => x.id === proofRow.id);
+                if (!afterNonAdmin || afterNonAdmin.status !== 'pending' || afterNonAdmin.order_status !== 'pending') {
+                  return { ok: false, reason: 'NONADMIN_ATTEMPT_CHANGED_PROOF_OR_ORDER_STATE' };
+                }
+
+                // The private object and admin RPC must not be available to an anonymous visitor.
                 const objectPath = proofRow.screenshot_path.split('/').map(encodeURIComponent).join('/');
                 const anonymousObject = await fetch(SUPABASE_URL + '/storage/v1/object/payment-proofs/' + objectPath, {
                   headers: { apikey: window.ILS_SUPABASE_KEY },
