@@ -45,7 +45,7 @@ values
  ('10000000-0000-4000-8000-000000000005','gst_practitioner'),
  ('10000000-0000-4000-8000-000000000006','assistant_associate');
 
-do $
+do $quota_test$
 declare
   actual_count integer;
   bad_limits integer;
@@ -85,6 +85,6 @@ begin
   if definition not like '%assistant_associate%' or definition not like '%gst_practitioner%' then
     raise exception 'profession constraint does not include all required categories: %',definition;
   end if;
-end $$;
+end $quota_test$;
 
 select 'PASS: six professional categories accepted; 50-use default preserved' as integration_result;
