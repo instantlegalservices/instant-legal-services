@@ -26,6 +26,7 @@ create table public.advocate_registrations (
 
 \ir ../supabase/migrations/20260927081029_professional_tool_free_usage_50.sql
 \ir ../supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql
+\ir ../supabase/migrations/20261201171000_harden_professional_tool_quota_rpc_anon_acl.sql
 
 insert into auth.users(id) values
  ('10000000-0000-4000-8000-000000000001'),
@@ -44,12 +45,23 @@ values
  ('10000000-0000-4000-8000-000000000005','gst_practitioner'),
  ('10000000-0000-4000-8000-000000000006','assistant_associate');
 
-do $$
+do $
 declare
   actual_count integer;
   bad_limits integer;
   definition text;
 begin
+  if has_function_privilege('anon','public.ils_professional_member_context()','EXECUTE')
+     or has_function_privilege('anon','public.ils_get_professional_tool_usage()','EXECUTE')
+     or has_function_privilege('anon','public.ils_consume_professional_tool_use(text)','EXECUTE') then
+    raise exception 'anonymous role must not execute professional quota RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.ils_professional_member_context()','EXECUTE')
+     or not has_function_privilege('authenticated','public.ils_get_professional_tool_usage()','EXECUTE')
+     or not has_function_privilege('authenticated','public.ils_consume_professional_tool_use(text)','EXECUTE') then
+    raise exception 'authenticated professional RPC grants are missing';
+  end if;
+
   select count(*) into actual_count
     from public.ils_professional_tool_usage
    where profession in ('advocate','ca','cs','hr','gst_practitioner','assistant_associate');
