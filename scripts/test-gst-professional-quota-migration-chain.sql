@@ -21,6 +21,17 @@ create table public.advocate_registrations (
   id uuid primary key default gen_random_uuid(),
   auth_user_id uuid,
   status text,
+  verification_status text,
+  undertaking_accepted boolean,
+  created_at timestamptz not null default now()
+);
+create table public.professional_join_requests (
+  id uuid primary key default gen_random_uuid(),
+  auth_user_id uuid,
+  professional_type text,
+  status text,
+  verification_status text,
+  undertaking_accepted boolean,
   created_at timestamptz not null default now()
 );
 
@@ -35,6 +46,16 @@ insert into auth.users(id) values
  ('10000000-0000-4000-8000-000000000004'),
  ('10000000-0000-4000-8000-000000000005'),
  ('10000000-0000-4000-8000-000000000006');
+
+insert into public.advocate_registrations(auth_user_id,status,verification_status,undertaking_accepted)
+values ('10000000-0000-4000-8000-000000000001','approved','approved',true);
+insert into public.professional_join_requests(auth_user_id,professional_type,status,verification_status,undertaking_accepted)
+values
+ ('10000000-0000-4000-8000-000000000002','ca','approved','approved',true),
+ ('10000000-0000-4000-8000-000000000003','cs','approved','approved',true),
+ ('10000000-0000-4000-8000-000000000004','hr','approved','approved',true),
+ ('10000000-0000-4000-8000-000000000005','gst_practitioner','approved','approved',true),
+ ('10000000-0000-4000-8000-000000000006','assistant_associate','approved','approved',true);
 
 insert into public.ils_professional_tool_usage(user_id, profession)
 values
@@ -88,3 +109,33 @@ begin
 end $quota_test$;
 
 select 'PASS: six professional categories accepted; 50-use default preserved' as integration_result;
+
+-- Strict eligibility is checked against linked, approved, verified records only.
+do $strict_test$
+declare
+  uid uuid;
+  expected text;
+  actual record;
+begin
+  for uid, expected in
+    select '10000000-0000-4000-8000-000000000001'::uuid, 'advocate'
+    union all select '10000000-0000-4000-8000-000000000002'::uuid, 'ca'
+    union all select '10000000-0000-4000-8000-000000000003'::uuid, 'cs'
+    union all select '10000000-0000-4000-8000-000000000004'::uuid, 'hr'
+    union all select '10000000-0000-4000-8000-000000000005'::uuid, 'gst_practitioner'
+    union all select '10000000-0000-4000-8000-000000000006'::uuid, 'assistant_associate'
+  loop
+    perform set_config('request.jwt.claim.sub',uid::text,false);
+    select * into actual from public.ils_professional_member_context();
+    if not coalesce(actual.is_member,false) or actual.profession <> expected then
+      raise exception 'strict eligibility failed for %: %',expected,row_to_json(actual);
+    end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000099',false);
+  select * into actual from public.ils_professional_member_context();
+  if coalesce(actual.is_member,false) then
+    raise exception 'unlinked identity incorrectly eligible';
+  end if;
+end $strict_test$;
+
+select 'PASS: migration chain + six strict approved/verified categories + anonymous ACL' as integration_result;
