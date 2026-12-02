@@ -5,14 +5,20 @@ on:
       - 'supabase/migrations/20260927081029_professional_tool_free_usage_50.sql'
       - 'supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql'
       - 'supabase/migrations/20261201171000_harden_professional_tool_quota_rpc_anon_acl.sql'
+      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
+      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
       - 'scripts/test-gst-professional-quota-migration-chain.sql'
+      - 'scripts/test-gst-professional-tool-reserve-settle-postgres.sql'
       - '.github/workflows/test-gst-professional-quota-migration-chain.yml'
   push:
     paths:
       - 'supabase/migrations/20260927081029_professional_tool_free_usage_50.sql'
       - 'supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql'
       - 'supabase/migrations/20261201171000_harden_professional_tool_quota_rpc_anon_acl.sql'
+      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
+      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
       - 'scripts/test-gst-professional-quota-migration-chain.sql'
+      - 'scripts/test-gst-professional-tool-reserve-settle-postgres.sql'
       - '.github/workflows/test-gst-professional-quota-migration-chain.yml'
 jobs:
   postgres-integration:
@@ -37,4 +43,6 @@ jobs:
       - name: Run full migration-chain integration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d ils_quota_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-quota-migration-chain.sql
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_quota_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-quota-migration-chain.sql
+          psql -h 127.0.0.1 -U postgres -d ils_quota_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-tool-reserve-settle-postgres.sql
