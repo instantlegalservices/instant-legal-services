@@ -45,4 +45,5 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d ils_quota_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-quota-migration-chain.sql
-          psql -h 127.0.0.1 -U postgres -d ils_quota_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-tool-reserve-settle-postgres.sql
+          createdb -h 127.0.0.1 -U postgres ils_reserve_test
+          psql -h 127.0.0.1 -U postgres -d ils_reserve_test -v ON_ERROR_STOP=1 -f scripts/test-gst-professional-tool-reserve-settle-postgres.sql
