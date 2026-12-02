@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable PostgreSQL integration harness for the complete ILS professional quota chain.
 -- Never points at Supabase TEST or Production.
 
@@ -76,18 +76,22 @@ declare
   reservation_id uuid;
   i integer;
 begin
-  for i in 1..6 loop
+  for i in 1..5 loop
     uid := ('10000000-0000-4000-8000-' || lpad(i::text,12,'0'))::uuid;
     expected_profession := case i
       when 1 then 'ca' when 2 then 'cs' when 3 then 'hr'
-      when 4 then 'gst_practitioner' when 5 then 'assistant_associate'
-      else 'advocate' end;
+      when 4 then 'gst_practitioner' else 'assistant_associate' end;
     perform set_config('request.jwt.claim.sub',uid::text,false);
     select * into actual from public.ils_professional_member_context();
     if not actual.is_member or actual.profession <> expected_profession then
       raise exception 'approved profession % failed eligibility: %', expected_profession, row_to_json(actual);
     end if;
   end loop;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',false);
+  select * into actual from public.ils_professional_member_context();
+  if not actual.is_member or actual.profession <> 'advocate' then
+    raise exception 'approved advocate failed eligibility: %', row_to_json(actual);
+  end if;
 
   -- Negative onboarding cases: pending, unverified, undertaking false and email-only.
   for i in 6..8 loop
