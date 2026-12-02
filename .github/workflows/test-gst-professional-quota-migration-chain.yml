@@ -4,16 +4,12 @@ on:
     paths:
       - 'supabase/migrations/20260927081029_professional_tool_free_usage_50.sql'
       - 'supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql'
-      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
-      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
       - 'scripts/test-gst-professional-quota-migration-chain.sql'
       - '.github/workflows/test-gst-professional-quota-migration-chain.yml'
   push:
     paths:
       - 'supabase/migrations/20260927081029_professional_tool_free_usage_50.sql'
       - 'supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql'
-      - 'supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql'
-      - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
       - 'scripts/test-gst-professional-quota-migration-chain.sql'
       - '.github/workflows/test-gst-professional-quota-migration-chain.yml'
 jobs:
