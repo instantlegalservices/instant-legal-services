@@ -74,7 +74,7 @@ try {
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
   // A previously free business option must still create the existing CRM enquiry
-  // and must not unexpectedly open the ₹199 payment checkout.
+  // and must not unexpectedly open the paid UPI checkout.
   await page.locator("#name").fill("Test Business Owner");
   await page.locator("#mobile").fill("9876543210");
   await page.locator("#state").fill("Uttar Pradesh");
@@ -115,7 +115,7 @@ try {
     window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
   });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.locator("#assistStatus").filter({ hasText: "Preparing your ₹299 UPI payment" }).waitFor();
+  await page.locator("#assistStatus").filter({ hasText: "Preparing your ₹299 initial enquiry payment" }).waitFor();
   const order = await page.evaluate(() => window.__orderCall);
   assert.equal(order[0], "ils-enquiry-fee-199", "GST route must use the existing fixed-price service");
   assert.equal(order[1].intake_source, "ils-universal-service-form");
