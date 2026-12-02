@@ -38,6 +38,7 @@ create table public.professional_join_requests (
 \ir ../supabase/migrations/20260927081029_professional_tool_free_usage_50.sql
 \ir ../supabase/migrations/20261201170000_expand_professional_tool_usage_profession_types.sql
 \ir ../supabase/migrations/20261201171000_harden_professional_tool_quota_rpc_anon_acl.sql
+\ir ../supabase/migrations/20261201180000_require_approved_verified_professional_for_free_quota.sql
 
 insert into auth.users(id) values
  ('10000000-0000-4000-8000-000000000001'),
