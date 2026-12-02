@@ -21,6 +21,7 @@ on:
       - "assets/ils-core.js"
       - "scripts/test-popular-assistance.js"
       - ".github/workflows/test-checkout-resume.yml"
+      - "supabase/migrations/**"
 
 jobs:
   checkout-resume:
