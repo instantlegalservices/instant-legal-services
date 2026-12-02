@@ -45,7 +45,20 @@ try {
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
-  assert.equal(await page.locator("#businessType option").count(), 7, "business-type choices must be available");
+  const businessTypeOptions = await page.locator("#businessType option").allTextContents();
+  for (const requiredType of [
+    "Retail shop",
+    "Kirana / FMCG / Grocery",
+    "Wholesale / Trading",
+    "Distributor / C&F Agent",
+    "E-commerce / Marketplace Seller",
+    "Manufacturer",
+    "Restaurant / Food Business",
+    "Professional / Freelancer",
+    "Other"
+  ]) {
+    assert.ok(businessTypeOptions.includes(requiredType), `business type must be available: ${requiredType}`);
+  }
   const businessServiceOptions = await page.locator("#serviceOption option").allTextContents();
   for (const requiredOption of [
     "GST Registration – Launch Offer",
