@@ -42,7 +42,7 @@ try {
   assert.match(output, /GST: ₹1,800/);
   assert.match(output, /Total: ₹11,800/);
   assert.match(output, /CBIC Rule 46/i);
-  assert.match(await page.locator("#toolWorkspace").innerText(), /GST document draft created/i);
+  assert.match(await page.locator("#toolWorkspace").innerText(), /Tax Invoice draft created/i);
   assert.deepEqual(errors, [], "GST invoice generator must not emit JavaScript errors");
 
   console.log("PASS: GST invoice generator creates an intra-state draft with expected 18% GST arithmetic and Rule 46 caution.");
