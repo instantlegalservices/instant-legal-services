@@ -7,7 +7,7 @@ Reviewed the exact source tree at commit `950dab22bffe0265269684827a51420c1eeaff
 - `assets/ils-tools-catalog.js` (blob `056e9772bffc18c06a8c64dc5937192457060ce7`)
 - `docs/security/gst-professional-tool-execution-registry.json`
 
-This is a static source audit, not an authenticated browser E2E, runtime verification, legal accuracy certification, or approval to wire quota calls. All 32 GST-related catalogue actions remain `NOT_YET_VERIFIED`.
+This is a static source audit, not an authenticated browser E2E, runtime verification, legal accuracy certification, or approval to wire quota calls. All 36 GST-related catalogue actions remain `NOT_YET_VERIFIED`.
 
 ## Confirmed lifecycle blocker
 
@@ -50,3 +50,8 @@ The current quota helper also returns `{ok:true, eligible:false, degraded:true}`
 **HOLD — no quota wiring.** This source audit establishes useful handler classes and concrete lifecycle gaps, but does not certify all 32 GST action boundaries. The registry must continue to mark every action `NOT_YET_VERIFIED` and `quota_wiring_enabled: false` until per-action runtime evidence, server lifecycle tests, and authenticated TEST professional E2E exist.
 
 No Supabase migration was applied. No TEST or Production data was changed. No frontend/runtime source was modified by this audit.
+
+
+## Corrected catalogue inventory count
+
+A follow-up deduplicated inventory using `category === "gst"` plus five explicitly included adjacent GST slugs identifies **36 GST-related catalogue entries** (31 tagged GST plus five adjacent entries, overlap deduplicated). The earlier 32-entry figure was incomplete and is superseded by `gst-per-action-execution-test-matrix-20261203.md`. All 36 remain `NOT_YET_VERIFIED`.
