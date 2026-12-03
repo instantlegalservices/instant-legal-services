@@ -33,7 +33,8 @@ const gstActions = registry.items.filter(item =>
   item.slug === "ai-gst-notice-analyzer" || item.slug === "gst-due-date-calendar" ||
   item.slug === "gst-tds-combined-calculator" || item.slug === "invoice-gst-calculator"
 );
-assert.equal(gstActions.length, 36, "GST-related action inventory changed; review the execution matrix and update deliberately.");
+assert.equal(gstActions.length, registry.summary.gst_related_actions, "GST-related action inventory changed; review the execution matrix and update deliberately.");
+assert.equal(registry.summary.gst_related_actions, 36, "Review the GST action inventory baseline deliberately.");
 assert.ok(gstActions.every(item => item.action_boundary_status === "NOT_YET_VERIFIED"),
   "Do not mark GST action boundaries verified without runtime evidence.");
 assert.equal(registry.summary.quota_wiring_enabled, false, "Quota wiring must remain blocked pending authenticated TEST E2E.");
