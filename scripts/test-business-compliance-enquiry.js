@@ -45,12 +45,13 @@ try {
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
-  assert.equal(await page.locator("#businessType option").count(), 7, "business-type choices must be available");
+  // Current universal form: 19 business categories plus the placeholder option.
+  assert.equal(await page.locator("#businessType option").count(), 20, "all current business-type choices must be available");
   assert.equal(await page.locator("#serviceOption option").count(), 9, "business service choices must be available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
   // A previously free business option must still create the existing CRM enquiry
-  // and must not unexpectedly open the ₹199 payment checkout.
+  // and must not unexpectedly open the ₹299 enquiry-fee payment checkout.
   await page.locator("#name").fill("Test Business Owner");
   await page.locator("#mobile").fill("9876543210");
   await page.locator("#state").fill("Uttar Pradesh");
