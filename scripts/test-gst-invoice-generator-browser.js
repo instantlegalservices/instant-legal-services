@@ -25,7 +25,11 @@ try {
   await page.locator("#gdDate").fill("2026-12-03");
   await page.locator("#gdSupplier").fill("Test Supplier");
   await page.locator("#gdSgstin").fill("27ABCDE1234F1Z5");
+  await page.locator("#gdSaddr").fill("Mumbai, Maharashtra");
   await page.locator("#gdRecipient").fill("Test Recipient");
+  await page.locator("#gdRgstin").fill("27PQRSX1234A1Z5");
+  await page.locator("#gdRaddr").fill("Pune, Maharashtra");
+  await page.locator("#gdSignatory").fill("Authorised Signatory");
   await page.locator("#gdRgstin").fill("27PQRSX1234A1Z5");
   await page.locator("#gdPos").fill("Maharashtra");
   await page.locator("#gdDesc").fill("Professional services");
