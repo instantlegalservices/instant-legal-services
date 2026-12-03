@@ -27,6 +27,16 @@ async function openTool(slug, expectedControl) {
 try {
   // GST Calculator: exclusive amount ₹10,000 at 18%, intra-state.
   await openTool("gst-calculator", "#gstCalc");
+
+  // Blank fields must not be silently coerced to zero.
+  await page.locator("#gstCalc").click();
+  await page.locator("#gstResult").waitFor({ state: "hidden" });
+  // The calculator accepts only a bounded user-supplied percentage.
+  await page.locator("#gstAmount").fill("10000");
+  await page.locator("#gstRate").fill("101");
+  await page.locator("#gstCalc").click();
+  await page.locator("#gstResult").waitFor({ state: "hidden" });
+
   await page.locator("#gstMode").selectOption("exclusive");
   await page.locator("#gstAmount").fill("10000");
   await page.locator("#gstRate").fill("18");
