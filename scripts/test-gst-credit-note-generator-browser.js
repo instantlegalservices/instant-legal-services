@@ -15,7 +15,12 @@ try {
   await page.locator("#gdNo").fill("CN/2026-27/001");
   await page.locator("#gdDate").fill("2026-12-03");
   await page.locator("#gdSupplier").fill("Test Supplier");
+  await page.locator("#gdSgstin").fill("27ABCDE1234F1Z5");
+  await page.locator("#gdSaddr").fill("Mumbai, Maharashtra");
   await page.locator("#gdRecipient").fill("Test Recipient");
+  await page.locator("#gdRgstin").fill("27PQRSX1234A1Z5");
+  await page.locator("#gdRaddr").fill("Pune, Maharashtra");
+  await page.locator("#gdSignatory").fill("Authorised Signatory");
   await page.locator("#gdPos").fill("Maharashtra");
   await page.locator("#gdDesc").fill("Returned goods");
   await page.locator("#gdHsn").fill("6109");
@@ -30,15 +35,21 @@ try {
 
   await page.locator("#gdOrig").fill("INV/2026-27/001");
   await page.locator("#gdBuild").click();
+  assert.match(await page.locator("#toolWorkspace").innerText(), /original invoice number and date/i);
+  await page.locator("#gdOrigDate").fill("2026-11-20");
+  await page.locator("#gdBuild").click();
   let output = await page.locator("#gdOut").innerText();
   assert.match(output, /Credit Note draft created/);
   assert.match(output, /Taxable: ₹1,000/);
   assert.match(output, /GST: ₹50/);
   assert.match(output, /Total: ₹1,050/);
-  assert.match(output, /original invoice reference is required/i);
+  assert.match(output, /Rule 53\(1A\) particulars captured/i);
 
   // Debit note path: inter-state tax is included in the total and note type is distinct.
   await page.locator("#gdDocType").selectOption("debit");
+  await page.locator("#gdNo").fill("DOCUMENT-NUMBER-17");
+  await page.locator("#gdBuild").click();
+  assert.match(await page.locator("#toolWorkspace").innerText(), /at most 16 characters/i);
   await page.locator("#gdNo").fill("DN/2026-27/001");
   await page.locator("#gdDesc").fill("Additional taxable value");
   await page.locator("#gdTaxable").fill("2000");
@@ -52,7 +63,7 @@ try {
   assert.match(output, /Total: ₹2,240/);
 
   assert.deepEqual(errors, [], "GST credit/debit note generator must not emit JavaScript errors");
-  console.log("PASS: credit and debit note drafts have distinct types, require original invoice reference, and calculate intra/inter-state GST totals.");
+  console.log("PASS: credit and debit note drafts have distinct types, enforce Rule 53 fields and 16-character serial limit, and calculate intra/inter-state GST totals.");
 } finally {
   await browser.close();
 }
