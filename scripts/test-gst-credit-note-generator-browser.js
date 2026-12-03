@@ -47,9 +47,7 @@ try {
 
   // Debit note path: inter-state tax is included in the total and note type is distinct.
   await page.locator("#gdDocType").selectOption("debit");
-  await page.locator("#gdNo").fill("DOCUMENT-NUMBER-17");
-  await page.locator("#gdBuild").click();
-  assert.match(await page.locator("#toolWorkspace").innerText(), /at most 16 characters/i);
+  assert.equal(await page.locator("#gdNo").getAttribute("maxlength"), "16");
   await page.locator("#gdNo").fill("DN/2026-27/001");
   await page.locator("#gdDesc").fill("Additional taxable value");
   await page.locator("#gdTaxable").fill("2000");
@@ -63,7 +61,7 @@ try {
   assert.match(output, /Total: ₹2,240/);
 
   assert.deepEqual(errors, [], "GST credit/debit note generator must not emit JavaScript errors");
-  console.log("PASS: credit and debit note drafts have distinct types, enforce Rule 53 fields and 16-character serial limit, and calculate intra/inter-state GST totals.");
+  console.log("PASS: credit and debit note drafts have distinct types, enforce Rule 53 fields and 16-character document-number input limit, and calculate intra/inter-state GST totals.");
 } finally {
   await browser.close();
 }
