@@ -2,9 +2,9 @@
   "schema_version": 1,
   "source_snapshot": {
     "catalog_path": "assets/ils-tools-catalog.js",
-    "catalog_blob_sha": "49bb2e6b8c5dfbdf7f2a615eb849435876b55c06",
+    "catalog_blob_sha": "056e9772bffc18c06a8c64dc5937192457060ce7",
     "handler_path": "assets/ils-tools.js",
-    "handler_blob_sha": "e1a50d315663b60c5b6f7a1d53a8a751e4f7d192"
+    "handler_blob_sha": "8d40e1ab7f24f7fd0bf3a53e9a59ae8a7330d508"
   },
   "generated_at": "2026-12-02",
   "summary": {
