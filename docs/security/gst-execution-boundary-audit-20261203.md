@@ -2,8 +2,8 @@
 
 ## Scope and evidence
 
-Reviewed the exact source tree at commit `d9f78c5f18bb6ffc3618838dc45243449a796c2e`:
-- `assets/ils-tools.js` (blob `382192447e1b7b941b7b746a7d333d89ec8b3460`)
+Reviewed the exact source tree at handler update commit `17dcd67bde400184bc3c3f33df0140903ca0d3cc`:
+- `assets/ils-tools.js` (blob `90448eb6f1ce612447bec9c99717dac91bf00f9f`)
 - `assets/ils-tools-catalog.js` (blob `056e9772bffc18c06a8c64dc5937192457060ce7`)
 - `docs/security/gst-professional-tool-execution-registry.json`
 
