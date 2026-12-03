@@ -27,5 +27,10 @@ jobs:
           node-version: 20
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - run: python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/ils-http.log 2>&1 &
-      - run: node scripts/test-gst-calculator-browser.js
+      - name: Serve site and run browser golden tests
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/ils-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          node scripts/test-gst-calculator-browser.js
