@@ -14,7 +14,9 @@
     "explicit_handler_matches": 120,
     "generic_guided_fallback_entries": 88,
     "all_action_boundaries_verified": false,
-    "quota_wiring_enabled": false
+    "quota_wiring_enabled": false,
+    "gst_related_actions": 36,
+    "gst_action_count_method": "category=gst plus explicitly included adjacent GST slugs, deduplicated"
   },
   "policy": {
     "free_allowance": 50,
