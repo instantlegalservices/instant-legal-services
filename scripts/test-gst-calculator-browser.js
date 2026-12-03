@@ -49,6 +49,15 @@ try {
   assert.match(gst, /SGST: ₹900/);
   assert.match(gst, /Invoice total: ₹11,800/);
 
+  // Odd-paise GST split must reconcile exactly to the rounded tax amount.
+  await page.locator("#gstAmount").fill("0.01");
+  await page.locator("#gstRate").fill("50");
+  await page.locator("#gstCalc").click();
+  const oddPaise = await page.locator("#gstResult").innerText();
+  assert.match(oddPaise, /GST: ₹0\.01/);
+  assert.match(oddPaise, /CGST: ₹0\.00 · SGST: ₹0\.01/);
+  assert.match(oddPaise, /Invoice total: ₹0\.02/);
+
   // Inclusive/exclusive shared handler: ₹11,800 inclusive at 18%, inter-state.
   await openTool("gst-inclusive-exclusive-calculator", "#gcCalc");
   await page.locator("#gcAmount").fill("11800");
