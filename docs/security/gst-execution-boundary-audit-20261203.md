@@ -2,8 +2,8 @@
 
 ## Scope and evidence
 
-Reviewed the exact source tree at handler update commit `17dcd67bde400184bc3c3f33df0140903ca0d3cc`:
-- `assets/ils-tools.js` (blob `90448eb6f1ce612447bec9c99717dac91bf00f9f`)
+Reviewed the exact source tree at shared GST calculator update commit `6c65e461ddab81ee274a26a3eaf4c4c48ae239c4`:
+- `assets/ils-tools.js` (blob `f865484fae6e5b61752b158d714c7d75f998f986`)
 - `assets/ils-tools-catalog.js` (blob `056e9772bffc18c06a8c64dc5937192457060ce7`)
 - `docs/security/gst-professional-tool-execution-registry.json`
 
