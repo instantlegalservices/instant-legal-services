@@ -1173,7 +1173,7 @@
       "slug": "gst-credit-debit-note-generator",
       "category": "gst",
       "handler_kind": "document_workflow",
-      "handler_mapping": "()=>gstDocumentGenerator('credit')",
+      "handler_mapping": "()=>gstDocumentGenerator('credit-debit')",
       "catalog_slug_collision": false,
       "action_boundary_status": "NOT_YET_VERIFIED",
       "quota_wiring_status": "BLOCKED_PENDING_TEST_E2E",
