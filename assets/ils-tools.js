@@ -1998,15 +1998,20 @@ Previous orders"></textarea>
   function gstCoreCalculator(mode='gst'){
     const title=mode==='split'?'CGST / SGST / IGST Calculator':mode==='inclusive'?'GST Inclusive / Exclusive Calculator':'GST Calculator';
     shell(title,'Calculate GST from taxable value, rate and supply type. This is a calculation aid; verify the applicable GST rate and place-of-supply treatment.',
-      `<label>Amount (₹)</label><input id="gcAmount" type="number" min="0" step="0.01" placeholder="10000"><label>GST rate (%)</label><input id="gcRate" type="number" min="0" step="0.01" placeholder="18"><label>Mode</label><select id="gcMode"><option value="exclusive">GST extra (exclusive)</option><option value="inclusive">GST included (inclusive)</option></select><label>Supply</label><select id="gcSupply"><option value="intra">Intra-state — CGST + SGST/UTGST</option><option value="inter">Inter-state — IGST</option></select><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="gcCalc">Calculate</button></div><div id="gcResult" class="notice" style="margin-top:14px;display:none"></div>`);
+      `<label>Amount (₹)</label><input id="gcAmount" type="number" min="0" step="0.01" placeholder="10000" required><label>GST rate (%)</label><input id="gcRate" type="number" min="0" max="100" step="0.01" placeholder="18" required><label>Mode</label><select id="gcMode"><option value="exclusive">GST extra (exclusive)</option><option value="inclusive">GST included (inclusive)</option></select><label>Supply</label><select id="gcSupply"><option value="intra">Intra-state — CGST + SGST/UTGST</option><option value="inter">Inter-state — IGST</option></select><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="gcCalc">Calculate</button></div><div id="gcResult" class="notice" style="margin-top:14px;display:none"></div>`);
     gcCalc.onclick=async()=>{
+      if(!gcAmount.value.trim()||!gcRate.value.trim()){status('Enter both amount and GST rate.');return;}
       const amount=Number(gcAmount.value),rate=Number(gcRate.value),calcMode=gcMode.value,supply=gcSupply.value;
-      if(!Number.isFinite(amount)||!Number.isFinite(rate)||amount<0||rate<0){status('Enter valid non-negative values.');return;}
-      const taxable=calcMode==='inclusive'?amount/(1+rate/100):amount;
-      const gst=calcMode==='inclusive'?amount-taxable:taxable*rate/100;
-      const total=taxable+gst, half=gst/2;
-      const r={amount,rate,mode:calcMode,supply,taxable,gst,total,cgst:supply==='intra'?half:0,sgst:supply==='intra'?half:0,igst:supply==='inter'?gst:0};
-      gcResult.style.display='block';gcResult.innerHTML=`Taxable value: <strong>₹${taxable.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>GST: <strong>₹${gst.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Total: <strong>₹${total.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>${supply==='intra'?`CGST: ₹${half.toLocaleString('en-IN',{maximumFractionDigits:2})} • SGST/UTGST: ₹${half.toLocaleString('en-IN',{maximumFractionDigits:2})}`:`IGST: ₹${gst.toLocaleString('en-IN',{maximumFractionDigits:2})}`}${exportCTA(mode==='split'?'cgst-sgst-igst-calculator':'gst-calculator',r,r,title)}`;status('GST calculation completed.',true);await logRun('gst-calculator',r,r);
+      if(!Number.isFinite(amount)||!Number.isFinite(rate)||amount<0||rate<0||rate>100){status('Enter a valid amount and a GST rate between 0 and 100.');return;}
+      const money=v=>Math.round((v+Number.EPSILON)*100)/100;
+      const taxable=calcMode==='inclusive'?money(amount/(1+rate/100)):money(amount);
+      const gst=calcMode==='inclusive'?money(amount-taxable):money(taxable*rate/100);
+      const total=calcMode==='inclusive'?money(amount):money(taxable+gst);
+      const cgst=supply==='intra'?money(Math.floor(Math.round(gst*100)/2)/100):0;
+      const sgst=supply==='intra'?money(gst-cgst):0;
+      const igst=supply==='inter'?gst:0;
+      const r={amount,rate,mode:calcMode,supply,taxable,gst,total,cgst,sgst,igst};
+      gcResult.style.display='block';gcResult.innerHTML=`Taxable value: <strong>₹${taxable.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>GST: <strong>₹${gst.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Total: <strong>₹${total.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>${supply==='intra'?`CGST: ₹${cgst.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})} • SGST/UTGST: ₹${sgst.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`:`IGST: ₹${igst.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`}${exportCTA(mode==='split'?'cgst-sgst-igst-calculator':'gst-calculator',r,r,title)}`;status('GST calculation completed.',true);await logRun('gst-calculator',r,r);
     };
   }
 
