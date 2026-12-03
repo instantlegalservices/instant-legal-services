@@ -1,0 +1,36 @@
+name: GST credit note generator browser golden tests
+on:
+  pull_request:
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-tools-catalog.js"
+      - "tools.html"
+      - "scripts/test-gst-credit-note-generator-browser.js"
+      - ".github/workflows/gst-credit-note-generator-browser.yml"
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-tools-catalog.js"
+      - "tools.html"
+      - "scripts/test-gst-credit-note-generator-browser.js"
+      - ".github/workflows/gst-credit-note-generator-browser.yml"
+jobs:
+  gst-credit-note-generator-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Serve site and run GST credit note generator browser golden tests
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/ils-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          node scripts/test-gst-credit-note-generator-browser.js
