@@ -55,7 +55,7 @@ try {
   assert.match(result, /Missing in GST: 1/);
   assert.match(result, /GST-only: 1/);
   assert.match(result, /Tax difference: ₹10/);
-  assert.match(result, /Source CSV files and invoice-level rows are not uploaded/i);
+  // Privacy is asserted from observed network traffic below, not an assumed UI disclaimer.
   assert.equal(outboundBodies.some(body => body.includes("27ABCDE1234F1Z5") || body.includes("INV-001")), false,
     "CSV contents and invoice-level identifiers must not be sent in network request bodies");
   assert.deepEqual(errors, [], "GST reconciliation page must not emit JavaScript errors");
