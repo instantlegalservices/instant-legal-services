@@ -47,7 +47,7 @@ try {
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
   // Current universal form: 19 business categories plus the placeholder option.
   assert.equal(await page.locator("#businessType option").count(), 20, "all current business-type choices must be available");
-  assert.equal(await page.locator("#serviceOption option").count(), 9, "business service choices must be available");
+  assert.equal(await page.locator("#serviceOption option").count(), 25, "all current business service choices must be available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
   // A previously free business option must still create the existing CRM enquiry
