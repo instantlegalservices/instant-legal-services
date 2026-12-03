@@ -58,8 +58,27 @@ try {
   assert.match(oddPaise, /CGST: ₹0\.00 · SGST: ₹0\.01/);
   assert.match(oddPaise, /Invoice total: ₹0\.02/);
 
-  // Inclusive/exclusive shared handler: ₹11,800 inclusive at 18%, inter-state.
+  // Shared inclusive/exclusive handler rejects blank and out-of-range inputs.
   await openTool("gst-inclusive-exclusive-calculator", "#gcCalc");
+  await page.locator("#gcCalc").click();
+  await page.locator("#gcResult").waitFor({ state: "hidden" });
+  await page.locator("#gcAmount").fill("10000");
+  await page.locator("#gcRate").fill("101");
+  await page.locator("#gcCalc").click();
+  await page.locator("#gcResult").waitFor({ state: "hidden" });
+
+  // Shared handler's intra-state odd-paise split must reconcile.
+  await page.locator("#gcAmount").fill("0.01");
+  await page.locator("#gcRate").fill("50");
+  await page.locator("#gcMode").selectOption("exclusive");
+  await page.locator("#gcSupply").selectOption("intra");
+  await page.locator("#gcCalc").click();
+  const sharedOddPaise = await page.locator("#gcResult").innerText();
+  assert.match(sharedOddPaise, /GST: ₹0\.01/);
+  assert.match(sharedOddPaise, /CGST: ₹0\.00 • SGST\/UTGST: ₹0\.01/);
+  assert.match(sharedOddPaise, /Total: ₹0\.02/);
+
+  // Inclusive/exclusive shared handler: ₹11,800 inclusive at 18%, inter-state.
   await page.locator("#gcAmount").fill("11800");
   await page.locator("#gcRate").fill("18");
   await page.locator("#gcMode").selectOption("inclusive");
