@@ -122,6 +122,46 @@ try {
   assert.equal(order[1].state, "Uttar Pradesh");
   assert.equal(order[1].city, "Bareilly");
 
+
+  // Homepage launch offers: verify every CTA preserves its product selection
+  // through the universal business form and the existing ₹299 UPI enquiry checkout.
+  const homepageOffers = [
+    { label: "GST Registration – Launch Offer", code: "gst-registration-launch", price: 999, period: "one_time" },
+    { label: "Private Limited Company Registration – Launch Offer", code: "private-limited-launch", price: 3999, period: "one_time" },
+    { label: "LLP Registration – Launch Offer", code: "llp-registration-launch", price: 2499, period: "one_time" },
+    { label: "GST Return Filing – Launch Offer", code: "gst-return-filing-launch", price: 399, period: "per_return" },
+    { label: "Bookkeeping – Launch Offer", code: "bookkeeping-launch", price: 1499, period: "monthly" }
+  ];
+  for (const offer of homepageOffers) {
+    const offerUrl = new URL("assistance.html?service=business-compliance&option=" + encodeURIComponent(offer.label), baseUrl).toString();
+    await page.goto(offerUrl, { waitUntil: "domcontentloaded" });
+    assert.equal(await page.locator("#routeMode").isVisible(), false, "launch offer must not render the unrelated guided-route ₹19 panel");
+    assert.equal(await page.locator("#standardFormSection").isVisible(), true, "launch offer must render the universal service enquiry form");
+    assert.equal(await page.locator("#serviceOption").inputValue(), offer.label, "launch offer must be preselected: " + offer.label);
+    await page.locator("#name").fill("Test Launch Offer Customer");
+    await page.locator("#mobile").fill("9876543210");
+    await page.locator("#state").fill("Uttar Pradesh");
+    await page.locator("#city").fill("Bareilly");
+    await page.locator("#businessType").selectOption({ label: "Retail shop" });
+    await page.locator("#brief").fill("Please confirm scope and required documents for " + offer.label + ".");
+    await page.evaluate(() => {
+      window.__orderCall = null;
+      window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
+    });
+    await page.locator("#assistForm button[type=submit]").click();
+    await page.waitForFunction(() => Array.isArray(window.__orderCall));
+    const call = await page.evaluate(() => window.__orderCall);
+    assert.equal(call[0], "ils-enquiry-fee-199", "launch offer must use the configured initial enquiry product");
+    assert.equal(call[1].service_option, offer.label, "selected offer must survive into order details");
+    assert.equal(call[1].catalogue_offer_code, offer.code, "offer code must survive into order details");
+    assert.equal(call[1].catalogue_offer_displayed_price_inr, offer.price, "displayed professional fee must survive into order details");
+    assert.equal(call[1].catalogue_offer_period, offer.period, "billing period must survive into order details");
+    assert.equal(call[1].intake_source, "ils-universal-service-form");
+    assert.equal(call[4].forceQr, true, "launch offer must retain UPI QR checkout");
+    assert.equal(call[4].autoPay, true, "launch offer must hand off to the existing payment flow");
+  }
+  console.log("PASS: all five homepage launch offers preserve selection, displayed fee and billing period through the ₹299 UPI enquiry handoff.");
+
   assert.deepEqual(pageErrors, [], "page should not produce JavaScript errors");
   console.log("PASS: one universal business form; business and GST enquiries preserve CRM payload and existing ₹299 UPI order wiring.");
 } finally {
