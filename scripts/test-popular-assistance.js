@@ -184,8 +184,10 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     await page.locator("#brief").fill("Please review this legal drafting enquiry and contact me about the required document.");
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
+    const formValidity=await page.locator("#assistForm").evaluate(form=>({valid:form.checkValidity(),invalid:[...form.querySelectorAll(":invalid")].map(el=>({id:el.id,name:el.name,tag:el.tagName,value:el.value,required:el.required}))}));
+    if(!formValidity.valid)throw new Error("Free enquiry form has invalid required fields: "+JSON.stringify(formValidity.invalid));
     await page.locator("#assistForm button[type=submit]").click();
-    await page.waitForFunction(()=>Boolean(window.__ilsInquiryTest)&&window.__ilsInquiryTest.lead!==null);
+    await page.waitForFunction(()=>Boolean(window.__ilsInquiryTest)&&window.__ilsInquiryTest.lead!==null,{timeout:10000}).catch(async()=>{const state=await page.evaluate(()=>({status:document.querySelector("#assistStatus")?.innerText,ils:typeof window.ILS,submit:typeof window.ILS?.submitRequirement}));throw new Error("Free enquiry did not reach CRM submit handler: "+JSON.stringify(state));});
     const freeInquiry=await page.evaluate(()=>window.__ilsInquiryTest);
     if(freeInquiry.lead?.name!=="CI Free Enquiry Test"||freeInquiry.lead?.mobile!=="9876543210"||freeInquiry.lead?.state!=="Uttar Pradesh"||freeInquiry.lead?.city!=="Bareilly")throw new Error("Free standard enquiry did not submit the complete CRM payload.");
     if(freeInquiry.order!==null)throw new Error("Free standard enquiry must not create a payment order.");
