@@ -6,7 +6,7 @@ const pages = [
   { path: "assistance.html", form: "#assistForm", label: "Universal assistance enquiry" },
   { path: "portal.html", form: "#loginForm", label: "Professional login" },
   { path: "ai-assistant.html", form: "#publicAiForm", label: "Public AI question" },
-  { path: "ai-assistant.html", form: "#advocateAiLoginForm", label: "Advocate AI login", reveal: async page => page.locator("#advocateAiLoginForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
+  { path: "ai-assistant.html", form: "#advocateAiLoginForm", label: "Advocate AI login", reveal: async page => page.locator("#advocateAiLoginForm").evaluate(el=>{el.hidden=false;el.classList.remove("hidden");el.removeAttribute("hidden");el.style.display="block";}) },
   { path: "ai-assistant.html", form: "#advocateAiForm", label: "Advocate research query", reveal: async page => page.locator("#advocateAiForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
   { path: "admin.html", form: "#loginForm", label: "Admin login" },
   { path: "admin.html", form: "#professionalFeeForm", label: "Admin professional fee control", reveal: async page => page.locator("#professionalFeeForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
