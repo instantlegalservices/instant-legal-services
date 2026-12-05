@@ -1835,7 +1835,6 @@ function bindProfessionalPhotoInput(inputId){
     selectedProfessionalPhotoType=file.type;
     selectedProfessionalPhotoExtension=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
 
-    const preview=$("ilsProfPhotoPreview");
     preview.src=URL.createObjectURL(file);
     preview.style.display="block";
     $("ilsProfPhotoStatus").textContent="Reading "+file.name+"…";
