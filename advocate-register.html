@@ -1805,21 +1805,24 @@ function bindProfessionalPhotoInput(inputId){
   const input=$(inputId); if(!input)return;
   input.addEventListener("change",()=>{
     const file=input.files?.[0]; if(!file)return;
-    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){
+    const preview=$("ilsProfPhotoPreview");
+    const status=$("ilsProfPhotoStatus");
+    const rejectPhoto=(message)=>{
       input.value="";
       selectedProfessionalPhoto=null;
       selectedProfessionalPhotoBase64="";
       selectedProfessionalPhotoType="";
       selectedProfessionalPhotoExtension="";
-      throw new Error("Profile photo must be JPG, PNG or WebP.");
+      if(preview){preview.removeAttribute("src");preview.style.display="none";}
+      if(status)status.textContent=message;
+    };
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){
+      rejectPhoto("Photo not accepted: choose a JPG, PNG or WebP image.");
+      return;
     }
     if(file.size>2*1024*1024){
-      input.value="";
-      selectedProfessionalPhoto=null;
-      selectedProfessionalPhotoBase64="";
-      selectedProfessionalPhotoType="";
-      selectedProfessionalPhotoExtension="";
-      throw new Error("Profile photo must be 2 MB or smaller.");
+      rejectPhoto("Photo not accepted: file must be 2 MB or smaller.");
+      return;
     }
 
     selectedProfessionalPhoto=null;
