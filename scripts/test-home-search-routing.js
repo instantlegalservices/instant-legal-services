@@ -44,6 +44,8 @@ const { chromium } = require("playwright");
       { query: "challan payment", expected: "Traffic / eChallan", expectAI: false, officialEchallan: true },
       { query: "e-chalan status", expected: "Traffic / eChallan", expectAI: false, officialEchallan: true },
       { query: "GST mismatch: how can I reconcile GSTR-2B and verify eligible ITC?", expected: "GST / Tax Portal Issue", expectAI: true, relatedTool: "GSTR-2B Reconciliation" },
+      { query: "मेरा GST mismatch कैसे ठीक करूं?", expected: "GST / Tax Portal Issue", expectAI: true, relatedTool: "GSTR-2B Reconciliation" },
+      { query: "GST portal login", expected: "GST / Tax Portal Issue", expectAI: false },
       { query: "My consumer complaint was rejected, what legal remedy can I consider?", expected: "Consumer Grievance", expectAI: true, legalInfo: true }
     ];
 
