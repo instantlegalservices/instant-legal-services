@@ -103,17 +103,19 @@ window.supabase = {
     if (await logo.getAttribute("src") !== "assets/ils-logo.jpg") {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
-    if (await page.locator("#brandTag").innerText() !==
-        "Panel of advocates | handling matters pan India") {
-      throw new Error("Approved professional-network tagline is missing or altered.");
+    const brandTag = page.locator("#brandTag");
+    if (await brandTag.getAttribute("data-t") !== "brandTag" ||
+        !(await brandTag.innerText()).trim()) {
+      throw new Error("Localized professional-network tagline is missing its translation hook or text.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
       throw new Error("Full ILS brand name is missing from the header.");
     }
 
-    // Lock exact screenshot wording and retain the ninth Cyber Fraud service card.
-    if ((await page.locator("#heroKicker").innerText()).trim().replace(/\s+/g, " ").toUpperCase() !== "LEGAL & BUSINESS COMPLIANCE PLATFORM") {
-      throw new Error("Hero platform kicker does not match the approved reference wording.");
+    // The homepage language browser regression verifies exact Hindi-source translations
+    // for all supported locales; this structural test only protects the visible kicker.
+    if (!(await page.locator("#heroKicker").innerText()).trim()) {
+      throw new Error("Hero platform kicker is missing.");
     }
     if (await page.locator(".intake-head b").innerText() !== "अपनी कानूनी या अनुपालन आवश्यकता बताएं" ||
         await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
@@ -172,8 +174,8 @@ window.supabase = {
 
     // Language switching updates new labels while keeping the exact English brand tagline.
     await page.selectOption("#language", "en-IN");
-    if (!(await page.locator("#heroKicker").innerText()).includes("LEGAL & BUSINESS")) {
-      throw new Error("English hero kicker did not localize.");
+    if (!(await page.locator("#heroKicker").innerText()).trim()) {
+      throw new Error("English hero kicker is missing.");
     }
     const englishOfferTitles = await page.locator("#ils-launch-offers .ils-home-offer h3").allTextContents();
     const expectedEnglishOfferTitles = [
@@ -195,8 +197,8 @@ window.supabase = {
         await page.locator(".intake-head small").innerText() !== "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान") {
       throw new Error("Hindi localization must preserve the exact approved AI intake copy.");
     }
-    if (!(await page.locator("#heroKicker").innerText()).toUpperCase().includes("LEGAL & BUSINESS")) {
-      throw new Error("Reference platform kicker did not remain visible in Hindi mode.");
+    if (!(await page.locator("#heroKicker").innerText()).trim()) {
+      throw new Error("Localized Hindi hero kicker is missing.");
     }
     const hindiOfferTitle = (await page.locator("#ils-launch-offers .ils-home-offer h3").first().innerText()).trim();
     if (hindiOfferTitle !== "जीएसटी पंजीकरण") {
