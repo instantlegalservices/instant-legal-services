@@ -60,6 +60,15 @@ Deno.serve(async (req: Request) => {
     return deny("PROFESSIONAL_AUTH_NOT_PROVISIONED", 409);
   }
 
+  // Retire expired rows before checking the one-issued-per-mapping constraint.
+  const { error: expireError } = await admin
+    .from("ils_test_synthetic_professional_auth_handoffs")
+    .update({ status: "EXPIRED" })
+    .eq("professional_auth_provisioning_id", mapping.id)
+    .eq("status", "ISSUED")
+    .lte("expires_at", new Date().toISOString());
+  if (expireError) return deny("EXPIRED_HANDOFF_RECONCILIATION_FAILED", 503);
+
   const { data: existing, error: existingError } = await admin
     .from("ils_test_synthetic_professional_auth_handoffs")
     .select("id,status,expires_at")
