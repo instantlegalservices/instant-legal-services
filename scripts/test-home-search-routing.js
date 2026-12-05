@@ -40,9 +40,11 @@ const { chromium } = require("playwright");
     if (await language.count()) await language.selectOption("en-IN");
 
     const cases = [
-      { query: "Chalan bharwana hai", expected: "Traffic / eChallan" },
-      { query: "challan payment", expected: "Traffic / eChallan" },
-      { query: "e-chalan status", expected: "Traffic / eChallan" }
+      { query: "Chalan bharwana hai", expected: "Traffic / eChallan", expectAI: false },
+      { query: "challan payment", expected: "Traffic / eChallan", expectAI: false },
+      { query: "e-chalan status", expected: "Traffic / eChallan", expectAI: false },
+      { query: "GST mismatch: how can I reconcile GSTR-2B and verify eligible ITC?", expected: "GST / Tax Portal Issue", expectAI: true, relatedTool: "GSTR-2B Reconciliation" },
+      { query: "My consumer complaint was rejected, what legal remedy can I consider?", expected: "Consumer Grievance", expectAI: true, legalInfo: true }
     ];
 
     for (const item of cases) {
@@ -97,14 +99,37 @@ const { chromium } = require("playwright");
       if (!result.includes(item.expected)) {
         throw new Error('Query "' + item.query + '" expected route "' + item.expected + '"; actual result: ' + result.slice(0, 800));
       }
-      await page.locator(".homepage-ai-panel").waitFor({ state: "visible" });
-      await page.getByText("Mock verified-source AI explanation for homepage search.").waitFor({ state: "visible" });
-      const aiPanel = await page.locator(".homepage-ai-panel").innerText();
-      if (!aiPanel.includes("not independently source-verified")) {
-        throw new Error("AI verification disclosure missing for query " + item.query);
+      if (item.expectAI) {
+        await page.locator(".homepage-ai-panel").waitFor({ state: "visible" });
+        await page.getByText("Mock verified-source AI explanation for homepage search.").waitFor({ state: "visible" });
+        const aiPanel = await page.locator(".homepage-ai-panel").innerText();
+        if (!aiPanel.includes("not independently source-verified")) {
+          throw new Error("AI verification disclosure missing for query " + item.query);
+        }
+        if (!aiRequests.some(payload => payload.question === item.query && payload.mode === "public")) {
+          throw new Error('Homepage search did not send the substantive query to the public AI function: "' + item.query + '"');
+        }
+      } else {
+        if (await page.locator(".homepage-ai-panel").count()) {
+          throw new Error("Navigation-only query unexpectedly invoked AI: " + item.query);
+        }
+        if (aiRequests.some(payload => payload.question === item.query)) {
+          throw new Error("Navigation-only query incurred an AI request: " + item.query);
+        }
       }
-      if (!aiRequests.some(payload => payload.question === item.query && payload.mode === "public")) {
-        throw new Error('Homepage search did not send the query to the public AI function: "' + item.query + '"');
+      if (item.relatedTool) {
+        const related = page.locator('a[href*="profession=gst"]');
+        if (await related.count() !== 1 || !(await related.getAttribute("href")).includes(encodeURIComponent(item.relatedTool))) {
+          throw new Error("GST search did not deep-link to the matching self-service tool: " + item.relatedTool);
+        }
+      }
+      if (item.legalInfo) {
+        if (await page.locator('a[href="law-guide.html"]').count() !== 1) {
+          throw new Error("Legal-information route must show the neutral Law Guide link.");
+        }
+        if (await page.locator("#rGuided, #rAssociate").count()) {
+          throw new Error("Legal issue route must not display paid advocate/associate solicitation CTAs.");
+        }
       }
       const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.gov.in/index/accused-challan\"]");
       if (await officialLink.count() < 1) {
@@ -114,8 +139,19 @@ const { chromium } = require("playwright");
       await page.locator("#modal").waitFor({ state: "hidden" });
     }
 
+    await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173/") + "tools.html?profession=gst&search=GST%20HSN%2FSAC%20Finder", { waitUntil: "domcontentloaded" });
+    await page.locator(".tool-card").first().waitFor({ state: "visible" });
+    if (await page.locator("#toolSearch").inputValue() !== "GST HSN/SAC Finder") {
+      throw new Error("GST self-service deep link did not prefill the tool search.");
+    }
+    if (await page.locator("#toolCount").innerText() !== "1 tools") {
+      throw new Error("GST HSN/SAC deep link did not filter to the intended tool.");
+    }
+    if (!(await page.locator(".tool-card").first().innerText()).includes("GST HSN/SAC Finder")) {
+      throw new Error("GST HSN/SAC Finder was not the visible deep-linked tool.");
+    }
     if (failures.length) throw new Error("Browser errors: " + failures.join(" | "));
-    console.log("HOME_SEARCH_ROUTING_E2E=PASS (" + cases.length + " cases)");
+    console.log("HOME_SEARCH_ROUTING_E2E=PASS (" + cases.length + " cases; AI gated; ethical routes; GST tool deep-link)");
   } finally {
     await browser.close();
   }
