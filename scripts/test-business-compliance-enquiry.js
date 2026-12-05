@@ -38,8 +38,8 @@ try {
     { label: "Legal Services", href: "services/legal-drafting/" },
     { label: "GST and Compliance", href: "services/gst-assistance/" },
     { label: "Income Tax services", href: "services/income-tax-itr/" },
-    { label: "Business Registration", href: "business-compliance.html" },
-    { label: "Business Advisory", href: "business-compliance.html" },
+    { label: "Money Recovery", href: "popular-assistance.html?service=money-recovery" },
+    { label: "Traffic Challan", href: "popular-assistance.html?service=traffic-challan" },
     { label: "Matrimonial and Family matters", href: "services/matrimonial-family/" },
     { label: "Property and Real Estate", href: "services/property-documentation/" },
     { label: "Consumer Matters", href: "services/consumer-banking-disputes/" },
@@ -64,7 +64,7 @@ try {
     const option = query.get("option");
     if (option) assert.equal(await page.locator("#serviceOption").inputValue(), option,
       "selected service option must be retained: " + expected.label);
-    if (expected.label === "GST and Compliance" || expected.label.startsWith("Business ")) {
+    if (expected.label === "GST and Compliance") {
       assert.equal(query.get("service"), "business-compliance",
         "GST and business cards must route through business compliance intake");
     }
