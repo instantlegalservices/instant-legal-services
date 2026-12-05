@@ -25,7 +25,7 @@ const pages = [
    const base=(process.env.BASE_URL||"http://127.0.0.1:4173/").replace(/\/$/,"");
    for(const item of pages){
     await page.goto(base+"/"+item.path,{waitUntil:"domcontentloaded"});
-    if(item.reveal) await item.reveal(page);
+    if(item.reveal){ try { await item.reveal(page); } catch(error) { const state=await page.evaluate(()=>({modal:document.querySelector("#ilsRoleModal")?.getAttribute("style"),reg:document.querySelector("#regForm")?.getAttribute("style"),panel:document.querySelector("#ilsProfessionalPanel")?.getAttribute("style"),role:document.querySelector("#ilsProfessionalType")?.value,current:document.querySelector("#ilsCurrentRole")?.textContent,buttons:[...document.querySelectorAll("[data-prof-role]")].map(b=>({role:b.dataset.profRole,html:b.outerHTML.slice(0,180)}))})); throw new Error(`${item.label} reveal failed: ${error.message}; state=${JSON.stringify(state)}`); }}
     const result=await page.evaluate(selector=>{
      const el=document.querySelector(selector);
      if(!el)return {missing:true};
