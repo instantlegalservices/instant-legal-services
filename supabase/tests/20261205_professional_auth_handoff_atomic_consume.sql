@@ -9,11 +9,14 @@ VALUES
 INSERT INTO public.ils_test_synthetic_professional_auth_provisioning(id,auth_user_id,status,synthetic_code)
 VALUES ('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','COMPLETED','TEST_PROFESSIONAL_A');
 
+INSERT INTO public.ils_test_synthetic_professional_auth_provisioning(id,auth_user_id,status,synthetic_code)
+VALUES ('20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002','COMPLETED','TEST_PROFESSIONAL_B');
+
 INSERT INTO public.ils_test_synthetic_professional_auth_handoffs
 (id,professional_auth_provisioning_id,auth_user_id,operator_user_id,status,expires_at,handoff_code_hash,provider_token_hash)
 VALUES
  ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','ISSUED',now()+interval '5 minutes',repeat('a',64),'provider-token-test-001'),
- ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','EXPIRED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
+ ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','ISSUED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
 
 DO $$
 DECLARE ok boolean;
@@ -48,8 +51,8 @@ BEGIN
 
   -- Expired handoff must not consume.
   SELECT public.ils_test_consume_professional_auth_handoff_v1(
-    '40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',
-    '30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002',
+    '30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001',
     repeat('b',64),'provider-token-test-002') INTO ok;
   IF ok IS DISTINCT FROM false THEN RAISE EXCEPTION 'expired handoff unexpectedly consumed'; END IF;
 
