@@ -41,6 +41,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
       if(actual!==href)throw new Error(key+" card route mismatch: "+actual);
       await page.goto(base+"/"+href);
       if(key==="recovery"||key==="traffic"){
+        await page.selectOption("#language","en-IN");
         const expected=key==="recovery"?"Money Recovery Assistance":"Traffic Challan Assistance";
         if((await page.locator("#title").innerText()).trim()!==expected)throw new Error(key+" service guide did not render the correct service.");
         if(await page.locator("#services .service").count()!==4)throw new Error(key+" service guide must show four relevant assistance options.");
