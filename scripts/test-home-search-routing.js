@@ -40,9 +40,9 @@ const { chromium } = require("playwright");
     if (await language.count()) await language.selectOption("en-IN");
 
     const cases = [
-      { query: "Chalan bharwana hai", expected: "Traffic / eChallan", expectAI: false },
-      { query: "challan payment", expected: "Traffic / eChallan", expectAI: false },
-      { query: "e-chalan status", expected: "Traffic / eChallan", expectAI: false },
+      { query: "Chalan bharwana hai", expected: "Traffic / eChallan", expectAI: false, officialEchallan: true },
+      { query: "challan payment", expected: "Traffic / eChallan", expectAI: false, officialEchallan: true },
+      { query: "e-chalan status", expected: "Traffic / eChallan", expectAI: false, officialEchallan: true },
       { query: "GST mismatch: how can I reconcile GSTR-2B and verify eligible ITC?", expected: "GST / Tax Portal Issue", expectAI: true, relatedTool: "GSTR-2B Reconciliation" },
       { query: "My consumer complaint was rejected, what legal remedy can I consider?", expected: "Consumer Grievance", expectAI: true, legalInfo: true }
     ];
@@ -133,9 +133,11 @@ const { chromium } = require("playwright");
           throw new Error("Legal issue route must not display paid advocate/associate solicitation CTAs.");
         }
       }
-      const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.gov.in/index/accused-challan\"]");
-      if (await officialLink.count() < 1) {
-        throw new Error('Official eChallan link missing for query "' + item.query + '"');
+      if (item.officialEchallan) {
+        const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.gov.in/index/accused-challan\"]");
+        if (await officialLink.count() < 1) {
+          throw new Error('Official eChallan link missing for query "' + item.query + '"');
+        }
       }
       await page.locator("#close").click();
       await page.locator("#modal").waitFor({ state: "hidden" });
