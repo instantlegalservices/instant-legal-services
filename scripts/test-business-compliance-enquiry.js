@@ -45,18 +45,26 @@ try {
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
   assert.equal(await page.locator("#businessFields").isVisible(), true, "business-type field must appear for business service");
-  const businessTypeOptions = await page.locator("#businessType option").allTextContents();
-  assert.ok(businessTypeOptions.includes("Wholesale / Trading"), "wholesale/trading business type must be available");
-  assert.ok(businessTypeOptions.includes("Retail shop"), "retail business type must be available");
-  assert.ok(businessTypeOptions.length > 10, "the complete business-type catalogue must be available");
-  const businessServiceOptions = await page.locator("#serviceOption option").allTextContents();
-  assert.ok(businessServiceOptions.includes("GST return / notice / portal issue"), "GST assistance option must be available");
-  assert.ok(businessServiceOptions.includes("Monthly / recurring compliance"), "recurring compliance option must be available");
-  assert.ok(businessServiceOptions.length > 15, "the full business-service catalogue must be available");
+  const businessTypes = await page.locator("#businessType option").evaluateAll(options =>
+    options.map(option => ({ value: option.value, label: option.textContent.trim() }))
+      .filter(option => option.value)
+  );
+  assert.equal(businessTypes.length, 19, "the current business catalogue must expose all 19 selectable business types");
+  assert.equal(new Set(businessTypes.map(option => option.value)).size, 19, "business-type values must be unique");
+  for (const requiredType of ["Retail shop", "Wholesale / Trading", "Manufacturer", "Restaurant / Food Business", "Other"]) {
+    assert.ok(businessTypes.some(option => option.label === requiredType), `business type must include ${requiredType}`);
+  }
+  const serviceChoices = await page.locator("#serviceOption option").evaluateAll(options =>
+    options.map(option => ({ value: option.value, label: option.textContent.trim() }))
+      .filter(option => option.value)
+  );
+  assert.equal(serviceChoices.length, 24, "the current business catalogue must expose all 24 selectable services");
+  assert.equal(new Set(serviceChoices.map(option => option.value)).size, 24, "business service values must be unique");
+  assert.ok(serviceChoices.some(option => option.value === "Business registration"), "business registration option must remain available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
-  // A previously free business option must still create the existing CRM enquiry
-  // and must not unexpectedly open the ₹199 payment checkout.
+  // Business service enquiries must enter the existing ILS order/UPI checkout path.
+  // Stub only the order boundary; verify the exact payload and QR/UPI-only options.
   await page.locator("#name").fill("Test Business Owner");
   await page.locator("#mobile").fill("9876543210");
   await page.locator("#state").fill("Uttar Pradesh");
@@ -66,19 +74,28 @@ try {
   await page.locator("#brief").fill("Need Udyam and shop registration guidance.");
   await page.locator("#consent").check();
   await page.evaluate(() => {
-    window.__submittedLead = null;
-    window.ILS.submitRequirement = async payload => { window.__submittedLead = payload; };
+    window.__orderCall = null;
+    window.ILS_TOOLS = {
+      createOrder: async (...args) => { window.__orderCall = args; }
+    };
   });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.locator("#assistStatus").filter({ hasText: "Requirement submitted successfully" }).waitFor();
-  const lead = await page.evaluate(() => window.__submittedLead);
-  assert.equal(lead.name, "Test Business Owner");
-  assert.equal(lead.mobile, "9876543210");
-  assert.equal(lead.state, "Uttar Pradesh", "state must be passed to the existing CRM insert");
-  assert.equal(lead.city, "Bareilly", "city must be passed to the existing CRM insert");
-  assert.ok(lead.brief.includes("Wholesale / Trading"));
-  assert.ok(lead.brief.includes("Business registration"));
-  assert.equal(await page.evaluate(() => window.__orderCall), null, "free business options must not create a paid order");
+  await page.waitForFunction(() => Array.isArray(window.__orderCall));
+  const orderCall = await page.evaluate(() => window.__orderCall);
+  assert.equal(orderCall[0], "ils-enquiry-fee-199", "existing enquiry service slug must be preserved");
+  const details = orderCall[1];
+  assert.equal(details.mode, "client-service-inquiry");
+  assert.equal(details.name, "Test Business Owner");
+  assert.equal(details.mobile, "9876543210");
+  assert.equal(details.state, "Uttar Pradesh");
+  assert.equal(details.city, "Bareilly");
+  assert.equal(details.business_type, "Wholesale / Trading");
+  assert.equal(details.service_option, "Business registration");
+  assert.ok(details.brief.includes("Wholesale / Trading"));
+  assert.ok(details.brief.includes("Business registration"));
+  assert.equal(orderCall[2], null, "new business enquiry must not fabricate a tool-run id");
+  assert.equal(orderCall[4].forceQr, true, "existing QR/UPI checkout must be forced");
+  assert.equal(orderCall[4].autoPay, true, "existing UPI checkout handoff must be retained");
 
   // Legacy GST URL continues to open the same form with its paid option preselected.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -97,7 +114,7 @@ try {
     window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
   });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.locator("#assistStatus").filter({ hasText: "Preparing your ₹299 UPI payment" }).waitFor();
+  await page.locator("#assistStatus").filter({ hasText: "Preparing your ₹299 initial enquiry payment" }).waitFor();
   const order = await page.evaluate(() => window.__orderCall);
   assert.equal(order[0], "ils-enquiry-fee-199", "GST route must use the existing fixed-price service");
   assert.equal(order[1].intake_source, "ils-universal-service-form");
@@ -106,7 +123,7 @@ try {
   assert.equal(order[1].city, "Bareilly");
 
   assert.deepEqual(pageErrors, [], "page should not produce JavaScript errors");
-  console.log("PASS: one universal business form; free and paid GST paths; CRM payload and payment order wiring verified.");
+  console.log("PASS: one universal business form; business and GST enquiries preserve CRM payload and existing ₹299 UPI order wiring.");
 } finally {
   await browser.close();
 }
