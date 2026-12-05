@@ -1,0 +1,54 @@
+"use strict";
+const { chromium } = require("playwright");
+const pages = [
+  { path: "advocate-register.html", form: "#regForm", label: "Advocate registration" },
+  { path: "advocate-register.html", form: "#ilsProfessionalForm", label: "Professional registration", reveal: async page => page.locator("#ilsChooseRole").click().then(()=>page.locator('[data-prof-role="ca"]').click()) },
+  { path: "assistance.html", form: "#assistForm", label: "Universal assistance enquiry" },
+  { path: "portal.html", form: "#loginForm", label: "Professional login" },
+  { path: "ai-assistant.html", form: "#publicAiForm", label: "Public AI question" },
+  { path: "ai-assistant.html", form: "#advocateAiLoginForm", label: "Advocate AI login", reveal: async page => page.locator("#advocateAiLoginForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
+  { path: "ai-assistant.html", form: "#advocateAiForm", label: "Advocate research query", reveal: async page => page.locator("#advocateAiForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
+  { path: "admin.html", form: "#loginForm", label: "Admin login" },
+  { path: "admin.html", form: "#professionalFeeForm", label: "Admin professional fee control", reveal: async page => page.locator("#professionalFeeForm").evaluate(el=>{el.hidden=false;el.style.display="block";}) },
+  { path: "customer-portal.html", form: "#loginPanel", label: "Customer login panel" },
+  { path: "customer-portal.html", form: "#signupPanel", label: "Customer signup panel", reveal: async page => page.locator("#tabSignup").click() }
+];
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ const errors=[];
+ try{
+  for(const width of [390,1280]){
+   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
+   const page=await context.newPage();
+   page.on("pageerror",e=>errors.push(width+": "+e.message));
+   await page.route(/https:\/\/(cdn\\.jsdelivr\\.net\\/npm\\/@supabase\\/supabase-js@2|unpkg\\.com\\/@supabase\\/supabase-js@2)/,route=>route.fulfill({status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:{message:'TEST_STUB'}}),signUp:async()=>({error:{message:'TEST_STUB'}})}})};"}));
+   const base=(process.env.BASE_URL||"http://127.0.0.1:4173/").replace(/\/$/,"");
+   for(const item of pages){
+    await page.goto(base+"/"+item.path,{waitUntil:"domcontentloaded"});
+    if(item.reveal) await item.reveal(page);
+    const result=await page.evaluate(selector=>{
+     const el=document.querySelector(selector);
+     if(!el)return {missing:true};
+     const visible=e=>!!(e.getClientRects().length && getComputedStyle(e).visibility!=="hidden" && getComputedStyle(e).display!=="none");
+     const fields=[...el.querySelectorAll("input,select,textarea,button")].filter(visible);
+     const unnamed=fields.filter(f=>{
+      if(f.tagName==="BUTTON")return !(f.innerText||f.getAttribute("aria-label")||f.title).trim();
+      if(f.type==="hidden"||f.type==="submit"||f.type==="button"||f.type==="file")return false;
+      const id=f.id;
+      return !(f.getAttribute("aria-label")||f.getAttribute("aria-labelledby")||f.labels?.length||(id&&document.querySelector('label[for="'+CSS.escape(id)+'"]')));
+     }).map(f=>f.id||f.name||f.outerHTML.slice(0,100));
+     return {visible:visible(el),fieldCount:fields.length,unnamed,rect:el.getBoundingClientRect().toJSON()};
+    },item.form);
+    if(result.missing)throw new Error(item.label+" missing "+item.form+" at "+width+"px");
+    if(!result.visible)throw new Error(item.label+" not visible at "+width+"px");
+    if(result.unnamed.length)throw new Error(item.label+" has visible controls without accessible names at "+width+"px: "+result.unnamed.join(", "));
+    const overflow=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+    if(overflow.scroll>overflow.width+2)throw new Error(item.label+" page has horizontal overflow at "+width+"px: "+JSON.stringify(overflow));
+    console.log("PASS "+width+"px — "+item.label+" ("+result.fieldCount+" controls)");
+   }
+   await context.close();
+  }
+  if(errors.length)throw new Error("Browser page errors: "+errors.join(" | "));
+  console.log("ILS_RENDERED_FORMS_BROWSER_AUDIT_PASS pages="+pages.length+" viewports=390,1280");
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});
