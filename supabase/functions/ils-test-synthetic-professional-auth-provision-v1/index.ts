@@ -37,7 +37,8 @@ Deno.serve(async(req)=>{
       if(existing.data.status==="AWAITING_EXPLICIT_APPROVAL" && !existing.data.auth_user_id){
         let pending=await admin.from("ils_test_synthetic_provision_approval_bindings").select("id,approval_nonce,request_snapshot_hash,expires_at").eq("request_id",existing.data.request_id).eq("approval_status","PENDING").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(1).maybeSingle();
         if(pending.error) return deny("APPROVAL_BINDING_RECOVERY_FAILED",503);
-        if(!pending.data){
+        let pendingData=pending.data;
+        if(!pendingData){
           const approvalNonce=crypto.randomUUID()+"-"+crypto.randomUUID();
           const {data:binding,error:be}=await admin.rpc("ils_bind_synthetic_provision_approval",{p_request_id:existing.data.request_id,p_nonce:approvalNonce,p_ttl_minutes:15});
           if(be||!binding) return deny("APPROVAL_BINDING_RENEWAL_FAILED",503);
@@ -45,14 +46,15 @@ Deno.serve(async(req)=>{
           const snapshotInput=existing.data.request_id+"|"+approvalNonce+"|EXPLICIT_OPERATOR_APPROVAL";
           const snapshotDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(snapshotInput));
           const requestSnapshotHash=[...new Uint8Array(snapshotDigest)].map(b=>b.toString(16).padStart(2,"0")).join("");
-          pending={data:{id:br.binding_id,approval_nonce:approvalNonce,request_snapshot_hash:requestSnapshotHash,expires_at:null},error:null};
+          pendingData={id:br.binding_id,approval_nonce:approvalNonce,request_snapshot_hash:requestSnapshotHash,expires_at:null};
         }else{
-          const snapshotInput=existing.data.request_id+"|"+pending.data.approval_nonce+"|EXPLICIT_OPERATOR_APPROVAL";
+          const snapshotInput=existing.data.request_id+"|"+pendingData.approval_nonce+"|EXPLICIT_OPERATOR_APPROVAL";
           const snapshotDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(snapshotInput));
           const expectedHash=[...new Uint8Array(snapshotDigest)].map(b=>b.toString(16).padStart(2,"0")).join("");
-          if(expectedHash!==pending.data.request_snapshot_hash) return deny("APPROVAL_SNAPSHOT_MISMATCH",409);
+          if(expectedHash!==pendingData.request_snapshot_hash) return deny("APPROVAL_SNAPSHOT_MISMATCH",409);
         }
-        return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,binding_id:pending.data.id,approval_nonce:pending.data.approval_nonce,request_snapshot_hash:pending.data.request_snapshot_hash,status:existing.data.status,production_touch_detected:false});
+        if(!pendingData) return deny("APPROVAL_BINDING_RECOVERY_FAILED",503);
+        return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,binding_id:pendingData.id,approval_nonce:pendingData.approval_nonce,request_snapshot_hash:pendingData.request_snapshot_hash,status:existing.data.status,production_touch_detected:false});
       }
       return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,status:existing.data.status,auth_user_id:existing.data.auth_user_id??null,production_touch_detected:false});
     }
@@ -117,7 +119,7 @@ Deno.serve(async(req)=>{
     if(created.error||!created.data.user) return deny("AUTH_IDENTITY_CREATION_FAILED",502);
     const authUserId=created.data.user.id;
     const committed=await admin.rpc("ils_commit_synthetic_provision_v1",{p_request_id:map.request_id,p_binding_id:bindingId,p_claim_token:cr.claim_token,p_auth_user_id:authUserId});
-    if(committed.error){return json({ok:false,gate:"RECONCILIATION_REQUIRED",error:"COMMIT_FAILED_RECOVERY_PENDING",auth_user_created:true,auth_user_id:authUserId,password_returned:false,production_accessed:false},{status:500});}
+    if(committed.error){return json({ok:false,gate:"RECONCILIATION_REQUIRED",error:"COMMIT_FAILED_RECOVERY_PENDING",auth_user_created:true,auth_user_id:authUserId,password_returned:false,production_accessed:false},500);}
     const {error:te}=await admin.from("ils_associate_trust_profiles").insert({
       user_id:authUserId,associate_id:SYNTHETIC_CODE,role_type:"PROFESSIONAL_ASSOCIATE",display_name:"TEST Synthetic Professional A",profile_status:"ACTIVE",
       identity_verified:true,qualification_verified:true,professional_registration_verified:true,capability_verified:true,public_profile_enabled:false
