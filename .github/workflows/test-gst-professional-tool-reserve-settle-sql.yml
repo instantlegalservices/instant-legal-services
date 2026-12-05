@@ -10,7 +10,7 @@ on:
   push:
     paths:
       - 'supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql'
-      - 'supabase/migrations/20261205080000_harden_gst-professional-quota-rpc-search_path.sql'
+      - 'supabase/migrations/20261205080000_harden_gst_professional_quota_rpc_search_path.sql'
       - 'scripts/test-gst-professional-tool-reserve-settle-sql.js'
       - 'scripts/test-gst-professional-tool-reserve-settle-postgres.sql'
       - '.github/workflows/test-gst-professional-tool-reserve-settle-sql.yml'
