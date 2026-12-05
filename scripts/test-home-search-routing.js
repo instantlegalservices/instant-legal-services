@@ -128,7 +128,7 @@ const { chromium } = require("playwright");
         }
       }
       if (item.legalInfo) {
-        if (await page.locator('a[href="law-guide.html"]').count() !== 1) {
+        if (await page.locator('#result a[href="law-guide.html"]').count() !== 1) {
           throw new Error("Legal-information route must show the neutral Law Guide link.");
         }
         if (await page.locator("#rGuided, #rAssociate").count()) {
