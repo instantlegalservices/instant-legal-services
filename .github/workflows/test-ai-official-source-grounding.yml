@@ -1,0 +1,21 @@
+name: ILS AI Official Source Grounding Tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/ai-assistant/**"
+      - ".github/workflows/test-ai-official-source-grounding.yml"
+  workflow_dispatch:
+
+jobs:
+  grounding-unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test official source citation allowlist
+        run: deno test --allow-read supabase/functions/ai-assistant/grounding_test.ts
