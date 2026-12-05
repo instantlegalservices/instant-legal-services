@@ -1039,14 +1039,22 @@ function classify(q){
  ];
  return rules.find(r=>r.keys.some(k=>n.includes(k)))||{title:"Need a little more detail",desc:"ILS needs one more clue before choosing an official route.",url:null,official:"No route selected yet",icon:"🧭",local:"assistance.html"};
 }
-function shouldUseHomepageAI(query){
+function shouldUseHomepageAI(query,route){
  const q=String(query||"").trim();
  const normalized=normalizeSearchQuery(q);
  const tokens=normalized.split(/\s+/).filter(Boolean);
  if(!q)return false;
- const explicitQuestion=/[?？]|\b(how|why|what|when|which|whether|can i|should i|is it|am i|what if|kaise|kyun|kya|kab)\b/u.test(q.toLowerCase())||["क्या","कैसे","क्यों","कब","कौन","किस","बताइए","समझाएं","समझाइए","करना चाहिए","کیا","کیسے","کیوں","کب","کون","کیا کریں","কী","কেন","কিভাবে","কখন","কোন"].some(term=>q.includes(term));
+ const explicitQuestion=/[?؟？]|\b(how|why|what|when|which|whether|can i|should i|is it|am i|what if|kaise|kyun|kya|kab)\b/u.test(q.toLowerCase())||["क्या","कैसे","क्यों","कब","कौन","किस","बताइए","समझाएं","समझाइए","करना चाहिए","کیا","کیسے","کیوں","کب","کون","کیا کریں","কী","কেন","কিভাবে","কখন","কোন"].some(term=>q.includes(term));
  const substantive=/\b(notice|reply|mismatch|reconcil|itc|input tax credit|eligibility|eligible|deadline|limitation|section|judgment|judgement|case law|legal remedy|rights|gst return|gstr|tax liability|assessment|appeal|bail|fir|divorce|maintenance|recovery|contract|agreement|compliance|penalty|interest|refund|dispute|salary|wages|termination)\b/u.test(normalized);
- return explicitQuestion||substantive||tokens.length>=7;
+ // A substantive legal/tax question still merits AI even when phrased as a navigation request.
+ if(substantive)return true;
+ // If deterministic routing has already identified a government portal/task, action-shaped
+ // queries should go straight to that route rather than paying for a redundant AI call.
+ const routeKnown=!!(route&&route.url);
+ const navigationAction=/\b(check|status|track|login|log in|sign in|open|visit|download|pay|payment|challan|register|registration|apply|file|submit|book|appointment|portal|website|link|भरें|जमा|डाउनलोड|स्थिति|स्टेटस|चालान|लॉगिन|खोलें|आवेदन|पोर्टल|دیکھیں|جمع|ڈاؤن لوڈ|لاگ ان|চেক|জমা|ডাউনলোড|লগইন)\b/u.test(normalized);
+ const navigationQuestion=/\b(how|where|can i|कैसे|कहाँ|कहां|क्या मैं|کیسے|کہاں|কীভাবে|কোথায়)\b/u.test(q.toLowerCase());
+ if(routeKnown&&navigationAction&&(navigationQuestion||explicitQuestion||tokens.length>=5))return false;
+ return explicitQuestion||tokens.length>=7;
 }
 function homepageRelatedDestination(route,query){
  const title=String(route?.title||"");
@@ -1163,7 +1171,7 @@ function understand(q){
  selectedChipRoute=null;
  selectedChipValue="";
  renderResult(q,currentRoute);
- if(shouldUseHomepageAI(q))requestHomepageAI(q,currentRoute);
+ if(shouldUseHomepageAI(q,currentRoute))requestHomepageAI(q,currentRoute);
 }
 function openOfficialRoute(url){
  if(!url){toast((langText[$("language").value]||langText["hi-IN"]).routeUnavailable);return;}
