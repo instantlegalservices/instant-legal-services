@@ -93,3 +93,16 @@ The current `open(slug)` still calls the legacy `ils_consume_professional_tool_u
 9. Hosted TEST proves 50 successful settlements, rejection of the 51st reservation, failure consumes zero, duplicate settlement consumes once, duplicate/replayed reservation cannot execute twice, concurrency cannot exceed 50, cross-user settlement is rejected, and expiry releases reserved capacity.
 
 Until these criteria pass, keep the integration unmerged and do not change Production.
+
+
+### TEST quota RPC authorization review (2026-12-05)
+Read-only inspection of the deployed TEST definitions and ACLs found:
+- `ils_reserve_professional_tool_use(text,uuid,text)`, `ils_settle_professional_tool_use(uuid,text)` and `ils_professional_member_context()` are `SECURITY DEFINER`; all are executable by `authenticated` and `service_role`, not by `anon`.
+- Both quota RPCs derive the user from `auth.uid()`; settlement rejects a reservation whose `user_id` differs from the caller. Membership lookup requires approved status, approved verification status, accepted undertaking, and an allow-listed professional type.
+- The quota tables have RLS enabled, no direct RLS policies, and table ACLs limited to `postgres` and `service_role`; no direct `anon` or `authenticated` table grants were found.
+- The `public` schema does not grant CREATE to `anon`, `authenticated` or `service_role`. The RPCs set `search_path=public, pg_temp`; their referenced application tables/functions are schema-qualified. This reduces the practical object-shadowing risk, but the functions should still be hardened to a non-writable minimal search path (or empty search path with all references qualified) before Production release.
+- Reservation constraints enforce a per-user idempotency key, SHA-256-shaped fingerprint, valid statuses and bounded free-use counters. The usage row is locked during reserve and settle, serializing a professional's quota updates.
+- `get_public_appreciation_cards(integer)` is intentionally callable by `anon` as a SECURITY DEFINER function and returns only published appreciation-card fields, with a hard maximum of 50 rows. Confirm this public endpoint is intended; the Supabase linter warning is not itself proof of a vulnerability.
+- The broader TEST linter reports 73 authenticated-callable SECURITY DEFINER functions. This focused review covered only the three quota/membership RPCs and the public appreciation-card function; it does not certify the other 72 functions.
+
+No permission, schema, table policy, Auth identity or Production setting was changed during this review. Hosted authenticated E2E remains blocked on operator-authenticated synthetic professional provisioning.
