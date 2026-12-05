@@ -68,6 +68,7 @@ insert into public.ils_professional_tool_usage(user_id,profession,free_limit,fre
 
 -- Execute the exact migration under test.
 \ir ../supabase/migrations/20261201190000_gst_professional_tool_usage_reserve_settle.sql
+\ir ../supabase/migrations/20261205080000_harden_gst_professional_quota_rpc_search_path.sql
 
 create temporary table test_state(k text primary key, v text not null);
 grant select, insert, update on table pg_temp.test_state to authenticated;
