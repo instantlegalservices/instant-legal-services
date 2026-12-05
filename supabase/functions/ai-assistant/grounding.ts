@@ -25,7 +25,7 @@ function isAllowedOfficialUrl(value: unknown): value is string {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.username || url.password) return false;
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
     return ILS_OFFICIAL_DOMAINS.some((domain) => host === domain || host.endsWith("." + domain));
   } catch {
     return false;
