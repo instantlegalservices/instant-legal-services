@@ -1,0 +1,22 @@
+name: TEST Professional Auth Operator Console
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/ils-test-synthetic-professional-auth-provision-v1/**'
+      - 'supabase/functions/ils-test-synthetic-professional-auth-operator-ui/**'
+      - '.github/workflows/test-professional-auth-operator-console.yml'
+  push:
+    branches: [feat/test-professional-auth-operator-console-20261205]
+    paths:
+      - 'supabase/functions/ils-test-synthetic-professional-auth-provision-v1/**'
+      - 'supabase/functions/ils-test-synthetic-professional-auth-operator-ui/**'
+      - '.github/workflows/test-professional-auth-operator-console.yml'
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/ils-test-synthetic-professional-auth-provision-v1/index.ts supabase/functions/ils-test-synthetic-professional-auth-operator-ui/index.ts
