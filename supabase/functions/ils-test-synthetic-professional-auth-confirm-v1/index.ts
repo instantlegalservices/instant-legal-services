@@ -27,7 +27,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   let projectRef = "";
   try { projectRef = new URL(url).hostname.split(".")[0]; } catch { /* fail closed */ }
-  if (projectRef !== TEST_REF || projectRef === PRODUCTION_REF || !serviceKey || !anonKey) {
+  if (projectRef !== TEST_REF || !serviceKey || !anonKey) {
     return json({ ok: false, error: "TEST_PROJECT_REQUIRED" }, 500);
   }
 
