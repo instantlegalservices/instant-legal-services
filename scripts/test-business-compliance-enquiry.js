@@ -29,6 +29,48 @@ await page.route("**/assets/ils-tools.js*", route =>
 );
 
 try {
+  // Every homepage assistance card must reach a real landing page and then
+  // the single universal enquiry form with the correct service route.
+  const homepageSource = await (await page.request.get(baseUrl)).text();
+  const homepageCards = [...homepageSource.matchAll(/<a class="popular-card[^"]*" href="([^"]+)" aria-label="([^"]+)"/g)]
+    .map(match => ({ href: match[1], label: match[2] }));
+  const expectedHomepageCards = [
+    { label: "Legal Services", href: "services/legal-drafting/" },
+    { label: "GST and Compliance", href: "services/gst-assistance/" },
+    { label: "Income Tax services", href: "services/income-tax-itr/" },
+    { label: "Business Registration", href: "business-compliance.html" },
+    { label: "Business Advisory", href: "business-compliance.html" },
+    { label: "Matrimonial and Family matters", href: "services/matrimonial-family/" },
+    { label: "Property and Real Estate", href: "services/property-documentation/" },
+    { label: "Consumer Matters", href: "services/consumer-banking-disputes/" },
+    { label: "Cyber Fraud Assistance", href: "services/cyber-fraud-assistance/" }
+  ];
+  assert.equal(homepageCards.length, 9, "homepage must expose all nine assistance cards");
+  for (const expected of expectedHomepageCards) {
+    assert.ok(homepageCards.some(card => card.label === expected.label && card.href === expected.href),
+      "homepage card must retain its expected destination: " + expected.label);
+    await page.goto(new URL(expected.href, baseUrl).toString(), { waitUntil: "domcontentloaded" });
+    const cta = page.locator('a[href*="assistance.html?service="]').first();
+    await cta.waitFor({ state: "visible" });
+    const ctaHref = await cta.getAttribute("href");
+    await cta.click();
+    await page.waitForURL(/assistance\.html\?service=/);
+    assert.equal(await page.locator("#assistForm").count(), 1,
+      "homepage card journey must reach the universal enquiry form: " + expected.label);
+    assert.equal(await page.locator("#standardFormSection").isVisible(), true,
+      "universal enquiry form must be visible: " + expected.label);
+    const query = new URL(page.url()).searchParams;
+    assert.ok(query.get("service"), "service key must be present after CTA: " + expected.label);
+    const option = query.get("option");
+    if (option) assert.equal(await page.locator("#serviceOption").inputValue(), option,
+      "selected service option must be retained: " + expected.label);
+    if (expected.label === "GST and Compliance" || expected.label.startsWith("Business ")) {
+      assert.equal(query.get("service"), "business-compliance",
+        "GST and business cards must route through business compliance intake");
+    }
+  }
+  console.log("PASS: all nine homepage assistance cards reach their landing page and universal enquiry form.");
+
   // Both the multilingual service router and the dedicated GST page must
   // point straight to the single universal form with the GST option preselected.
   const routerSource = await (await page.request.get(baseUrl + "/popular-assistance.html")).text();
