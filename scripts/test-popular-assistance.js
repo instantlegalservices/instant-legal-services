@@ -181,6 +181,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     await page.locator("#state").fill("Uttar Pradesh");
     await page.locator("#city").fill("Bareilly");
     await page.locator("#matter").selectOption("Other");
+    await page.locator("#brief").fill("Please review this legal drafting enquiry and contact me about the required document.");
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
     await page.locator("#assistForm button[type=submit]").click();
