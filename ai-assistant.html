@@ -82,7 +82,7 @@
             <div class="msg ai">Ask a general Indian-law question. I will use verified sources and clearly flag anything that requires professional review.</div>
           </div>
           <form id="publicAiForm" class="chat-form">
-            <input id="publicQuestion" required maxlength="4000" placeholder="Ask about BNS, BNSS, NDPS, bail, cheque bounce…">
+            <input id="publicQuestion" type="text" aria-label="Public legal information question" required maxlength="4000" placeholder="Ask about BNS, BNSS, NDPS, bail, cheque bounce…">
             <button class="btn btn-primary">Ask</button>
           </form>
           <div class="ai-disclaimer">General information only. No case-specific advice, outcome guarantee or advocate-client relationship.</div>
@@ -102,6 +102,7 @@
             <form id="advocateAiLoginForm" class="chat-form" autocomplete="on">
               <input
                 id="advocateAiEmail"
+                aria-label="Advocate email"
                 type="email"
                 required
                 autocomplete="username"
@@ -109,6 +110,7 @@
               >
               <input
                 id="advocateAiPassword"
+                aria-label="Advocate password"
                 type="password"
                 required
                 autocomplete="current-password"
@@ -144,6 +146,8 @@
           <form id="advocateAiForm" class="chat-form">
             <input
               id="advocateQuestion"
+              type="text"
+              aria-label="Advocate research question"
               required
               maxlength="6000"
               disabled
