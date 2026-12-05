@@ -21,7 +21,7 @@ const pages = [
    const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
    const page=await context.newPage();
    page.on("pageerror",e=>errors.push(width+": "+e.message));
-   await page.route(/https:\/\/(cdn\\.jsdelivr\\.net\\/npm\\/@supabase\\/supabase-js@2|unpkg\\.com\\/@supabase\\/supabase-js@2)/,route=>route.fulfill({status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:{message:'TEST_STUB'}}),signUp:async()=>({error:{message:'TEST_STUB'}})}})};"}));
+   await page.route("**/@supabase/supabase-js@2*",route=>route.fulfill({status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:{message:'TEST_STUB'}}),signUp:async()=>({error:{message:'TEST_STUB'}})}})};"}));
    const base=(process.env.BASE_URL||"http://127.0.0.1:4173/").replace(/\/$/,"");
    for(const item of pages){
     await page.goto(base+"/"+item.path,{waitUntil:"domcontentloaded"});
