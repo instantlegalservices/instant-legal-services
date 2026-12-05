@@ -31,19 +31,30 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
      if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("अतिरिक्त नहीं"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
-      recovery:"business-compliance.html",
+      recovery:"popular-assistance.html?service=money-recovery",
       gst:"services/gst-assistance/",
-      traffic:"business-compliance.html"
+      traffic:"popular-assistance.html?service=traffic-challan"
     };
     for(const [key,href] of Object.entries(routes)){
       await page.goto(base+"/");
       const actual=await page.locator("#popular-assistance .popular-card."+key).getAttribute("href");
       if(actual!==href)throw new Error(key+" card route mismatch: "+actual);
       await page.goto(base+"/"+href);
+      if(key==="recovery"||key==="traffic"){
+        const expected=key==="recovery"?"Money Recovery Assistance":"Traffic Challan Assistance";
+        if((await page.locator("#title").innerText()).trim()!==expected)throw new Error(key+" service guide did not render the correct service.");
+        if(await page.locator("#services .service").count()!==4)throw new Error(key+" service guide must show four relevant assistance options.");
+        if((await page.locator('meta[name="robots"]').getAttribute("content"))!=="noindex,follow")throw new Error(key+" query-driven service guide must remain noindex.");
+        const action=page.locator("#actions a.primary");
+        const actionHref=await action.getAttribute("href");
+        if(key==="recovery"&&!actionHref.includes("service=money-recovery"))throw new Error("Money Recovery CTA must prefill the Money Recovery universal enquiry.");
+        if(key==="traffic"&&(!actionHref.includes("mode=guided")||!actionHref.includes("Traffic%20eChallan")))throw new Error("Traffic Challan CTA must enter the existing guided assistance route.");
+        if(key==="traffic"&&await page.locator('#actions a[href*="echallan.nic.in"]').count()!==1)throw new Error("Traffic Challan guide must retain the official eChallan portal link.");
+        continue;
+      }
       if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" destination page heading missing.");
       if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" destination meta description missing.");
       if((await page.locator('link[rel="canonical"]').getAttribute("href"))!=="https://instantlegalservices.in/"+href)throw new Error(key+" canonical URL mismatch.");
-      if(key==="recovery"||key==="traffic")continue;
       if(await page.locator("main .service").count()!==4)throw new Error(key+" SEO service page must show four service options.");
       const schema=await page.locator('script[type="application/ld+json"]').innerText();
       if(!schema.includes('"Service"')||!schema.includes('"BreadcrumbList"'))throw new Error(key+" Service/Breadcrumb structured data missing.");
@@ -131,7 +142,7 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     console.log("NINE_MARKETPLACE_JOURNEYS_FIXED_299_UPI_WIRING=PASS");
 
     const sitemap=await (await page.request.get(base+"/sitemap.xml")).text();
-    for(const href of Object.values(routes))if(!sitemap.includes("https://instantlegalservices.in/"+href))throw new Error("Sitemap missing new service URL: "+href);
+    for(const href of Object.values(routes))if(!href.includes("?")&&!sitemap.includes("https://instantlegalservices.in/"+href))throw new Error("Sitemap missing new service URL: "+href);
     const robots=await (await page.request.get(base+"/robots.txt")).text();
     if(!robots.includes("Sitemap: https://instantlegalservices.in/sitemap.xml"))throw new Error("Existing robots sitemap directive missing.");
     await page.goto(base+"/popular-assistance.html?service=legal-drafting");
