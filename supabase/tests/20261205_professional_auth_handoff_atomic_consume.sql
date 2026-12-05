@@ -13,7 +13,7 @@ INSERT INTO public.ils_test_synthetic_professional_auth_handoffs
 (id,professional_auth_provisioning_id,auth_user_id,operator_user_id,status,expires_at,handoff_code_hash,provider_token_hash)
 VALUES
  ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','ISSUED',now()+interval '5 minutes',repeat('a',64),'provider-token-test-001'),
- ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','ISSUED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
+ ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','EXPIRED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
 
 DO $$
 DECLARE ok boolean;
