@@ -4,7 +4,7 @@ const fs = require("node:fs");
 
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Standard service enquiries must use the free CRM intake while only published launch offers use checkout.");
+if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"'))throw new Error("Standard service enquiries must use free CRM intake while published offers and Traffic Challan use the paid CRM-linked checkout.");
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
