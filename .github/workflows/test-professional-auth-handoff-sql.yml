@@ -30,6 +30,14 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check professional auth Edge Functions
+        run: |
+          deno check supabase/functions/ils-test-synthetic-professional-auth-handoff-v1/index.ts
+          deno check supabase/functions/ils-test-synthetic-professional-auth-confirm-v1/index.ts
       - name: Prepare isolated schema fixtures
         env:
           PGPASSWORD: postgres
