@@ -1039,6 +1039,38 @@ function classify(q){
  ];
  return rules.find(r=>r.keys.some(k=>n.includes(k)))||{title:"Need a little more detail",desc:"ILS needs one more clue before choosing an official route.",url:null,official:"No route selected yet",icon:"🧭",local:"assistance.html"};
 }
+function shouldUseHomepageAI(query){
+ const q=String(query||"").trim();
+ const normalized=normalizeSearchQuery(q);
+ const tokens=normalized.split(/\s+/).filter(Boolean);
+ if(!q)return false;
+ const explicitQuestion=/[?？]|\b(how|why|what|when|which|whether|can i|should i|is it|am i|what if|kaise|kyun|kya|kab|क्या|कैसे|क्यों|कब|कौन|किस|क्या करें)\b/u.test(q.toLowerCase());
+ const substantive=/\b(notice|reply|mismatch|reconcil|itc|input tax credit|eligibility|eligible|deadline|limitation|section|judgment|judgement|case law|legal remedy|rights|gst return|gstr|tax liability|assessment|appeal|bail|fir|divorce|maintenance|recovery|contract|agreement|compliance|penalty|interest|refund|dispute|salary|wages|termination)\b/u.test(normalized);
+ return explicitQuestion||substantive||tokens.length>=7;
+}
+function homepageRelatedDestination(route,query){
+ const title=String(route?.title||"");
+ const q=normalizeSearchQuery(query);
+ const lang=$("language").value;
+ const legalRoutes=["Cyber / Online Financial Fraud","Police / Crime Complaint","Consumer Grievance","Banking / RBI Complaint","Government Department Grievance","Court / Case Status"];
+ if(legalRoutes.includes(title))return {url:"law-guide.html",label:({"hi-IN":"सामान्य कानूनी जानकारी पढ़ें","en-IN":"Read general legal information","hinglish":"General legal information dekhein","ur-IN":"عمومی قانونی معلومات پڑھیں","bn-IN":"সাধারণ আইনি তথ্য পড়ুন"}[lang]||"Read general legal information")};
+ let profession="",search="";
+ if(title==="GST / Tax Portal Issue"){
+  profession="gst";
+  if(/\b(hsn|sac)\b/u.test(q))search="GST HSN/SAC Finder";
+  else if(/\brate\b/u.test(q))search="GST Rate Finder";
+  else if(/\b(2b|itc|mismatch|reconcil)\b/u.test(q))search="GSTR-2B Reconciliation";
+  else if(/\b(gstr ?1|sales return)\b/u.test(q))search="Sales vs GSTR-1 Reconciliation";
+  else if(/\b(gstr ?3b|return)\b/u.test(q))search="GSTR-3B Checklist";
+ }else if(title==="Income Tax / e-Filing"){profession="ca";search="Income Tax";}
+ else if(title==="MCA21 – Ministry of Corporate Affairs"){profession="cs";search="Company";}
+ else if(title==="EPFO Services"||title==="EPFO Grievance"||title==="Labour & Employment"){profession="compliance";search="PF";}
+ else if(title==="Udyam Registration"){profession="cs";search="MSME";}
+ if(!profession)return null;
+ const params=new URLSearchParams({profession});
+ if(search)params.set("search",search);
+ return {url:"tools.html?"+params.toString()+"#toolCatalogGrid",label:({"hi-IN":"संबंधित स्व-सेवा टूल देखें","en-IN":"Explore related self-service tools","hinglish":"Related self-service tools dekhein","ur-IN":"متعلقہ خودکار ٹولز دیکھیں","bn-IN":"সম্পর্কিত স্ব-পরিষেবা টুল দেখুন"}[lang]||"Explore related self-service tools")};
+}
 let homepageAiRequestId = 0;
 function requestHomepageAI(query, route){
  const requestId=++homepageAiRequestId;
@@ -1060,7 +1092,9 @@ function requestHomepageAI(query, route){
   "Homepage search has already selected this deterministic route: "+String(route?.title||"No route selected")+".",
   "Official route URL: "+String(route?.url||"not selected")+".",
   "Do not replace, alter or invent the selected official route. Explain only general next steps relevant to the user's question.",
-  "Answer in the language used by the user. Never request OTPs, passwords, PINs or payment credentials."
+  "This is an information assistant, not a sales agent. Never advertise, solicit, upsell, rank or recommend an advocate or paid professional service.",
+  "When directly relevant, you may identify a neutral self-service tool category; do not quote or invent prices and do not pressure the user to buy.",
+  "Answer in the language used by the user. Never request OTPs, passwords, PINs or payment credentials. Ask for the minimum personal data needed."
  ].join("\n");
  Promise.resolve().then(async()=>{
   if(!window.ILS||typeof window.ILS.ai!=="function")throw new Error("AI connection is not available");
@@ -1127,7 +1161,7 @@ function understand(q){
  selectedChipRoute=null;
  selectedChipValue="";
  renderResult(q,currentRoute);
- requestHomepageAI(q,currentRoute);
+ if(shouldUseHomepageAI(q))requestHomepageAI(q,currentRoute);
 }
 function openOfficialRoute(url){
  if(!url){toast((langText[$("language").value]||langText["hi-IN"]).routeUnavailable);return;}
@@ -1241,15 +1275,9 @@ function renderResult(q,r){
  $("result").innerHTML='<div class="result"><div class="result-top"><div class="result-kicker">ILS '+(no?U.more:U.kicker)+'</div><h2>'+r.icon+" "+title+'</h2><p>'+desc+(no?" "+U.prompt:"")+'</p></div>'+
  (no?'<div class="routecard"><strong>🧭 '+U.need+'</strong><small>'+U.more+": "+U.words+'</small></div>':
  '<div class="routecard"><strong>'+r.official+'</strong><small>'+U.route+' • '+U.checked+' — '+desc+'</small><div class="intake-actions"><a class="btn primary" href="'+r.url+'" target="_blank" rel="noopener">🏛️ '+U.official+'</a><a class="btn ghost" href="'+r.local+'">'+U.guide+'</a></div></div>')+
- '<div class="three">'+
- '<button id="rFree" type="button"><b>🆓 1. '+U.free+'</b><small>'+U.freeSub+'</small><span class="tag free">'+U.freeTag+'</span></button>'+
- '<button id="rGuided" type="button"><b>📝 2. '+U.guided+'</b><small>'+U.guidedSub+'</small><span class="tag paid">'+U.guidedTag+'</span></button>'+
- '<button id="rAssociate" type="button"><b>🧑‍💼 3. '+U.associate+'</b><small>'+U.associateSub+'</small><span class="tag paid">'+U.associateTag+'</span></button>'+
- '</div></div>';
+ (no?'':'<div class="intake-actions"><button id="rFree" type="button" class="btn primary">🆓 '+U.free+'</button>'+(homepageRelatedDestination(r,q)?'<a class="btn ghost" href="'+homepageRelatedDestination(r,q).url+'">'+homepageRelatedDestination(r,q).label+'</a>':'')+'</div>')+'</div>';
  $("modal").classList.add("open");$("modal").setAttribute("aria-hidden","false");
- $("rFree").onclick=()=>{if(r.url)openOfficialRoute(r.url);else toast(U.more);};
- $("rGuided").onclick=()=>location.href="assistance.html?mode=guided&problem="+encodeURIComponent(q)+"&route="+encodeURIComponent(r.title);
- $("rAssociate").onclick=()=>location.href="assistance.html?mode=associate&problem="+encodeURIComponent(q)+"&route="+encodeURIComponent(r.title);
+ if($("rFree"))$("rFree").onclick=()=>{if(r.url)openOfficialRoute(r.url);else toast(U.more);};
 }
 function speak(){
  const text=$("problem").value.trim()||$("result")?.innerText||"अपनी समस्या बताइए। ILS सही रास्ता खोजने में मदद करेगा।";
