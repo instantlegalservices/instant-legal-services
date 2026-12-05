@@ -81,7 +81,15 @@ Deno.serve(async(req)=>{
     const nonce=String(body.approval_nonce||"");
     const snapshot=String(body.request_snapshot_hash||"");
     if(!bindingId||!nonce||!snapshot) return deny("APPROVAL_MATERIAL_REQUIRED",400);
-    const {data:approved,error:ae}=await admin.rpc("ils_record_synthetic_operator_approval_v1",{p_request_id:map.request_id,p_binding_id:bindingId,p_approval_nonce:nonce,p_request_snapshot_hash:snapshot});
+    const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
+    if(!anonKey) return deny("AUTHENTICATED_APPROVAL_CLIENT_NOT_CONFIGURED",500);
+    // Preserve the operator's verified JWT so auth.uid() inside the approval RPC
+    // is the real TEST_PROVISION_OPERATOR, not the service-role identity.
+    const operatorClient=createClient(url,anonKey,{
+      global:{headers:{Authorization:`Bearer ${jwt}`}},
+      auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}
+    });
+    const {data:approved,error:ae}=await operatorClient.rpc("ils_record_synthetic_operator_approval_v1",{p_request_id:map.request_id,p_binding_id:bindingId,p_approval_nonce:nonce,p_request_snapshot_hash:snapshot});
     if(ae) return deny("OPERATOR_APPROVAL_FAILED",403);
     await admin.from("ils_test_synthetic_professional_auth_provisioning").update({status:"APPROVED",operator_user_id:ud.user.id,updated_at:new Date().toISOString()}).eq("id",map.id);
     return json({ok:true,gate:"APPROVED",provisioning_id:map.id,request_id:map.request_id,binding_id:bindingId,status:"APPROVED",approval:approved,production_touch_detected:false});
