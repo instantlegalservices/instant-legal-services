@@ -10,6 +10,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
   const page = await context.newPage();
+  await page.addInitScript(()=>{const original=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(type,listener,options){if(type==="submit"&&this?.id==="assistForm")window.__ilsAssistSubmitBound=true;return original.call(this,type,listener,options);};});
   const pageErrors=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
   try {
