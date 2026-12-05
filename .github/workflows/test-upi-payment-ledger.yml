@@ -1,0 +1,19 @@
+name: UPI Payment Ledger SQL Contract
+on:
+  pull_request:
+    paths:
+      - "supabase/test-only/20261205183000_record_verified_upi_payment_ledger.sql"
+      - "supabase/test-only/tests/upi-payment-ledger-*.test.sql"
+      - "scripts/test-upi-payment-ledger-contract.js"
+      - ".github/workflows/test-upi-payment-ledger.yml"
+  workflow_dispatch:
+jobs:
+  ledger-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify TEST-only UPI ledger SQL contract
+        run: node scripts/test-upi-payment-ledger-contract.js
