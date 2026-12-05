@@ -76,7 +76,7 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 <div id="serviceOptionWrap" class="hide"><label for="serviceOption">Specific service required</label><select id="serviceOption"><option value="">Choose the closest option</option></select><small id="serviceOptionHelp" style="display:block;color:#8fa2b4;margin:5px 0 12px">Choose the closest match. You can explain further below.</small></div>
 <label for="brief">Brief requirement</label><textarea id="brief" maxlength="3000" required placeholder="Briefly describe the matter and what assistance you need."></textarea>
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="consent" type="checkbox" style="width:18px;margin-top:2px" required><span>I understand this submission is a request for coordination and does not itself create an advocate-client relationship.</span></label>
-<button class="btn btn-primary" type="submit">Submit Requirement</button><div class="fee-adjustment-note" role="note" aria-label="Transparent service pricing"><strong>Transparent pricing</strong><p id="feeAdjustmentCopy">The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a published offer price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.</p></div><div id="assistStatus" class="status"></div></form>
+<button class="btn btn-primary" type="submit">Submit Requirement</button><div class="fee-adjustment-note" role="note" aria-label="Transparent service pricing"><strong>Transparent pricing</strong><p id="feeAdjustmentCopy">The ₹299 initial enquiry and coordination fee is payable by UPI where shown at checkout. It is credited in full against eligible ILS assistance fees for the same matter if you proceed; it is never added on top of a published offer price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.</p></div><div id="assistStatus" class="status"></div></form>
 <div class="notice" style="margin-top:14px">Existing ILS client workflow: <a class="link" href="portal.html#client">open the original working client form →</a></div></div></section>
 
 <section class="section standard-help"><div class="wrap"><div class="notice"><strong>Professional escalation:</strong> Action assistance is not legal advice. Where the matter is disputed, rejected, high-risk or requires legal judgment, use the independent professional route and scope/fee will be disclosed separately.</div></div></section>
@@ -116,6 +116,7 @@ const industryParam=params.get("industry")||"";
 const serviceIntake={
  "legal-drafting":{title:"Legal Drafting Assistance",matter:"Other",brief:"I need legal drafting assistance (for example, a notice, agreement, affidavit or application). Please contact me to understand the document, facts and applicable scope."},
  "money-recovery":{title:"Money Recovery Assistance",matter:"Other",brief:"I need assistance regarding recovery of an outstanding amount. Please contact me to understand the transaction, amount, supporting documents and appropriate next steps."},
+ "traffic-challan":{title:"Traffic Challan Paid Assistance",matter:"Other",brief:"I need paid assistance regarding a traffic eChallan. Please review the challan details, vehicle registration, status, notice or dispute issue and contact me about the appropriate ILS assistance. Any government challan amount must be paid only through the official portal."},
  "consumer-banking-disputes":{title:"Consumer & Banking Dispute Assistance",matter:"Consumer",brief:"I need assistance with a consumer or banking dispute. Please contact me to understand the transaction or purchase, complaint history, supporting documents and appropriate next steps."},
  "cyber-fraud-assistance":{title:"Cyber Fraud Assistance",matter:"Cyber Crime",brief:"I need assistance organising information and next steps after a cyber or online financial fraud. I understand urgent reporting through 1930 and the official cybercrime portal should be done promptly. Please contact me to review the available records."},
  "matrimonial-family":{title:"Matrimonial & Family Assistance",matter:"Family / Matrimonial",brief:"I need assistance regarding a matrimonial or family matter. Please contact me to understand the issue, relevant dates, documents and appropriate next steps."},
@@ -342,6 +343,7 @@ async function resumePendingCheckout(){
 const serviceOptionChoices={
  "legal-drafting":["Legal notice","Agreement / contract","Affidavit","Application / petition","Reply / legal response","Other legal document"],
  "money-recovery":["Unpaid invoice / business dues","Personal loan / friendly loan recovery","Cheque bounce / NI Act 138","Security deposit / rent recovery","Salary / service dues","Other money recovery"],
+ "traffic-challan":["Challan status / details","Incorrect vehicle or owner details","Disputed challan / court notice","Payment receipt / status assistance","Other traffic challan issue"],
  "consumer-banking-disputes":["Refund / replacement","Defective product / service deficiency","Unauthorised bank / UPI transaction","Consumer complaint preparation"],
  "cyber-fraud-assistance":["Urgent reporting and next-step checklist","Evidence organisation","Bank complaint support","Legal review enquiry"],
  "matrimonial-family":["Mutual consent divorce","Maintenance / financial support","Family settlement / mediation","Other matrimonial / family dispute"],
@@ -364,7 +366,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(!mode&&serviceIntake[service]){
   const intake=serviceIntake[service];
   document.querySelector("#standardHelp h1").textContent=intake.title+(selectedBusinessPlan?" — "+selectedBusinessPlan:"");
-  document.querySelector("#standardHelp p").textContent="Share the basic details below. ILS will review your request and clarify the scope and applicable fee before any work begins.";
+  document.querySelector("#standardHelp p").textContent=service==="traffic-challan"?"Share your challan issue and contact details. ILS will create your enquiry and take you to the ₹299 initial enquiry and coordination fee payment by UPI. Government challan dues are separate and payable only on the official portal.":"Share the basic details below. ILS will review your request and clarify the scope and applicable fee before any work begins.";
+  if(service==="traffic-challan")document.getElementById("feeAdjustmentCopy").textContent="₹299 initial enquiry and coordination fee is payable by UPI after you submit your enquiry. It is credited in full against eligible ILS assistance fees for the same matter if you proceed. Government challan dues are separate and must be paid only through the official eChallan portal.";
   document.getElementById("matter").value=intake.matter;
   document.getElementById("brief").value=intake.brief;
   const businessFields=document.getElementById("businessFields");
@@ -388,6 +391,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   const selected=document.getElementById("serviceOption")?.value||"";
   const offer=catalogueOffers[selected];
   if(!note)return;
+  if(service==="traffic-challan"){
+   note.textContent="₹299 initial enquiry and coordination fee is payable by UPI after you submit your enquiry. It is credited in full against eligible ILS assistance fees for the same matter if you proceed. Government challan dues are separate and must be paid only through the official eChallan portal.";
+   return;
+  }
   if(!offer){
    note.textContent="The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a separately agreed service price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.";
    return;
@@ -440,13 +447,14 @@ document.addEventListener("DOMContentLoaded",()=>{
    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   // A standard service enquiry is a free CRM lead. Only a selected, published launch offer enters the ₹299 advance checkout.
-   if(catalogueOffer){
+   // Published offers and Traffic Challan paid assistance create/link the CRM enquiry with the ₹299 UPI checkout.
+   const isTrafficChallanPaid=intakeService==="traffic-challan";
+   if(catalogueOffer||isTrafficChallanPaid){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
-    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:null,catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:null,catalogue_offer_period:catalogueOffer?catalogueOffer.period:null,catalogue_offer_advance_included_in_total:catalogueOffer?true:null,catalogue_offer_advance_inr:catalogueOffer?299:null,catalogue_offer_balance_after_advance_inr:offerBalance,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
-    s.className="status";s.textContent="Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…";
+    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:(isTrafficChallanPaid?"traffic-challan-initial-enquiry":null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:(isTrafficChallanPaid?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:(isTrafficChallanPaid?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:(isTrafficChallanPaid?true:null),catalogue_offer_advance_inr:catalogueOffer?299:(isTrafficChallanPaid?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:(isTrafficChallanPaid?0:null),initial_enquiry_fee_inr:isTrafficChallanPaid?299:null,intake_fee_type:isTrafficChallanPaid?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
+    s.className="status";s.textContent=isTrafficChallanPaid?"Your Traffic Challan enquiry is being created. Continue to the ₹299 ILS UPI payment…":"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…";
     await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:"assistStatus"});
     return;
    }

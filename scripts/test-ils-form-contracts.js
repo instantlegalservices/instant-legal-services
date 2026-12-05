@@ -39,7 +39,7 @@ if(!photoHandler.includes("const rejectPhoto=")||!photoHandler.includes("status.
 console.log("PASS professional photo validation — invalid type/size clears selection and reports inline");
 
 const assistance=read("assistance.html");
-for(const marker of ['if(catalogueOffer){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
+for(const marker of ['if(catalogueOffer||isTrafficChallanPaid){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"','"traffic-challan":{title:"Traffic Challan Paid Assistance"','initial_enquiry_fee_inr:isTrafficChallanPaid?299:null'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
 console.log("PASS assistance.html — conditional business fields, free CRM path and offer checkout branch present");
 const bootstrap=read("ils-test-operator-bootstrap.html");
 if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");

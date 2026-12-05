@@ -4,12 +4,13 @@ const fs = require("node:fs");
 
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Standard service enquiries must use the free CRM intake while only published launch offers use checkout.");
+if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"'))throw new Error("Standard service enquiries must use free CRM intake while published offers and Traffic Challan use the paid CRM-linked checkout.");
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
   const page = await context.newPage();
+  await page.addInitScript(()=>{const original=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(type,listener,options){if(type==="submit"&&this?.id==="assistForm")window.__ilsAssistSubmitBound=true;return original.call(this,type,listener,options);};});
   const pageErrors=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
   try {
@@ -31,19 +32,32 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
      if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("अतिरिक्त नहीं"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
-      recovery:"business-compliance.html",
+      recovery:"popular-assistance.html?service=money-recovery",
       gst:"services/gst-assistance/",
-      traffic:"business-compliance.html"
+      traffic:"popular-assistance.html?service=traffic-challan"
     };
     for(const [key,href] of Object.entries(routes)){
       await page.goto(base+"/");
       const actual=await page.locator("#popular-assistance .popular-card."+key).getAttribute("href");
       if(actual!==href)throw new Error(key+" card route mismatch: "+actual);
       await page.goto(base+"/"+href);
+      if(key==="recovery"||key==="traffic"){
+        await page.selectOption("#language","en-IN");
+        const expected=key==="recovery"?"Money Recovery Assistance":"Traffic Challan Assistance";
+        if((await page.locator("#title").innerText()).trim()!==expected)throw new Error(key+" service guide did not render the correct service.");
+        if(await page.locator("#services .service").count()!==4)throw new Error(key+" service guide must show four relevant assistance options.");
+        if((await page.locator('meta[name="robots"]').getAttribute("content"))!=="noindex,follow")throw new Error(key+" query-driven service guide must remain noindex.");
+        const action=page.locator("#actions a.primary");
+        const actionHref=await action.getAttribute("href");
+        if(key==="recovery"&&!actionHref.includes("service=money-recovery"))throw new Error("Money Recovery CTA must prefill the Money Recovery universal enquiry.");
+        if(key==="traffic"&&(!actionHref.includes("service=traffic-challan")||actionHref.includes("mode=guided")))throw new Error("Traffic Challan CTA must enter the paid universal enquiry form, not guided assistance.");
+        if(key==="traffic"&&await page.locator('#actions a[href*="echallan.parivahan.nic.in"]').count()!==1)throw new Error("Traffic Challan guide must retain the official eChallan portal link.");
+        if(key==="traffic"){await page.goto(base+"/"+actionHref);if((await page.locator("#standardHelp h1").innerText()).trim()!=="Traffic Challan Paid Assistance")throw new Error("Traffic Challan paid enquiry form heading did not prefill.");if(!(await page.locator("#brief").inputValue()).includes("traffic eChallan"))throw new Error("Traffic Challan enquiry brief did not prefill.");if(!(await page.locator("#serviceOption").isVisible()))throw new Error("Traffic Challan enquiry must show service-specific issue choices.");if(!(await page.locator("#feeAdjustmentCopy").innerText()).includes("₹299 initial enquiry and coordination fee"))throw new Error("Traffic Challan enquiry form must disclose the ₹299 fee and same-matter credit before submission.");}
+        continue;
+      }
       if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" destination page heading missing.");
       if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" destination meta description missing.");
       if((await page.locator('link[rel="canonical"]').getAttribute("href"))!=="https://instantlegalservices.in/"+href)throw new Error(key+" canonical URL mismatch.");
-      if(key==="recovery"||key==="traffic")continue;
       if(await page.locator("main .service").count()!==4)throw new Error(key+" SEO service page must show four service options.");
       const schema=await page.locator('script[type="application/ld+json"]').innerText();
       if(!schema.includes('"Service"')||!schema.includes('"BreadcrumbList"'))throw new Error(key+" Service/Breadcrumb structured data missing.");
@@ -109,8 +123,9 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     const toolsModule=await (await page.request.get(base+"/assets/ils-tools.js")).text();
     if(!toolsModule.includes("'ils-enquiry-fee-199':'ils-enquiry-fee-199'")||!toolsModule.includes("if(options.autoPay===true)"))throw new Error("Dedicated fixed-price UPI checkout is not registered for immediate form checkout.");
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
-    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer checkout branches must both exist.");
-    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer){"))throw new Error("Only selected launch offers may use the configured ₹299 UPI checkout.");
+    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer/Traffic Challan checkout branches must both exist.");
+    if(!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes("initial_enquiry_fee_inr:isTrafficChallanPaid?299:null")||!assistanceSource.includes('createOrder("ils-enquiry-fee-199"'))throw new Error("Traffic Challan paid enquiry must create a CRM-linked ₹299 UPI checkout.");
+    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){"))throw new Error("Published launch offers and Traffic Challan paid assistance must use the configured ₹299 UPI checkout.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
     if(!assistanceSource.includes('pending.requiresReentry')||!assistanceSource.includes('your enquiry details were not saved in the browser'))throw new Error("Assistance privacy-safe post-login re-entry notice is missing.");
@@ -131,7 +146,7 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     console.log("NINE_MARKETPLACE_JOURNEYS_FIXED_299_UPI_WIRING=PASS");
 
     const sitemap=await (await page.request.get(base+"/sitemap.xml")).text();
-    for(const href of Object.values(routes))if(!sitemap.includes("https://instantlegalservices.in/"+href))throw new Error("Sitemap missing new service URL: "+href);
+    for(const href of Object.values(routes))if(!href.includes("?")&&!sitemap.includes("https://instantlegalservices.in/"+href))throw new Error("Sitemap missing new service URL: "+href);
     const robots=await (await page.request.get(base+"/robots.txt")).text();
     if(!robots.includes("Sitemap: https://instantlegalservices.in/sitemap.xml"))throw new Error("Existing robots sitemap directive missing.");
     await page.goto(base+"/popular-assistance.html?service=legal-drafting");
@@ -166,10 +181,15 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     await page.locator("#mobile").fill("9876543210");
     await page.locator("#state").fill("Uttar Pradesh");
     await page.locator("#city").fill("Bareilly");
+    await page.locator("#matter").selectOption("Other");
+    await page.locator("#brief").fill("Please review this legal drafting enquiry and contact me about the required document.");
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
-    await page.locator("#assistForm button[type=submit]").click();
-    await page.waitForFunction(()=>window.__ilsInquiryTest?.lead!==null);
+    const formValidity=await page.locator("#assistForm").evaluate(form=>({valid:form.checkValidity(),invalid:[...form.querySelectorAll(":invalid")].map(el=>({id:el.id,name:el.name,tag:el.tagName,value:el.value,required:el.required}))}));
+    if(!formValidity.valid)throw new Error("Free enquiry form has invalid required fields: "+JSON.stringify(formValidity.invalid));
+    const submitEvent=await page.locator("#assistForm").evaluate(form=>form.dispatchEvent(new SubmitEvent("submit",{bubbles:true,cancelable:true,submitter:form.querySelector("button[type=submit]")})));
+    if(submitEvent){const state=await page.evaluate(()=>({listenerBound:!!window.__ilsAssistSubmitBound,readyState:document.readyState,form:!!document.querySelector("#assistForm"),errors:window.__ilsTestErrors||[]}));throw new Error("Free enquiry handler did not prevent the browser default form navigation: "+JSON.stringify({state,pageErrors}));}
+    await page.waitForFunction(()=>Boolean(window.__ilsInquiryTest)&&window.__ilsInquiryTest.lead!==null,{timeout:10000}).catch(async()=>{const state=await page.evaluate(()=>({status:document.querySelector("#assistStatus")?.innerText,url:location.href,form:!!document.querySelector("#assistForm"),ils:typeof window.ILS,submit:typeof window.ILS?.submitRequirement}));throw new Error("Free enquiry did not reach CRM submit handler: "+JSON.stringify({state,pageErrors}));});
     const freeInquiry=await page.evaluate(()=>window.__ilsInquiryTest);
     if(freeInquiry.lead?.name!=="CI Free Enquiry Test"||freeInquiry.lead?.mobile!=="9876543210"||freeInquiry.lead?.state!=="Uttar Pradesh"||freeInquiry.lead?.city!=="Bareilly")throw new Error("Free standard enquiry did not submit the complete CRM payload.");
     if(freeInquiry.order!==null)throw new Error("Free standard enquiry must not create a payment order.");
