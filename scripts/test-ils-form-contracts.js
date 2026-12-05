@@ -16,12 +16,12 @@ function hasId(source,id){return source.includes('id="'+id+'"')||source.includes
 let totalForms=0;
 for(const contract of contracts){
  const source=read(contract.file);
- const forms=[...source.matchAll(/<form\\b[^>]*>/gi)];
- const ids=forms.map(m=>m[0].match(/\\bid\\s*=\\s*["']([^"']+)["']/i)?.[1]||null);
+ const forms=[...source.matchAll(/<form\b[^>]*>/gi)];
+ const ids=forms.map(m=>m[0].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]||null);
  if(forms.length!==contract.forms.length)fail(contract.file+" expected "+contract.forms.length+" forms, found "+forms.length);
  for(const id of contract.forms)if(!ids.includes(id))fail(contract.file+" missing form #"+id);
  for(const id of contract.required)if(!hasId(source,id))fail(contract.file+" missing control #"+id);
- const allIds=[...source.matchAll(/\\bid\\s*=\\s*["']([^"']+)["']/gi)].map(m=>m[1]);
+ const allIds=[...source.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(m=>m[1]);
  const duplicates=allIds.filter((id,index)=>allIds.indexOf(id)!==index);
  if(duplicates.length)fail(contract.file+" duplicate HTML ids: "+[...new Set(duplicates)].join(", "));
  totalForms+=forms.length;
@@ -29,7 +29,7 @@ for(const contract of contracts){
 }
 const customer=read("customer-portal.html");
 for(const id of ["signupPanel","loginPanel","signupEmail","signupPassword","loginEmail","loginPassword"])if(!hasId(customer,id))fail("customer-portal.html missing #"+id);
-if(!/signUp\\s*\\(/.test(customer)||!/signInWithPassword\\s*\\(/.test(customer))fail("customer signup/password-login paths missing");
+if(!/signUp\s*\\(/.test(customer)||!/signInWithPassword\s*\\(/.test(customer))fail("customer signup/password-login paths missing");
 console.log("PASS customer-portal.html — custom signup/login panels and Auth paths present");
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
