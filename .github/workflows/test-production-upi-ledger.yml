@@ -1,0 +1,19 @@
+name: Production UPI Payment Ledger Schema Contract
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261206210000_record_verified_upi_payment_ledger_production.sql"
+      - "supabase/tests/production-upi-payment-ledger-contract.test.sql"
+      - "scripts/test-production-upi-ledger-contract.js"
+      - ".github/workflows/test-production-upi-ledger.yml"
+  workflow_dispatch:
+jobs:
+  production-ledger-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify Production payment_events.payload schema contract
+        run: node scripts/test-production-upi-ledger-contract.js
