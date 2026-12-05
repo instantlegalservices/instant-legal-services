@@ -109,10 +109,8 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     const toolsModule=await (await page.request.get(base+"/assets/ils-tools.js")).text();
     if(!toolsModule.includes("'ils-enquiry-fee-199':'ils-enquiry-fee-199'")||!toolsModule.includes("if(options.autoPay===true)"))throw new Error("Dedicated fixed-price UPI checkout is not registered for immediate form checkout.");
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
-    if(!assistanceSource.includes("const isClientServiceInquiry=Boolean(intakeService)")||!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("All client service catalogue enquiries must enter the linked service-order checkout with the CRM trigger source marker.");
-    const clientServiceInquiryBranch=assistanceSource.split("if(isClientServiceInquiry){")[1]?.split("\n   }\n   await ILS.submitRequirement")[0]||"";
-    if(!clientServiceInquiryBranch||clientServiceInquiryBranch.includes("ILS.submitRequirement"))throw new Error("Client service enquiry must create exactly one CRM lead through the service-order trigger, not a separate pre-checkout insert.");
-    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("Boolean(intakeService)"))throw new Error("All service slugs must use the configured initial enquiry fee checkout.");
+    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer checkout branches must both exist.");
+    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer){"))throw new Error("Only selected launch offers may use the configured ₹299 UPI checkout.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
     if(!assistanceSource.includes('pending.requiresReentry')||!assistanceSource.includes('your enquiry details were not saved in the browser'))throw new Error("Assistance privacy-safe post-login re-entry notice is missing.");
