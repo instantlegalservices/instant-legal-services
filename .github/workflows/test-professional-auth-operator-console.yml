@@ -19,4 +19,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/ils-test-synthetic-professional-auth-provision-v1/index.ts supabase/functions/ils-test-synthetic-professional-auth-operator-ui/index.ts
+      - name: Check operator console
+        run: deno check supabase/functions/ils-test-synthetic-professional-auth-operator-ui/index.ts
+      - name: Format-check both Edge Functions
+        run: deno fmt --check supabase/functions/ils-test-synthetic-professional-auth-provision-v1/index.ts supabase/functions/ils-test-synthetic-professional-auth-operator-ui/index.ts
