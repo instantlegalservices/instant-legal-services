@@ -91,6 +91,9 @@
 @media(max-width:650px){
   .practice-grid{grid-template-columns:1fr}
   .ils-dropdown-menu{max-height:55vh}
+  #ilsRoleChooser{box-sizing:border-box;width:100%;max-width:100%}
+  #ilsRoleChooser strong{display:block;overflow-wrap:anywhere}
+  #ilsChooseRole{display:block;margin:10px 0 0!important;max-width:100%;white-space:normal}
 }
 
 .practice-item{
@@ -247,13 +250,13 @@ Submit your professional information for ILS review. Registration does not guara
 
 
 <div id="ilsRoleChooser" style="margin:0 0 16px;padding:14px;border:1px solid rgba(244,195,91,.25);border-radius:16px;background:rgba(244,195,91,.06)">
-<strong>Professional type: <span id="ilsCurrentRole">Advocate (default) · CA · CS · HR · GST Practitioner · Assistant / Associate</span></strong>
-<button type="button" class="btn btn-ghost btn-small" id="ilsChooseRole" style="margin-left:10px">Choose / change</button>
+<strong style="display:block;overflow-wrap:anywhere">Professional type: <span id="ilsCurrentRole">Advocate (default) · CA · CS · HR · GST Practitioner · Assistant / Associate</span></strong>
+<button type="button" class="btn btn-ghost btn-small" id="ilsChooseRole" style="display:block;margin:10px 0 0;max-width:100%;white-space:normal">Choose / change</button>
 <small style="display:block;opacity:.72;margin-top:6px">Choose: Advocate · CA · CS · HR Professional · GST Practitioner · Assistant / Associate.</small>
 </div>
-<div id="ilsRoleModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:14px">
+<div id="ilsRoleModal" style="display:flex;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:14px">
 <div style="width:min(680px,100%);max-height:90vh;overflow:auto;background:#0a1a2b;border:1px solid rgba(244,195,91,.28);border-radius:22px;padding:20px">
-<button type="button" id="ilsRoleClose" style="float:right;border:0;background:rgba(255,255,255,.07);color:#fff;border-radius:50%;width:36px;height:36px;font-size:20px">×</button>
+<button type="button" id="ilsRoleClose" hidden style="float:right;border:0;background:rgba(255,255,255,.07);color:#fff;border-radius:50%;width:36px;height:36px;font-size:20px">×</button>
 <h2 style="margin-top:0">Join ILS Professional Network</h2>
 <p style="opacity:.72;line-height:1.5">Select your professional category.</p>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -265,6 +268,7 @@ Submit your professional information for ILS review. Registration does not guara
 <button type="button" data-prof-role="assistant_associate" class="btn btn-ghost">🤝 Assistant / Associate</button>
 </div></div></div>
 <form id="regForm"
+      style="display:none"
       class="card form-card"
       novalidate>
 
@@ -500,7 +504,8 @@ Select State first
     </div>
   </div>
 </div>
-<input id="courtOther" maxlength="160" placeholder="Optional: specific court / bench / complex name" style="margin-top:8px">
+<label for="courtOther" style="display:block;margin-top:8px">Other court / bench / complex name (optional)</label>
+<input id="courtOther" maxlength="160" aria-label="Other court / bench / complex name (optional)" placeholder="Enter specific court / bench / complex name" style="margin-top:8px">
 
 <!-- =========================
      PRACTICE AREAS
@@ -1741,8 +1746,7 @@ document.querySelectorAll(".profSpecOption").forEach(x=>x.addEventListener("chan
 document.querySelectorAll(".assistantSkillOption").forEach(x=>x.addEventListener("change",()=>refreshSummary(".assistantSkillOption","assistantSkillsSummary","Click to choose extra skills")));
 
 $("ilsChooseRole").addEventListener("click",()=>{roleModal.style.display="flex"});
-$("ilsRoleClose").addEventListener("click",()=>{roleModal.style.display="none"});
-roleModal.addEventListener("click",e=>{if(e.target===roleModal)roleModal.style.display="none"});
+$("ilsRoleClose").addEventListener("click",()=>{if($("ilsProfessionalType").value||$("ilsCurrentRole").textContent==="Advocate")roleModal.style.display="none"});
 
 function resetProfessionalFields(){
   $("ilsProfessionalForm").reset();
@@ -1788,7 +1792,8 @@ document.querySelectorAll("[data-prof-role]").forEach(btn=>btn.addEventListener(
   roleModal.style.display="none";
   if(role==="advocate"){
     rolePanel.style.display="none";
-    $("regForm").style.display="";
+    $("regForm").style.display="block";
+    $("ilsProfessionalType").value="advocate";
     $("ilsCurrentRole").textContent="Advocate";
     return;
   }
@@ -1830,7 +1835,6 @@ function bindProfessionalPhotoInput(inputId){
     selectedProfessionalPhotoType=file.type;
     selectedProfessionalPhotoExtension=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
 
-    const preview=$("ilsProfPhotoPreview");
     preview.src=URL.createObjectURL(file);
     preview.style.display="block";
     $("ilsProfPhotoStatus").textContent="Reading "+file.name+"…";

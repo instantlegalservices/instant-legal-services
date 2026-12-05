@@ -1,0 +1,37 @@
+name: ILS Rendered Forms Browser Audit
+
+on:
+  pull_request:
+    paths:
+      - "advocate-register.html"
+      - "assistance.html"
+      - "portal.html"
+      - "ai-assistant.html"
+      - "admin.html"
+      - "customer-portal.html"
+      - "scripts/test-ils-rendered-forms.js"
+      - ".github/workflows/test-ils-rendered-forms.yml"
+  workflow_dispatch:
+
+jobs:
+  rendered-forms:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Start local static site
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/ils-http.log 2>&1 &
+          echo $! > /tmp/ils-http.pid
+          sleep 2
+          curl --fail --silent --show-error http://127.0.0.1:4173/advocate-register.html > /dev/null
+      - name: Audit rendered forms at mobile and desktop viewports
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/test-ils-rendered-forms.js
