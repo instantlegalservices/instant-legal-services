@@ -121,12 +121,12 @@ Deno.serve(async(req)=>{
     const committed=await admin.rpc("ils_commit_synthetic_provision_v1",{p_request_id:map.request_id,p_binding_id:bindingId,p_claim_token:cr.claim_token,p_auth_user_id:authUserId});
     if(committed.error){return json({ok:false,gate:"RECONCILIATION_REQUIRED",error:"COMMIT_FAILED_RECOVERY_PENDING",auth_user_created:true,auth_user_id:authUserId,password_returned:false,production_accessed:false},500);}
     const {error:te}=await admin.from("ils_associate_trust_profiles").insert({
-      user_id:authUserId,associate_id:SYNTHETIC_CODE,role_type:"PROFESSIONAL_ASSOCIATE",display_name:"TEST Synthetic Professional A",profile_status:"ACTIVE",
-      identity_verified:true,qualification_verified:true,professional_registration_verified:true,capability_verified:true,public_profile_enabled:false
+      user_id:authUserId,associate_id:SYNTHETIC_CODE,role_type:"PROFESSIONAL",display_name:"TEST Synthetic Professional A",profile_status:"PENDING",
+      identity_verified:false,qualification_verified:false,professional_registration_verified:false,capability_verified:false,public_profile_enabled:false
     });
     if(te && !/duplicate|unique/i.test(te.message||"")) return deny("TRUST_PROFILE_CREATE_FAILED",503);
     const {error:ce2}=await admin.from("ils_associate_capabilities").insert({
-      user_id:authUserId,role_type:"PROFESSIONAL_ASSOCIATE",capability_code:"TEST_AUTH_ONLY",capability_label:"TEST-only authentication eligibility",level:"VERIFIED",source:"TEST_SYNTHETIC",status:"VERIFIED",verified_at:new Date().toISOString()
+      user_id:authUserId,role_type:"PROFESSIONAL",capability_code:"TEST_AUTH_ONLY",capability_label:"TEST-only authentication fixture; not a verified professional capability",level:"BASIC",source:"TEST",status:"PENDING"
     });
     if(ce2 && !/duplicate|unique/i.test(ce2.message||"")) return deny("CAPABILITY_CREATE_FAILED",503);
     const {error:ge}=await admin.from("ils_associate_growth_profiles").insert({user_id:authUserId,growth_level:"TRUSTED",growth_status:"ACTIVE"});
