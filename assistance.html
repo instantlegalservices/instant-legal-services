@@ -431,17 +431,18 @@ document.addEventListener("DOMContentLoaded",()=>{
    const finalBrief=(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   if(isClientServiceInquiry){
+   // A standard service enquiry is a free CRM lead. Only a selected, published launch offer enters the ₹299 advance checkout.
+   if(catalogueOffer){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
     const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:null,catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:null,catalogue_offer_period:catalogueOffer?catalogueOffer.period:null,catalogue_offer_advance_included_in_total:catalogueOffer?true:null,catalogue_offer_advance_inr:catalogueOffer?299:null,catalogue_offer_balance_after_advance_inr:offerBalance,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
-    s.className="status";s.textContent="Enquiry saved. Preparing your ₹299 initial enquiry payment…";
+    s.className="status";s.textContent="Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…";
     await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:"assistStatus"});
     return;
    }
    await ILS.submitRequirement(inquiryPayload);
-   s.className="status ok";s.textContent="Requirement submitted successfully. Please retain your details for follow-up.";form.reset()}catch(err){s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
+   s.className="status ok";s.textContent="Enquiry submitted successfully. No payment is required to request a callback. Any paid assessment or final service fee will be disclosed and confirmed separately before work begins.";form.reset()}catch(err){s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
  );
 });
 })();
