@@ -33,7 +33,29 @@ Deno.serve(async(req)=>{
 
   if(action==="PREPARE"){
     const existing=await admin.from("ils_test_synthetic_professional_auth_provisioning").select("id,request_id,auth_user_id,status").eq("synthetic_code",SYNTHETIC_CODE).maybeSingle();
-    if(existing.data) return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,status:existing.data.status,auth_user_id:existing.data.auth_user_id??null,production_touch_detected:false});
+    if(existing.data){
+      if(existing.data.status==="AWAITING_EXPLICIT_APPROVAL" && !existing.data.auth_user_id){
+        let pending=await admin.from("ils_test_synthetic_provision_approval_bindings").select("id,approval_nonce,request_snapshot_hash,expires_at").eq("request_id",existing.data.request_id).eq("approval_status","PENDING").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(pending.error) return deny("APPROVAL_BINDING_RECOVERY_FAILED",503);
+        if(!pending.data){
+          const approvalNonce=crypto.randomUUID()+"-"+crypto.randomUUID();
+          const {data:binding,error:be}=await admin.rpc("ils_bind_synthetic_provision_approval",{p_request_id:existing.data.request_id,p_nonce:approvalNonce,p_ttl_minutes:15});
+          if(be||!binding) return deny("APPROVAL_BINDING_RENEWAL_FAILED",503);
+          const br=Array.isArray(binding)?binding[0]:binding;
+          const snapshotInput=existing.data.request_id+"|"+approvalNonce+"|EXPLICIT_OPERATOR_APPROVAL";
+          const snapshotDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(snapshotInput));
+          const requestSnapshotHash=[...new Uint8Array(snapshotDigest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+          pending={data:{id:br.binding_id,approval_nonce:approvalNonce,request_snapshot_hash:requestSnapshotHash,expires_at:null},error:null};
+        }else{
+          const snapshotInput=existing.data.request_id+"|"+pending.data.approval_nonce+"|EXPLICIT_OPERATOR_APPROVAL";
+          const snapshotDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(snapshotInput));
+          const expectedHash=[...new Uint8Array(snapshotDigest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+          if(expectedHash!==pending.data.request_snapshot_hash) return deny("APPROVAL_SNAPSHOT_MISMATCH",409);
+        }
+        return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,binding_id:pending.data.id,approval_nonce:pending.data.approval_nonce,request_snapshot_hash:pending.data.request_snapshot_hash,status:existing.data.status,production_touch_detected:false});
+      }
+      return json({ok:true,gate:"ALREADY_PREPARED",provisioning_id:existing.data.id,request_id:existing.data.request_id,status:existing.data.status,auth_user_id:existing.data.auth_user_id??null,production_touch_detected:false});
+    }
     const {data:reqRow,error:re}=await admin.rpc("ils_prepare_synthetic_user_provision_request",{p_version:"8G-PROFESSIONAL-A"});
     if(re||!reqRow) return deny("PROVISION_REQUEST_PREPARE_FAILED",503);
     const rr=Array.isArray(reqRow)?reqRow[0]:reqRow;
