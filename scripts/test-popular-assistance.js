@@ -4,8 +4,7 @@ const fs = require("node:fs");
 
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-const inquiryFlow=assistanceSource.split("if(isClientServiceInquiry){")[1]?.split("\n   }\n   await ILS.submitRequirement")[0]||"";
-if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("Catalogue enquiry must create its CRM lead through the linked service-order transaction, not a duplicate standalone insert.");
+if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Standard service enquiries must use the free CRM intake while only published launch offers use checkout.");
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -26,10 +25,10 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     await page.selectOption("#language","en-IN");
     if(await page.locator("#popular-assistance-title").innerText()!=="Popular Assistance")throw new Error("English language did not localize Popular Assistance title.");
     if(!(await page.locator("#popular-assistance .legal small").innerText()).includes("Notices"))throw new Error("English card description remained untranslated.");
-     if(await page.locator("#popular-assistance .popular-fee-note").count()!==1||!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("₹299 initial enquiry fee"))throw new Error("Homepage service cards must disclose the enquiry fee adjustment.");
+     if(await page.locator("#popular-assistance .popular-fee-note").count()!==1||!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("₹299 initial assessment and coordination fee"))throw new Error("Homepage service cards must disclose the enquiry fee adjustment.");
     await page.selectOption("#language","hi-IN");
     if(await page.locator("#popular-assistance-title").innerText()!=="हमारी प्रमुख सेवाएँ")throw new Error("Hindi language did not localize Popular Assistance title.");
-     if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("पूरी राशि"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
+     if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("अतिरिक्त नहीं"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
       recovery:"business-compliance.html",
@@ -110,10 +109,8 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     const toolsModule=await (await page.request.get(base+"/assets/ils-tools.js")).text();
     if(!toolsModule.includes("'ils-enquiry-fee-199':'ils-enquiry-fee-199'")||!toolsModule.includes("if(options.autoPay===true)"))throw new Error("Dedicated fixed-price UPI checkout is not registered for immediate form checkout.");
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
-    if(!assistanceSource.includes("const isClientServiceInquiry=Boolean(intakeService)")||!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("All client service catalogue enquiries must enter the linked service-order checkout with the CRM trigger source marker.");
-    const clientServiceInquiryBranch=assistanceSource.split("if(isClientServiceInquiry){")[1]?.split("\n   }\n   await ILS.submitRequirement")[0]||"";
-    if(!clientServiceInquiryBranch||clientServiceInquiryBranch.includes("ILS.submitRequirement"))throw new Error("Client service enquiry must create exactly one CRM lead through the service-order trigger, not a separate pre-checkout insert.");
-    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("Boolean(intakeService)"))throw new Error("All service slugs must use the configured initial enquiry fee checkout.");
+    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer checkout branches must both exist.");
+    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer){"))throw new Error("Only selected launch offers may use the configured ₹299 UPI checkout.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
     if(!assistanceSource.includes('pending.requiresReentry')||!assistanceSource.includes('your enquiry details were not saved in the browser'))throw new Error("Assistance privacy-safe post-login re-entry notice is missing.");
@@ -165,20 +162,42 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
       window.ILS.submitRequirement=async payload=>{window.__ilsInquiryTest.lead=payload;return {success:true};};
       window.ILS_TOOLS={createOrder:async (slug,details,a,b,options)=>{window.__ilsInquiryTest.order={slug,details,options};return {success:true};}};
     });
-    await page.locator("#name").fill("CI Checkout Test");
+    await page.locator("#name").fill("CI Free Enquiry Test");
     await page.locator("#mobile").fill("9876543210");
     await page.locator("#state").fill("Uttar Pradesh");
     await page.locator("#city").fill("Bareilly");
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
     await page.locator("#assistForm button[type=submit]").click();
+    await page.waitForFunction(()=>window.__ilsInquiryTest?.lead!==null);
+    const freeInquiry=await page.evaluate(()=>window.__ilsInquiryTest);
+    if(freeInquiry.lead?.name!=="CI Free Enquiry Test"||freeInquiry.lead?.mobile!=="9876543210"||freeInquiry.lead?.state!=="Uttar Pradesh"||freeInquiry.lead?.city!=="Bareilly")throw new Error("Free standard enquiry did not submit the complete CRM payload.");
+    if(freeInquiry.order!==null)throw new Error("Free standard enquiry must not create a payment order.");
+    if(!(await page.locator("#assistStatus").innerText()).includes("No payment is required"))throw new Error("Free enquiry confirmation is missing.");
+
+    await page.goto(base+"/assistance.html?service=business-compliance&option="+encodeURIComponent("GST Registration – Launch Offer"));
+    await page.evaluate(()=>{
+      window.__ilsInquiryTest={lead:null,order:null};
+      window.ILS.submitRequirement=async payload=>{window.__ilsInquiryTest.lead=payload;return {success:true};};
+      window.ILS_TOOLS={createOrder:async (slug,details,a,b,options)=>{window.__ilsInquiryTest.order={slug,details,options};return {success:true};}};
+    });
+    await page.locator("#name").fill("CI Launch Offer Test");
+    await page.locator("#mobile").fill("9876543210");
+    await page.locator("#state").fill("Uttar Pradesh");
+    await page.locator("#city").fill("Bareilly");
+    await page.locator("#businessType").selectOption({label:"Retail shop"});
+    await page.locator("#brief").fill("Please confirm GST registration scope.");
+    await page.locator("#consent").check();
+    await page.locator("#assistForm button[type=submit]").click();
     await page.waitForFunction(()=>window.__ilsInquiryTest?.order!==null);
-    const inquiryFlow=await page.evaluate(()=>window.__ilsInquiryTest);
-    if(inquiryFlow.lead!==null||inquiryFlow.order?.details?.intake_source!=="ils-universal-service-form"||inquiryFlow.order?.details?.name!=="CI Checkout Test"||inquiryFlow.order?.details?.mobile!=="9876543210"||inquiryFlow.order?.details?.state!=="Uttar Pradesh"||inquiryFlow.order?.details?.city!=="Bareilly")throw new Error("Catalogue enquiry must pass the complete CRM lead payload to the atomic service-order trigger without a duplicate standalone lead insert.");
-    if(inquiryFlow.order?.slug!=="ils-enquiry-fee-199"||inquiryFlow.order?.details?.mode!=="client-service-inquiry")throw new Error("Catalogue enquiry did not create the initial enquiry order.");
-    if(inquiryFlow.order?.options?.autoPay!==true||inquiryFlow.order?.options?.forceQr!==true||inquiryFlow.order?.options?.paymentContainerId!=="assistStatus")throw new Error("Catalogue enquiry did not launch UPI QR checkout.");
-    const enquiryStatus=await page.evaluate(()=>({assist:document.getElementById("assistStatus")?.textContent||"",payment:document.getElementById("paymentStatus")?.textContent||"",assistDisplay:document.getElementById("assistStatus")?.style.display||""}));
-    if(!enquiryStatus.assist.includes("Enquiry saved.")||!enquiryStatus.assist.includes("Preparing your ₹299"))throw new Error("Catalogue enquiry payment preparation status missing from #assistStatus: "+JSON.stringify(enquiryStatus));
+    const paidOffer=await page.evaluate(()=>window.__ilsInquiryTest);
+    if(paidOffer.lead!==null||paidOffer.order?.slug!=="ils-enquiry-fee-199")throw new Error("Launch offer must use only the existing UPI order handoff.");
+    if(paidOffer.order?.details?.catalogue_offer_advance_included_in_total!==true||paidOffer.order?.details?.catalogue_offer_balance_after_advance_inr!==700)throw new Error("GST registration offer must carry ₹299 included advance and ₹700 remaining balance.");
+    if(paidOffer.order?.options?.autoPay!==true||paidOffer.order?.options?.forceQr!==true||paidOffer.order?.options?.paymentContainerId!=="assistStatus")throw new Error("Launch offer did not retain the existing UPI QR checkout.");
+    const launchCopy=await page.locator("#feeAdjustmentCopy").innerText();
+    if(!launchCopy.includes("₹999")||!launchCopy.includes("₹700")||!launchCopy.includes("not an extra fee"))throw new Error("GST launch offer must clearly show total price and remaining balance.");
+    console.log("FREE_STANDARD_ENQUIRY_AND_PAID_LAUNCH_OFFER_UPI=PASS");
+
     await page.goto(base+"/assistance.html?mode=guided&service=legal-drafting&problem=Traffic%20challan&route=Traffic%20Challan");
     if(!(await page.locator("#routeMode").isVisible()))throw new Error("Existing guided mode was not preserved.");
     if(await page.locator("#standardFormSection").isVisible())throw new Error("Service prefill incorrectly overrode guided mode.");

@@ -30,8 +30,7 @@ const fs = require("fs");
  console.log("HOMEPAGE_FIVE_LAUNCH_OFFERS_AND_RESPONSIVE_LAYOUT=PASS");
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-const inquiryFlow=assistanceSource.split("if(isClientServiceInquiry){")[1]?.split("\n   }\n   await ILS.submitRequirement")[0]||"";
-if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("Catalogue enquiry must create its CRM lead through the linked service-order transaction, not a duplicate standalone insert.");
+if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Standard enquiries must use free CRM intake; only published launch offers may enter checkout.");
 console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
  try {
   for(const viewport of [{width:390,height:844,legacy:false},{width:1440,height:900,legacy:true}]){
@@ -69,7 +68,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
    if(await page.locator(".plan-card").count()!==6)throw new Error("All six business plan enquiry cards must render.");
    if(await page.locator(".ils-offer-card").count()!==5)throw new Error("Five launch offer cards must render above the catalogue.");
    if(await page.locator(".ils-offer-card").filter({hasText:"Society Registration"}).count()!==0)throw new Error("Society Registration must not appear as a launch offer.");
-   if(!(await page.locator(".ils-offer-disclosure").innerText()).includes("checkout collects only the ₹299 initial enquiry"))throw new Error("Offer disclosure must distinguish displayed fee from enquiry checkout.");
+   if(!(await page.locator(".ils-offer-disclosure").innerText()).includes("included in—not added to—the displayed offer price")||!(await page.locator(".ils-offer-disclosure").innerText()).includes("displayed price minus ₹299"))throw new Error("Offer disclosure must show the included advance and exact balance formula.");
    const expectedOffers=[
     ["GST Registration","₹1,499","₹999","GST Registration – Launch Offer"],
     ["Private Limited Company Registration","₹4,999","₹3,999","Private Limited Company Registration – Launch Offer"],
@@ -123,7 +122,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
    if(await page.locator('section[aria-label="Business legal and workforce support"] .quick-need').count()!==4)throw new Error("Business legal and workforce subcategories are incomplete.");
    if(await page.locator('section[aria-label="Business support by industry"] .quick-need').count()!==16)throw new Error("Industry-specific business entry points are incomplete.");
    if(!(await page.locator(".catalog-card").filter({hasText:"Legal Notice Draft"}).innerText()).includes("₹499"))throw new Error("Active service price not displayed.");
-   if(!(await page.locator(".catalog-card").filter({hasText:"Legal Notice Draft"}).innerText()).includes("₹299 initial enquiry"))throw new Error("Service enquiry-credit disclosure is missing.");
+   if(!(await page.locator(".catalog-card").filter({hasText:"Legal Notice Draft"}).innerText()).includes("Free enquiry; any paid assessment or service fee is quoted separately"))throw new Error("Free catalogue enquiry disclosure is missing.");
    if(await page.locator(".catalog-card").filter({hasText:"Unpriced Service"}).count()!==0)throw new Error("Unpriced service must not appear purchasable.");
    if(await page.locator(".catalog-card").filter({hasText:"ILS Initial Enquiry"}).count()!==0)throw new Error("Internal ₹299 enquiry checkout SKU must not appear as a standalone service.");
    await page.locator("#catalogSearch").fill("property");
@@ -235,15 +234,16 @@ const intakeContext=await browser.newContext({viewport:{width:390,height:844},se
   await intakePage.locator("#city").fill("Bareilly");
   await intakePage.locator("#consent").check();
   await intakePage.evaluate(()=>{
-   window.__ilsCapture={};
+   window.__ilsCapture={lead:null,order:null};
    window.ILS={submitRequirement:async payload=>{window.__ilsCapture.lead=payload;return {ok:true};}};
    window.ILS_TOOLS={createOrder:async (slug,details)=>{window.__ilsCapture.order={slug,details};return {ok:true};}};
   });
   await intakePage.locator('#assistForm button[type="submit"]').click();
-  await intakePage.waitForFunction(()=>Boolean(window.__ilsCapture?.order));
+  await intakePage.waitForFunction(()=>Boolean(window.__ilsCapture?.lead));
   const captured=await intakePage.evaluate(()=>window.__ilsCapture);
-  if(captured.lead!==undefined||!captured.order.details.brief?.includes("Business type: Retail shop")||!captured.order.details.brief.includes("Selected business plan: Shopkeeper Starter")||!captured.order.details.brief.includes("Selected service: GST registration / amendment")||captured.order.details.intake_source!=="ils-universal-service-form")throw new Error("Atomic CRM lead payload did not preserve selected business type, plan, service and trigger source.");
-  if(captured.order.slug!=="ils-enquiry-fee-199"||captured.order.details.selected_business_plan!=="Shopkeeper Starter"||captured.order.details.business_type!=="Retail shop"||captured.order.details.service_option!=="GST registration / amendment"||captured.order.details.intake_service!=="business-compliance")throw new Error("Existing ₹299 enquiry order did not preserve business plan metadata.");
+  if(!captured.lead.brief?.includes("Business type: Retail shop")||!captured.lead.brief.includes("Selected business plan: Shopkeeper Starter")||!captured.lead.brief.includes("Selected service: GST registration / amendment"))throw new Error("Free business-plan enquiry did not preserve business type, plan and service in the CRM lead.");
+  if(captured.order!==null)throw new Error("A standard business-plan enquiry must not create a payment order.");
+  if(!(await intakePage.locator("#assistStatus").innerText()).includes("No payment is required"))throw new Error("Free business-plan enquiry confirmation is missing.");
   if(intakeErrors.length)throw new Error("Assistance intake browser errors: "+intakeErrors.join("; "));
   
   const offerPage=await intakeContext.newPage(),offerErrors=[];
@@ -277,10 +277,12 @@ const intakeContext=await browser.newContext({viewport:{width:390,height:844},se
    await offerPage.locator('#assistForm button[type="submit"]').click();
    await offerPage.waitForFunction(()=>Boolean(window.__ilsOfferCapture?.order));
    const offerCaptured=await offerPage.evaluate(()=>window.__ilsOfferCapture);
-   if(!offerCaptured.order.details.brief?.includes("Selected service: "+option)||!offerCaptured.order.details.brief.includes("Business type: Retail shop"))throw new Error("Launch offer selection did not reach the atomic CRM trigger payload: "+option);
+   if(!offerCaptured.order.details.brief?.includes("Selected service: "+option)||!offerCaptured.order.details.brief.includes("Business type: Retail shop"))throw new Error("Launch offer selection did not reach the CRM trigger payload: "+option);
    const offerPricing={"GST Registration \u2013 Launch Offer":["gst-registration-launch",999,"one_time"],"Private Limited Company Registration \u2013 Launch Offer":["private-limited-launch",3999,"one_time"],"LLP Registration \u2013 Launch Offer":["llp-registration-launch",2499,"one_time"],"GST Return Filing \u2013 Launch Offer":["gst-return-filing-launch",399,"per_return"],"Bookkeeping \u2013 Launch Offer":["bookkeeping-launch",1499,"monthly"]}[option];
-   if(offerCaptured.order.slug!=="ils-enquiry-fee-199"||offerCaptured.order.details.service_option!==option||offerCaptured.order.details.intake_service!=="business-compliance"||offerCaptured.order.details.business_type!=="Retail shop"||offerCaptured.order.details.catalogue_offer_code!==offerPricing[0]||offerCaptured.order.details.catalogue_offer_displayed_price_inr!==offerPricing[1]||offerCaptured.order.details.catalogue_offer_period!==offerPricing[2])throw new Error("Launch offer or quotation metadata did not reach enquiry order: "+option);
-   if(!offerCaptured.order.details.brief.includes("Catalogue offer: "+offerPricing[0])||!offerCaptured.order.details.brief.includes("quotation only; not collected at enquiry checkout"))throw new Error("Atomic CRM trigger payload does not distinguish offer quotation from enquiry checkout: "+option);
+   const balance=offerPricing[1]-299;
+   if(offerCaptured.order.slug!=="ils-enquiry-fee-199"||offerCaptured.order.details.service_option!==option||offerCaptured.order.details.intake_service!=="business-compliance"||offerCaptured.order.details.business_type!=="Retail shop"||offerCaptured.order.details.catalogue_offer_code!==offerPricing[0]||offerCaptured.order.details.catalogue_offer_displayed_price_inr!==offerPricing[1]||offerCaptured.order.details.catalogue_offer_period!==offerPricing[2])throw new Error("Launch offer pricing metadata did not reach enquiry order: "+option);
+   if(offerCaptured.order.details.catalogue_offer_advance_included_in_total!==true||offerCaptured.order.details.catalogue_offer_advance_inr!==299||offerCaptured.order.details.catalogue_offer_balance_after_advance_inr!==balance)throw new Error("Launch offer must record ₹299 as included in the displayed price and preserve the exact remaining balance: "+option);
+   if(!offerCaptured.order.details.brief.includes("Catalogue offer: "+offerPricing[0])||!offerCaptured.order.details.brief.includes("INR 299 advance is included in the published fee, not additional"))throw new Error("Launch offer CRM payload must disclose the included advance: "+option);
    if(!offerCaptured.order.options?.resumeCheckout||!offerCaptured.order.options?.forceQr||!offerCaptured.order.options?.autoPay)throw new Error("Launch offer did not use the existing initial enquiry QR checkout flow: "+option);
   }
   if(offerErrors.length)throw new Error("Launch offer enquiry browser errors: "+offerErrors.join("; "));
@@ -295,16 +297,16 @@ const intakeContext=await browser.newContext({viewport:{width:390,height:844},se
   await intakePage.locator("#city").fill("Bareilly");
   await intakePage.locator("#consent").check();
   await intakePage.evaluate(()=>{
-   window.__ilsCapture={};
+   window.__ilsCapture={lead:null,order:null};
    window.ILS={submitRequirement:async payload=>{window.__ilsCapture.lead=payload;return {ok:true};}};
    window.ILS_TOOLS={createOrder:async (slug,details)=>{window.__ilsCapture.order={slug,details};return {ok:true};}};
   });
   await intakePage.locator('#assistForm button[type="submit"]').click();
-  await intakePage.waitForFunction(()=>Boolean(window.__ilsCapture?.order));
+  await intakePage.waitForFunction(()=>Boolean(window.__ilsCapture?.lead));
   const customCaptured=await intakePage.evaluate(()=>window.__ilsCapture);
-  if(!customCaptured.order.details.brief?.includes("Billing preference: Annual prepaid")||!customCaptured.order.details.brief.includes("Business profile: Hospital / Clinic")||!customCaptured.order.details.brief.includes("GSTIN count: 2")||!customCaptured.order.details.brief.includes("Indicative package estimate: ₹43960 / year"))throw new Error("Custom package selection was not preserved in the atomic CRM trigger payload.");
-  if(customCaptured.order.details.package_billing_cycle!=="annual"||customCaptured.order.details.package_industry!=="Hospital / Clinic"||customCaptured.order.details.package_estimate!==43960||!customCaptured.order.details.package_modules.includes("reconciliation"))throw new Error("Custom package billing and module metadata were not preserved in order metadata.");
-  if(customCaptured.order.slug!=="ils-enquiry-fee-199")throw new Error("Custom package should continue through the existing initial enquiry checkout only.");
+  if(!customCaptured.lead.brief?.includes("Billing preference: Annual prepaid")||!customCaptured.lead.brief.includes("Business profile: Hospital / Clinic")||!customCaptured.lead.brief.includes("GSTIN count: 2")||!customCaptured.lead.brief.includes("Indicative package estimate: ₹43960 / year"))throw new Error("Custom package selection was not preserved in the free CRM enquiry.");
+  if(customCaptured.order!==null)throw new Error("Custom business plan enquiry must not create a payment order before scope and fees are approved.");
+  if(!(await intakePage.locator("#assistStatus").innerText()).includes("No payment is required"))throw new Error("Custom business plan free enquiry confirmation is missing.");
 
   await intakeContext.close();
   console.log("CATALOGUE_PRODUCTION_AND_LEGACY_TEST_SCHEMA_MOBILE_DESKTOP=PASS");

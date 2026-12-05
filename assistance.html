@@ -76,7 +76,7 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 <div id="serviceOptionWrap" class="hide"><label for="serviceOption">Specific service required</label><select id="serviceOption"><option value="">Choose the closest option</option></select><small id="serviceOptionHelp" style="display:block;color:#8fa2b4;margin:5px 0 12px">Choose the closest match. You can explain further below.</small></div>
 <label>Brief requirement</label><textarea id="brief" maxlength="3000" required placeholder="Briefly describe the matter and what assistance you need."></textarea>
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="consent" type="checkbox" style="width:18px;margin-top:2px" required><span>I understand this submission is a request for coordination and does not itself create an advocate-client relationship.</span></label>
-<button class="btn btn-primary" type="submit">Submit Requirement</button><div class="fee-adjustment-note" role="note" aria-label="Enquiry fee adjustment"><strong>Enquiry fee adjustment</strong><p>Where applicable, the <strong>₹299 initial enquiry fee</strong>, once paid, will be credited in full towards ILS professional or service charges for the <strong>same matter</strong> if you proceed. Any balance or additional work will be quoted and confirmed before work begins. Government, court, statutory and third-party charges are separate and are not adjustable against ILS fees.</p></div><div id="assistStatus" class="status"></div></form>
+<button class="btn btn-primary" type="submit">Submit Requirement</button><div class="fee-adjustment-note" role="note" aria-label="Transparent service pricing"><strong>Transparent pricing</strong><p id="feeAdjustmentCopy">The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a published offer price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.</p></div><div id="assistStatus" class="status"></div></form>
 <div class="notice" style="margin-top:14px">Existing ILS client workflow: <a class="link" href="portal.html#client">open the original working client form →</a></div></div></section>
 
 <section class="section standard-help"><div class="wrap"><div class="notice"><strong>Professional escalation:</strong> Action assistance is not legal advice. Where the matter is disputed, rejected, high-risk or requires legal judgment, use the independent professional route and scope/fee will be disclosed separately.</div></div></section>
@@ -383,6 +383,27 @@ document.addEventListener("DOMContentLoaded",()=>{
    if(serviceOption&&choices.includes(serviceOption))select.value=serviceOption;else if(selectedBusinessPlan){const planOption=document.createElement("option");planOption.value=selectedBusinessPlan;planOption.textContent=selectedBusinessPlan;select.appendChild(planOption);select.value=selectedBusinessPlan;}
   }
  }
+ function updateOfferPricingDisclosure(){
+  const note=document.getElementById("feeAdjustmentCopy");
+  const selected=document.getElementById("serviceOption")?.value||"";
+  const offer=catalogueOffers[selected];
+  if(!note)return;
+  if(!offer){
+   note.textContent="The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a separately agreed service price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.";
+   return;
+  }
+  const total="₹"+offer.displayedPrice.toLocaleString("en-IN");
+  const advance="₹299";
+  const balance="₹"+Math.max(0,offer.displayedPrice-299).toLocaleString("en-IN");
+  if(offer.period==="monthly"){
+   note.textContent="Bookkeeping price: "+total+" per month. Pay now: "+advance+" as an advance included in the first month, not an extra fee. First-month balance after this credit: "+balance+". Subsequent months: "+total+" per month. Any work beyond the stated scope is quoted separately before approval. Applicable GST and third-party charges are extra.";
+  }else{
+   const period=offer.period==="per_return"?" per return":" total (one-time)";
+   note.textContent="Published offer price: "+total+period+". Pay now: "+advance+" as an advance included in this price, not an extra fee. Remaining service balance after this credit: "+balance+", payable before work begins after scope confirmation. Work outside the stated offer scope and applicable GST, government or third-party charges are extra.";
+  }
+ }
+ document.getElementById("serviceOption")?.addEventListener("change",updateOfferPricingDisclosure);
+ updateOfferPricingDisclosure();
  showMode();
  resumePendingCheckout();
  const form=document.getElementById("assistForm");
@@ -405,21 +426,23 @@ document.addEventListener("DOMContentLoaded",()=>{
     packageModules.length?"Selected package modules: "+packageModules.join(", "):"",
     packageEstimate!==null&&packageCycle!=="one_time"?"Indicative package estimate: ₹"+packageEstimate+(packageCycle==="annual"?" / year":" / month"):""
    ].filter(Boolean).join(" | "):"";
-   const offerSummary=catalogueOffer?"Catalogue offer: "+catalogueOffer.code+" | Displayed professional fee: INR "+catalogueOffer.displayedPrice+(catalogueOffer.period==="monthly"?" / month":catalogueOffer.period==="per_return"?" / return":"")+" (quotation only; not collected at enquiry checkout) | ":"";
+   const offerBalance=catalogueOffer?Math.max(0,catalogueOffer.displayedPrice-299):null;
+   const offerSummary=catalogueOffer?"Catalogue offer: "+catalogueOffer.code+" | Published ILS service fee: INR "+catalogueOffer.displayedPrice+(catalogueOffer.period==="monthly"?" / month":catalogueOffer.period==="per_return"?" / return":"")+" | INR 299 advance is included in the published fee, not additional | first applicable balance after advance: INR "+offerBalance+" | ":"";
    const finalBrief=(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   if(isClientServiceInquiry){
+   // A standard service enquiry is a free CRM lead. Only a selected, published launch offer enters the ₹299 advance checkout.
+   if(catalogueOffer){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
-    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:null,catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:null,catalogue_offer_period:catalogueOffer?catalogueOffer.period:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
-    s.className="status";s.textContent="Enquiry saved. Preparing your ₹299 initial enquiry payment…";
+    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:null,catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:null,catalogue_offer_period:catalogueOffer?catalogueOffer.period:null,catalogue_offer_advance_included_in_total:catalogueOffer?true:null,catalogue_offer_advance_inr:catalogueOffer?299:null,catalogue_offer_balance_after_advance_inr:offerBalance,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
+    s.className="status";s.textContent="Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…";
     await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:"assistStatus"});
     return;
    }
    await ILS.submitRequirement(inquiryPayload);
-   s.className="status ok";s.textContent="Requirement submitted successfully. Please retain your details for follow-up.";form.reset()}catch(err){s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
+   s.className="status ok";s.textContent="Enquiry submitted successfully. No payment is required to request a callback. Any paid assessment or final service fee will be disclosed and confirmed separately before work begins.";form.reset()}catch(err){s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
  );
 });
 })();
