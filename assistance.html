@@ -431,7 +431,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    // Keep acquisition attribution in the existing CRM brief field; store campaign tags and referrer host only, never full referrer URLs or user query strings.
    const sourceParams=new URLSearchParams(location.search);
    const cleanSourceTag=value=>String(value||"").trim().replace(/[^a-zA-Z0-9 _.-]/g,"").slice(0,80);
-   let referrerHost="";try{referrerHost=document.referrer?new URL(document.referrer).hostname.replace(/^www\\./,""):"";}catch(_){}
+   let referrerHost="";try{referrerHost=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,""):"";}catch(_){}
    const source=cleanSourceTag(sourceParams.get("utm_source"))||(referrerHost?cleanSourceTag(referrerHost):"direct");
    const medium=cleanSourceTag(sourceParams.get("utm_medium"))||(referrerHost?( /google|bing|yahoo|duckduckgo/i.test(referrerHost)?"organic":/instagram|facebook|linkedin|youtube|tiktok/i.test(referrerHost)?"social":"referral"):"direct");
    const campaign=cleanSourceTag(sourceParams.get("utm_campaign"))||"none";
