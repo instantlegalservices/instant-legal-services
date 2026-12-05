@@ -146,14 +146,14 @@ const { chromium } = require("playwright");
     }
 
     await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173/") + "tools.html?profession=gst&search=GST%20HSN%2FSAC%20Finder", { waitUntil: "domcontentloaded" });
-    await page.locator(".tool-card").first().waitFor({ state: "visible" });
+    await page.locator(".tool-card:not([hidden])").first().waitFor({ state: "visible" });
     if (await page.locator("#toolSearch").inputValue() !== "GST HSN/SAC Finder") {
       throw new Error("GST self-service deep link did not prefill the tool search.");
     }
     if (await page.locator("#toolCount").innerText() !== "1 tools") {
       throw new Error("GST HSN/SAC deep link did not filter to the intended tool.");
     }
-    if (!(await page.locator(".tool-card").first().innerText()).includes("GST HSN/SAC Finder")) {
+    if (!(await page.locator(".tool-card:not([hidden])").first().innerText()).includes("GST HSN/SAC Finder")) {
       throw new Error("GST HSN/SAC Finder was not the visible deep-linked tool.");
     }
     if (failures.length) throw new Error("Browser errors: " + failures.join(" | "));
