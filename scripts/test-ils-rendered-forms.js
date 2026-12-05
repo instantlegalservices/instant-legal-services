@@ -42,7 +42,7 @@ const pages = [
     if(result.missing)throw new Error(item.label+" missing "+item.form+" at "+width+"px");
     if(!result.visible)throw new Error(item.label+" not visible at "+width+"px");
     if(result.unnamed.length)throw new Error(item.label+" has visible controls without accessible names at "+width+"px: "+result.unnamed.join(", "));
-    const overflow=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+    const overflow=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(e=>({tag:e.tagName,id:e.id,cls:typeof e.className==="string"?e.className:"",right:Math.round(e.getBoundingClientRect().right),left:Math.round(e.getBoundingClientRect().left),width:Math.round(e.getBoundingClientRect().width)})).filter(e=>e.right>document.documentElement.clientWidth+2||e.left< -2).slice(0,12)}));
     if(overflow.scroll>overflow.width+2)throw new Error(item.label+" page has horizontal overflow at "+width+"px: "+JSON.stringify(overflow));
     console.log("PASS "+width+"px — "+item.label+" ("+result.fieldCount+" controls)");
    }
