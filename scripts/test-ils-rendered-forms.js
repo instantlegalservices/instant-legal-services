@@ -1,8 +1,8 @@
 "use strict";
 const { chromium } = require("playwright");
 const pages = [
-  { path: "advocate-register.html", form: "#regForm", label: "Advocate registration" },
-  { path: "advocate-register.html", form: "#ilsProfessionalForm", label: "Professional registration", reveal: async page => page.locator("#ilsChooseRole").click().then(()=>page.locator('[data-prof-role="ca"]').click()) },
+  { path: "advocate-register.html", form: "#regForm", label: "Advocate registration", reveal: async page => { await page.locator("#regForm").waitFor({state:"hidden"}); await page.locator('[data-prof-role="advocate"]').click(); } },
+  { path: "advocate-register.html", form: "#ilsProfessionalForm", label: "Professional registration", reveal: async page => { await page.locator("#ilsChooseRole").click(); await page.locator('[data-prof-role="ca"]').click(); } },
   { path: "assistance.html", form: "#assistForm", label: "Universal assistance enquiry" },
   { path: "portal.html", form: "#loginForm", label: "Professional login" },
   { path: "ai-assistant.html", form: "#publicAiForm", label: "Public AI question" },
