@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   let projectRef = "";
   try { projectRef = new URL(url).hostname.split(".")[0]; } catch { /* fail closed */ }
-  if (projectRef !== TEST_REF || projectRef === PRODUCTION_REF || !serviceKey) {
+  if (projectRef !== TEST_REF || !serviceKey) {
     return deny("TEST_PROJECT_REQUIRED", 500);
   }
 
