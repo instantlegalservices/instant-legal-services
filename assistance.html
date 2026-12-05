@@ -391,7 +391,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const selected=document.getElementById("serviceOption")?.value||"";
   const offer=catalogueOffers[selected];
   if(!note)return;
-  if(intakeService==="traffic-challan"){
+  if(service==="traffic-challan"){
    note.textContent="₹299 initial enquiry and coordination fee is payable by UPI after you submit your enquiry. It is credited in full against eligible ILS assistance fees for the same matter if you proceed. Government challan dues are separate and must be paid only through the official eChallan portal.";
    return;
   }
