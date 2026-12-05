@@ -16,7 +16,7 @@ Do not replace the current browser quota call with reserve-at-open plus settle-a
 6. Avoid storing raw taxpayer data in reservation keys, fingerprints or usage events.
 
 ## Release boundary
-PR #262 adds only the database contract. It does not change `assets/ils-tools.js`, existing UPI checkout, report unlock or Production. The isolated TEST project previously audited does not contain the professional usage tables/RPCs, so it is not currently a compatible E2E target. No migration should be applied until a schema-compatible TEST environment is provisioned and all required tests pass.
+PR #262 adds only the database contract; it does not change `assets/ils-tools.js`, existing UPI checkout, report unlock or Production. **Current TEST status (2026-12-05):** the reservation/settlement migration is applied to the isolated TEST project and the reservation table plus reserve/settle RPCs are present. This supersedes the earlier 2026-12-01 note that TEST was not a compatible target. The current ledgers are empty, and no authenticated professional execution E2E has been completed. Do not apply this migration again to TEST or apply it to Production. The authenticated synthetic professional operator flow remains the prerequisite for hosted E2E.
 
 ## GST renderer inventory (source inspection, 2026-12-01)
 
@@ -49,7 +49,6 @@ The following handlers were inspected in `assets/ils-tools.js`. A `logRun` call 
 - Keep the legacy `ils_consume_professional_tool_use` call out of the new path. The current open-time call must be replaced atomically with the new execution wrapper only after TEST validation, or a single use may be charged before execution and then charged again.
 
 This inventory is a source-level map only. It is not evidence that the handlers are already wired to reservation/settlement.
-
 
 ## Fresh TEST and frontend audit (2026-12-05)
 
