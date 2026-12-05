@@ -21,9 +21,9 @@ const { chromium } = require("playwright");
       contentType: "application/json",
       body: JSON.stringify({
         ok: true,
-        verified: true,
+        verified: false,
         answer: "Mock verified-source AI explanation for homepage search.",
-        sources: [{ title: "Official source", url: "https://www.indiacode.nic.in/" }]
+        sources: []
       })
     });
   });
@@ -100,8 +100,8 @@ const { chromium } = require("playwright");
       await page.locator(".homepage-ai-panel").waitFor({ state: "visible" });
       await page.getByText("Mock verified-source AI explanation for homepage search.").waitFor({ state: "visible" });
       const aiPanel = await page.locator(".homepage-ai-panel").innerText();
-      if (!aiPanel.includes("Official source")) {
-        throw new Error('Verified AI source link was not rendered for query "' + item.query + '"');
+      if (!aiPanel.includes("not independently source-verified")) {
+        throw new Error("AI verification disclosure missing for query " + item.query);
       }
       if (!aiRequests.some(payload => payload.question === item.query && payload.mode === "public")) {
         throw new Error('Homepage search did not send the query to the public AI function: "' + item.query + '"');
