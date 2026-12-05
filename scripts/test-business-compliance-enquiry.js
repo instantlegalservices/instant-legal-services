@@ -144,6 +144,7 @@ try {
     await page.locator("#city").fill("Bareilly");
     await page.locator("#businessType").selectOption({ label: "Retail shop" });
     await page.locator("#brief").fill("Please confirm scope and required documents for " + offer.label + ".");
+    await page.locator("#consent").check();
     await page.evaluate(() => {
       window.__orderCall = null;
       window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
