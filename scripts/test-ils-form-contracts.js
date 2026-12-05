@@ -1,0 +1,43 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const contracts = [
+ {file:"advocate-register.html",forms:["regForm","ilsProfessionalForm"],required:["aname","aemail","amobile","enrollment","enrollmentYear","bar","ilsProfName","ilsProfEmail","ilsProfMobile","ilsProfAddress"]},
+ {file:"assistance.html",forms:["assistForm"],required:["name","mobile","state","city","matter","brief","consent"]},
+ {file:"portal.html",forms:["loginForm"],required:["loginEmail","loginPassword"]},
+ {file:"ai-assistant.html",forms:["publicAiForm","advocateAiLoginForm","advocateAiForm"],required:["publicQuestion","advocateAiEmail","advocateAiPassword","advocateQuestion"]},
+ {file:"admin.html",forms:["loginForm","professionalFeeForm"],required:["email","password","feeProfessionalType","feeCode","feeName","feeAmount","feeBillingType"]},
+ {file:"ils-test-operator-bootstrap.html",forms:["f"],required:["email","password"]}
+];
+function fail(message){throw new Error("ILS_FORM_CONTRACT: "+message);}
+function read(file){const full=path.join(process.cwd(),file);if(!fs.existsSync(full))fail("missing page "+file);return fs.readFileSync(full,"utf8");}
+function hasId(source,id){return source.includes('id="'+id+'"')||source.includes("id='"+id+"'");}
+let totalForms=0;
+for(const contract of contracts){
+ const source=read(contract.file);
+ const forms=[...source.matchAll(/<form\b[^>]*>/gi)];
+ const ids=forms.map(m=>m[0].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]||null);
+ if(forms.length!==contract.forms.length)fail(contract.file+" expected "+contract.forms.length+" forms, found "+forms.length);
+ for(const id of contract.forms)if(!ids.includes(id))fail(contract.file+" missing form #"+id);
+ for(const id of contract.required)if(!hasId(source,id))fail(contract.file+" missing control #"+id);
+ const allIds=[...source.matchAll(/\bid\s*=\s*["\x27]([^"\x27]+)["\x27]/gi)].map(m=>m[1]).filter(id=>!id.includes("$"+"{"));
+ const duplicates=allIds.filter((id,index)=>allIds.indexOf(id)!==index);
+ if(duplicates.length)fail(contract.file+" duplicate HTML ids: "+[...new Set(duplicates)].join(", "));
+ totalForms+=forms.length;
+ console.log("PASS "+contract.file+" — "+forms.length+" form(s), controls present, IDs unique");
+}
+const customer=read("customer-portal.html");
+for(const id of ["signupPanel","loginPanel","signupEmail","signupPassword","loginEmail","loginPassword"])if(!hasId(customer,id))fail("customer-portal.html missing #"+id);
+if(!/signUp\s*\(/.test(customer)||!/signInWithPassword\s*\(/.test(customer))fail("customer signup/password-login paths missing");
+console.log("PASS customer-portal.html — custom signup/login panels and Auth paths present");
+const advocate=read("advocate-register.html");
+for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
+console.log("PASS advocate-register.html — professional role and credential flow markers present");
+const assistance=read("assistance.html");
+for(const marker of ['if(catalogueOffer){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
+console.log("PASS assistance.html — conditional business fields, free CRM path and offer checkout branch present");
+const bootstrap=read("ils-test-operator-bootstrap.html");
+if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");
+console.log("PASS TEST operator bootstrap — isolated and Auth-gated");
+console.log("ILS_FORM_CONTRACTS_PASS totalMarkupForms="+totalForms+" customCustomerAuthPanels=2");
