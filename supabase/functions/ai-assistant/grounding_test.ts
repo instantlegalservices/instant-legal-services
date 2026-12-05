@@ -1,5 +1,8 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { extractOfficialSources } from "./grounding.ts";
+
+function assert(condition: boolean, message: string) {
+  if (!condition) throw new Error(message);
+}
 
 Deno.test("accepts citations only from exact or subdomains of official Indian sources", () => {
   const result = extractOfficialSources({
@@ -8,8 +11,8 @@ Deno.test("accepts citations only from exact or subdomains of official Indian so
       { type: "url_citation", url_citation: { title: "GST Tutorial", url: "https://tutorial.gst.gov.in/userguide/" } },
     ] } }],
   });
-  assertEquals(result.length, 2);
-  assertEquals(result[0].title, "India Code");
+  assert(result.length === 2, "expected two official citations");
+  assert(result[0].title === "India Code", "preserves source title");
 });
 
 Deno.test("rejects lookalike domains, insecure URLs, credentials and non-official sites", () => {
@@ -21,7 +24,7 @@ Deno.test("rejects lookalike domains, insecure URLs, credentials and non-officia
       { type: "url_citation", url_citation: { url: "https://example.com/law" } },
     ] } }],
   });
-  assertEquals(result, []);
+  assert(result.length === 0, "non-official and unsafe URLs must be rejected");
 });
 
 Deno.test("deduplicates citations and caps source links at eight", () => {
@@ -33,13 +36,13 @@ Deno.test("deduplicates citations and caps source links at eight", () => {
     },
   }));
   const result = extractOfficialSources({ choices: [{ message: { annotations } }] });
-  assertEquals(result.length, 8);
-  assertEquals(new Set(result.map((item) => item.url)).size, 8);
+  assert(result.length === 8, "at most eight citations are returned");
+  assert(new Set(result.map((item) => item.url)).size === 8, "citations are unique");
 });
 
 Deno.test("does not treat plain-text URLs as provider citations", () => {
   const result = extractOfficialSources({
     choices: [{ message: { content: "See https://indiacode.nic.in/act/1" } }],
   });
-  assertEquals(result, []);
+  assert(result.length === 0, "only provider citation annotations count as sources");
 });
