@@ -49,3 +49,48 @@ The following handlers were inspected in `assets/ils-tools.js`. A `logRun` call 
 - Keep the legacy `ils_consume_professional_tool_use` call out of the new path. The current open-time call must be replaced atomically with the new execution wrapper only after TEST validation, or a single use may be charged before execution and then charged again.
 
 This inventory is a source-level map only. It is not evidence that the handlers are already wired to reservation/settlement.
+
+
+## Fresh TEST and frontend audit (2026-12-05)
+
+### TEST database status
+- The reservation/settlement migration was applied to the isolated TEST project only on 2026-12-05. The TEST project now exposes the reservation table and reserve/settle RPCs; the usage, reservation and event ledgers currently contain zero rows.
+- This is schema/deployment evidence only. It is not an authenticated professional execution E2E: no synthetic professional Auth mapping has been provisioned yet, and no quota execution has been recorded.
+- Production was not changed. Do not infer that Production has this migration or these RPCs.
+- The synthetic operator workflow remains a separate prerequisite. The latest TEST provisioning audit found no row in `ils_test_synthetic_professional_auth_provisioning`; operator-authenticated PREPARE → APPROVE → PROVISION is still required before hosted handoff/quota E2E.
+
+### Current main-branch GST execution inventory (2026-12-05)
+A fresh source read of `assets/ils-tools.js` at blob `e1a50d315663b60c5b6f7a1d53a8a751e4f7d192` identified the following handlers:
+
+| Handler | Current history slug | Status for execution settlement |
+|---|---|---|
+| `gstCalculator` | `gst-calculator` | Has post-result history call; explicit reservation wrapper still required |
+| `gstCoreCalculator` | `gst-calculator` | Shared renderer; actual catalog slug is lost unless passed through |
+| `gstPaymentCalculator` | `gst-payment-interest-calculator` | Has post-result history call; explicit wrapper required |
+| `gstReconcile` | none | No history signal; reconciliation completion boundary must be added |
+| `gstComplianceChecklist` | `gst-compliance-checklist` | Multiple variants share one history slug; pass exact catalog slug |
+| `gstReturnDueDatePlanner` | `gst-return-due-date` | Has post-result history call; explicit wrapper required |
+| `gstDocumentGenerator` | none | No history signal; count only after validated document draft is built |
+| `gstClassificationFinder` | `gst-classification-verification` | Shared by HSN/SAC Finder and GST Rate Finder; pass exact catalog slug |
+| `eInvoiceChecker` | `einvoice-checker` | Has post-result history call; explicit wrapper required |
+| `ewayValidityCalculator` | `eway-validity-calculator` | Has post-result history call; explicit wrapper required |
+| `gstCompositionCalculator` | `gst-composition-calculator` | Has post-result history call; explicit wrapper required |
+| `gstLateFeeCalculator` | `gst-late-fee-calculator` | Has post-result history call; explicit wrapper required |
+| `gstDemandCalculator` | `gst-demand-calculator` | Has post-result history call; explicit wrapper required |
+| `gstRefundCalculator` | `gst-refund-calculator` | Has post-result history call; explicit wrapper required |
+| `itcCalculator` | `itc-calculator` | Has post-result history call; explicit wrapper required |
+
+The current `open(slug)` still calls the legacy `ils_consume_professional_tool_use` before selecting/rendering the tool. This is the confirmed open-time consumption defect. Do not deploy a partial replacement: every GST Calculate / Generate / Reconcile action must be covered by an explicit wrapper before removing the legacy path.
+
+### Exact implementation acceptance criteria
+1. A tool-open event never calls either reserve or settle.
+2. Each execution uses a fresh idempotency UUID and a canonical SHA-256 fingerprint over a normalized, privacy-safe request representation. Raw GSTINs, PANs, invoice lines and taxpayer documents must not be written to the usage ledger.
+3. Reserve runs immediately before computation. A replayed reservation with `can_execute=false` must not execute the calculation again.
+4. Only a validated successful result settles `succeeded`; handled validation or execution errors settle `failed`. A tab close/network loss is left to reservation expiry and does not imply success.
+5. Shared renderers receive the exact catalog slug as an argument; history slugs must not be used as billing identifiers.
+6. HSN/SAC Finder, GST Rate Finder, GST reconciliation, GST invoice/credit/debit-note generation, checklists and all calculators are individually covered.
+7. Professional entitlement remains limited to approved/onboarded members; the 50-use allowance is global per professional account, not per tool. Non-members retain the existing access behavior.
+8. Existing UPI-only paid report/export checkout remains unchanged.
+9. Hosted TEST proves 50 successful settlements, rejection of the 51st reservation, failure consumes zero, duplicate settlement consumes once, duplicate/replayed reservation cannot execute twice, concurrency cannot exceed 50, cross-user settlement is rejected, and expiry releases reserved capacity.
+
+Until these criteria pass, keep the integration unmerged and do not change Production.
