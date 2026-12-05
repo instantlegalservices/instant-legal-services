@@ -1044,7 +1044,7 @@ function shouldUseHomepageAI(query){
  const normalized=normalizeSearchQuery(q);
  const tokens=normalized.split(/\s+/).filter(Boolean);
  if(!q)return false;
- const explicitQuestion=/[?？]|\b(how|why|what|when|which|whether|can i|should i|is it|am i|what if|kaise|kyun|kya|kab|क्या|कैसे|क्यों|कब|कौन|किस|क्या करें)\b/u.test(q.toLowerCase());
+ const explicitQuestion=/[?？]|\b(how|why|what|when|which|whether|can i|should i|is it|am i|what if|kaise|kyun|kya|kab)\b/u.test(q.toLowerCase())||["क्या","कैसे","क्यों","कब","कौन","किस","बताइए","समझाएं","समझाइए","करना चाहिए","کیا","کیسے","کیوں","کب","کون","کیا کریں","কী","কেন","কিভাবে","কখন","কোন"].some(term=>q.includes(term));
  const substantive=/\b(notice|reply|mismatch|reconcil|itc|input tax credit|eligibility|eligible|deadline|limitation|section|judgment|judgement|case law|legal remedy|rights|gst return|gstr|tax liability|assessment|appeal|bail|fir|divorce|maintenance|recovery|contract|agreement|compliance|penalty|interest|refund|dispute|salary|wages|termination)\b/u.test(normalized);
  return explicitQuestion||substantive||tokens.length>=7;
 }
