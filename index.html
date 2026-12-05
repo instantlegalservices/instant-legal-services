@@ -1275,9 +1275,8 @@ function renderResult(q,r){
  $("result").innerHTML='<div class="result"><div class="result-top"><div class="result-kicker">ILS '+(no?U.more:U.kicker)+'</div><h2>'+r.icon+" "+title+'</h2><p>'+desc+(no?" "+U.prompt:"")+'</p></div>'+
  (no?'<div class="routecard"><strong>🧭 '+U.need+'</strong><small>'+U.more+": "+U.words+'</small></div>':
  '<div class="routecard"><strong>'+r.official+'</strong><small>'+U.route+' • '+U.checked+' — '+desc+'</small><div class="intake-actions"><a class="btn primary" href="'+r.url+'" target="_blank" rel="noopener">🏛️ '+U.official+'</a><a class="btn ghost" href="'+r.local+'">'+U.guide+'</a></div></div>')+
- (no?'':'<div class="intake-actions"><button id="rFree" type="button" class="btn primary">🆓 '+U.free+'</button>'+(homepageRelatedDestination(r,q)?'<a class="btn ghost" href="'+homepageRelatedDestination(r,q).url+'">'+homepageRelatedDestination(r,q).label+'</a>':'')+'</div>')+'</div>';
+ (no?'':(homepageRelatedDestination(r,q)?'<div class="intake-actions"><a class="btn ghost" href="'+homepageRelatedDestination(r,q).url+'">'+homepageRelatedDestination(r,q).label+'</a></div>':''))+'</div>';
  $("modal").classList.add("open");$("modal").setAttribute("aria-hidden","false");
- if($("rFree"))$("rFree").onclick=()=>{if(r.url)openOfficialRoute(r.url);else toast(U.more);};
 }
 function speak(){
  const text=$("problem").value.trim()||$("result")?.innerText||"अपनी समस्या बताइए। ILS सही रास्ता खोजने में मदद करेगा।";
