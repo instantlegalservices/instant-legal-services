@@ -10,6 +10,23 @@ const { chromium } = require("playwright");
   });
   const page = await context.newPage();
   const failures = [];
+  const aiRequests = [];
+  await page.route("**/functions/v1/ils-ai-assistant", async route => {
+    const request = route.request();
+    let payload = {};
+    try { payload = request.postDataJSON() || {}; } catch {}
+    aiRequests.push(payload);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        verified: true,
+        answer: "Mock verified-source AI explanation for homepage search.",
+        sources: [{ title: "Official source", url: "https://www.indiacode.nic.in/" }]
+      })
+    });
+  });
   page.on("pageerror", e => failures.push("pageerror: " + e.message));
   page.on("console", m => {
     if (m.type() === "error" && !m.text().includes("ILS Service Worker Error")) {
@@ -80,7 +97,16 @@ const { chromium } = require("playwright");
       if (!result.includes(item.expected)) {
         throw new Error('Query "' + item.query + '" expected route "' + item.expected + '"; actual result: ' + result.slice(0, 800));
       }
-      const officialLink = page.locator('#result a[href="https://echallan.parivahan.gov.in/index/accused-challan"]');
+      await page.locator(".homepage-ai-panel").waitFor({ state: "visible" });
+      await page.getByText("Mock verified-source AI explanation for homepage search.").waitFor({ state: "visible" });
+      const aiPanel = await page.locator(".homepage-ai-panel").innerText();
+      if (!aiPanel.includes("Official source")) {
+        throw new Error('Verified AI source link was not rendered for query "' + item.query + '"');
+      }
+      if (!aiRequests.some(payload => payload.question === item.query && payload.mode === "public")) {
+        throw new Error('Homepage search did not send the query to the public AI function: "' + item.query + '"');
+      }
+      const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.gov.in/index/accused-challan\"]");
       if (await officialLink.count() < 1) {
         throw new Error('Official eChallan link missing for query "' + item.query + '"');
       }
