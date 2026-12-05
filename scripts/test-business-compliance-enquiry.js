@@ -205,7 +205,7 @@ try {
     assert.equal(call[1].catalogue_offer_advance_inr, 299, "the initial advance must be recorded explicitly");
     assert.equal(call[1].catalogue_offer_balance_after_advance_inr, offer.price - 299, "the remaining balance must equal displayed price less ₹299");
     const pricingDisclosure = await page.locator("#feeAdjustmentCopy").textContent();
-    assert.ok(pricingDisclosure.includes("₹299") && pricingDisclosure.includes("not an extra fee") === false, "selected offer must display an explicit advance/total explanation");
+    assert.ok(pricingDisclosure.includes("₹299") && pricingDisclosure.includes("not an extra fee"), "selected offer must state that the ₹299 advance is not an extra fee");
     assert.ok(pricingDisclosure.includes("included in the first month") || pricingDisclosure.includes("included in this price"), "selected offer must state that the advance is included in the displayed price");
     assert.ok(pricingDisclosure.includes("₹" + (offer.price - 299).toLocaleString("en-IN")), "selected offer must display the exact balance after advance");
     assert.equal(call[1].intake_source, "ils-universal-service-form");
