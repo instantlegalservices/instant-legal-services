@@ -1,8 +1,8 @@
 "use strict";
 const { chromium } = require("playwright");
 const pages = [
-  { path: "advocate-register.html", form: "#regForm", label: "Advocate registration", reveal: async page => { await page.locator("#regForm").waitFor({state:"hidden"}); await page.locator('[data-prof-role="advocate"]').click({force:true}); await page.waitForFunction(()=>document.querySelector("#ilsRoleModal")?.style.display==="none"); await page.waitForFunction(()=>getComputedStyle(document.querySelector("#regForm")).display!=="none"); } },
-  { path: "advocate-register.html", form: "#ilsProfessionalForm", label: "Professional registration", reveal: async page => { await page.locator("#ilsChooseRole").click(); await page.locator('[data-prof-role="ca"]').click({force:true}); await page.waitForFunction(()=>document.querySelector("#ilsRoleModal")?.style.display==="none"); await page.waitForFunction(()=>getComputedStyle(document.querySelector("#ilsProfessionalPanel")).display!=="none"); } },
+  { path: "advocate-register.html", form: "#regForm", label: "Advocate registration", reveal: async page => { await page.locator("#regForm").waitFor({state:"hidden"}); await page.locator('[data-prof-role="advocate"]').evaluate(el=>{el.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}));}); await page.waitForFunction(()=>document.querySelector("#ilsRoleModal")?.style.display==="none"); await page.waitForFunction(()=>getComputedStyle(document.querySelector("#regForm")).display!=="none"); } },
+  { path: "advocate-register.html", form: "#ilsProfessionalForm", label: "Professional registration", reveal: async page => { await page.locator("#ilsChooseRole").click(); await page.locator('[data-prof-role="ca"]').evaluate(el=>{el.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}));}); await page.waitForFunction(()=>document.querySelector("#ilsRoleModal")?.style.display==="none"); await page.waitForFunction(()=>getComputedStyle(document.querySelector("#ilsProfessionalPanel")).display!=="none"); } },
   { path: "assistance.html", form: "#assistForm", label: "Universal assistance enquiry" },
   { path: "portal.html", form: "#loginForm", label: "Professional login" },
   { path: "ai-assistant.html", form: "#publicAiForm", label: "Public AI question" },
@@ -20,7 +20,7 @@ const pages = [
   for(const width of [390,1280]){
    const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
    const page=await context.newPage();
-   page.on("pageerror",e=>errors.push(width+": "+e.message));
+   page.on("pageerror",e=>{errors.push(width+": "+e.message); console.error("PAGEERROR",width,e.message);});
    await page.route("**/@supabase/supabase-js@2*",route=>route.fulfill({status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({error:{message:'TEST_STUB'}}),signUp:async()=>({error:{message:'TEST_STUB'}})}})};"}));
    const base=(process.env.BASE_URL||"http://127.0.0.1:4173/").replace(/\/$/,"");
    for(const item of pages){
