@@ -183,7 +183,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
     await page.locator("#assistForm button[type=submit]").click();
-    await page.waitForFunction(()=>window.__ilsInquiryTest?.lead!==null);
+    await page.waitForFunction(()=>Boolean(window.__ilsInquiryTest)&&window.__ilsInquiryTest.lead!==null);
     const freeInquiry=await page.evaluate(()=>window.__ilsInquiryTest);
     if(freeInquiry.lead?.name!=="CI Free Enquiry Test"||freeInquiry.lead?.mobile!=="9876543210"||freeInquiry.lead?.state!=="Uttar Pradesh"||freeInquiry.lead?.city!=="Bareilly")throw new Error("Free standard enquiry did not submit the complete CRM payload.");
     if(freeInquiry.order!==null)throw new Error("Free standard enquiry must not create a payment order.");
