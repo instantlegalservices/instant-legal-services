@@ -34,6 +34,10 @@ console.log("PASS customer-portal.html — custom signup/login panels and Auth p
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
 console.log("PASS advocate-register.html — professional role and credential flow markers present");
+const photoHandler=advocate.slice(advocate.indexOf("function bindProfessionalPhotoInput"),advocate.indexOf('bindProfessionalPhotoInput("ilsProfCameraInput")'));
+if(!photoHandler.includes("const rejectPhoto=")||!photoHandler.includes("status.textContent=message")||!photoHandler.includes("return;")||photoHandler.includes("throw new Error"))fail("professional photo validation must show inline errors without throwing from change handler");
+console.log("PASS professional photo validation — invalid type/size clears selection and reports inline");
+
 const assistance=read("assistance.html");
 for(const marker of ['if(catalogueOffer){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
 console.log("PASS assistance.html — conditional business fields, free CRM path and offer checkout branch present");
