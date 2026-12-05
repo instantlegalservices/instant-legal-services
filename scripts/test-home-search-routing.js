@@ -119,8 +119,10 @@ const { chromium } = require("playwright");
       }
       if (item.relatedTool) {
         const related = page.locator('a[href*="profession=gst"]');
-        if (await related.count() !== 1 || !(await related.getAttribute("href")).includes(encodeURIComponent(item.relatedTool))) {
-          throw new Error("GST search did not deep-link to the matching self-service tool: " + item.relatedTool);
+        const relatedHref = await related.getAttribute("href");
+        const relatedUrl = new URL(relatedHref, process.env.BASE_URL || "http://127.0.0.1:4173/");
+        if (await related.count() !== 1 || relatedUrl.searchParams.get("profession") !== "gst" || relatedUrl.searchParams.get("search") !== item.relatedTool) {
+          throw new Error("GST search did not deep-link to the matching self-service tool: " + item.relatedTool + " (" + relatedHref + ")");
         }
       }
       if (item.legalInfo) {
