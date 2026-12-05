@@ -1117,7 +1117,8 @@ function understand(q){
  }
  selectedChipRoute=null;
  selectedChipValue="";
- renderResult(q,currentRoute);\n requestHomepageAI(q,currentRoute);
+ renderResult(q,currentRoute);
+ requestHomepageAI(q,currentRoute);
 }
 function openOfficialRoute(url){
  if(!url){toast((langText[$("language").value]||langText["hi-IN"]).routeUnavailable);return;}
