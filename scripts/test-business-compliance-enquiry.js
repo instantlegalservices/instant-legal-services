@@ -134,7 +134,7 @@ try {
   assert.equal(await page.evaluate(() => window.__orderCall), null, "standard business enquiry must not create a ₹299 order");
   assert.ok((await page.locator("#assistStatus").innerText()).includes("No payment is required"), "free enquiry confirmation must be explicit");
 
-  // Legacy GST URL continues to open the same form with its paid option preselected.
+  // Legacy GST route now remains a free standard enquiry; only explicit launch offers are paid.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.locator("#universalBusinessEnquiry").click();
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
@@ -147,20 +147,16 @@ try {
   await page.locator("#brief").fill("Need monthly GST return assistance.");
   await page.locator("#consent").check();
   await page.evaluate(() => {
+    window.__requirementCall = null;
+    window.ILS.submitRequirement = async payload => { window.__requirementCall = payload; };
     window.__orderCall = null;
-    window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
   });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.waitForFunction(() => Array.isArray(window.__orderCall));
-  const gstStatus = await page.locator("#assistStatus").textContent();
-  assert.ok(gstStatus.includes("Preparing your ₹299 initial enquiry payment"), "GST enquiry should show the initial UPI payment handoff status");
-  const order = await page.evaluate(() => window.__orderCall);
-  assert.equal(order[0], "ils-enquiry-fee-199", "GST route must use the existing fixed-price service");
-  assert.equal(order[1].intake_source, "ils-universal-service-form");
-  assert.equal(order[1].business_type, "Wholesale / Trading");
-  assert.equal(order[1].state, "Uttar Pradesh");
-  assert.equal(order[1].city, "Bareilly");
-
+  await page.waitForFunction(() => window.__requirementCall !== null);
+  const gstLead = await page.evaluate(() => window.__requirementCall);
+  assert.ok(gstLead.brief.includes("GST return / notice / portal issue"));
+  assert.equal(await page.evaluate(() => window.__orderCall), null, "standard GST enquiry must remain free");
+  assert.ok((await page.locator("#assistStatus").innerText()).includes("No payment is required"));
 
   // Homepage launch offers: verify every CTA preserves its product selection
   // through the universal business form and the existing ₹299 UPI enquiry checkout.
