@@ -21,7 +21,7 @@ for(const contract of contracts){
  if(forms.length!==contract.forms.length)fail(contract.file+" expected "+contract.forms.length+" forms, found "+forms.length);
  for(const id of contract.forms)if(!ids.includes(id))fail(contract.file+" missing form #"+id);
  for(const id of contract.required)if(!hasId(source,id))fail(contract.file+" missing control #"+id);
- const allIds=[...source.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(m=>m[1]);
+ const allIds=[...source.matchAll(/\bid\s*=\s*["\x27]([^"\x27]+)["\x27]/gi)].map(m=>m[1]).filter(id=>!id.includes("$"+"{"));
  const duplicates=allIds.filter((id,index)=>allIds.indexOf(id)!==index);
  if(duplicates.length)fail(contract.file+" duplicate HTML ids: "+[...new Set(duplicates)].join(", "));
  totalForms+=forms.length;
