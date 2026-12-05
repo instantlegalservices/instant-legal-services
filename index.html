@@ -1048,9 +1048,9 @@ function requestHomepageAI(query, route){
  panel.className="routecard homepage-ai-panel";
  panel.setAttribute("aria-live","polite");
  const heading=document.createElement("strong");
- heading.textContent="🤖 AI-assisted explanation";
+ heading.textContent="🤖 AI explanation (informational)";
  const status=document.createElement("p");
- status.textContent="Checking whether verified-source AI guidance is available…";
+ status.textContent="Preparing an AI explanation…";
  status.style.margin="8px 0 0";
  panel.append(heading,status);
  root.append(panel);
@@ -1067,22 +1067,31 @@ function requestHomepageAI(query, route){
   const response=await window.ILS.ai(safeQuery,context,"public");
   if(requestId!==homepageAiRequestId||!panel.isConnected)return;
   if(!response?.ok){
-   status.textContent="Verified-source AI guidance is temporarily unavailable. Your ILS search result and official route above are still available.";
+   status.textContent="AI explanation is temporarily unavailable. Your ILS search result and official route above are still available.";
    return;
   }
   const answer=String(response.answer||response.reply||"").trim();
   if(!answer){
-   status.textContent="No verified AI explanation was returned. Your ILS search result and official route above are still available.";
+   status.textContent="No AI explanation was returned. Your ILS search result and official route above are still available.";
    return;
   }
   status.textContent=answer;
+  const language=document.getElementById("language")?.value||"hi-IN";
+  const verificationNote=document.createElement("small");
+  verificationNote.style.display="block";
+  verificationNote.style.marginTop="10px";
+  verificationNote.style.color="#d8c28f";
+  verificationNote.textContent=response.verified===true
+   ? (language==="hi-IN"?"सत्यापित आधिकारिक स्रोत नीचे दिए गए हैं।":language==="en-IN"?"Verified official sources are listed below.":language==="ur-IN"?"تصدیق شدہ سرکاری ذرائع نیچے دیے گئے ہیں۔":language==="bn-IN"?"যাচাইকৃত সরকারি উৎস নিচে দেওয়া হয়েছে।":"Verified official sources are listed below.")
+   : (language==="hi-IN"?"यह AI-निर्मित सामान्य जानकारी है; इसे आधिकारिक स्रोतों से स्वतंत्र रूप से सत्यापित करें।":language==="en-IN"?"This is AI-generated general information, not independently source-verified. Check current official sources before relying on it.":language==="ur-IN"?"یہ AI سے تیار کردہ عمومی معلومات ہیں؛ ان پر انحصار کرنے سے پہلے سرکاری ذرائع سے تصدیق کریں۔":language==="bn-IN"?"এটি AI-তৈরি সাধারণ তথ্য; নির্ভর করার আগে সরকারি উৎসে যাচাই করুন।":"This is AI-generated general information, not independently source-verified. Check current official sources before relying on it.");
+  panel.append(verificationNote);
   const sources=Array.isArray(response.sources)?response.sources:[];
   const validSources=sources.filter(source=>{
    try{return new URL(source.url).protocol==="https:";}catch{return false;}
   }).slice(0,8);
   if(validSources.length){
    const sourceTitle=document.createElement("p");
-   sourceTitle.textContent="Verified official sources:";
+   sourceTitle.textContent=response.verified===true?"Verified official sources:":"References to check independently:";
    sourceTitle.style.fontWeight="800";
    sourceTitle.style.margin="12px 0 5px";
    const list=document.createElement("ul");
