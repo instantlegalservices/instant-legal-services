@@ -1039,6 +1039,71 @@ function classify(q){
  ];
  return rules.find(r=>r.keys.some(k=>n.includes(k)))||{title:"Need a little more detail",desc:"ILS needs one more clue before choosing an official route.",url:null,official:"No route selected yet",icon:"🧭",local:"assistance.html"};
 }
+let homepageAiRequestId = 0;
+function requestHomepageAI(query, route){
+ const requestId=++homepageAiRequestId;
+ const root=document.querySelector("#result .result");
+ if(!root)return;
+ const panel=document.createElement("section");
+ panel.className="routecard homepage-ai-panel";
+ panel.setAttribute("aria-live","polite");
+ const heading=document.createElement("strong");
+ heading.textContent="🤖 AI-assisted explanation";
+ const status=document.createElement("p");
+ status.textContent="Checking whether verified-source AI guidance is available…";
+ status.style.margin="8px 0 0";
+ panel.append(heading,status);
+ root.append(panel);
+ const safeQuery=String(query||"").trim().slice(0,2000);
+ if(!safeQuery){status.textContent="Enter a short question to request AI guidance.";return;}
+ const context=[
+  "Homepage search has already selected this deterministic route: "+String(route?.title||"No route selected")+".",
+  "Official route URL: "+String(route?.url||"not selected")+".",
+  "Do not replace, alter or invent the selected official route. Explain only general next steps relevant to the user's question.",
+  "Answer in the language used by the user. Never request OTPs, passwords, PINs or payment credentials."
+ ].join("\n");
+ Promise.resolve().then(async()=>{
+  if(!window.ILS||typeof window.ILS.ai!=="function")throw new Error("AI connection is not available");
+  const response=await window.ILS.ai(safeQuery,context,"public");
+  if(requestId!==homepageAiRequestId||!panel.isConnected)return;
+  if(!response?.ok){
+   status.textContent="Verified-source AI guidance is temporarily unavailable. Your ILS search result and official route above are still available.";
+   return;
+  }
+  const answer=String(response.answer||response.reply||"").trim();
+  if(!answer){
+   status.textContent="No verified AI explanation was returned. Your ILS search result and official route above are still available.";
+   return;
+  }
+  status.textContent=answer;
+  const sources=Array.isArray(response.sources)?response.sources:[];
+  const validSources=sources.filter(source=>{
+   try{return new URL(source.url).protocol==="https:";}catch{return false;}
+  }).slice(0,8);
+  if(validSources.length){
+   const sourceTitle=document.createElement("p");
+   sourceTitle.textContent="Verified official sources:";
+   sourceTitle.style.fontWeight="800";
+   sourceTitle.style.margin="12px 0 5px";
+   const list=document.createElement("ul");
+   list.style.margin="0";
+   list.style.paddingLeft="20px";
+   for(const source of validSources){
+    const item=document.createElement("li");
+    const link=document.createElement("a");
+    link.href=source.url;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.textContent=String(source.title||new URL(source.url).hostname);
+    item.append(link);list.append(item);
+   }
+   panel.append(sourceTitle,list);
+  }
+ }).catch(()=>{
+  if(requestId!==homepageAiRequestId||!panel.isConnected)return;
+  status.textContent="Verified-source AI guidance is temporarily unavailable. Your ILS search result and official route above are still available.";
+ });
+}
 function understand(q){
  if(!q.trim()){toast((langText[$("language").value]||langText["hi-IN"]).emptyProblem);$("problem").focus();return}
  const context=governmentContextActive;
@@ -1052,7 +1117,7 @@ function understand(q){
  }
  selectedChipRoute=null;
  selectedChipValue="";
- renderResult(q,currentRoute);
+ renderResult(q,currentRoute);\n requestHomepageAI(q,currentRoute);
 }
 function openOfficialRoute(url){
  if(!url){toast((langText[$("language").value]||langText["hi-IN"]).routeUnavailable);return;}
