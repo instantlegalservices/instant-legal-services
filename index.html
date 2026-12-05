@@ -1054,7 +1054,7 @@ function homepageRelatedDestination(route,query){
  const lang=$("language").value;
  const legalRoutes=["Cyber / Online Financial Fraud","Police / Crime Complaint","Consumer Grievance","Banking / RBI Complaint","Government Department Grievance","Court / Case Status"];
  const officialUrl=String(route?.url||"").toLowerCase();
- const legalIntent=legalRoutes.some(item=>item.toLowerCase()===title.toLowerCase())||/consumer|refund|product|cyber|fraud|police|fir|bank|rbi|court|case status/.test(q)||/consumerhelpline\\.gov\\.in|cybercrime\\.gov\\.in|digitalpolice\\.gov\\.in|cms\\.rbi\\.org\\.in|services\\.ecourts\\.gov\\.in/.test(officialUrl);
+ const legalIntent=legalRoutes.some(item=>item.toLowerCase()===title.toLowerCase())||/consumer|refund|product|cyber|fraud|police|fir|bank|rbi|court|case status/.test(q)||/consumer|refund|cyber|fraud|police|bank|rbi|court/i.test(title)||/consumerhelpline\\.gov\\.in|cybercrime\\.gov\\.in|digitalpolice\\.gov\\.in|cms\\.rbi\\.org\\.in|services\\.ecourts\\.gov\\.in/.test(officialUrl);
  if(legalIntent)return {url:"law-guide.html",label:({"hi-IN":"सामान्य कानूनी जानकारी पढ़ें","en-IN":"Read general legal information","hinglish":"General legal information dekhein","ur-IN":"عمومی قانونی معلومات پڑھیں","bn-IN":"সাধারণ আইনি তথ্য পড়ুন"}[lang]||"Read general legal information")};
  let profession="",search="";
  if(title==="GST / Tax Portal Issue"){
