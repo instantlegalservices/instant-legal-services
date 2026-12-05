@@ -110,10 +110,10 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
   <p>Secure administration for Instant Legal Services.</p>
   <div id="loginMsg" class="msg"></div>
   <form id="loginForm">
-    <label>Email</label>
-    <input id="email" type="email" autocomplete="username" required>
-    <label>Password</label>
-    <input id="password" type="password" autocomplete="current-password" required>
+    <label for="email">Email</label>
+    <input id="email" aria-label="Admin email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" aria-label="Admin password" type="password" autocomplete="current-password" required>
     <button class="btnx primary" type="submit">Sign in securely</button>
   </form>
   <p style="color:#8793a4;font-size:12px;margin-top:15px">
@@ -199,12 +199,12 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
 <h3 style="margin-top:24px">Associate & Professional Fee Matrix</h3>
 <p style="color:#9ca7b6">Admin decides the configured fee for each professional type. No public user can create, edit or publish these rows.</p>
 <form id="professionalFeeForm" class="toolbar" style="grid-template-columns:1fr 1fr 1fr 1fr 1fr;align-items:end">
-<div><label>Professional type</label><select id="feeProfessionalType"><option value="advocate">Advocate</option><option value="ca">CA</option><option value="cs">CS</option><option value="hr">HR</option><option value="gst_practitioner">GST Practitioner</option><option value="assistant_associate">Assistant / Associate</option></select></div>
-<div><label>Fee code</label><input id="feeCode" maxlength="60" placeholder="consultation"></div>
-<div><label>Fee name</label><input id="feeName" maxlength="120" placeholder="Initial consultation"></div>
-<div><label>Amount (₹)</label><input id="feeAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-<div><label>Billing</label><select id="feeBillingType"><option value="one_time">One time</option><option value="per_task">Per task</option><option value="per_hour">Per hour</option><option value="per_case">Per case</option></select></div>
-<div style="grid-column:1/-1"><label>Notes</label><input id="feeNotes" maxlength="500" placeholder="Internal admin note / scope"></div>
+<div><label for="feeProfessionalType">Professional type</label><select id="feeProfessionalType"><option value="advocate">Advocate</option><option value="ca">CA</option><option value="cs">CS</option><option value="hr">HR</option><option value="gst_practitioner">GST Practitioner</option><option value="assistant_associate">Assistant / Associate</option></select></div>
+<div><label for="feeCode">Fee code</label><input id="feeCode" maxlength="60" placeholder="consultation"></div>
+<div><label for="feeName">Fee name</label><input id="feeName" maxlength="120" placeholder="Initial consultation"></div>
+<div><label for="feeAmount">Amount (₹)</label><input id="feeAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+<div><label for="feeBillingType">Billing</label><select id="feeBillingType"><option value="one_time">One time</option><option value="per_task">Per task</option><option value="per_hour">Per hour</option><option value="per_case">Per case</option></select></div>
+<div style="grid-column:1/-1"><label for="feeNotes">Notes</label><input id="feeNotes" maxlength="500" placeholder="Internal admin note / scope"></div>
 <div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap"><button class="btnx primary" id="saveProfessionalFeeBtn" type="submit">Save Fee</button><button class="btnx secondary" id="clearProfessionalFeeBtn" type="button">Clear</button></div>
 </form>
 <div class="table-wrap"><table class="action-queue-table"><thead><tr><th>Type</th><th>Fee</th><th>Amount</th><th>Billing</th><th>Status</th><th>Notes</th><th>Updated</th><th>Action</th></tr></thead><tbody id="professionalFeeBody"><tr><td colspan="8" style="text-align:center">Loading fees…</td></tr></tbody></table></div>

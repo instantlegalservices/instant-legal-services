@@ -395,7 +395,9 @@ jobs:
                 window.ILS_SUPABASE_KEY = key;
               }, { url: process.env.ILS_TEST_SUPABASE_URL, key: process.env.ILS_TEST_SUPABASE_KEY });
 
-              await page.goto(process.env.BASE_URL + '/assistance.html?mode=guided&problem=cyber%20fraud&route=cyber', { waitUntil: 'domcontentloaded' });
+              // Use a per-run problem marker so parallel push/PR CI runs sharing the TEST customer cannot count each other's requests.
+              const testProblem = `cyber fraud e2e ${process.env.GITHUB_RUN_ID} ${process.env.GITHUB_RUN_ATTEMPT}`;
+              await page.goto(process.env.BASE_URL + '/assistance.html?mode=guided&problem=' + encodeURIComponent(testProblem) + '&route=cyber', { waitUntil: 'domcontentloaded' });
               await page.locator('#payBtn').waitFor({ state: 'visible', timeout: 15000 });
               await page.locator('#payBtn').click();
               await page.waitForURL(url => url.pathname === '/customer-portal.html', { timeout: 10000 });
@@ -444,7 +446,7 @@ jobs:
                 return !!img && img.complete && img.naturalWidth > 0;
               }, null, { timeout: 10000 });
 
-              const result = await page.evaluate(async (startedAt) => {
+              const result = await page.evaluate(async ({ startedAt, testProblem }) => {
                 const authKey = 'sb-bgsbuepolooybdqrzmoa-auth-token';
                 const session = JSON.parse(localStorage.getItem(authKey) || '{}');
                 if (!session.access_token) return { ok: false, reason: 'AUTH_SESSION_MISSING_AFTER_RESUME' };
@@ -460,7 +462,7 @@ jobs:
                 // Browser intent markers are deliberately cleared after re-entry; identify this fresh request by its test start time.
                 requestUrl.searchParams.set('select', 'id,details,created_at');
                 requestUrl.searchParams.set('user_id', 'eq.' + user.id);
-                requestUrl.searchParams.set('details->>problem', 'eq.cyber fraud');
+                requestUrl.searchParams.set('details->>problem', 'eq.' + testProblem);
                 requestUrl.searchParams.set('created_at', 'gte.' + startedAt);
                 requestUrl.searchParams.set('order', 'created_at.desc');
                 requestUrl.searchParams.set('limit', '5');
@@ -502,7 +504,7 @@ jobs:
                   return { ok: false, reason: 'REAL_UPI_PAYMENT_SCREEN_INCOMPLETE' };
                 }
                 return { ok: true, requestCount: requests.length, orderCount: orders.length, itemCount: items.length, proofCount: proofs.length, status: orders[0].status };
-              }, testStartedAt);
+              }, { startedAt: testStartedAt, testProblem });
 
               if (!result.ok) throw new Error(result.reason);
 
