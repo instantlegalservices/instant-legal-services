@@ -105,8 +105,8 @@ try {
   assert.ok(serviceChoices.some(option => option.value === "Business registration"), "business registration option must remain available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
-  // Business service enquiries must enter the existing ILS order/UPI checkout path.
-  // Stub only the order boundary; verify the exact payload and QR/UPI-only options.
+  // Standard business service enquiries must create a free CRM requirement, not force a ₹299 payment.
+  // Stub only the requirement boundary and verify the service details are retained.
   await page.locator("#name").fill("Test Business Owner");
   await page.locator("#mobile").fill("9876543210");
   await page.locator("#state").fill("Uttar Pradesh");
@@ -116,28 +116,23 @@ try {
   await page.locator("#brief").fill("Need Udyam and shop registration guidance.");
   await page.locator("#consent").check();
   await page.evaluate(() => {
+    window.__requirementCall = null;
+    window.ILS = window.ILS || {};
+    window.ILS.submitRequirement = async payload => { window.__requirementCall = payload; };
     window.__orderCall = null;
-    window.ILS_TOOLS = {
-      createOrder: async (...args) => { window.__orderCall = args; }
-    };
+    window.ILS_TOOLS = { createOrder: async (...args) => { window.__orderCall = args; } };
   });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.waitForFunction(() => Array.isArray(window.__orderCall));
-  const orderCall = await page.evaluate(() => window.__orderCall);
-  assert.equal(orderCall[0], "ils-enquiry-fee-199", "existing enquiry service slug must be preserved");
-  const details = orderCall[1];
-  assert.equal(details.mode, "client-service-inquiry");
-  assert.equal(details.name, "Test Business Owner");
-  assert.equal(details.mobile, "9876543210");
-  assert.equal(details.state, "Uttar Pradesh");
-  assert.equal(details.city, "Bareilly");
-  assert.equal(details.business_type, "Wholesale / Trading");
-  assert.equal(details.service_option, "Business registration");
-  assert.ok(details.brief.includes("Wholesale / Trading"));
-  assert.ok(details.brief.includes("Business registration"));
-  assert.equal(orderCall[2], null, "new business enquiry must not fabricate a tool-run id");
-  assert.equal(orderCall[4].forceQr, true, "existing QR/UPI checkout must be forced");
-  assert.equal(orderCall[4].autoPay, true, "existing UPI checkout handoff must be retained");
+  await page.waitForFunction(() => window.__requirementCall !== null);
+  const requirement = await page.evaluate(() => window.__requirementCall);
+  assert.equal(requirement.name, "Test Business Owner");
+  assert.equal(requirement.mobile, "9876543210");
+  assert.equal(requirement.state, "Uttar Pradesh");
+  assert.equal(requirement.city, "Bareilly");
+  assert.ok(requirement.brief.includes("Wholesale / Trading"));
+  assert.ok(requirement.brief.includes("Business registration"));
+  assert.equal(await page.evaluate(() => window.__orderCall), null, "standard business enquiry must not create a ₹299 order");
+  assert.ok((await page.locator("#assistStatus").innerText()).includes("No payment is required"), "free enquiry confirmation must be explicit");
 
   // Legacy GST URL continues to open the same form with its paid option preselected.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
