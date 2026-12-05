@@ -19,6 +19,7 @@ VALUES
  ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','ISSUED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
 
 DO $
+DO $test$
 DECLARE ok boolean;
 BEGIN
   -- Only service_role may execute the privileged consume RPC.
@@ -95,7 +96,7 @@ BEGIN
       WHERE id='40000000-0000-4000-8000-000000000001') <> 'CONSUMED' THEN
     RAISE EXCEPTION 'successful handoff status not CONSUMED';
   END IF;
-END $$;
+END $test$;
 
 ROLLBACK;
 SELECT 'PASS: professional handoff SQL regression matrix' AS result;
