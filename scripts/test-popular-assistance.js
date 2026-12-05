@@ -180,6 +180,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     await page.locator("#mobile").fill("9876543210");
     await page.locator("#state").fill("Uttar Pradesh");
     await page.locator("#city").fill("Bareilly");
+    await page.locator("#matter").selectOption("Other");
     await page.locator("#serviceOption").selectOption({index:1});
     await page.locator("#consent").check();
     await page.locator("#assistForm button[type=submit]").click();
