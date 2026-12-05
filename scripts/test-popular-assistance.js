@@ -26,10 +26,10 @@ if(!inquiryFlow||inquiryFlow.includes("ILS.submitRequirement"))throw new Error("
     await page.selectOption("#language","en-IN");
     if(await page.locator("#popular-assistance-title").innerText()!=="Popular Assistance")throw new Error("English language did not localize Popular Assistance title.");
     if(!(await page.locator("#popular-assistance .legal small").innerText()).includes("Notices"))throw new Error("English card description remained untranslated.");
-     if(await page.locator("#popular-assistance .popular-fee-note").count()!==1||!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("₹299 initial enquiry fee"))throw new Error("Homepage service cards must disclose the enquiry fee adjustment.");
+     if(await page.locator("#popular-assistance .popular-fee-note").count()!==1||!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("₹299 initial assessment and coordination fee"))throw new Error("Homepage service cards must disclose the enquiry fee adjustment.");
     await page.selectOption("#language","hi-IN");
     if(await page.locator("#popular-assistance-title").innerText()!=="हमारी प्रमुख सेवाएँ")throw new Error("Hindi language did not localize Popular Assistance title.");
-     if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("पूरी राशि"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
+     if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("अतिरिक्त नहीं"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
       recovery:"business-compliance.html",
