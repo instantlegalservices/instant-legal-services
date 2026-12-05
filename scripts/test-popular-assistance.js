@@ -48,8 +48,9 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
         const action=page.locator("#actions a.primary");
         const actionHref=await action.getAttribute("href");
         if(key==="recovery"&&!actionHref.includes("service=money-recovery"))throw new Error("Money Recovery CTA must prefill the Money Recovery universal enquiry.");
-        if(key==="traffic"&&(!actionHref.includes("mode=guided")||!actionHref.includes("Traffic%20eChallan")))throw new Error("Traffic Challan CTA must enter the existing guided assistance route.");
+        if(key==="traffic"&&(!actionHref.includes("service=traffic-challan")||actionHref.includes("mode=guided")))throw new Error("Traffic Challan CTA must enter the paid universal enquiry form, not guided assistance.");
         if(key==="traffic"&&await page.locator('#actions a[href*="echallan.nic.in"]').count()!==1)throw new Error("Traffic Challan guide must retain the official eChallan portal link.");
+        if(key==="traffic"){await page.goto(base+"/"+actionHref);if((await page.locator("#standardHelp h1").innerText()).trim()!=="Traffic Challan Paid Assistance")throw new Error("Traffic Challan paid enquiry form heading did not prefill.");if(!(await page.locator("#brief").inputValue()).includes("traffic eChallan"))throw new Error("Traffic Challan enquiry brief did not prefill.");if(!(await page.locator("#serviceOption").isVisible()))throw new Error("Traffic Challan enquiry must show service-specific issue choices.");}
         continue;
       }
       if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" destination page heading missing.");
@@ -120,7 +121,8 @@ if(!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes
     const toolsModule=await (await page.request.get(base+"/assets/ils-tools.js")).text();
     if(!toolsModule.includes("'ils-enquiry-fee-199':'ils-enquiry-fee-199'")||!toolsModule.includes("if(options.autoPay===true)"))throw new Error("Dedicated fixed-price UPI checkout is not registered for immediate form checkout.");
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
-    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer checkout branches must both exist.");
+    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer/Traffic Challan checkout branches must both exist.");
+    if(!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes("initial_enquiry_fee_inr:isTrafficChallanPaid?299:null")||!assistanceSource.includes('createOrder("ils-enquiry-fee-199"'))throw new Error("Traffic Challan paid enquiry must create a CRM-linked ₹299 UPI checkout.");
     if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer){"))throw new Error("Only selected launch offers may use the configured ₹299 UPI checkout.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
