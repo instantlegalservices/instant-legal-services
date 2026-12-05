@@ -18,9 +18,30 @@ VALUES
  ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','ISSUED',now()+interval '5 minutes',repeat('a',64),'provider-token-test-001'),
  ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','ISSUED',now()-interval '1 minute',repeat('b',64),'provider-token-test-002');
 
-DO $$
+DO $
 DECLARE ok boolean;
 BEGIN
+  -- Only service_role may execute the privileged consume RPC.
+  IF has_function_privilege('anon',
+    'public.ils_test_consume_professional_auth_handoff_v1(uuid,uuid,uuid,uuid,text,text)', 'EXECUTE')
+    OR has_function_privilege('authenticated',
+    'public.ils_test_consume_professional_auth_handoff_v1(uuid,uuid,uuid,uuid,text,text)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role',
+    'public.ils_test_consume_professional_auth_handoff_v1(uuid,uuid,uuid,uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'consume RPC grants are not least-privilege';
+  END IF;
+
+  -- Partial unique index rejects a second ISSUED handoff for the same mapping.
+  BEGIN
+    INSERT INTO public.ils_test_synthetic_professional_auth_handoffs
+    (id,professional_auth_provisioning_id,auth_user_id,operator_user_id,status,expires_at,handoff_code_hash,provider_token_hash)
+    VALUES ('40000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+      'ISSUED',now()+interval '5 minutes',repeat('d',64),'provider-token-test-003');
+    RAISE EXCEPTION 'duplicate active handoff unexpectedly inserted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
   -- Wrong code digest must not consume the issued row.
   SELECT public.ils_test_consume_professional_auth_handoff_v1(
     '40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
