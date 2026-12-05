@@ -428,7 +428,16 @@ document.addEventListener("DOMContentLoaded",()=>{
    ].filter(Boolean).join(" | "):"";
    const offerBalance=catalogueOffer?Math.max(0,catalogueOffer.displayedPrice-299):null;
    const offerSummary=catalogueOffer?"Catalogue offer: "+catalogueOffer.code+" | Published ILS service fee: INR "+catalogueOffer.displayedPrice+(catalogueOffer.period==="monthly"?" / month":catalogueOffer.period==="per_return"?" / return":"")+" | INR 299 advance is included in the published fee, not additional | first applicable balance after advance: INR "+offerBalance+" | ":"";
-   const finalBrief=(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
+   // Keep acquisition attribution in the existing CRM brief field; store campaign tags and referrer host only, never full referrer URLs or user query strings.
+   const sourceParams=new URLSearchParams(location.search);
+   const cleanSourceTag=value=>String(value||"").trim().replace(/[^a-zA-Z0-9 _.-]/g,"").slice(0,80);
+   let referrerHost="";try{referrerHost=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,""):"";}catch(_){}
+   const source=cleanSourceTag(sourceParams.get("utm_source"))||(referrerHost?cleanSourceTag(referrerHost):"direct");
+   const medium=cleanSourceTag(sourceParams.get("utm_medium"))||(referrerHost?( /google|bing|yahoo|duckduckgo/i.test(referrerHost)?"organic":/instagram|facebook|linkedin|youtube|tiktok/i.test(referrerHost)?"social":"referral"):"direct");
+   const campaign=cleanSourceTag(sourceParams.get("utm_campaign"))||"none";
+   const content=cleanSourceTag(sourceParams.get("utm_content"))||"none";
+   const sourceAttribution="ILS_SOURCE: source="+source+"; medium="+medium+"; campaign="+campaign+"; content="+content+"; referrer="+(referrerHost||"none")+"; landing="+cleanSourceTag(location.pathname);
+   const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
    // A standard service enquiry is a free CRM lead. Only a selected, published launch offer enters the ₹299 advance checkout.

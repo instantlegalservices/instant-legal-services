@@ -82,6 +82,7 @@ try {
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
   const universalLink = page.locator("#universalBusinessEnquiry");
   assert.equal(await universalLink.getAttribute("href"), "assistance.html?service=business-compliance");
+  await universalLink.evaluate(a => { a.href += "&utm_source=whatsapp&utm_medium=offline&utm_campaign=bareilly_gst_dec2026&utm_content=qr_poster"; });
 
   await universalLink.click();
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
@@ -131,6 +132,7 @@ try {
   assert.equal(requirement.city, "Bareilly");
   assert.ok(requirement.brief.includes("Wholesale / Trading"));
   assert.ok(requirement.brief.includes("Business registration"));
+  assert.ok(requirement.brief.includes("ILS_SOURCE: source=whatsapp; medium=offline; campaign=bareilly_gst_dec2026; content=qr_poster"), "CRM brief must retain the UTM source, medium, campaign and content for acquisition attribution");
   assert.equal(await page.evaluate(() => window.__orderCall), null, "standard business enquiry must not create a ₹299 order");
   assert.ok((await page.locator("#assistStatus").innerText()).includes("No payment is required"), "free enquiry confirmation must be explicit");
 
