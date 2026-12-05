@@ -68,7 +68,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
    if(await page.locator(".plan-card").count()!==6)throw new Error("All six business plan enquiry cards must render.");
    if(await page.locator(".ils-offer-card").count()!==5)throw new Error("Five launch offer cards must render above the catalogue.");
    if(await page.locator(".ils-offer-card").filter({hasText:"Society Registration"}).count()!==0)throw new Error("Society Registration must not appear as a launch offer.");
-   if(!(await page.locator(".ils-offer-disclosure").innerText()).includes("checkout collects only the ₹299 initial enquiry"))throw new Error("Offer disclosure must distinguish displayed fee from enquiry checkout.");
+   if(!(await page.locator(".ils-offer-disclosure").innerText()).includes("included in—not added to—the displayed offer price")||!(await page.locator(".ils-offer-disclosure").innerText()).includes("displayed price minus ₹299"))throw new Error("Offer disclosure must show the included advance and exact balance formula.");
    const expectedOffers=[
     ["GST Registration","₹1,499","₹999","GST Registration – Launch Offer"],
     ["Private Limited Company Registration","₹4,999","₹3,999","Private Limited Company Registration – Launch Offer"],
