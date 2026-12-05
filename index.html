@@ -1144,7 +1144,7 @@ function requestHomepageAI(query, route){
   }
  }).catch(()=>{
   if(requestId!==homepageAiRequestId||!panel.isConnected)return;
-  status.textContent="Verified-source AI guidance is temporarily unavailable. Your ILS search result and official route above are still available.";
+  status.textContent="AI explanation is temporarily unavailable. Your ILS search result and official route above are still available.";
  });
 }
 function understand(q){
