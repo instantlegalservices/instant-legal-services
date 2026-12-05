@@ -1,0 +1,28 @@
+name: GST registry source provenance
+on:
+  pull_request:
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-tools-catalog.js"
+      - "docs/security/gst-professional-tool-execution-registry.json"
+      - "scripts/test-gst-registry-provenance.js"
+      - ".github/workflows/gst-registry-provenance.yml"
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "assets/ils-tools.js"
+      - "assets/ils-tools-catalog.js"
+      - "docs/security/gst-professional-tool-execution-registry.json"
+      - "scripts/test-gst-registry-provenance.js"
+      - ".github/workflows/gst-registry-provenance.yml"
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/test-gst-registry-provenance.js
