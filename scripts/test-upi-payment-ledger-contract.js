@@ -45,7 +45,7 @@ for (const marker of [
   "ils_admin_verify_upi_payment_proof",
   "v_replay_blocked",
   "rejected_proof_created_ledger_event_or_entitlement",
-  "payment_rows",
+  "v_payment_count",
   "event_count",
   "entitlement_count"
 ]) {
