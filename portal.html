@@ -86,7 +86,7 @@
 <button class="btn btn-ghost btn-small" id="logoutBtn" type="button">Sign Out</button>
 </div>
 <nav class="professional-dashboard-nav" aria-label="Professional dashboard navigation">
-<a href="#professional-overview">Overview</a><a href="#professional-notifications">Notifications</a><a href="#professional-profile">My Profile</a><a href="#professional-matters">Assigned Matters</a><a href="#professional-workspace">Workspace</a>
+<a href="#professional-overview">Overview</a><a href="#professional-notifications">Notifications</a><a href="#professional-profile">My Profile</a><a href="#professional-finance">Earnings &amp; Bank</a><a href="#professional-profile-edit">Edit Details</a><a href="#professional-support">Support</a><a href="#professional-matters">Assigned Matters</a><a href="#professional-workspace">Workspace</a>
 </nav>
 <div id="professional-overview" class="professional-overview-grid">
 <div id="statusBox" class="portal-status"></div>
@@ -103,6 +103,61 @@
 <div id="professional-profile" class="portal-card professional-section">
 <h3 style="margin-top:0">My Profile &amp; Verification</h3>
 <div id="profileDetails"></div>
+</div>
+
+<div id="professional-finance" class="portal-card professional-section">
+<h3 style="margin-top:0">Earnings &amp; Withdrawals</h3>
+<p class="portal-note">Only approved payable records can be requested for withdrawal. Bank details must be verified by ILS before a withdrawal request can be submitted.</p>
+<div id="professionalFinanceSummary" class="professional-overview-grid" style="margin-top:12px"><div class="portal-status">Loading financial summary…</div></div>
+<div class="matter-two" style="margin-top:14px">
+ <div class="portal-card"><h4 style="margin-top:0">Bank Account Details</h4>
+  <form id="professionalBankForm" class="matter-form">
+   <label for="professionalBankHolder">Account holder name</label><input id="professionalBankHolder" maxlength="120" autocomplete="name" required>
+   <label for="professionalBankName">Bank name</label><input id="professionalBankName" maxlength="120" required>
+   <label for="professionalBankNumber">Account number</label><input id="professionalBankNumber" inputmode="numeric" maxlength="34" autocomplete="off" required>
+   <label for="professionalBankIfsc">IFSC code</label><input id="professionalBankIfsc" maxlength="11" autocapitalize="characters" required>
+   <button class="btn btn-primary" id="professionalBankSave" type="submit">Save / Update Bank Details</button>
+   <div id="professionalBankStatus" class="portal-note" aria-live="polite"></div>
+  </form>
+  <div id="professionalBankCurrent" class="portal-note" style="margin-top:10px"></div>
+ </div>
+ <div class="portal-card"><h4 style="margin-top:0">Eligible Payouts</h4><div id="professionalEligiblePayouts" class="portal-note">Loading approved payouts…</div></div>
+</div>
+<h4 style="margin-top:18px">Withdrawal Request History</h4><div id="professionalWithdrawalHistory" class="portal-note">Loading requests…</div>
+</div>
+
+<div id="professional-profile-edit" class="portal-card professional-section">
+<h3 style="margin-top:0">Edit Professional Details</h3>
+<p class="portal-note">Changes to contact and practice details are sent for ILS review. Verified credentials, membership numbers and approval status cannot be changed from this form.</p>
+<form id="professionalProfileChangeForm" class="matter-form">
+ <div class="matter-two">
+  <div><label for="professionalEditMobile">Mobile</label><input id="professionalEditMobile" maxlength="20" autocomplete="tel"></div>
+  <div><label for="professionalEditState">State / Practice State</label><input id="professionalEditState" maxlength="100"></div>
+  <div><label for="professionalEditCity">City</label><input id="professionalEditCity" maxlength="100"></div>
+  <div><label for="professionalEditSpecialization">Specialization / Practice Area</label><input id="professionalEditSpecialization" maxlength="180"></div>
+  <div><label for="professionalEditExperience">Years of experience</label><input id="professionalEditExperience" type="number" min="0" max="70"></div>
+  <div><label for="professionalEditFirm">Firm / Organization</label><input id="professionalEditFirm" maxlength="180"></div>
+ </div>
+ <button class="btn btn-primary" type="submit" id="professionalProfileChangeSubmit">Submit Changes for Review</button>
+ <div id="professionalProfileChangeStatus" class="portal-note" aria-live="polite"></div>
+</form>
+<div id="professionalProfileChangeHistory" class="portal-note" style="margin-top:12px"></div>
+</div>
+
+<div id="professional-support" class="portal-card professional-section">
+<h3 style="margin-top:0">Help &amp; Support</h3>
+<p class="portal-note">Raise a ticket for login, profile, assignment, payment, withdrawal or technical issues. Do not include passwords, OTPs or full bank account details.</p>
+<form id="professionalSupportForm" class="matter-form">
+ <div class="matter-two">
+  <div><label for="professionalTicketCategory">Category</label><select id="professionalTicketCategory"><option value="ACCOUNT">Account / Login</option><option value="PROFILE">Profile</option><option value="ASSIGNMENT">Assigned Matter</option><option value="PAYMENT">Payment</option><option value="WITHDRAWAL">Withdrawal</option><option value="TECHNICAL">Technical Issue</option><option value="OTHER">Other</option></select></div>
+  <div><label for="professionalTicketPriority">Priority</label><select id="professionalTicketPriority"><option value="NORMAL">Normal</option><option value="LOW">Low</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></div>
+ </div>
+ <label for="professionalTicketSubject">Subject</label><input id="professionalTicketSubject" maxlength="140" minlength="5" required>
+ <label for="professionalTicketDescription">Describe the issue</label><textarea id="professionalTicketDescription" rows="4" maxlength="4000" minlength="10" required></textarea>
+ <button class="btn btn-primary" id="professionalTicketSubmit" type="submit">Raise Support Ticket</button>
+ <div id="professionalTicketStatus" class="portal-note" aria-live="polite"></div>
+</form>
+<h4 style="margin-top:18px">My Support Tickets</h4><div id="professionalSupportTicketList" class="portal-note">Loading tickets…</div>
 </div>
 
 <div id="assignmentsCard" class="portal-card professional-section" style="margin-top:20px">
@@ -244,7 +299,7 @@ async function loadPortal(){
   currentProfessionalRole=p.role||null;
   $("loginPanel").classList.add("portal-hidden");
   $("portalPanel").classList.remove("portal-hidden");
-  void loadProfessionalNotifications(client,session.user.id,currentProfessionalRole);
+  void loadProfessionalNotifications(client,session.user.id,currentProfessionalRole);\n  void loadProfessionalFinance(client);\n  void loadProfessionalSupport(client);\n  populateProfessionalEditForm(p);
   $("welcome").textContent=p.profile?.name||"Professional";
   $("roleBadge").textContent="✓ "+roleName(p.role);
   const status=(p.status||"Pending"), verification=(p.verification_status||"Pending");
@@ -293,6 +348,74 @@ async function loadPortal(){
   }
   if(p.role==="advocate") renderAdvocateMatterCards(assignments);
   $("researchAiBox").classList.toggle("portal-hidden",p.role!=="advocate"||!p.capabilities?.research_ai);
+}
+
+
+function professionalSetMessage(id,message,error=false){const el=$(id);if(el){el.textContent=message||"";el.className="portal-note"+(error?" err":"");}}
+function professionalMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+async function loadProfessionalFinance(client){
+ const box=$("professionalFinanceSummary"); if(!box)return;
+ try{
+  const {data,error}=await client.rpc("ils_professional_financial_overview");if(error)throw error;
+  const cards=[["Available to withdraw",data.available_to_withdraw],["Pending",data.pending],["Paid",data.paid],["On hold",data.on_hold]];
+  box.innerHTML=cards.map(([label,value])=>'<div class="portal-status"><div class="matter-meta">'+esc(label)+'</div><strong>'+professionalMoney(value)+'</strong></div>').join("");
+  const bank=data.bank_account;
+  $("professionalBankCurrent").textContent=bank?"Saved: "+bank.bank_name+" · "+bank.masked_account+" · IFSC "+bank.ifsc_code+" · "+bank.verification_status+(bank.verification_note?" · "+bank.verification_note:""):"No bank account added yet.";
+  if(bank){$("professionalBankHolder").value=bank.account_holder_name||"";$("professionalBankName").value=bank.bank_name||"";$("professionalBankIfsc").value=bank.ifsc_code||"";$("professionalBankNumber").placeholder="Enter account number to add / replace";}
+  const payouts=data.eligible_payouts||[];
+  $("professionalEligiblePayouts").innerHTML=payouts.length?payouts.map(x=>'<div class="matter-msg"><strong>'+professionalMoney(x.amount)+'</strong><div class="matter-meta">Approved · '+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div><button type="button" class="btn btn-primary btn-small professional-withdraw-btn" data-ledger="'+esc(x.id)+'" '+(bank?.verification_status==="VERIFIED"?"":"disabled")+'>Request withdrawal</button></div>').join(""):"No approved payout is currently available. New eligible payouts will appear here after the ILS payout review.";
+  $("professionalWithdrawalHistory").innerHTML=(data.withdrawal_requests||[]).length?data.withdrawal_requests.map(x=>'<div class="matter-msg"><strong>'+professionalMoney(x.amount)+'</strong><span class="verified">'+esc(x.status)+'</span><div class="matter-meta">'+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div>'+(x.admin_note?'<div>'+esc(x.admin_note)+'</div>':"")+'</div>').join(""):"No withdrawal requests yet.";
+  document.querySelectorAll(".professional-withdraw-btn").forEach(btn=>btn.addEventListener("click",async()=>{
+   btn.disabled=true;const {data:result,error:rpcError}=await client.rpc("ils_professional_request_withdrawal",{p_payout_ledger_id:btn.dataset.ledger,p_note:null});
+   if(rpcError||!result?.ok){professionalSetMessage("professionalBankStatus",rpcError?.message||"Withdrawal request could not be submitted.",true);btn.disabled=false;return;}
+   professionalSetMessage("professionalBankStatus","Withdrawal request submitted for review. Reference: "+result.request_id);await loadProfessionalFinance(client);
+  }));
+ }catch(e){box.textContent="Financial information is not available right now. Please retry later.";professionalSetMessage("professionalBankStatus",e.message||"Unable to load financial details.",true);}
+}
+$("professionalBankForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;
+ const btn=$("professionalBankSave");btn.disabled=true;
+ const {data,error}=await client.rpc("ils_professional_save_bank_account",{p_account_holder_name:$("professionalBankHolder").value,p_account_number:$("professionalBankNumber").value,p_ifsc_code:$("professionalBankIfsc").value,p_bank_name:$("professionalBankName").value});
+ btn.disabled=false;
+ if(error||!data?.ok){professionalSetMessage("professionalBankStatus",error?.message||"Bank details could not be saved.",true);return;}
+ $("professionalBankNumber").value="";professionalSetMessage("professionalBankStatus","Bank details saved. Verification is pending; withdrawals unlock after verification.");
+ await loadProfessionalFinance(client);
+});
+async function loadProfessionalSupport(client){
+ try{
+  const [tickets,changes]=await Promise.all([client.rpc("ils_professional_list_support_tickets"),client.rpc("ils_professional_list_profile_change_requests")]);
+  if(tickets.error)throw tickets.error;
+  $("professionalSupportTicketList").innerHTML=(tickets.data?.tickets||[]).length?tickets.data.tickets.map(t=>'<div class="matter-msg"><strong>'+esc(t.subject)+'</strong> <span class="verified">'+esc(t.status)+'</span><div class="matter-meta">'+esc(t.category)+' · '+esc(t.priority)+' · '+esc(t.created_at?new Date(t.created_at).toLocaleString("en-IN"):"")+'</div><div>'+esc(t.description)+'</div>'+(t.resolution_note?'<p>'+esc(t.resolution_note)+'</p>':"")+'</div>').join(""):"No support tickets raised yet.";
+  if(!changes.error){$("professionalProfileChangeHistory").innerHTML=(changes.data?.requests||[]).map(x=>'<div class="matter-msg"><strong>'+esc(x.status)+'</strong><div class="matter-meta">'+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div><pre style="white-space:pre-wrap">'+esc(JSON.stringify(x.requested_changes,null,2))+'</pre>'+(x.admin_note?esc(x.admin_note):"")+'</div>').join("")||"No profile change requests yet.";}
+ }catch(e){$("professionalSupportTicketList").textContent="Support history is temporarily unavailable.";}
+}
+$("professionalSupportForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;const btn=$("professionalTicketSubmit");btn.disabled=true;
+ const {data,error}=await client.rpc("ils_professional_create_support_ticket",{p_category:$("professionalTicketCategory").value,p_subject:$("professionalTicketSubject").value,p_description:$("professionalTicketDescription").value,p_priority:$("professionalTicketPriority").value});
+ btn.disabled=false;if(error||!data?.ok){professionalSetMessage("professionalTicketStatus",error?.message||"Ticket could not be created.",true);return;}
+ $("professionalSupportForm").reset();professionalSetMessage("professionalTicketStatus","Ticket raised successfully. Reference: "+data.ticket_id);await loadProfessionalSupport(client);
+});
+$("professionalProfileChangeForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;const role=currentProfessionalRole;const changes={};
+ const mobile=$("professionalEditMobile").value.trim();if(mobile)changes.mobile=mobile;
+ const state=$("professionalEditState").value.trim();const city=$("professionalEditCity").value.trim();const specialization=$("professionalEditSpecialization").value.trim();
+ if(role==="advocate"){if(state)changes.practice_state=state;if(city)changes.district_court=city;if(specialization)changes.primary_practice_area=specialization;}
+ else {if(state)changes.state=state;if(city)changes.city=city;if(specialization)changes.specialization=specialization;}
+ const firm=$("professionalEditFirm").value.trim();if(firm)changes.firm_or_organization=firm;
+ const experience=$("professionalEditExperience").value;if(experience!=="")changes.years_of_experience=Number(experience);
+ if(!Object.keys(changes).length){professionalSetMessage("professionalProfileChangeStatus","Enter at least one updated field.",true);return;}
+ const btn=$("professionalProfileChangeSubmit");btn.disabled=true;const {data,error}=await client.rpc("ils_professional_request_profile_change",{p_changes:changes});btn.disabled=false;
+ if(error||!data?.ok){professionalSetMessage("professionalProfileChangeStatus",error?.message||"Change request could not be submitted.",true);return;}
+ professionalSetMessage("professionalProfileChangeStatus","Your changes have been submitted for ILS review. Reference: "+data.request_id);await loadProfessionalSupport(client);
+});
+function populateProfessionalEditForm(p){
+ const f=p.profile||{};$("professionalEditMobile").value=f.mobile||"";
+ $("professionalEditState").value=p.role==="advocate"?(f.state||""):(f.state||"");
+ $("professionalEditCity").value=p.role==="advocate"?(f.jurisdiction||""):(f.city||"");
+ $("professionalEditSpecialization").value=p.role==="advocate"?(f.specialization||""):(f.specialization||"");
+ $("professionalEditExperience").value=f.experience??"";
+ $("professionalEditFirm").value=f.firm_or_organization||"";
+ if(p.role==="advocate")$("professionalEditExperience").disabled=true;
 }
 
 async function invokeMatterDocuments(body){
