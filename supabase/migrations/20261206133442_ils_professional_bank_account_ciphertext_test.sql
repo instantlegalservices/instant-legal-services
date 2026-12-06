@@ -15,6 +15,7 @@ begin
  if length(trim(coalesce(p_account_number,''))) not between 6 and 34 or trim(p_account_number) !~ '^[0-9]+$' then raise exception 'INVALID_ACCOUNT_NUMBER'; end if;
  if v_ifsc !~ '^[A-Z]{4}0[A-Z0-9]{6}$' then raise exception 'INVALID_IFSC'; end if;
  if length(trim(coalesce(p_bank_name,''))) not between 2 and 120 then raise exception 'INVALID_BANK_NAME'; end if;
+ if exists(select 1 from public.ils_professional_withdrawal_requests where user_id=v_uid and status in ('SUBMITTED','UNDER_REVIEW','APPROVED')) then raise exception 'BANK_ACCOUNT_LOCKED_BY_PENDING_WITHDRAWAL'; end if;
  select decrypted_secret into v_key from vault.decrypted_secrets where name='ils_professional_bank_encryption_key' limit 1;
  if v_key is null then raise exception 'BANK_ENCRYPTION_KEY_UNAVAILABLE'; end if;
  v_last4:=right(trim(p_account_number),4);
@@ -26,5 +27,6 @@ begin
  return jsonb_build_object('ok',true,'bank_account_id',v_id,'masked_account','••••'||v_last4,'ifsc',v_ifsc,'verification_status','PENDING');
 end;
 $function$
+
 
 revoke all on function public.ils_professional_portal_identity_ok() from public,anon,authenticated;
