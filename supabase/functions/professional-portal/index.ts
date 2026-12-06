@@ -13,6 +13,42 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
 
 const clean=(v:unknown)=>String(v??"").trim();
 
+function escapeLikePattern(value:string){
+  return value.replace(/[\\%_]/g,"\\$&");
+}
+
+async function resolveIdentityBoundProfile(
+  admin:any,
+  table:"advocate_registrations"|"professional_join_requests",
+  columns:string,
+  userId:string,
+  email:string
+){
+  if(!userId) return null;
+
+  // A profile linked to this auth user always wins. Query errors and duplicate
+  // linked identities fail closed instead of silently falling back to email.
+  const {data:linked,error:linkedError}=await admin
+    .from(table)
+    .select(columns)
+    .eq("auth_user_id",userId)
+    .maybeSingle();
+  if(linkedError) throw linkedError;
+  if(linked) return linked;
+
+  // Transitional compatibility is limited to profiles not linked to ANY auth user.
+  // Escape LIKE metacharacters so the authenticated email is compared literally.
+  if(!email) return null;
+  const {data:legacy,error:legacyError}=await admin
+    .from(table)
+    .select(columns)
+    .is("auth_user_id",null)
+    .ilike("email",escapeLikePattern(email))
+    .maybeSingle();
+  if(legacyError) throw legacyError;
+  return legacy||null;
+}
+
 async function loadAdvocateAssignments(admin:any,advocateId:number,status:unknown,verificationStatus:unknown){
   const approved=String(status||"").trim().toLowerCase()==="approved"
     && String(verificationStatus||"").trim().toLowerCase()==="approved";
@@ -54,7 +90,7 @@ async function loadAdvocateAssignments(admin:any,advocateId:number,status:unknow
       client:lead
     }];
   });
-}
+};
 
 Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") return new Response("ok",{status:200,headers:corsHeaders});
@@ -78,23 +114,23 @@ Deno.serve(async(req)=>{
     const uid=user.id;
     const email=clean(user.email).toLowerCase();
 
-    const {data:adv}=await admin
-      .from("advocate_registrations")
-      .select("id,advocate_name,email,mobile,enrollment_number,state_bar_council,practice_state,district_court,primary_practice_area,years_of_practice,status,verification_status,public_profile,approved_at,undertaking_accepted")
-      .or(`auth_user_id.eq.${uid},email.ilike.${email}`)
-      .order("created_at",{ascending:false})
-      .limit(1);
+    const adv=await resolveIdentityBoundProfile(
+      admin,
+      "advocate_registrations",
+      "id,advocate_name,email,mobile,enrollment_number,state_bar_council,practice_state,district_court,primary_practice_area,years_of_practice,status,verification_status,public_profile,approved_at,undertaking_accepted",
+      uid,
+      email
+    );
 
-    if(adv?.[0]){
-      const a=adv[0];
-
-      const matters=await loadAdvocateAssignments(
+    if(adv){
+      const a=adv;
+      const assignments=await loadAdvocateAssignments(
         admin,a.id,a.status,a.verification_status
       );
-
       return json({
         ok:true,
         role:"advocate",
+        assignments,
         profile:{
           id:a.id,
           name:a.advocate_name,
@@ -115,20 +151,20 @@ Deno.serve(async(req)=>{
         capabilities:{
           professional_tools:true,
           research_ai:String(a.status||"").toLowerCase()==="approved" && String(a.verification_status||"").toLowerCase()==="approved"
-        },
-        assignments:matters
+        }
       });
     }
 
-    const {data:prof}=await admin
-      .from("professional_join_requests")
-      .select("id,professional_type,full_name,email,mobile,state,city,specialization,years_of_experience,firm_or_organization,status,verification_status,public_profile,created_at,undertaking_accepted")
-      .or(`auth_user_id.eq.${uid},email.ilike.${email}`)
-      .order("created_at",{ascending:false})
-      .limit(1);
+    const prof=await resolveIdentityBoundProfile(
+      admin,
+      "professional_join_requests",
+      "id,professional_type,full_name,email,mobile,state,city,specialization,years_of_experience,firm_or_organization,status,verification_status,public_profile,created_at,undertaking_accepted",
+      uid,
+      email
+    );
 
-    if(prof?.[0]){
-      const p=prof[0];
+    if(prof){
+      const p=prof;
       return json({
         ok:true,
         role:p.professional_type,
@@ -150,55 +186,6 @@ Deno.serve(async(req)=>{
         undertaking_accepted:p.undertaking_accepted===true,
         capabilities:{
           professional_tools:true,
-          research_ai:false
-        }
-      });
-    }
-
-    // Associate accounts are resolved only through the authenticated user's own trust profile.
-    // This maps the verified ASSISTANT trust profile to the portal's existing associate role key,
-    // allowing the existing associate notification-center RPCs to be used without a new backend.
-    const {data:associate,error:associateError}=await admin
-      .from("ils_associate_trust_profiles")
-      .select("id,role_type,display_name,city,state,public_role_label,profile_status,identity_verified,qualification_verified,professional_registration_verified,capability_verified,public_profile_enabled")
-      .eq("user_id",uid)
-      .eq("role_type","ASSISTANT")
-      .order("created_at",{ascending:false})
-      .limit(1);
-
-    // Older Production deployments do not yet have the Associate trust table.
-    // Treat only a missing relation as "no Associate profile"; do not mask other DB failures.
-    if(associateError && !["PGRST205","42P01"].includes(String(associateError.code||""))){
-      return json({ok:false,message:"Unable to verify your associate profile.",code:"ASSOCIATE_PROFILE_LOOKUP_FAILED"},503);
-    }
-
-    if(associate?.[0]){
-      const a=associate[0];
-      const verified=a.identity_verified===true
-        && a.qualification_verified===true
-        && a.professional_registration_verified===true
-        && a.capability_verified===true;
-      const active=String(a.profile_status||"").toUpperCase()==="VERIFIED";
-      return json({
-        ok:true,
-        role:"assistant_associate",
-        profile:{
-          id:a.id,
-          name:a.display_name,
-          email:user.email,
-          mobile:null,
-          state:a.state,
-          city:a.city,
-          specialization:a.public_role_label||"Assistant / Associate",
-          experience:0
-        },
-        status:active?"Approved":String(a.profile_status||"Pending"),
-        verification_status:verified?"Approved":"Pending",
-        public_profile:a.public_profile_enabled===true,
-        approved_at:null,
-        undertaking_accepted:false,
-        capabilities:{
-          professional_tools:active&&verified,
           research_ai:false
         }
       });
