@@ -88,4 +88,23 @@ const financeSummary=read("supabase/migrations/20261206140500_ils_professional_f
 if(!financeSummary.includes("status in ('PENDING','PROCESSING')")||financeSummary.includes("status in ('PENDING','APPROVED','PROCESSING')"))fail("approved payouts must not be double-counted in pending and available finance buckets");
 console.log("PASS professional finance summary — available and pending payout buckets are mutually exclusive");
 
+const syntheticOperator=read("ils-test-synthetic-professional-auth-operator.html");
+for(const marker of [
+  'name="robots" content="noindex,nofollow"',
+  'name="referrer" content="no-referrer"',
+  'TEST ONLY',
+  'bgsbuepolooybdqrzmoa.supabase.co',
+  'ils-test-operator-bootstrap-public-config',
+  'ils-test-synthetic-professional-auth-provision-v1',
+  'signInWithPassword',
+  'persistSession:false',
+  'autoRefreshToken:false',
+  'action:"PREPARE"',
+  'action:"APPROVE"',
+  'action:"PROVISION"'
+])if(!syntheticOperator.includes(marker))fail("static synthetic operator missing TEST isolation/auth/approval contract: "+marker);
+if(/SUPABASE_SERVICE_ROLE_KEY|service_role|odqebkdzkjfxzyzbrndt/i.test(syntheticOperator))fail("static operator must not embed service-role or Production project");
+if(!syntheticOperator.includes('TEST_PROJECT_MISMATCH')||!syntheticOperator.includes('binding_id:prepared.binding_id')||!syntheticOperator.includes('approval_nonce:prepared.approval_nonce')||!syntheticOperator.includes('request_snapshot_hash:prepared.request_snapshot_hash'))fail("static operator must enforce TEST config and explicit approval binding");
+console.log("PASS static TEST synthetic operator — isolated configuration, Auth session, explicit approval and no service-role key");
+
 console.log("ILS_FORM_CONTRACTS_PASS totalMarkupForms="+totalForms+" customCustomerAuthPanels=2");
