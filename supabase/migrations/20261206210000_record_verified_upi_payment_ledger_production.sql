@@ -1,5 +1,34 @@
 -- Production-schema candidate: record manually verified UPI proofs in the canonical ledger.
 -- Uses Production payment_events.payload (TEST uses data). Do not deploy until approved E2E.
+
+-- Fail safely rather than building uniqueness guarantees over ambiguous legacy rows.
+DO $preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.payments
+    WHERE status='paid' AND order_id IS NOT NULL
+    GROUP BY order_id HAVING count(*)>1
+  ) THEN
+    RAISE EXCEPTION 'DUPLICATE_PAID_PAYMENTS_PER_ORDER';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.entitlements
+    WHERE order_id IS NOT NULL
+    GROUP BY user_id,service_id,order_id HAVING count(*)>1
+  ) THEN
+    RAISE EXCEPTION 'DUPLICATE_ORDER_ENTITLEMENTS';
+  END IF;
+END;
+$preflight$;
+
+-- Database-enforced idempotency, including callers outside this RPC.
+CREATE UNIQUE INDEX IF NOT EXISTS payments_one_paid_per_order_idx
+  ON public.payments(order_id)
+  WHERE status='paid' AND order_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS entitlements_one_per_order_service_idx
+  ON public.entitlements(user_id,service_id,order_id)
+  WHERE order_id IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.ils_admin_verify_upi_payment_proof(
   p_proof_id uuid,
   p_decision text,

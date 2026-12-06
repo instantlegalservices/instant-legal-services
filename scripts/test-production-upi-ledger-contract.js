@@ -16,6 +16,12 @@ for(const marker of [
   "grant execute on function public.ils_admin_verify_upi_payment_proof(uuid,text,text) to authenticated"
 ]) if(!sql.includes(marker)) throw new Error("Production UPI ledger migration missing: "+marker);
 if(sql.includes("payment_events(payment_id,event_type,data)")) throw new Error("Production migration must use payload, not TEST data column.");
+for (const marker of [
+  "payments_one_paid_per_order_idx",
+  "entitlements_one_per_order_service_idx",
+  "duplicate_paid_payments_per_order",
+  "duplicate_order_entitlements"
+]) if (!sql.includes(marker)) throw new Error("Production ledger uniqueness guard missing: "+marker);
 console.log("PRODUCTION_UPI_LEDGER_SCHEMA_CONTRACT_PASS");
 const requiredGuardPatterns = [
   /if\s+v_proof\.status\s*<>\s*'pending'\s+then\s+raise\s+exception\s+'proof_already_decided'/i,
