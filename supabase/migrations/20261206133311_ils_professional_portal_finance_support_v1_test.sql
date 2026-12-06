@@ -1,5 +1,5 @@
 -- TEST-only ILS Professional Portal finance/support schema.
--- Bank account ciphertext is installed in a follow-up migration; do not apply to Production before TEST release gates pass.
+-- Vault encryption key is provisioned in a follow-up migration; do not apply to Production before TEST release gates pass.
 create table if not exists public.ils_professional_bank_accounts (
   "id" uuid default gen_random_uuid() not null,
   "user_id" uuid not null,
