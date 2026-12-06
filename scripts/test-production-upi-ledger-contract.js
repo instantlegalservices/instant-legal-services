@@ -19,8 +19,8 @@ if(sql.includes("payment_events(payment_id,event_type,data)")) throw new Error("
 for (const marker of [
   "payments_one_paid_per_order_idx",
   "entitlements_one_per_order_service_idx",
-  "DUPLICATE_PAID_PAYMENTS_PER_ORDER",
-  "DUPLICATE_ORDER_ENTITLEMENTS"
+  "duplicate_paid_payments_per_order",
+  "duplicate_order_entitlements"
 ]) if (!sql.includes(marker)) throw new Error("Production ledger uniqueness guard missing: "+marker);
 console.log("PRODUCTION_UPI_LEDGER_SCHEMA_CONTRACT_PASS");
 const requiredGuardPatterns = [
