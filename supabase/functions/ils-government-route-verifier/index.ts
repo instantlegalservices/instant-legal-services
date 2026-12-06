@@ -115,6 +115,9 @@ function hasServiceIdentity(routeCode: string, content: string) {
   const terms = identityTerms(routeCode);
   return terms.length > 0 && terms.every(group => group.some(term => content.includes(term)));
 }
+function relationOne(value: any) {
+  return Array.isArray(value) ? (value[0] || null) : (value || null);
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
@@ -177,18 +180,22 @@ Deno.serve(async (req) => {
       const sourceContent = pageText(source.html);
       const sourceIdentity = hasServiceIdentity(route.route_code, (pageTitle(source.html) + " " + sourceContent).toLowerCase());
       const sourceOk = source.status >= 200 && source.status < 300 && sourceIdentity;
-      const stateName = route.state?.state_name || "";
-      const districtName = route.district?.district_name || "";
+      const serviceMeta = relationOne(route.service);
+      const stateMeta = relationOne(route.state);
+      const districtMeta = relationOne(route.district);
+      const authorityMeta = relationOne(route.authority);
+      const stateName = stateMeta?.state_name || "";
+      const districtName = districtMeta?.district_name || "";
       const geographyMatch = !!(stateName && content.includes(stateName.toLowerCase()) &&
         (!districtName || content.includes(districtName.toLowerCase())));
-      const authorityName = route.authority?.authority_name || "";
+      const authorityName = authorityMeta?.authority_name || "";
       const authorityMatch = !!(authorityName && content.includes(authorityName.toLowerCase()));
       const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch;
       const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
       const sourceSnapshot = {
         verifier_version: "2.0",
-        service_code: route.service?.service_code || null,
-        service_name: route.service?.service_name || null,
+        service_code: serviceMeta?.service_code || null,
+        service_name: serviceMeta?.service_name || null,
         route_code: route.route_code,
         service_page: { url: page.finalUrl, title, content_type: page.contentType },
         official_source: { url: source.finalUrl, title: pageTitle(source.html), content_type: source.contentType, http_status: source.status },
