@@ -403,7 +403,7 @@ $("professionalProfileChangeForm")?.addEventListener("submit",async e=>{
  const mobile=$("professionalEditMobile").value.trim();if(role!=="assistant_associate"&&mobile)changes.mobile=mobile;
  const state=$("professionalEditState").value.trim();const city=$("professionalEditCity").value.trim();const specialization=$("professionalEditSpecialization").value.trim();
  if(role==="advocate"){if(state)changes.practice_state=state;if(city)changes.district_court=city;if(specialization)changes.primary_practice_area=specialization;}
- else {if(state)changes.state=state;if(city)changes.city=city;if(specialization)changes.specialization=specialization;}
+ else {if(state)changes.state=state;if(city)changes.city=city;if(role!=="assistant_associate"&&specialization)changes.specialization=specialization;}
  const firm=$("professionalEditFirm").value.trim();if(firm)changes.firm_or_organization=firm;
  const experience=$("professionalEditExperience").value;if(experience!=="")changes.years_of_experience=Number(experience);
  if(!Object.keys(changes).length){professionalSetMessage("professionalProfileChangeStatus","Enter at least one updated field.",true);return;}
@@ -422,6 +422,8 @@ function populateProfessionalEditForm(p){
  const mobileUnsupported=p.role==="assistant_associate";
  $("professionalEditMobile").disabled=mobileUnsupported;
  $("professionalEditMobile").closest("div").style.display=mobileUnsupported?"none":"";
+ $("professionalEditSpecialization").disabled=mobileUnsupported;
+ $("professionalEditSpecialization").closest("div").style.display=mobileUnsupported?"none":"";
  $("professionalEditExperience").disabled=restricted;
  $("professionalEditFirm").disabled=restricted;
  $("professionalEditExperience").closest("div").style.display=restricted?"none":"";
