@@ -1767,7 +1767,8 @@ async function openApp(){
   $("appView").classList.remove("hidden");
   currentAdminUserId=check.session.user.id;
   $("adminUser").textContent="Signed in as "+(check.session.user.email||"administrator");
-  await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadProfessionalFinanceAdmin(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
+  await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
+  await loadProfessionalFinanceAdmin();
 }
 
 $("loginForm").addEventListener("submit",async e=>{
