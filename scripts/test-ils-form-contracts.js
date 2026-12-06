@@ -53,6 +53,14 @@ const identityCompat=read("supabase/migrations/20261206141500_ils_professional_i
 if(!identityCompat.includes("t.role_type in ('ASSISTANT','PROFESSIONAL')")||!identityCompat.includes("revoke all on function public.ils_professional_portal_identity_ok() from public,anon,authenticated"))fail("professional identity gate must recognize Trust Profile Professional role without exposing direct RPC execution");
 console.log("PASS professional identity compatibility — Trust Profile Professional role recognized; direct function execution remains revoked");
 
+
+const professionalPortal=read("supabase/functions/professional-portal/index.ts");
+for(const marker of ['.eq("role_type","PROFESSIONAL")','role:"professional"','PROFESSIONAL_PROFILE_LOOKUP_FAILED'])if(!professionalPortal.includes(marker))fail("synthetic Trust Profile Professional must resolve in professional portal: "+marker);
+if(!portal.includes('role!=="professional"&&specialization')||!portal.includes('p.role==="professional"'))fail("synthetic Professional profile editor must only submit Trust Profile-backed fields");
+const trustAdmin=read("supabase/migrations/20261206142000_ils_professional_trust_profile_admin_review_test.sql");
+if(!trustAdmin.includes("role_type in ('ASSISTANT','PROFESSIONAL')"))fail("admin profile review must apply state/city changes to Professional Trust Profiles");
+console.log("PASS synthetic Professional portal — role resolution, supported-field editing and admin review mapping are aligned");
+
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
 console.log("PASS advocate-register.html — professional role and credential flow markers present");
