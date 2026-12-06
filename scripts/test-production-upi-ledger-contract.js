@@ -17,3 +17,28 @@ for(const marker of [
 ]) if(!sql.includes(marker)) throw new Error("Production UPI ledger migration missing: "+marker);
 if(sql.includes("payment_events(payment_id,event_type,data)")) throw new Error("Production migration must use payload, not TEST data column.");
 console.log("PRODUCTION_UPI_LEDGER_SCHEMA_CONTRACT_PASS");
+const requiredGuardPatterns = [
+  /if\s+v_proof\.status\s*<>\s*'pending'\s+then\s+raise\s+exception\s+'proof_already_decided'/i,
+  /if\s+v_order\.status\s*<>\s*'pending'\s+then\s+raise\s+exception\s+'order_not_pending'/i,
+  /if\s+v_request\.status\s*<>\s*'pending'\s+then\s+raise\s+exception\s+'service_request_not_pending'/i,
+  /if\s+v_item_count\s*<>\s*1\s+or\s+v_service_id\s+is\s+null/i,
+  /if\s+v_service_id\s+is\s+distinct\s+from\s+v_request\.service_id/i,
+  /where\s+id\s*=\s*v_order\.id\s+and\s+status\s*=\s*'pending'/i,
+  /where\s+id\s*=\s*v_request\.id\s+and\s+status\s*=\s*'pending'/i,
+  /where\s+id\s*=\s*p_proof_id\s+and\s+status\s*=\s*'pending'/i,
+  /select\s+\*\s+into\s+v_order/i,
+  /select\s+\*\s+into\s+v_request/i,
+  /select\s+\*\s+into\s+v_proof/i
+];
+for (const pattern of requiredGuardPatterns) {
+  if (!pattern.test(sql)) throw new Error("Production UPI ledger guard missing: "+pattern);
+}
+const lockCount = (sql.match(/for\s+update/gi) || []).length;
+if (lockCount < 3) throw new Error("Expected row locks for proof, order and service request.");
+const rejectBranch = sql.split(/\belse\s+update\s+public\.payment_proofs/i)[1];
+if (!rejectBranch) throw new Error("Explicit rejected-proof branch missing.");
+if (/insert\s+into\s+public\.(payments|payment_events|entitlements)/i.test(rejectBranch)) {
+  throw new Error("Rejected proof branch must not write ledger, event or entitlement.");
+}
+console.log("PRODUCTION_UPI_LEDGER_GUARD_CONTRACT_PASS");
+
