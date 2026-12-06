@@ -202,7 +202,7 @@
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-const roleNames={advocate:"Advocate",ca:"Chartered Accountant (CA)",cs:"Company Secretary (CS)",hr:"HR Professional",gst_practitioner:"GST Practitioner",assistant_associate:"Assistant / Associate"};
+const roleNames={advocate:"Advocate",ca:"Chartered Accountant (CA)",cs:"Company Secretary (CS)",hr:"HR Professional",gst_practitioner:"GST Practitioner",assistant_associate:"Assistant / Associate",professional:"Professional"};
 
 async function clientReady(){return window.ILS?.ready?.()||await window.ILS?.init?.()||null}
 function showStatus(id,msg,type){const e=$(id);e.textContent=msg||"";e.className="status "+(type||"");e.style.display=msg?"block":"none"}
@@ -403,9 +403,9 @@ $("professionalProfileChangeForm")?.addEventListener("submit",async e=>{
  const mobile=$("professionalEditMobile").value.trim();if(role!=="assistant_associate"&&mobile)changes.mobile=mobile;
  const state=$("professionalEditState").value.trim();const city=$("professionalEditCity").value.trim();const specialization=$("professionalEditSpecialization").value.trim();
  if(role==="advocate"){if(state)changes.practice_state=state;if(city)changes.district_court=city;if(specialization)changes.primary_practice_area=specialization;}
- else {if(state)changes.state=state;if(city)changes.city=city;if(role!=="assistant_associate"&&specialization)changes.specialization=specialization;}
- const firm=$("professionalEditFirm").value.trim();if(firm)changes.firm_or_organization=firm;
- const experience=$("professionalEditExperience").value;if(experience!=="")changes.years_of_experience=Number(experience);
+ else {if(state)changes.state=state;if(city)changes.city=city;if(role!=="assistant_associate"&&role!=="professional"&&specialization)changes.specialization=specialization;}
+ const firm=$("professionalEditFirm").value.trim();if(role!=="professional"&&firm)changes.firm_or_organization=firm;
+ const experience=$("professionalEditExperience").value;if(role!=="professional"&&experience!=="")changes.years_of_experience=Number(experience);
  if(!Object.keys(changes).length){professionalSetMessage("professionalProfileChangeStatus","Enter at least one updated field.",true);return;}
  const btn=$("professionalProfileChangeSubmit");btn.disabled=true;const {data,error}=await client.rpc("ils_professional_request_profile_change",{p_changes:changes});btn.disabled=false;
  if(error||!data?.ok){professionalSetMessage("professionalProfileChangeStatus",error?.message||"Change request could not be submitted.",true);return;}
@@ -418,8 +418,8 @@ function populateProfessionalEditForm(p){
  $("professionalEditSpecialization").value=p.role==="advocate"?(f.specialization||""):(f.specialization||"");
  $("professionalEditExperience").value=f.experience??"";
  $("professionalEditFirm").value=f.firm_or_organization||"";
- const restricted=p.role==="advocate"||p.role==="assistant_associate";
- const mobileUnsupported=p.role==="assistant_associate";
+ const restricted=p.role==="advocate"||p.role==="assistant_associate"||p.role==="professional";
+ const mobileUnsupported=p.role==="assistant_associate"||p.role==="professional";
  $("professionalEditMobile").disabled=mobileUnsupported;
  $("professionalEditMobile").closest("div").style.display=mobileUnsupported?"none":"";
  $("professionalEditSpecialization").disabled=mobileUnsupported;
