@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const migration = fs.readFileSync(
-  "supabase/migrations/20261123180000_harden_admin_storage_identity.sql",
+  "supabase/migrations/20261206144800_harden_admin_storage_identity.sql",
   "utf8"
 );
 
