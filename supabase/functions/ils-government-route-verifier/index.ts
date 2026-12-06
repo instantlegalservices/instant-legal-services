@@ -1,102 +1,217 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-const corsHeaders = {
+const URL = Deno.env.get("SUPABASE_URL") || "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+const ALLOWED_HOSTS = new Set([
+  "gst.gov.in", "tutorial.gst.gov.in", "echallan.parivahan.nic.in",
+  "crsorgi.gov.in", "edistrict.up.gov.in", "bareilly.nic.in"
+]);
+const HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "POST,OPTIONS",
   "access-control-allow-headers": "authorization,x-client-info,apikey,content-type",
-  "access-control-max-age": "86400"
+  "cache-control": "no-store"
 };
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status, headers: { ...HEADERS, "content-type": "application/json" } });
 
-function json(body: unknown, status = 200, extra: Record<string,string> = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...corsHeaders, ...extra } });
+function parseOfficialUrl(value: string, expectedDomain?: string): URL | null {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return null;
+    const host = u.hostname.toLowerCase();
+    if (!ALLOWED_HOSTS.has(host)) return null;
+    if (expectedDomain && host !== expectedDomain.toLowerCase()) return null;
+    return u;
+  } catch { return null; }
 }
-function hostAllowed(host: string, domain: string) {
-  const h = host.toLowerCase().replace(/^www\./, "");
-  const d = domain.toLowerCase().replace(/^www\./, "");
-  return h === d || h.endsWith("." + d);
-}
-async function verifyAdmin(admin: any, token: string) {
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data.user) return { ok: false as const, status: 401, error: "Invalid session" };
-  const { data: row, error: adminError } = await admin.from("ils_admin_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
-  if (adminError || !row) return { ok: false as const, status: 403, error: "Admin authorization required" };
-  return { ok: true as const, user_id: data.user.id };
-}
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
-  if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return json({ ok: false, error: "Bearer token required" }, 401);
 
-  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const auth = await verifyAdmin(admin, token);
-  if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status);
-
-  let body: { service_codes?: string[] } = {};
-  try { body = await req.json(); } catch {}
-  const requested = Array.isArray(body.service_codes) ? body.service_codes.map(String).map(x => x.trim()).filter(Boolean) : [];
-  let query = admin.from("ils_government_route_catalog").select("id,service_code,title,official_url,official_domain,active").eq("active", true);
-  if (requested.length) query = query.in("service_code", requested);
-  const { data: routes, error } = await query;
-  if (error) return json({ ok: false, error: error.message }, 500);
-
-  const results = [];
-  for (const route of routes || []) {
-    let parsed: URL;
-    try { parsed = new URL(route.official_url); }
-    catch { results.push({ service_code: route.service_code, result: "FAIL", failure: "invalid_url" }); continue; }
-    if (parsed.protocol !== "https:" || !hostAllowed(parsed.hostname, route.official_domain)) {
-      results.push({ service_code: route.service_code, result: "FAIL", failure: "allowlist_mismatch" }); continue;
-    }
-
-    const started = Date.now();
-    try {
-      let current = parsed.toString();
-      let redirects = 0;
-      let response: Response | null = null;
-      for (let hop = 0; hop <= 5; hop++) {
-        response = await fetch(current, { method: "GET", redirect: "manual", headers: { "user-agent": "ILS-Government-Route-Verifier/1.0" }});
-        if (![301,302,303,307,308].includes(response.status)) break;
-        const location = response.headers.get("location");
-        if (!location) break;
-        const next = new URL(location, current);
-        if (next.protocol !== "https:" || !hostAllowed(next.hostname, route.official_domain)) {
-          await response.body?.cancel();
-          throw new Error(`redirect_allowlist_mismatch:${next.toString()}`);
-        }
-        current = next.toString();
-        redirects++;
-        await response.body?.cancel();
+async function readBounded(response: Response, maxBytes = 512 * 1024): Promise<string> {
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > maxBytes) throw new Error("response_too_large");
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (item.done) break;
+      total += item.value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("response_too_large");
       }
+      chunks.push(item.value);
+    }
+  } finally { try { reader.releaseLock(); } catch {} }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder("utf-8", { fatal: false }).decode(all);
+}
 
-      if (!response) throw new Error("no_response");
-      const finalUrl = current;
-      const final = new URL(finalUrl);
-      const domainOk = hostAllowed(final.hostname, route.official_domain);
-      const httpsOk = final.protocol === "https:";
-      const ok = response.status >= 200 && response.status < 400 && domainOk && httpsOk;
-      const verificationError = ok ? null : `status=${response.status};domain_ok=${domainOk};https_ok=${httpsOk}`;
-      try { await response.body?.cancel(); } catch {}
+async function fetchOfficialPage(start: URL) {
+  let current = start;
+  const chain: string[] = [];
+  for (let hop = 0; hop <= 4; hop++) {
+    if (current.hostname.toLowerCase() !== start.hostname.toLowerCase() ||
+        !parseOfficialUrl(current.toString(), start.hostname)) throw new Error("redirect_host_not_allowed");
+    const response = await fetch(current.toString(), {
+      method: "GET", redirect: "manual", signal: AbortSignal.timeout(9000),
+      headers: { "user-agent": "ILS-Government-Route-Verifier/2.0", "accept": "text/html,application/xhtml+xml" }
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      await response.body?.cancel();
+      if (!location || hop === 4) throw new Error("redirect_limit_or_missing_location");
+      const next = new URL(location, current);
+      if (next.hostname.toLowerCase() !== start.hostname.toLowerCase()) throw new Error("cross_host_redirect_blocked");
+      chain.push(next.toString());
+      current = next;
+      continue;
+    }
+    const contentType = response.headers.get("content-type") || "";
+    let html = "";
+    if (/text\/html|application\/xhtml/i.test(contentType)) html = await readBounded(response);
+    else await response.body?.cancel();
+    return { status: response.status, finalUrl: current.toString(), chain, contentType, html };
+  }
+  throw new Error("redirect_limit");
+}
 
-      const { error: updateError } = await admin.from("ils_government_route_catalog").update({
-        verification_status: ok ? "verified" : "pending",
-        source_checked_at: new Date().toISOString(),
-        last_http_status: response.status,
-        last_final_url: finalUrl,
-        last_redirect_count: redirects,
-        last_verified_at: ok ? new Date().toISOString() : null,
-        verification_error: verificationError
-      }).eq("id", route.id);
+function pageText(html: string) {
+  return html.replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, " ").toLowerCase();
+}
+function pageTitle(html: string) {
+  return (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+}
+function identityTerms(routeCode: string): string[][] {
+  const code = routeCode.toUpperCase();
+  if (code.includes("GST_REGISTRATION")) return [["gst"], ["registration"]];
+  if (code.includes("GST_REFUND")) return [["refund"]];
+  if (code.includes("GST_NOTICE")) return [["demand", "notice"]];
+  if (code.includes("GST_PAYMENT")) return [["challan", "payment"]];
+  if (code.includes("GST_RETURN")) return [["return"]];
+  if (code.includes("GST_ITC")) return [["itc", "input tax credit"]];
+  if (code.includes("GST_GRIEVANCE")) return [["grievance"]];
+  if (code.includes("ECHALLAN")) return [["challan"]];
+  if (code.includes("BIRTH")) return [["birth"]];
+  if (code.includes("DEATH")) return [["death"]];
+  if (code.includes("CASTE")) return [["caste"]];
+  if (code.includes("DOMICILE")) return [["domicile", "residence"]];
+  if (code.includes("INCOME")) return [["income"]];
+  if (code.includes("CERT-VERIFY")) return [["certificate"], ["verification", "verify"]];
+  return [];
+}
+function hasServiceIdentity(routeCode: string, content: string) {
+  const terms = identityTerms(routeCode);
+  return terms.length > 0 && terms.every(group => group.some(term => content.includes(term)));
+}
 
-      results.push({ service_code: route.service_code, title: route.title, result: ok ? "PASS" : "HOLD", http_status: response.status, final_url: finalUrl, redirect_count: redirects, domain_ok: domainOk, https_ok: httpsOk, update_error: updateError?.message || null, duration_ms: Date.now() - started });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
+  if (req.method !== "POST") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405);
+  const bearer = req.headers.get("authorization") || "";
+  const token = bearer.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return json({ ok: false, code: "AUTH_REQUIRED" }, 401);
+  if (!URL || !SERVICE_KEY || !ANON_KEY) return json({ ok: false, code: "SERVER_CONFIG_MISSING" }, 503);
+
+  const admin = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authData, error: authError } = await admin.auth.getUser(token);
+  if (authError || !authData.user) return json({ ok: false, code: "INVALID_SESSION" }, 401);
+  const uid = authData.user.id;
+  const { data: adminRow, error: adminError } = await admin.from("ils_admin_users")
+    .select("user_id").eq("user_id", uid).maybeSingle();
+  if (adminError || !adminRow) return json({ ok: false, code: "ADMIN_REQUIRED" }, 403);
+
+  // Do not bypass the verifier role or write snapshots with the service role.
+  const { data: verifier, error: verifierError } = await admin.from("gov_verifiers")
+    .select("status").eq("user_id", uid).maybeSingle();
+  if (verifierError) return json({ ok: false, code: "VERIFIER_LOOKUP_FAILED" }, 503);
+  if (verifier?.status !== "ACTIVE") {
+    return json({ ok: false, code: "VERIFIER_REQUIRED", message: "An ACTIVE Government Route Verifier assignment is required. No route was fetched or changed." }, 403);
+  }
+
+  let body: any = {};
+  try { body = await req.json(); } catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+  const requested = Array.isArray(body.service_codes)
+    ? [...new Set(body.service_codes.map((v: unknown) => String(v).trim()).filter(Boolean))].slice(0, 30)
+    : [];
+  let query = admin.from("gov_service_routes")
+    .select("id,route_code,route_level,official_domain,official_service_url,official_source_url,state_id,district_id,authority_id,route_status,service:gov_service_passports!inner(service_code,service_name,state_id,district_id,tehsil_id,authority_id),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
+    .eq("route_status", "REVIEW").order("priority", { ascending: true });
+  if (requested.length) query = query.in("route_code", requested);
+  const { data: routes, error: routeError } = await query;
+  if (routeError) return json({ ok: false, code: "ROUTE_QUERY_FAILED" }, 503);
+
+  const authenticated = createClient(URL, ANON_KEY, {
+    global: { headers: { Authorization: "Bearer " + token } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const results: any[] = [];
+  for (const route of routes || []) {
+    const started = Date.now();
+    const serviceUrl = parseOfficialUrl(route.official_service_url || "", route.official_domain || "");
+    const sourceUrl = parseOfficialUrl(route.official_source_url || "");
+    if (!serviceUrl || !sourceUrl) {
+      results.push({ route_code: route.route_code, result: "HOLD", failure: "official_or_source_url_not_allowlisted" });
+      continue;
+    }
+    try {
+      const page = await fetchOfficialPage(serviceUrl);
+      const source = await fetchOfficialPage(sourceUrl);
+      const content = pageText(page.html);
+      const title = pageTitle(page.html);
+      const httpOk = page.status >= 200 && page.status < 300;
+      const domainOk = new URL(page.finalUrl).hostname === route.official_domain.toLowerCase();
+      const httpsOk = new URL(page.finalUrl).protocol === "https:";
+      const serviceIdentity = hasServiceIdentity(route.route_code, (title + " " + content).toLowerCase());
+      const stateName = route.state?.state_name || "";
+      const districtName = route.district?.district_name || "";
+      const geographyMatch = !!(stateName && content.includes(stateName.toLowerCase()) &&
+        (!districtName || content.includes(districtName.toLowerCase())));
+      const authorityName = route.authority?.authority_name || "";
+      const authorityMatch = !!(authorityName && content.includes(authorityName.toLowerCase()));
+      const pass = httpOk && domainOk && httpsOk && serviceIdentity && geographyMatch && authorityMatch;
+      const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
+      const sourceSnapshot = {
+        verifier_version: "2.0",
+        service_code: route.service?.service_code || null,
+        service_name: route.service?.service_name || null,
+        route_code: route.route_code,
+        service_page: { url: page.finalUrl, title, content_type: page.contentType },
+        official_source: { url: source.finalUrl, title: pageTitle(source.html), content_type: source.contentType, http_status: source.status },
+        evidence_flags: { official_domain_match: domainOk, service_identity_match: serviceIdentity, geography_match: geographyMatch, authority_match: authorityMatch, https_ok: httpsOk },
+        missing_metadata: { state: !stateName, district: !districtName, authority: !authorityName },
+        checked_at: new Date().toISOString()
+      };
+      const { data: snapshotId, error: recordError } = await authenticated.rpc("record_government_route_verification", {
+        p_route_id: route.id,
+        p_http_status: page.status,
+        p_final_url: page.finalUrl,
+        p_redirect_chain: page.chain,
+        p_page_title: title || null,
+        p_official_domain_match: domainOk,
+        p_service_identity_match: serviceIdentity,
+        p_geography_match: geographyMatch,
+        p_authority_match: authorityMatch,
+        p_https_ok: httpsOk,
+        p_result: result,
+        p_failure_reason: pass ? null : "One or more route identity, geography, authority or HTTP checks remain unverified.",
+        p_source_snapshot: sourceSnapshot
+      });
+      results.push({ route_code: route.route_code, result: recordError ? "HOLD" : result, snapshot_id: recordError ? null : snapshotId, http_status: page.status, service_identity_match: serviceIdentity, geography_match: geographyMatch, authority_match: authorityMatch, duration_ms: Date.now() - started, failure: recordError?.message || null });
     } catch (error) {
-      const message = String((error as Error)?.message || error);
-      await admin.from("ils_government_route_catalog").update({ verification_status: "pending", source_checked_at: new Date().toISOString(), last_verified_at: null, verification_error: message }).eq("id", route.id);
-      results.push({ service_code: route.service_code, title: route.title, result: "HOLD", failure: message, duration_ms: Date.now() - started });
+      results.push({ route_code: route.route_code, result: "HOLD", failure: String((error as Error)?.message || error), duration_ms: Date.now() - started });
     }
   }
-  return json({ ok: true, checked: results.length, results });
+  return json({ ok: true, checked: results.length, activated: 0, results });
 });
