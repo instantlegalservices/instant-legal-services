@@ -99,9 +99,9 @@ for(const marker of [
   'signInWithPassword',
   'persistSession:false',
   'autoRefreshToken:false',
-  'action:"PREPARE"',
-  'action:"APPROVE"',
-  'action:"PROVISION"'
+  'call("PREPARE")',
+  'call("APPROVE"',
+  'call("PROVISION"'
 ])if(!syntheticOperator.includes(marker))fail("static synthetic operator missing TEST isolation/auth/approval contract: "+marker);
 if(/SUPABASE_SERVICE_ROLE_KEY|service_role|odqebkdzkjfxzyzbrndt/i.test(syntheticOperator))fail("static operator must not embed service-role or Production project");
 if(!syntheticOperator.includes('TEST_PROJECT_MISMATCH')||!syntheticOperator.includes('binding_id:prepared.binding_id')||!syntheticOperator.includes('approval_nonce:prepared.approval_nonce')||!syntheticOperator.includes('request_snapshot_hash:prepared.request_snapshot_hash'))fail("static operator must enforce TEST config and explicit approval binding");
