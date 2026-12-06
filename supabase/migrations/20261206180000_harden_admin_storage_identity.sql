@@ -43,6 +43,14 @@ BEGIN
 
     v_definition := replace(pg_get_functiondef(v_oid), E'\r\n', E'\n');
 
+    -- TEST or Production may already have this RPC hardened by an earlier migration.
+    -- Skip only a fully hardened body; partial or unreviewed changes still fail closed.
+    IF position('public.ils_is_admin()' in v_definition) > 0
+       AND position('fahat29@gmail.com' in v_definition) = 0 THEN
+      RAISE NOTICE 'Admin RPC already uses configured identity: %', v_signature;
+      CONTINUE;
+    END IF;
+
     IF v_signature IN (
       'public.get_admin_client_portal(bigint)',
       'public.admin_send_client_message(bigint,text)'
