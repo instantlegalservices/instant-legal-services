@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const URL = Deno.env.get("SUPABASE_URL") || "";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const ALLOWED_HOSTS = new Set([
@@ -122,9 +122,9 @@ Deno.serve(async (req) => {
   const bearer = req.headers.get("authorization") || "";
   const token = bearer.replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ ok: false, code: "AUTH_REQUIRED" }, 401);
-  if (!URL || !SERVICE_KEY || !ANON_KEY) return json({ ok: false, code: "SERVER_CONFIG_MISSING" }, 503);
+  if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) return json({ ok: false, code: "SERVER_CONFIG_MISSING" }, 503);
 
-  const admin = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
   if (authError || !authData.user) return json({ ok: false, code: "INVALID_SESSION" }, 401);
   const uid = authData.user.id;
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
   const { data: routes, error: routeError } = await query;
   if (routeError) return json({ ok: false, code: "ROUTE_QUERY_FAILED" }, 503);
 
-  const authenticated = createClient(URL, ANON_KEY, {
+  const authenticated = createClient(SUPABASE_URL, ANON_KEY, {
     global: { headers: { Authorization: "Bearer " + token } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
