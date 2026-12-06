@@ -81,14 +81,20 @@
 </div>
 
 <div id="portalPanel" class="portal-card portal-hidden professional-dashboard">
-<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-<div><span class="eyebrow">Authenticated</span><h2 id="welcome" style="margin:5px 0">Professional</h2><div id="roleBadge" class="verified"></div></div>
+<div class="professional-topbar">
+<div><span class="eyebrow">ILS Professional Workspace</span><h2 id="welcome" style="margin:5px 0">Professional</h2><div id="roleBadge" class="verified"></div></div>
 <button class="btn btn-ghost btn-small" id="logoutBtn" type="button">Sign Out</button>
 </div>
 
-<div id="statusBox" class="portal-status" style="margin-top:15px"></div>
-<div id="usageBox" class="portal-status" style="margin-top:10px"></div>
-<div class="portal-card" style="margin-top:15px;background:rgba(0,0,0,.08)">
+</div>
+<nav class="professional-dashboard-nav" aria-label="Professional dashboard navigation">
+<a href="#professional-overview">Overview</a><a href="#professional-notifications">Notifications</a><a href="#professional-profile">My Profile</a><a href="#professional-matters">Assigned Matters</a><a href="#professional-workspace">Workspace</a>
+</nav>
+<div id="professional-overview" class="professional-overview-grid">
+<div id="statusBox" class="portal-status"></div>
+<div id="usageBox" class="portal-status"></div>
+</div>
+<div id="professional-notifications" class="portal-card professional-section">
  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
   <div><h3 style="margin:0">Notifications</h3><p class="portal-note">Recent professional work and account updates.</p></div>
   <button class="btn btn-ghost btn-small" id="refreshProfessionalNotifications" type="button">Refresh</button>
@@ -96,17 +102,17 @@
  <div id="professionalNotifications" class="portal-note" style="margin-top:12px">Loading notifications…</div>
 </div>
 
-<div class="portal-card" style="margin-top:15px;background:rgba(0,0,0,.08)">
-<h3 style="margin-top:0">Profile &amp; verification</h3>
+<div id="professional-profile" class="portal-card professional-section">
+<h3 style="margin-top:0">My Profile &amp; Verification</h3>
 <div id="profileDetails"></div>
 </div>
 
-<div id="assignmentsCard" class="portal-card professional-section" style="margin-top:20px"><span id="professional-matters"></span>
+<div id="assignmentsCard" class="portal-card professional-section" style="margin-top:20px">
 <h3 style="margin-top:0">Assigned Client Matters</h3>
 <div id="assignmentsList" class="portal-note">Loading assigned matters…</div>
 </div>
 
-<h3 style="margin-top:20px">Professional workspace</h3>
+<section id="professional-workspace" class="portal-card professional-section" style="margin-top:20px"><h3 style="margin-top:0">Professional Workspace</h3>
 <div class="portal-grid">
 <a class="btn btn-primary" href="tools.html">Legal Tools</a>
 <a class="btn btn-ghost" href="ai-assistant.html">AI Assistant</a>
@@ -114,7 +120,7 @@
 <a class="btn btn-ghost" href="law-guide.html">Law Guide</a>
 <a class="btn btn-ghost" href="assistance.html">Legal Assistance</a>
 <a class="btn btn-ghost" href="advocates.html">Professional Directory</a>
-</div>
+</div></section>
 
 <div id="researchAiBox" class="portal-status portal-hidden" style="margin-top:15px">
 <strong>Advocate Research AI</strong>
