@@ -17,3 +17,30 @@ for(const marker of [
 ]) if(!sql.includes(marker)) throw new Error("Production UPI ledger migration missing: "+marker);
 if(sql.includes("payment_events(payment_id,event_type,data)")) throw new Error("Production migration must use payload, not TEST data column.");
 console.log("PRODUCTION_UPI_LEDGER_SCHEMA_CONTRACT_PASS");
+const requiredGuards = [
+  "if (v_proof.status<>'pending') then raise exception 'PROOF_ALREADY_DECIDED'",
+  "if (v_order.status<>'pending') then raise exception 'ORDER_NOT_PENDING'",
+  "if (v_request.status<>'pending') then raise exception 'SERVICE_REQUEST_NOT_PENDING'",
+  "if v_item_count<>1 or v_service_id is null",
+  "if v_service_id is distinct from v_request.service_id",
+  "where id=v_order.id and status='pending'",
+  "where id=v_request.id and status='pending'",
+  "where id=p_proof_id and status='pending'",
+  "select * into v_order",
+  "select * into v_request",
+  "select * into v_proof"
+];
+for (const marker of requiredGuards) {
+  if (!sql.includes(marker)) throw new Error("Production UPI ledger guard missing: "+marker);
+}
+const lockCount = (sql.match(/for update/g) || []).length;
+if (lockCount < 3) throw new Error("Expected row locks for proof, order and service request.");
+const rejectBranch = sql.split("else\n    update public.payment_proofs")[1];
+if (!rejectBranch) throw new Error("Explicit rejected-proof branch missing.");
+if (rejectBranch.includes("insert into public.payments") ||
+    rejectBranch.includes("insert into public.payment_events") ||
+    rejectBranch.includes("insert into public.entitlements")) {
+  throw new Error("Rejected proof branch must not write ledger, event or entitlement.");
+}
+console.log("PRODUCTION_UPI_LEDGER_GUARD_CONTRACT_PASS");
+
