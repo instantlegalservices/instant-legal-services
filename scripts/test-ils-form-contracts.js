@@ -48,6 +48,11 @@ console.log("PASS professional finance concurrency — bank updates and withdraw
 
 
 
+
+const identityCompat=read("supabase/migrations/20261206141500_ils_professional_identity_trust_profile_compat_test.sql");
+if(!identityCompat.includes("t.role_type in ('ASSISTANT','PROFESSIONAL')")||!identityCompat.includes("revoke all on function public.ils_professional_portal_identity_ok() from public,anon,authenticated"))fail("professional identity gate must recognize Trust Profile Professional role without exposing direct RPC execution");
+console.log("PASS professional identity compatibility — Trust Profile Professional role recognized; direct function execution remains revoked");
+
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
 console.log("PASS advocate-register.html — professional role and credential flow markers present");
