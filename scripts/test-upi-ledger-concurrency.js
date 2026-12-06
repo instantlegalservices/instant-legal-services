@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const { Client } = require("pg");
 const migration = fs.readFileSync("supabase/test-only/20261205183000_record_verified_upi_payment_ledger.sql","utf8");
-const match = migration.match(/CREATE OR REPLACE FUNCTION public\\.ils_admin_verify_upi_payment_proof\\([\\s\\S]*?\\$function\\$;/i);
+const match = migration.match(/CREATE OR REPLACE FUNCTION public\.ils_admin_verify_upi_payment_proof\([\s\S]*?\$function\$;/i);
 if (!match) throw new Error("Could not extract TEST verifier.");
 const setup = [
 "CREATE SCHEMA auth",
@@ -19,7 +19,7 @@ const setup = [
 "CREATE UNIQUE INDEX payments_one_paid_per_order_idx ON public.payments(order_id) WHERE status='paid' AND order_id IS NOT NULL",
 "CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$",
 "CREATE FUNCTION public.ils_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.ils_admin_users WHERE user_id=auth.uid()) $$"
-].join(";\\n");
+].join(";\n");
 const admin="10000000-0000-4000-8000-000000000001", service="20000000-0000-4000-8000-000000000001";
 const request="30000000-0000-4000-8000-000000000001", order="40000000-0000-4000-8000-000000000001";
 const proof="50000000-0000-4000-8000-000000000001";
