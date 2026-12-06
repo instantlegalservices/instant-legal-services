@@ -132,7 +132,7 @@ INSERT INTO storage.objects(bucket_id,name) VALUES
  ('advocate-photo-pending','pending/private-p1.jpg'),
  ('client-matter-documents','1/doc.pdf');
 
-\ir ../supabase/migrations/20261123180000_harden_admin_storage_identity.sql
+\ir ../supabase/migrations/20261206144800_harden_admin_storage_identity.sql
 
 SET ROLE authenticated;
 DO $tests$
