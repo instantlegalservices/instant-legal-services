@@ -9,6 +9,9 @@ on:
       - "assistance.html"
       - "scripts/test-popular-assistance.js"
       - "admin.html"
+      - "assets/ils-tools.js"
+      - "assets/ils-core.js"
+      - "assets/ils-upi-qr.jpg"
       - ".github/workflows/test-checkout-resume.yml"
   push:
     paths:
