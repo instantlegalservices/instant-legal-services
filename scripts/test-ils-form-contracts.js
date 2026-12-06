@@ -37,7 +37,7 @@ for(const marker of ["professionalFinanceAdmin","professionalBankAdminRows","pro
 console.log("PASS admin.html — administrator-gated professional finance, withdrawal, support and profile review workspace present");
 
 const portal=read("portal.html");
-if(!portal.includes('const mobileUnsupported=p.role==="assistant_associate"')||!portal.includes('role!=="assistant_associate"&&mobile')||!portal.includes('role!=="assistant_associate"&&specialization'))fail("assistant-associate profile form must submit only trust-profile-backed fields");
+if(!portal.includes('const mobileUnsupported=p.role==="assistant_associate"||p.role==="professional"')||!portal.includes('role!=="assistant_associate"&&mobile')||!portal.includes('role!=="assistant_associate"&&specialization'))fail("assistant-associate profile form must submit only trust-profile-backed fields");
 console.log("PASS portal.html — role-aware profile editing does not submit unsupported assistant mobile changes");
 
 const bankConcurrency=read("supabase/migrations/20261206135000_ils_professional_bank_withdrawal_serialization_test.sql");
