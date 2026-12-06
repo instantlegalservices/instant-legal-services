@@ -1,0 +1,52 @@
+name: UPI Checkout Connection Guard
+
+on:
+  pull_request:
+    paths:
+      - 'assets/ils-tools.js'
+      - '.github/workflows/test-upi-checkout-connection-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkout-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax
+        run: node --check assets/ils-tools.js
+
+      - name: Verify UPI checkout connection guard contract
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          source = Path("assets/ils-tools.js").read_text()
+          match = re.search(
+              r"async function startRazorpay\\([^)]*\\)\\s*\\{(.*?)(?=\\n(?:async function |function )|\\Z)",
+              source,
+              re.S,
+          )
+          assert match, "startRazorpay function not found"
+          body = match.group(1)
+          assert "if (!sb)" in body, "Supabase-unavailable guard missing"
+          assert "status('Service connection unavailable.',false,containerId)" in body, (
+              "Unavailable-client message must use startRazorpay's containerId"
+          )
+          assert "options.paymentContainerId" not in body, (
+              "Out-of-scope options reference remains in startRazorpay"
+          )
+          assert "const QR_ONLY_PAYMENT_MODE = true;" in source, (
+              "UPI-only payment mode must remain enabled"
+          )
+          assert "'ils_submit_upi_payment_proof'" in source, (
+              "UPI proof submission flow missing"
+          )
+          print("UPI checkout connection guard contract passed.")
+          PY
