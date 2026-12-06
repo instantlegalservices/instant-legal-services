@@ -415,7 +415,9 @@ function populateProfessionalEditForm(p){
  $("professionalEditSpecialization").value=p.role==="advocate"?(f.specialization||""):(f.specialization||"");
  $("professionalEditExperience").value=f.experience??"";
  $("professionalEditFirm").value=f.firm_or_organization||"";
- if(p.role==="advocate")$("professionalEditExperience").disabled=true;
+ const restricted=p.role==="advocate"||p.role==="assistant_associate";
+ $("professionalEditExperience").disabled=restricted;
+ $("professionalEditFirm").disabled=p.role==="advocate"||p.role==="assistant_associate";
 }
 
 async function invokeMatterDocuments(body){
