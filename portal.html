@@ -299,7 +299,10 @@ async function loadPortal(){
   currentProfessionalRole=p.role||null;
   $("loginPanel").classList.add("portal-hidden");
   $("portalPanel").classList.remove("portal-hidden");
-  void loadProfessionalNotifications(client,session.user.id,currentProfessionalRole);\n  void loadProfessionalFinance(client);\n  void loadProfessionalSupport(client);\n  populateProfessionalEditForm(p);
+  void loadProfessionalNotifications(client,session.user.id,currentProfessionalRole);
+  void loadProfessionalFinance(client);
+  void loadProfessionalSupport(client);
+  populateProfessionalEditForm(p);
   $("welcome").textContent=p.profile?.name||"Professional";
   $("roleBadge").textContent="✓ "+roleName(p.role);
   const status=(p.status||"Pending"), verification=(p.verification_status||"Pending");
