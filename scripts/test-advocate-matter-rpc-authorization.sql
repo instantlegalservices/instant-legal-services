@@ -180,7 +180,7 @@ ALTER FUNCTION public.get_advocate_client_portal(bigint) OWNER TO ils_rpc_owner;
 ALTER FUNCTION public.advocate_send_client_message(bigint,text) OWNER TO ils_rpc_owner;
 ALTER FUNCTION public.advocate_add_work_progress(bigint,text,text,text,boolean,date,date,date) OWNER TO ils_rpc_owner;
 
-\ir ../supabase/migrations/20261123170000_harden_advocate_matter_rpc_identity.sql
+\ir ../supabase/migrations/20261206144600_harden_advocate_matter_rpc_identity.sql
 
 INSERT INTO public.advocate_registrations
   (id, auth_user_id, email, status, verification_status, advocate_name)
