@@ -55,6 +55,16 @@ console.log("PASS professional identity compatibility — Trust Profile Professi
 
 
 const professionalPortal=read("supabase/functions/professional-portal/index.ts");
+for(const marker of [
+  'async function resolveIdentityBoundProfile(',
+  '.eq("auth_user_id",userId)',
+  '.is("auth_user_id",null)',
+  'escapeLikePattern(email)',
+  'if(linkedError) throw linkedError',
+  'if(legacyError) throw legacyError'
+])if(!professionalPortal.includes(marker))fail("professional portal must use hardened auth-user-first, legacy-null-only identity resolution: "+marker);
+if(professionalPortal.includes('.or(`auth_user_id.eq.'))fail("unsafe combined email/auth-user identity query must not return");
+console.log("PASS professional portal identity — authenticated user ID first; email fallback only for unlinked legacy rows; lookup errors fail closed");
 for(const marker of ['.eq("role_type","PROFESSIONAL")','role:"professional"','PROFESSIONAL_PROFILE_LOOKUP_FAILED'])if(!professionalPortal.includes(marker))fail("synthetic Trust Profile Professional must resolve in professional portal: "+marker);
 if(!portal.includes('role!=="professional"&&specialization')||!portal.includes('p.role==="professional"'))fail("synthetic Professional profile editor must only submit Trust Profile-backed fields");
 const trustAdmin=read("supabase/migrations/20261206142000_ils_professional_trust_profile_admin_review_test.sql");
