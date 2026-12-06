@@ -31,7 +31,7 @@ const requiredGuards = [
   "select * into v_proof"
 ];
 for (const marker of requiredGuards) {
-  if (!sql.includes(marker)) throw new Error("Production UPI ledger guard missing: "+marker);
+  if (!sql.includes(marker.toLowerCase())) throw new Error("Production UPI ledger guard missing: "+marker);
 }
 const lockCount = (sql.match(/for update/g) || []).length;
 if (lockCount < 3) throw new Error("Expected row locks for proof, order and service request.");
