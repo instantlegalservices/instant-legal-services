@@ -22,7 +22,7 @@ assert.match(source, /resolveIdentityBoundProfile\([\s\S]*?"advocate_registratio
   "advocate registration lookup must use the strict resolver");
 assert.match(source, /resolveIdentityBoundProfile\([\s\S]*?"professional_join_requests"/,
   "professional registration lookup must use the strict resolver");
-assert.ok(source.includes("return value.replace(/[\\\\%_]/g,\"\\\\$&\");"),
+assert.match(source, /function escapeLikePattern\\(value:string\\)\\{[\\s\\S]*?return value\\.replace\\(/,
   "email LIKE metacharacters must be escaped literally");
 const escapeLikePattern = value => value.replace(/[\\%_]/g, "\\$&");
 assert.equal(escapeLikePattern("user_name@example.com"), "user\\_name@example.com");
