@@ -22,7 +22,29 @@
 .portal-note{opacity:.72;line-height:1.55}
 @media(max-width:760px){.portal-grid{grid-template-columns:1fr 1fr}.portal-kv{grid-template-columns:1fr}.portal-card{padding:15px}}
 @media(max-width:480px){.portal-grid{grid-template-columns:1fr}}
-.matter-workspace{margin-top:14px;display:grid;gap:14px}.matter-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.matter-chat,.matter-progress,.matter-docs{max-height:360px;overflow:auto;display:grid;gap:9px}.matter-msg,.matter-progress-item,.matter-doc{padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.025)}.matter-meta{font-size:11px;opacity:.65;margin-bottom:5px}.matter-form{display:grid;gap:8px}.matter-form textarea,.matter-form input,.matter-form select{width:100%;box-sizing:border-box}.matter-actions{display:flex;gap:8px;flex-wrap:wrap}.matter-actions .btn{flex:0 0 auto}.client-portal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.matter-two,.client-portal-grid{grid-template-columns:1fr}}</style>
+.matter-workspace{margin-top:14px;display:grid;gap:14px}.matter-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.matter-chat,.matter-progress,.matter-docs{max-height:360px;overflow:auto;display:grid;gap:9px}.matter-msg,.matter-progress-item,.matter-doc{padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.025)}.matter-meta{font-size:11px;opacity:.65;margin-bottom:5px}.matter-form{display:grid;gap:8px}.matter-form textarea,.matter-form input,.matter-form select{width:100%;box-sizing:border-box}.matter-actions{display:flex;gap:8px;flex-wrap:wrap}.matter-actions .btn{flex:0 0 auto}.client-portal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.matter-two,.client-portal-grid{grid-template-columns:1fr}}
+/* Professional workspace refresh: presentation-only, existing IDs and action handlers preserved */
+.professional-dashboard{max-width:1120px;margin:0 auto;border:0!important;background:transparent!important;padding:0!important}
+.professional-dashboard>.professional-topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border:1px solid rgba(255,255,255,.10);border-radius:22px;background:linear-gradient(125deg,rgba(20,48,73,.96),rgba(9,22,37,.96));box-shadow:0 18px 48px rgba(0,0,0,.22)}
+.professional-topbar h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.7px}
+.professional-topbar .eyebrow{font-size:10px}
+.professional-dashboard-nav{position:sticky;top:76px;z-index:20;display:flex;gap:7px;overflow-x:auto;padding:10px;margin:12px 0 18px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:rgba(7,17,29,.92);backdrop-filter:blur(14px)}
+.professional-dashboard-nav a{flex:0 0 auto;text-decoration:none;padding:9px 13px;border-radius:10px;color:#cbd5e1;font-size:12px;font-weight:800;white-space:nowrap}
+.professional-dashboard-nav a:hover,.professional-dashboard-nav a:focus-visible{background:rgba(92,197,255,.12);color:#fff;outline:none}
+.professional-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.professional-overview-grid>.portal-status{margin:0!important;min-height:82px;display:flex;flex-direction:column;justify-content:center;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,rgba(20,43,65,.88),rgba(10,24,39,.94));border:1px solid rgba(255,255,255,.09);color:#e8eef5}
+.professional-section{margin:14px 0 0!important;padding:20px!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(16,34,52,.92),rgba(8,20,33,.96))!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 12px 34px rgba(0,0,0,.14)}
+.professional-section h3{font-size:17px;letter-spacing:-.25px;margin-bottom:12px!important;color:#f6d58c}
+.professional-section .portal-note{font-size:12px}
+.professional-section .portal-kv{grid-template-columns:minmax(135px,190px) 1fr;padding:11px 0}
+.professional-dashboard .portal-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.professional-dashboard .portal-grid .btn{min-height:48px;border-radius:13px}
+.professional-dashboard .matter-msg,.professional-dashboard .matter-progress-item,.professional-dashboard .matter-doc{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.09)}
+.professional-dashboard .matter-open-btn{border-radius:10px}
+.professional-dashboard .portal-status.ok{border-color:rgba(53,201,138,.35)}
+.professional-dashboard [id^="assignmentsList"]>article{padding:17px!important;margin-top:10px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.025)}
+@media(max-width:760px){.professional-dashboard-nav{top:66px}.professional-overview-grid{grid-template-columns:1fr}.professional-dashboard .portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.professional-section{padding:15px!important}.professional-dashboard .portal-kv,.professional-section .portal-kv{grid-template-columns:1fr;gap:3px}}
+@media(max-width:480px){.professional-dashboard .portal-grid{grid-template-columns:1fr}.professional-dashboard>.professional-topbar{padding:17px}.professional-dashboard .portal-grid .btn{justify-content:flex-start}}</style>
 </head>
 <body>
 <header class="site-header">
@@ -58,15 +80,19 @@
 </form>
 </div>
 
-<div id="portalPanel" class="portal-card portal-hidden">
-<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-<div><span class="eyebrow">Authenticated</span><h2 id="welcome" style="margin:5px 0">Professional</h2><div id="roleBadge" class="verified"></div></div>
+<div id="portalPanel" class="portal-card portal-hidden professional-dashboard">
+<div class="professional-topbar">
+<div><span class="eyebrow">ILS Professional Workspace</span><h2 id="welcome" style="margin:5px 0">Professional</h2><div id="roleBadge" class="verified"></div></div>
 <button class="btn btn-ghost btn-small" id="logoutBtn" type="button">Sign Out</button>
 </div>
-
-<div id="statusBox" class="portal-status" style="margin-top:15px"></div>
-<div id="usageBox" class="portal-status" style="margin-top:10px"></div>
-<div class="portal-card" style="margin-top:15px;background:rgba(0,0,0,.08)">
+<nav class="professional-dashboard-nav" aria-label="Professional dashboard navigation">
+<a href="#professional-overview">Overview</a><a href="#professional-notifications">Notifications</a><a href="#professional-profile">My Profile</a><a href="#professional-finance">Earnings &amp; Bank</a><a href="#professional-profile-edit">Edit Details</a><a href="#professional-support">Support</a><a href="#professional-matters">Assigned Matters</a><a href="#professional-workspace">Workspace</a>
+</nav>
+<div id="professional-overview" class="professional-overview-grid">
+<div id="statusBox" class="portal-status"></div>
+<div id="usageBox" class="portal-status"></div>
+</div>
+<div id="professional-notifications" class="portal-card professional-section">
  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
   <div><h3 style="margin:0">Notifications</h3><p class="portal-note">Recent professional work and account updates.</p></div>
   <button class="btn btn-ghost btn-small" id="refreshProfessionalNotifications" type="button">Refresh</button>
@@ -74,17 +100,72 @@
  <div id="professionalNotifications" class="portal-note" style="margin-top:12px">Loading notifications…</div>
 </div>
 
-<div class="portal-card" style="margin-top:15px;background:rgba(0,0,0,.08)">
-<h3 style="margin-top:0">Profile &amp; verification</h3>
+<div id="professional-profile" class="portal-card professional-section">
+<h3 style="margin-top:0">My Profile &amp; Verification</h3>
 <div id="profileDetails"></div>
 </div>
 
-<div id="assignmentsCard" class="portal-card" style="margin-top:20px;background:rgba(0,0,0,.08)">
-<h3 style="margin-top:0">Assigned Client Matters</h3>
+<div id="professional-finance" class="portal-card professional-section">
+<h3 style="margin-top:0">Earnings &amp; Withdrawals</h3>
+<p class="portal-note">Only approved payable records can be requested for withdrawal. Bank details must be verified by ILS before a withdrawal request can be submitted.</p>
+<div id="professionalFinanceSummary" class="professional-overview-grid" style="margin-top:12px"><div class="portal-status">Loading financial summary…</div></div>
+<div class="matter-two" style="margin-top:14px">
+ <div class="portal-card"><h4 style="margin-top:0">Bank Account Details</h4>
+  <form id="professionalBankForm" class="matter-form">
+   <label for="professionalBankHolder">Account holder name</label><input id="professionalBankHolder" maxlength="120" autocomplete="name" required>
+   <label for="professionalBankName">Bank name</label><input id="professionalBankName" maxlength="120" required>
+   <label for="professionalBankNumber">Account number</label><input id="professionalBankNumber" inputmode="numeric" maxlength="34" autocomplete="off" required>
+   <label for="professionalBankIfsc">IFSC code</label><input id="professionalBankIfsc" maxlength="11" autocapitalize="characters" required>
+   <button class="btn btn-primary" id="professionalBankSave" type="submit">Save / Update Bank Details</button>
+   <div id="professionalBankStatus" class="portal-note" aria-live="polite"></div>
+  </form>
+  <div id="professionalBankCurrent" class="portal-note" style="margin-top:10px"></div>
+ </div>
+ <div class="portal-card"><h4 style="margin-top:0">Eligible Payouts</h4><div id="professionalEligiblePayouts" class="portal-note">Loading approved payouts…</div></div>
+</div>
+<h4 style="margin-top:18px">Withdrawal Request History</h4><div id="professionalWithdrawalHistory" class="portal-note">Loading requests…</div>
+</div>
+
+<div id="professional-profile-edit" class="portal-card professional-section">
+<h3 style="margin-top:0">Edit Professional Details</h3>
+<p class="portal-note">Changes to contact and practice details are sent for ILS review. Verified credentials, membership numbers and approval status cannot be changed from this form.</p>
+<form id="professionalProfileChangeForm" class="matter-form">
+ <div class="matter-two">
+  <div><label for="professionalEditMobile">Mobile</label><input id="professionalEditMobile" maxlength="20" autocomplete="tel"></div>
+  <div><label for="professionalEditState">State / Practice State</label><input id="professionalEditState" maxlength="100"></div>
+  <div><label for="professionalEditCity">City</label><input id="professionalEditCity" maxlength="100"></div>
+  <div><label for="professionalEditSpecialization">Specialization / Practice Area</label><input id="professionalEditSpecialization" maxlength="180"></div>
+  <div><label for="professionalEditExperience">Years of experience</label><input id="professionalEditExperience" type="number" min="0" max="70"></div>
+  <div><label for="professionalEditFirm">Firm / Organization</label><input id="professionalEditFirm" maxlength="180"></div>
+ </div>
+ <button class="btn btn-primary" type="submit" id="professionalProfileChangeSubmit">Submit Changes for Review</button>
+ <div id="professionalProfileChangeStatus" class="portal-note" aria-live="polite"></div>
+</form>
+<div id="professionalProfileChangeHistory" class="portal-note" style="margin-top:12px"></div>
+</div>
+
+<div id="professional-support" class="portal-card professional-section">
+<h3 style="margin-top:0">Help &amp; Support</h3>
+<p class="portal-note">Raise a ticket for login, profile, assignment, payment, withdrawal or technical issues. Do not include passwords, OTPs or full bank account details.</p>
+<form id="professionalSupportForm" class="matter-form">
+ <div class="matter-two">
+  <div><label for="professionalTicketCategory">Category</label><select id="professionalTicketCategory"><option value="ACCOUNT">Account / Login</option><option value="PROFILE">Profile</option><option value="ASSIGNMENT">Assigned Matter</option><option value="PAYMENT">Payment</option><option value="WITHDRAWAL">Withdrawal</option><option value="TECHNICAL">Technical Issue</option><option value="OTHER">Other</option></select></div>
+  <div><label for="professionalTicketPriority">Priority</label><select id="professionalTicketPriority"><option value="NORMAL">Normal</option><option value="LOW">Low</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></div>
+ </div>
+ <label for="professionalTicketSubject">Subject</label><input id="professionalTicketSubject" maxlength="140" minlength="5" required>
+ <label for="professionalTicketDescription">Describe the issue</label><textarea id="professionalTicketDescription" rows="4" maxlength="4000" minlength="10" required></textarea>
+ <button class="btn btn-primary" id="professionalTicketSubmit" type="submit">Raise Support Ticket</button>
+ <div id="professionalTicketStatus" class="portal-note" aria-live="polite"></div>
+</form>
+<h4 style="margin-top:18px">My Support Tickets</h4><div id="professionalSupportTicketList" class="portal-note">Loading tickets…</div>
+</div>
+
+<div id="assignmentsCard" class="portal-card professional-section" style="margin-top:20px">
+<h3 id="professional-matters" style="margin-top:0">Assigned Client Matters</h3>
 <div id="assignmentsList" class="portal-note">Loading assigned matters…</div>
 </div>
 
-<h3 style="margin-top:20px">Professional workspace</h3>
+<section id="professional-workspace" class="portal-card professional-section" style="margin-top:20px"><h3 style="margin-top:0">Professional Workspace</h3>
 <div class="portal-grid">
 <a class="btn btn-primary" href="tools.html">Legal Tools</a>
 <a class="btn btn-ghost" href="ai-assistant.html">AI Assistant</a>
@@ -92,7 +173,7 @@
 <a class="btn btn-ghost" href="law-guide.html">Law Guide</a>
 <a class="btn btn-ghost" href="assistance.html">Legal Assistance</a>
 <a class="btn btn-ghost" href="advocates.html">Professional Directory</a>
-</div>
+</div></section>
 
 <div id="researchAiBox" class="portal-status portal-hidden" style="margin-top:15px">
 <strong>Advocate Research AI</strong>
@@ -121,7 +202,7 @@
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-const roleNames={advocate:"Advocate",ca:"Chartered Accountant (CA)",cs:"Company Secretary (CS)",hr:"HR Professional",gst_practitioner:"GST Practitioner",assistant_associate:"Assistant / Associate"};
+const roleNames={advocate:"Advocate",ca:"Chartered Accountant (CA)",cs:"Company Secretary (CS)",hr:"HR Professional",gst_practitioner:"GST Practitioner",assistant_associate:"Assistant / Associate",professional:"Professional"};
 
 async function clientReady(){return window.ILS?.ready?.()||await window.ILS?.init?.()||null}
 function showStatus(id,msg,type){const e=$(id);e.textContent=msg||"";e.className="status "+(type||"");e.style.display=msg?"block":"none"}
@@ -219,6 +300,9 @@ async function loadPortal(){
   $("loginPanel").classList.add("portal-hidden");
   $("portalPanel").classList.remove("portal-hidden");
   void loadProfessionalNotifications(client,session.user.id,currentProfessionalRole);
+  void loadProfessionalFinance(client);
+  void loadProfessionalSupport(client);
+  populateProfessionalEditForm(p);
   $("welcome").textContent=p.profile?.name||"Professional";
   $("roleBadge").textContent="✓ "+roleName(p.role);
   const status=(p.status||"Pending"), verification=(p.verification_status||"Pending");
@@ -267,6 +351,86 @@ async function loadPortal(){
   }
   if(p.role==="advocate") renderAdvocateMatterCards(assignments);
   $("researchAiBox").classList.toggle("portal-hidden",p.role!=="advocate"||!p.capabilities?.research_ai);
+}
+
+
+function professionalSetMessage(id,message,error=false){const el=$(id);if(el){el.textContent=message||"";el.className="portal-note"+(error?" err":"");}}
+function professionalMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+async function loadProfessionalFinance(client){
+ const box=$("professionalFinanceSummary"); if(!box)return;
+ try{
+  const {data,error}=await client.rpc("ils_professional_financial_overview");if(error)throw error;
+  const cards=[["Available to withdraw",data.available_to_withdraw],["Pending",data.pending],["Paid",data.paid],["On hold",data.on_hold]];
+  box.innerHTML=cards.map(([label,value])=>'<div class="portal-status"><div class="matter-meta">'+esc(label)+'</div><strong>'+professionalMoney(value)+'</strong></div>').join("");
+  const bank=data.bank_account;
+  $("professionalBankCurrent").textContent=bank?"Saved: "+bank.bank_name+" · "+bank.masked_account+" · IFSC "+bank.ifsc_code+" · "+bank.verification_status+(bank.verification_note?" · "+bank.verification_note:""):"No bank account added yet.";
+  if(bank){$("professionalBankHolder").value=bank.account_holder_name||"";$("professionalBankName").value=bank.bank_name||"";$("professionalBankIfsc").value=bank.ifsc_code||"";$("professionalBankNumber").placeholder="Enter account number to add / replace";}
+  const payouts=data.eligible_payouts||[];
+  $("professionalEligiblePayouts").innerHTML=payouts.length?payouts.map(x=>'<div class="matter-msg"><strong>'+professionalMoney(x.amount)+'</strong><div class="matter-meta">Approved · '+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div><button type="button" class="btn btn-primary btn-small professional-withdraw-btn" data-ledger="'+esc(x.id)+'" '+(bank?.verification_status==="VERIFIED"?"":"disabled")+'>Request withdrawal</button></div>').join(""):"No approved payout is currently available. New eligible payouts will appear here after the ILS payout review.";
+  $("professionalWithdrawalHistory").innerHTML=(data.withdrawal_requests||[]).length?data.withdrawal_requests.map(x=>'<div class="matter-msg"><strong>'+professionalMoney(x.amount)+'</strong><span class="verified">'+esc(x.status)+'</span><div class="matter-meta">'+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div>'+(x.admin_note?'<div>'+esc(x.admin_note)+'</div>':"")+'</div>').join(""):"No withdrawal requests yet.";
+  document.querySelectorAll(".professional-withdraw-btn").forEach(btn=>btn.addEventListener("click",async()=>{
+   btn.disabled=true;const {data:result,error:rpcError}=await client.rpc("ils_professional_request_withdrawal",{p_payout_ledger_id:btn.dataset.ledger,p_note:null});
+   if(rpcError||!result?.ok){professionalSetMessage("professionalBankStatus",rpcError?.message||"Withdrawal request could not be submitted.",true);btn.disabled=false;return;}
+   professionalSetMessage("professionalBankStatus","Withdrawal request submitted for review. Reference: "+result.request_id);await loadProfessionalFinance(client);
+  }));
+ }catch(e){box.textContent="Financial information is not available right now. Please retry later.";professionalSetMessage("professionalBankStatus",e.message||"Unable to load financial details.",true);}
+}
+$("professionalBankForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;
+ const btn=$("professionalBankSave");btn.disabled=true;
+ const {data,error}=await client.rpc("ils_professional_save_bank_account",{p_account_holder_name:$("professionalBankHolder").value,p_account_number:$("professionalBankNumber").value,p_ifsc_code:$("professionalBankIfsc").value,p_bank_name:$("professionalBankName").value});
+ btn.disabled=false;
+ if(error||!data?.ok){professionalSetMessage("professionalBankStatus",error?.message||"Bank details could not be saved.",true);return;}
+ $("professionalBankNumber").value="";professionalSetMessage("professionalBankStatus","Bank details saved. Verification is pending; withdrawals unlock after verification.");
+ await loadProfessionalFinance(client);
+});
+async function loadProfessionalSupport(client){
+ try{
+  const [tickets,changes]=await Promise.all([client.rpc("ils_professional_list_support_tickets"),client.rpc("ils_professional_list_profile_change_requests")]);
+  if(tickets.error)throw tickets.error;
+  $("professionalSupportTicketList").innerHTML=(tickets.data?.tickets||[]).length?tickets.data.tickets.map(t=>'<div class="matter-msg"><strong>'+esc(t.subject)+'</strong> <span class="verified">'+esc(t.status)+'</span><div class="matter-meta">'+esc(t.category)+' · '+esc(t.priority)+' · '+esc(t.created_at?new Date(t.created_at).toLocaleString("en-IN"):"")+'</div><div>'+esc(t.description)+'</div>'+(t.resolution_note?'<p>'+esc(t.resolution_note)+'</p>':"")+'</div>').join(""):"No support tickets raised yet.";
+  if(!changes.error){$("professionalProfileChangeHistory").innerHTML=(changes.data?.requests||[]).map(x=>'<div class="matter-msg"><strong>'+esc(x.status)+'</strong><div class="matter-meta">'+esc(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"")+'</div><pre style="white-space:pre-wrap">'+esc(JSON.stringify(x.requested_changes,null,2))+'</pre>'+(x.admin_note?esc(x.admin_note):"")+'</div>').join("")||"No profile change requests yet.";}
+ }catch(e){$("professionalSupportTicketList").textContent="Support history is temporarily unavailable.";}
+}
+$("professionalSupportForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;const btn=$("professionalTicketSubmit");btn.disabled=true;
+ const {data,error}=await client.rpc("ils_professional_create_support_ticket",{p_category:$("professionalTicketCategory").value,p_subject:$("professionalTicketSubject").value,p_description:$("professionalTicketDescription").value,p_priority:$("professionalTicketPriority").value});
+ btn.disabled=false;if(error||!data?.ok){professionalSetMessage("professionalTicketStatus",error?.message||"Ticket could not be created.",true);return;}
+ $("professionalSupportForm").reset();professionalSetMessage("professionalTicketStatus","Ticket raised successfully. Reference: "+data.ticket_id);await loadProfessionalSupport(client);
+});
+$("professionalProfileChangeForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const client=await clientReady();if(!client)return;const role=currentProfessionalRole;const changes={};
+ const mobile=$("professionalEditMobile").value.trim();if(role!=="assistant_associate"&&mobile)changes.mobile=mobile;
+ const state=$("professionalEditState").value.trim();const city=$("professionalEditCity").value.trim();const specialization=$("professionalEditSpecialization").value.trim();
+ if(role==="advocate"){if(state)changes.practice_state=state;if(city)changes.district_court=city;if(specialization)changes.primary_practice_area=specialization;}
+ else {if(state)changes.state=state;if(city)changes.city=city;if(role!=="assistant_associate"&&role!=="professional"&&specialization)changes.specialization=specialization;}
+ const firm=$("professionalEditFirm").value.trim();if(role!=="professional"&&firm)changes.firm_or_organization=firm;
+ const experience=$("professionalEditExperience").value;if(role!=="professional"&&experience!=="")changes.years_of_experience=Number(experience);
+ if(!Object.keys(changes).length){professionalSetMessage("professionalProfileChangeStatus","Enter at least one updated field.",true);return;}
+ const btn=$("professionalProfileChangeSubmit");btn.disabled=true;const {data,error}=await client.rpc("ils_professional_request_profile_change",{p_changes:changes});btn.disabled=false;
+ if(error||!data?.ok){professionalSetMessage("professionalProfileChangeStatus",error?.message||"Change request could not be submitted.",true);return;}
+ professionalSetMessage("professionalProfileChangeStatus","Your changes have been submitted for ILS review. Reference: "+data.request_id);await loadProfessionalSupport(client);
+});
+function populateProfessionalEditForm(p){
+ const f=p.profile||{};$("professionalEditMobile").value=f.mobile||"";
+ $("professionalEditState").value=p.role==="advocate"?(f.state||""):(f.state||"");
+ $("professionalEditCity").value=p.role==="advocate"?(f.jurisdiction||""):(f.city||"");
+ $("professionalEditSpecialization").value=p.role==="advocate"?(f.specialization||""):(f.specialization||"");
+ $("professionalEditExperience").value=f.experience??"";
+ $("professionalEditFirm").value=f.firm_or_organization||"";
+ const restricted=p.role==="advocate"||p.role==="assistant_associate"||p.role==="professional";
+ const mobileUnsupported=p.role==="assistant_associate"||p.role==="professional";
+ $("professionalEditMobile").disabled=mobileUnsupported;
+ $("professionalEditMobile").closest("div").style.display=mobileUnsupported?"none":"";
+ $("professionalEditSpecialization").disabled=mobileUnsupported;
+ $("professionalEditSpecialization").closest("div").style.display=mobileUnsupported?"none":"";
+ $("professionalEditExperience").disabled=restricted;
+ $("professionalEditFirm").disabled=restricted;
+ $("professionalEditExperience").closest("div").style.display=restricted?"none":"";
+ $("professionalEditFirm").closest("div").style.display=restricted?"none":"";
+ $("professionalEditState").previousElementSibling.textContent=p.role==="advocate"?"Practice State":"State";
+ $("professionalEditCity").previousElementSibling.textContent=p.role==="advocate"?"District / Court":"City";
+ $("professionalEditSpecialization").previousElementSibling.textContent=p.role==="advocate"?"Primary Practice Area":"Specialization";
 }
 
 async function invokeMatterDocuments(body){
