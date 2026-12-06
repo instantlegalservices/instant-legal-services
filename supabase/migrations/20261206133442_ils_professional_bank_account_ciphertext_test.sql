@@ -1,4 +1,5 @@
--- Reapply the encrypted bank-account RPC after the Vault key is provisioned.
+-- Require encrypted bank-account storage and reapply the encrypted RPC after the Vault key is provisioned.
+alter table public.ils_professional_bank_accounts add constraint ils_prof_bank_account_ciphertext check (account_number like 'ENC:%');
 CREATE OR REPLACE FUNCTION public.ils_professional_save_bank_account(p_account_holder_name text, p_account_number text, p_ifsc_code text, p_bank_name text)
  RETURNS jsonb
  LANGUAGE plpgsql
