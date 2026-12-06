@@ -43,6 +43,15 @@ BEGIN
 
     v_definition := replace(pg_get_functiondef(v_oid), E'\r\n', E'\n');
 
+    -- Some TEST baselines already use the canonical Admin predicate with a
+    -- hardened search_path variant. Accept those only when the hardcoded email
+    -- credential is absent; otherwise rewrite the exact reviewed legacy guard.
+    IF position('public.ils_is_admin()' in v_definition) > 0
+       AND position('fahat29@gmail.com' in v_definition) = 0 THEN
+      RAISE NOTICE 'Admin RPC already uses canonical identity guard: %', v_signature;
+      CONTINUE;
+    END IF;
+
     IF v_signature IN (
       'public.get_admin_client_portal(bigint)',
       'public.admin_send_client_message(bigint,text)'
