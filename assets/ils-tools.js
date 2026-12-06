@@ -258,7 +258,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     const sb = window.ILS?.ready?.();
 
     if (!sb) {
-      status('Service connection unavailable.',false,options.paymentContainerId);
+      status('Service connection unavailable.',false,containerId);
       return;
     }
 
