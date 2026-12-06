@@ -790,7 +790,7 @@ function adminProfessionalName(uid){
  const p=allProfessionals.find(x=>String(x.auth_user_id||"")===String(uid)||String(x.user_id||"")===String(uid));
  if(p)return p.full_name||p.email||String(uid);
  const a=allAdvocates.find(x=>String(x.auth_user_id||"")===String(uid));
- return a?(a.full_name||a.name||a.email||String(uid)):String(uid||"Unknown");
+ return a?(a.advocate_name||a.full_name||a.name||a.email||String(uid)):String(uid||"Unknown");
 }
 async function loadProfessionalFinanceAdmin(){
  const box=$("professionalFinanceAdminStatus");if(!box)return;
