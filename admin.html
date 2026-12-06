@@ -1767,7 +1767,7 @@ async function openApp(){
   $("appView").classList.remove("hidden");
   currentAdminUserId=check.session.user.id;
   $("adminUser").textContent="Signed in as "+(check.session.user.email||"administrator");
-  await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
+  await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadProfessionalFinanceAdmin(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
 }
 
 $("loginForm").addEventListener("submit",async e=>{
@@ -1843,7 +1843,7 @@ $("rejectAdvocateBtn").addEventListener("click",()=>setAdvocateVerification("Rej
 $("createAdvocateLoginBtn").addEventListener("click",createAdvocateLogin);
 
 $("loadProfessionalsBtn").addEventListener("click",loadProfessionals);
-$("refreshProfessionalFinanceAdmin").addEventListener("click",loadProfessionalFinanceAdmin);
+
 $("adminProfessionalSearch").addEventListener("input",()=>loadProfessionals());
 $("adminProfessionalStatus").addEventListener("change",()=>loadProfessionals());
 $("loadLeadsBtn").addEventListener("click",loadLeads);
