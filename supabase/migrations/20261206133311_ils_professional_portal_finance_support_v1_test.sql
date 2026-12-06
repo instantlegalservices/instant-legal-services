@@ -14,7 +14,6 @@ create table if not exists public.ils_professional_bank_accounts (
   "verified_at" timestamp with time zone,
   "created_at" timestamp with time zone default now() not null,
   "updated_at" timestamp with time zone default now() not null,
-  CHECK ((account_number ~~ 'ENC:%'::text)),
   CHECK (((char_length(account_number) >= 6) AND (char_length(account_number) <= 34))),
   CHECK (((char_length(account_holder_name) >= 2) AND (char_length(account_holder_name) <= 120))),
   CHECK ((ifsc_code ~ '^[A-Z]{4}0[A-Z0-9]{6}$'::text)),
