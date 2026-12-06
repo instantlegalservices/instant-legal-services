@@ -13,6 +13,79 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
 
 const clean=(v:unknown)=>String(v??"").trim();
 
+function escapeLikePattern(value:string){
+  return value.replace(/[\\%_]/g,match=>"\\"+match);
+}
+
+async function resolveIdentityBoundProfile(
+  admin:any,
+  table:"advocate_registrations"|"professional_join_requests",
+  columns:string,
+  userId:string,
+  email:string
+){
+  if(!userId) return null;
+  const {data:linked,error:linkedError}=await admin
+    .from(table)
+    .select(columns)
+    .eq("auth_user_id",userId)
+    .maybeSingle();
+  if(linkedError) throw linkedError;
+  if(linked) return linked;
+  if(!email) return null;
+  const {data:legacy,error:legacyError}=await admin
+    .from(table)
+    .select(columns)
+    .is("auth_user_id",null)
+    .ilike("email",escapeLikePattern(email))
+    .maybeSingle();
+  if(legacyError) throw legacyError;
+  return legacy||null;
+}
+
+async function loadAdvocateAssignments(admin:any,advocateId:number,status:unknown,verificationStatus:unknown){
+  const approved=String(status||"").trim().toLowerCase()==="approved"
+    && String(verificationStatus||"").trim().toLowerCase()==="approved";
+  if(!approved) return [];
+
+  const {data:links,error:linksError}=await admin
+    .from("advocate_assignments")
+    .select("id,lead_id,status,assigned_at,client_can_see_contact")
+    .eq("advocate_id",advocateId)
+    .in("status",["Assigned","Active"])
+    .order("assigned_at",{ascending:false});
+  if(linksError) throw linksError;
+
+  const assignments=Array.isArray(links)?links:[];
+  const leadIds=[...new Set(assignments
+    .map((item:any)=>Number(item.lead_id))
+    .filter((id:number)=>Number.isSafeInteger(id)&&id>0))];
+  if(!leadIds.length) return [];
+
+  const {data:leads,error:leadsError}=await admin
+    .from("client_requirements")
+    .select("id,client_name,legal_matter,brief_requirement,state,district_city,status,priority,assigned_advocate_id,assigned_advocate,created_at")
+    .in("id",leadIds);
+  if(leadsError) throw leadsError;
+
+  const leadById=new Map((Array.isArray(leads)?leads:[])
+    .map((lead:any)=>[String(lead.id),lead]));
+  return assignments.flatMap((assignment:any)=>{
+    const leadId=Number(assignment.lead_id);
+    if(!Number.isSafeInteger(leadId)||leadId<=0) return [];
+    const lead=leadById.get(String(leadId));
+    if(!lead) return [];
+    return [{
+      assignment_id:assignment.id,
+      lead_id:leadId,
+      assigned_at:assignment.assigned_at,
+      status:assignment.status,
+      client_can_see_contact:assignment.client_can_see_contact===true,
+      client:lead
+    }];
+  });
+}
+
 Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") return new Response("ok",{status:200,headers:corsHeaders});
   if(req.method!=="GET" && req.method!=="POST") return json({ok:false,message:"Method not allowed."},405);
@@ -35,37 +108,20 @@ Deno.serve(async(req)=>{
     const uid=user.id;
     const email=clean(user.email).toLowerCase();
 
-    const {data:adv}=await admin
-      .from("advocate_registrations")
-      .select("id,advocate_name,email,mobile,enrollment_number,state_bar_council,practice_state,district_court,primary_practice_area,years_of_practice,status,verification_status,public_profile,approved_at,undertaking_accepted")
-      .or(`auth_user_id.eq.${uid},email.ilike.${email}`)
-      .order("created_at",{ascending:false})
-      .limit(1);
+    const adv=await resolveIdentityBoundProfile(
+      admin,
+      "advocate_registrations",
+      "id,advocate_name,email,mobile,enrollment_number,state_bar_council,practice_state,district_court,primary_practice_area,years_of_practice,status,verification_status,public_profile,approved_at,undertaking_accepted",
+      uid,
+      email
+    );
 
-    if(adv?.[0]){
-      const a=adv[0];
+    if(adv){
+      const a=adv;
 
-      // Preserve the Production advocate assignment workspace contract.
-      const {data: assignments, error: assignmentError}=await admin
-        .from("advocate_assignments")
-        .select("id,lead_id,assigned_at,status,client_can_see_contact")
-        .eq("advocate_id",a.id)
-        .in("status",["Assigned","Active"])
-        .order("assigned_at",{ascending:false});
-      if(assignmentError) throw assignmentError;
-
-      const leadIds=(assignments||[]).map(x=>x.lead_id);
-      let matters:any[]=[];
-      if(leadIds.length){
-        const {data:leadRows,error:leadError}=await admin
-          .from("client_requirements")
-          .select("id,client_name,legal_matter,brief_requirement,state,district_city,status,priority,assigned_advocate_id,assigned_advocate,created_at")
-          .in("id",leadIds)
-          .eq("assigned_advocate_id",a.id);
-        if(leadError) throw leadError;
-        const byId=new Map((leadRows||[]).map(x=>[x.id,x]));
-        matters=(assignments||[]).map(x=>({assignment_id:x.id,lead_id:x.lead_id,assigned_at:x.assigned_at,status:x.status,client_can_see_contact:x.client_can_see_contact===true,client:byId.get(x.lead_id)||null})).filter(x=>x.client);
-      }
+      const matters=await loadAdvocateAssignments(
+        admin,a.id,a.status,a.verification_status
+      );
 
       return json({
         ok:true,
@@ -95,15 +151,16 @@ Deno.serve(async(req)=>{
       });
     }
 
-    const {data:prof}=await admin
-      .from("professional_join_requests")
-      .select("id,professional_type,full_name,email,mobile,state,city,specialization,years_of_experience,firm_or_organization,status,verification_status,public_profile,created_at,undertaking_accepted")
-      .or(`auth_user_id.eq.${uid},email.ilike.${email}`)
-      .order("created_at",{ascending:false})
-      .limit(1);
+    const prof=await resolveIdentityBoundProfile(
+      admin,
+      "professional_join_requests",
+      "id,professional_type,full_name,email,mobile,state,city,specialization,years_of_experience,firm_or_organization,status,verification_status,public_profile,created_at,undertaking_accepted",
+      uid,
+      email
+    );
 
-    if(prof?.[0]){
-      const p=prof[0];
+    if(prof){
+      const p=prof;
       return json({
         ok:true,
         role:p.professional_type,
