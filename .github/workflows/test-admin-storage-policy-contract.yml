@@ -3,7 +3,8 @@ name: Admin Storage Identity Contract
 on:
   pull_request:
     paths:
-      - "supabase/migrations/20261123180000_harden_admin_storage_identity.sql"
+      - "supabase/migrations/20261206144700_restore_advocate_photo_buckets_if_missing.sql"
+      - "supabase/migrations/20261206144800_harden_admin_storage_identity.sql"
       - "supabase/functions/create-advocate-user/index.ts"
       - "scripts/test-admin-storage-policy-contract.js"
       - "scripts/test-admin-storage-policy-contract.sql"
