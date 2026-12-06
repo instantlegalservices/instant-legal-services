@@ -5,7 +5,7 @@ const path = require("node:path");
 const contracts = [
  {file:"advocate-register.html",forms:["regForm","ilsProfessionalForm"],required:["aname","aemail","amobile","enrollment","enrollmentYear","bar","ilsProfName","ilsProfEmail","ilsProfMobile","ilsProfAddress"]},
  {file:"assistance.html",forms:["assistForm"],required:["name","mobile","state","city","matter","brief","consent"]},
- {file:"portal.html",forms:["loginForm"],required:["loginEmail","loginPassword"]},
+ {file:"portal.html",forms:["loginForm","professionalBankForm","professionalProfileChangeForm","professionalSupportForm"],required:["loginEmail","loginPassword","professionalBankHolder","professionalBankName","professionalBankNumber","professionalBankIfsc","professionalEditMobile","professionalEditState","professionalTicketCategory","professionalTicketSubject","professionalTicketDescription"]},
  {file:"ai-assistant.html",forms:["publicAiForm","advocateAiLoginForm","advocateAiForm"],required:["publicQuestion","advocateAiEmail","advocateAiPassword","advocateQuestion"]},
  {file:"admin.html",forms:["loginForm","professionalFeeForm"],required:["email","password","feeProfessionalType","feeCode","feeName","feeAmount","feeBillingType"]},
  {file:"ils-test-operator-bootstrap.html",forms:["f"],required:["email","password"]}
