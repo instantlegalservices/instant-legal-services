@@ -1,0 +1,36 @@
+name: UPI Ledger Concurrent Verification E2E
+on:
+  pull_request:
+    paths:
+      - "supabase/test-only/20261205183000_record_verified_upi_payment_ledger.sql"
+      - "scripts/test-upi-ledger-concurrency.js"
+      - ".github/workflows/test-upi-ledger-concurrency.yml"
+  workflow_dispatch:
+jobs:
+  concurrent-verification:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: npm install --no-save pg@8.13.1
+      - name: Race two independent sessions against the TEST verifier
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/ils_test
+        run: node scripts/test-upi-ledger-concurrency.js
