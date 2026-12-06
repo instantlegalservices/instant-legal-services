@@ -31,6 +31,11 @@ const customer=read("customer-portal.html");
 for(const id of ["signupPanel","loginPanel","signupEmail","signupPassword","loginEmail","loginPassword"])if(!hasId(customer,id))fail("customer-portal.html missing #"+id);
 if(!/signUp\s*\(/.test(customer)||!/signInWithPassword\s*\(/.test(customer))fail("customer signup/password-login paths missing");
 console.log("PASS customer-portal.html — custom signup/login panels and Auth paths present");
+
+const admin=read("admin.html");
+for(const marker of ["professionalFinanceAdmin","professionalBankAdminRows","professionalWithdrawalAdminRows","professionalSupportAdminRows","professionalProfileChangeAdminRows","ils_admin_list_professional_finance_support","ils_admin_review_professional_bank_account","ils_admin_update_professional_withdrawal","ils_admin_update_professional_support_ticket","ils_admin_review_professional_profile_change","ils_is_admin"])if(!admin.includes(marker))fail("admin professional finance/support review contract missing: "+marker);
+console.log("PASS admin.html — administrator-gated professional finance, withdrawal, support and profile review workspace present");
+
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
 console.log("PASS advocate-register.html — professional role and credential flow markers present");
