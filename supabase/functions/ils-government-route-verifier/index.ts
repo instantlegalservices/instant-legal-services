@@ -174,13 +174,16 @@ Deno.serve(async (req) => {
       const domainOk = new URL(page.finalUrl).hostname === route.official_domain.toLowerCase();
       const httpsOk = new URL(page.finalUrl).protocol === "https:";
       const serviceIdentity = hasServiceIdentity(route.route_code, (title + " " + content).toLowerCase());
+      const sourceContent = pageText(source.html);
+      const sourceIdentity = hasServiceIdentity(route.route_code, (pageTitle(source.html) + " " + sourceContent).toLowerCase());
+      const sourceOk = source.status >= 200 && source.status < 300 && sourceIdentity;
       const stateName = route.state?.state_name || "";
       const districtName = route.district?.district_name || "";
       const geographyMatch = !!(stateName && content.includes(stateName.toLowerCase()) &&
         (!districtName || content.includes(districtName.toLowerCase())));
       const authorityName = route.authority?.authority_name || "";
       const authorityMatch = !!(authorityName && content.includes(authorityName.toLowerCase()));
-      const pass = httpOk && domainOk && httpsOk && serviceIdentity && geographyMatch && authorityMatch;
+      const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch;
       const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
       const sourceSnapshot = {
         verifier_version: "2.0",
@@ -189,7 +192,7 @@ Deno.serve(async (req) => {
         route_code: route.route_code,
         service_page: { url: page.finalUrl, title, content_type: page.contentType },
         official_source: { url: source.finalUrl, title: pageTitle(source.html), content_type: source.contentType, http_status: source.status },
-        evidence_flags: { official_domain_match: domainOk, service_identity_match: serviceIdentity, geography_match: geographyMatch, authority_match: authorityMatch, https_ok: httpsOk },
+        evidence_flags: { official_domain_match: domainOk, service_identity_match: serviceIdentity, official_source_identity_match: sourceOk, geography_match: geographyMatch, authority_match: authorityMatch, https_ok: httpsOk },
         missing_metadata: { state: !stateName, district: !districtName, authority: !authorityName },
         checked_at: new Date().toISOString()
       };
@@ -208,7 +211,7 @@ Deno.serve(async (req) => {
         p_failure_reason: pass ? null : "One or more route identity, geography, authority or HTTP checks remain unverified.",
         p_source_snapshot: sourceSnapshot
       });
-      results.push({ route_code: route.route_code, result: recordError ? "HOLD" : result, snapshot_id: recordError ? null : snapshotId, http_status: page.status, service_identity_match: serviceIdentity, geography_match: geographyMatch, authority_match: authorityMatch, duration_ms: Date.now() - started, failure: recordError?.message || null });
+      results.push({ route_code: route.route_code, result: recordError ? "HOLD" : result, snapshot_id: recordError ? null : snapshotId, http_status: page.status, service_identity_match: serviceIdentity, official_source_identity_match: sourceOk, geography_match: geographyMatch, authority_match: authorityMatch, duration_ms: Date.now() - started, failure: recordError?.message || null });
     } catch (error) {
       results.push({ route_code: route.route_code, result: "HOLD", failure: String((error as Error)?.message || error), duration_ms: Date.now() - started });
     }
