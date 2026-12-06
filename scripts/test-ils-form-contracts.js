@@ -34,7 +34,8 @@ console.log("PASS customer-portal.html — custom signup/login panels and Auth p
 
 const admin=read("admin.html");
 for(const marker of ["professionalFinanceAdmin","professionalBankAdminRows","professionalWithdrawalAdminRows","professionalSupportAdminRows","professionalProfileChangeAdminRows","ils_admin_list_professional_finance_support","ils_admin_review_professional_bank_account","ils_admin_update_professional_withdrawal","ils_admin_update_professional_support_ticket","ils_admin_review_professional_profile_change","ils_is_admin","hidden=true"])if(!admin.includes(marker))fail("admin professional finance/support review contract missing: "+marker);
-console.log("PASS admin.html — administrator-gated professional finance, withdrawal, support and profile review workspace present");\n
+console.log("PASS admin.html — administrator-gated professional finance, withdrawal, support and profile review workspace present");
+
 const portal=read("portal.html");
 if(!portal.includes('const mobileUnsupported=p.role==="assistant_associate"')||!portal.includes('role!=="assistant_associate"&&mobile')||!portal.includes('role!=="assistant_associate"&&specialization'))fail("assistant-associate profile form must submit only trust-profile-backed fields");
 console.log("PASS portal.html — role-aware profile editing does not submit unsupported assistant mobile changes");
