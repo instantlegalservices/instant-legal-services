@@ -61,4 +61,8 @@ console.log("PASS assistance.html — conditional business fields, free CRM path
 const bootstrap=read("ils-test-operator-bootstrap.html");
 if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");
 console.log("PASS TEST operator bootstrap — isolated and Auth-gated");
+const financeSummary=read("supabase/migrations/20261206140500_ils_professional_financial_summary_exclusive_buckets_test.sql");
+if(!financeSummary.includes("status in ('PENDING','PROCESSING')")||financeSummary.includes("status in ('PENDING','APPROVED','PROCESSING')"))fail("approved payouts must not be double-counted in pending and available finance buckets");
+console.log("PASS professional finance summary — available and pending payout buckets are mutually exclusive");
+
 console.log("ILS_FORM_CONTRACTS_PASS totalMarkupForms="+totalForms+" customCustomerAuthPanels=2");
