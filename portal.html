@@ -22,7 +22,29 @@
 .portal-note{opacity:.72;line-height:1.55}
 @media(max-width:760px){.portal-grid{grid-template-columns:1fr 1fr}.portal-kv{grid-template-columns:1fr}.portal-card{padding:15px}}
 @media(max-width:480px){.portal-grid{grid-template-columns:1fr}}
-.matter-workspace{margin-top:14px;display:grid;gap:14px}.matter-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.matter-chat,.matter-progress,.matter-docs{max-height:360px;overflow:auto;display:grid;gap:9px}.matter-msg,.matter-progress-item,.matter-doc{padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.025)}.matter-meta{font-size:11px;opacity:.65;margin-bottom:5px}.matter-form{display:grid;gap:8px}.matter-form textarea,.matter-form input,.matter-form select{width:100%;box-sizing:border-box}.matter-actions{display:flex;gap:8px;flex-wrap:wrap}.matter-actions .btn{flex:0 0 auto}.client-portal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.matter-two,.client-portal-grid{grid-template-columns:1fr}}</style>
+.matter-workspace{margin-top:14px;display:grid;gap:14px}.matter-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.matter-chat,.matter-progress,.matter-docs{max-height:360px;overflow:auto;display:grid;gap:9px}.matter-msg,.matter-progress-item,.matter-doc{padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.025)}.matter-meta{font-size:11px;opacity:.65;margin-bottom:5px}.matter-form{display:grid;gap:8px}.matter-form textarea,.matter-form input,.matter-form select{width:100%;box-sizing:border-box}.matter-actions{display:flex;gap:8px;flex-wrap:wrap}.matter-actions .btn{flex:0 0 auto}.client-portal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.matter-two,.client-portal-grid{grid-template-columns:1fr}}
+/* Professional workspace refresh: presentation-only, existing IDs and action handlers preserved */
+.professional-dashboard{max-width:1120px;margin:0 auto;border:0!important;background:transparent!important;padding:0!important}
+.professional-dashboard>.professional-topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:22px 24px;border:1px solid rgba(255,255,255,.10);border-radius:22px;background:linear-gradient(125deg,rgba(20,48,73,.96),rgba(9,22,37,.96));box-shadow:0 18px 48px rgba(0,0,0,.22)}
+.professional-topbar h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.7px}
+.professional-topbar .eyebrow{font-size:10px}
+.professional-dashboard-nav{position:sticky;top:76px;z-index:20;display:flex;gap:7px;overflow-x:auto;padding:10px;margin:12px 0 18px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:rgba(7,17,29,.92);backdrop-filter:blur(14px)}
+.professional-dashboard-nav a{flex:0 0 auto;text-decoration:none;padding:9px 13px;border-radius:10px;color:#cbd5e1;font-size:12px;font-weight:800;white-space:nowrap}
+.professional-dashboard-nav a:hover,.professional-dashboard-nav a:focus-visible{background:rgba(92,197,255,.12);color:#fff;outline:none}
+.professional-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.professional-overview-grid>.portal-status{margin:0!important;min-height:82px;display:flex;flex-direction:column;justify-content:center;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,rgba(20,43,65,.88),rgba(10,24,39,.94));border:1px solid rgba(255,255,255,.09);color:#e8eef5}
+.professional-section{margin:14px 0 0!important;padding:20px!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(16,34,52,.92),rgba(8,20,33,.96))!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 12px 34px rgba(0,0,0,.14)}
+.professional-section h3{font-size:17px;letter-spacing:-.25px;margin-bottom:12px!important;color:#f6d58c}
+.professional-section .portal-note{font-size:12px}
+.professional-section .portal-kv{grid-template-columns:minmax(135px,190px) 1fr;padding:11px 0}
+.professional-dashboard .portal-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.professional-dashboard .portal-grid .btn{min-height:48px;border-radius:13px}
+.professional-dashboard .matter-msg,.professional-dashboard .matter-progress-item,.professional-dashboard .matter-doc{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.09)}
+.professional-dashboard .matter-open-btn{border-radius:10px}
+.professional-dashboard .portal-status.ok{border-color:rgba(53,201,138,.35)}
+.professional-dashboard [id^="assignmentsList"]>article{padding:17px!important;margin-top:10px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.025)}
+@media(max-width:760px){.professional-dashboard-nav{top:66px}.professional-overview-grid{grid-template-columns:1fr}.professional-dashboard .portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.professional-section{padding:15px!important}.professional-dashboard .portal-kv,.professional-section .portal-kv{grid-template-columns:1fr;gap:3px}}
+@media(max-width:480px){.professional-dashboard .portal-grid{grid-template-columns:1fr}.professional-dashboard>.professional-topbar{padding:17px}.professional-dashboard .portal-grid .btn{justify-content:flex-start}}</style>
 </head>
 <body>
 <header class="site-header">
@@ -58,7 +80,7 @@
 </form>
 </div>
 
-<div id="portalPanel" class="portal-card portal-hidden">
+<div id="portalPanel" class="portal-card portal-hidden professional-dashboard">
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
 <div><span class="eyebrow">Authenticated</span><h2 id="welcome" style="margin:5px 0">Professional</h2><div id="roleBadge" class="verified"></div></div>
 <button class="btn btn-ghost btn-small" id="logoutBtn" type="button">Sign Out</button>
@@ -79,7 +101,7 @@
 <div id="profileDetails"></div>
 </div>
 
-<div id="assignmentsCard" class="portal-card" style="margin-top:20px;background:rgba(0,0,0,.08)">
+<div id="assignmentsCard" class="portal-card professional-section" style="margin-top:20px"><span id="professional-matters"></span>
 <h3 style="margin-top:0">Assigned Client Matters</h3>
 <div id="assignmentsList" class="portal-note">Loading assigned matters…</div>
 </div>
