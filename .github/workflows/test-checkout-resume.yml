@@ -663,13 +663,24 @@ jobs:
                 await new Promise((resolve, rejectError) => {
                   const started = Date.now();
                   const poll = () => {
-                    if ((document.getElementById('appMsg')?.innerText || '').includes('Payment proof rejected') &&
-                        upiProofRows.some(x => x.transaction_ref?.startsWith('ILSTEST') && x.status === 'rejected')) return resolve();
-                    if (Date.now() - started > 12000) return rejectError(new Error('ADMIN_UI_REJECTION_TIMEOUT'));
+                    if ((document.getElementById('appMsg')?.innerText || '').includes('Payment proof rejected')) return resolve();
+                    if (Date.now() - started > 12000) {
+                      const message = document.getElementById('appMsg')?.innerText || '';
+                      return rejectError(new Error('ADMIN_UI_REJECTION_MESSAGE_TIMEOUT: ' + message.slice(0, 240)));
+                    }
                     setTimeout(poll, 150);
                   };
                   poll();
                 });
+                // The UI retains its Pending filter after the action; switch to Rejected
+                // before checking the refreshed projection, otherwise the newly rejected row
+                // is correctly filtered out and a successful UI action appears to time out.
+                document.getElementById('upiProofStatusFilter').value = 'rejected';
+                await loadUpiProofs();
+                if (!upiProofRows.some(x => x.transaction_ref?.startsWith('ILSTEST') && x.status === 'rejected')) {
+                  throw new Error('ADMIN_UI_REJECTION_NOT_RENDERED_AFTER_REJECTED_FILTER: ' +
+                    (document.getElementById('upiProofBody')?.innerText || '').slice(0, 240));
+                }
                 // Reject any stale ILSTEST-only pending proofs left by earlier interrupted CI attempts.
                 for (const stale of upiProofRows.filter(x => x.transaction_ref?.startsWith('ILSTEST') && x.status === 'pending')) {
                   const cleanup = await sb.rpc('ils_admin_verify_upi_payment_proof', {
