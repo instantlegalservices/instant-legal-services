@@ -40,6 +40,13 @@ const portal=read("portal.html");
 if(!portal.includes('const mobileUnsupported=p.role==="assistant_associate"')||!portal.includes('role!=="assistant_associate"&&mobile')||!portal.includes('role!=="assistant_associate"&&specialization'))fail("assistant-associate profile form must submit only trust-profile-backed fields");
 console.log("PASS portal.html — role-aware profile editing does not submit unsupported assistant mobile changes");
 
+const bankConcurrency=read("supabase/migrations/20261206135000_ils_professional_bank_withdrawal_serialization_test.sql");
+const lockMarker="pg_advisory_xact_lock(hashtextextended(v_uid::text,0))";
+if(bankConcurrency.split(lockMarker).length-1!==2)fail("bank save and withdrawal request must share a per-professional transaction lock");
+if(!bankConcurrency.includes("BANK_ACCOUNT_LOCKED_BY_PENDING_WITHDRAWAL")||!bankConcurrency.includes("WITHDRAWAL_ALREADY_REQUESTED"))fail("bank/withdrawal serialization must retain pending-request guards");
+console.log("PASS professional finance concurrency — bank updates and withdrawal submission serialize on the same professional lock");
+
+
 
 const advocate=read("advocate-register.html");
 for(const marker of ["register-professional","ilsProfessionalType","assistant_associate","Certificate of Practice","ilsProfSignature"])if(!advocate.includes(marker))fail("professional registration marker missing: "+marker);
