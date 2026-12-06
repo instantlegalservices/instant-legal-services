@@ -417,7 +417,12 @@ function populateProfessionalEditForm(p){
  $("professionalEditFirm").value=f.firm_or_organization||"";
  const restricted=p.role==="advocate"||p.role==="assistant_associate";
  $("professionalEditExperience").disabled=restricted;
- $("professionalEditFirm").disabled=p.role==="advocate"||p.role==="assistant_associate";
+ $("professionalEditFirm").disabled=restricted;
+ $("professionalEditExperience").closest("div").style.display=restricted?"none":"";
+ $("professionalEditFirm").closest("div").style.display=restricted?"none":"";
+ $("professionalEditState").previousElementSibling.textContent=p.role==="advocate"?"Practice State":"State";
+ $("professionalEditCity").previousElementSibling.textContent=p.role==="advocate"?"District / Court":"City";
+ $("professionalEditSpecialization").previousElementSibling.textContent=p.role==="advocate"?"Primary Practice Area":"Specialization";
 }
 
 async function invokeMatterDocuments(body){
