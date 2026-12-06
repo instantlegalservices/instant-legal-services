@@ -10,6 +10,8 @@ for (const token of [
   'verifier?.status !== "ACTIVE"',
   'record_government_route_verification',
   'p_result: result',
+  'official_source_identity_match',
+  'const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch',
   'cross_host_redirect_blocked',
   'AbortSignal.timeout(9000)',
   'readBounded(response)',
