@@ -14,9 +14,7 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
 const clean=(v:unknown)=>String(v??"").trim();
 
 function escapeLikePattern(value:string){
-  return value.replace(/[\\%_]/g,"\\const clean=(v:unknown)=>String(v??"").trim();
-
-");
+  return value.replace(/[\\%_]/g,match=>"\\"+match);
 }
 
 async function resolveIdentityBoundProfile(
