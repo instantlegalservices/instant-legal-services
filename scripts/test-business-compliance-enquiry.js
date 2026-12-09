@@ -32,13 +32,13 @@ try {
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
-  const homepageCards = [...homepageSource.matchAll(/<a\\b[^>]*>/g)]
+  const homepageCards = [...homepageSource.matchAll(/<a\b[^>]*>/g)]
     .map(match => {
       const tag = match[0];
-      const classes = tag.match(/\\bclass="([^"]*)"/);
-      const href = tag.match(/\\bhref="([^"]*)"/);
-      const label = tag.match(/\\baria-label="([^"]*)"/);
-      if (!classes || !/\\bpopular-card\\b/.test(classes[1]) || !href || !label) return null;
+      const classes = tag.match(/\bclass="([^"]*)"/);
+      const href = tag.match(/\bhref="([^"]*)"/);
+      const label = tag.match(/\baria-label="([^"]*)"/);
+      if (!classes || !/\bpopular-card\b/.test(classes[1]) || !href || !label) return null;
       return { href: href[1], label: label[1] };
     })
     .filter(Boolean);
