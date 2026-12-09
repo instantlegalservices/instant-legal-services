@@ -88,15 +88,15 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
         for(let n=0;n<8;n++){
           const card=marriageCards.nth(n);
           if(await card.locator("ul li").count()<3)throw new Error("Marriage service card "+(n+1)+" is missing its required-document checklist.");
-          const link=card.locator("a.cta");
-          if(await link.count()!==1)throw new Error("Marriage service card "+(n+1)+" must have one enquiry action.");
+          const link=card.locator("a.marriage-card-link");
+          if(await link.count()!==1)throw new Error("Marriage service card "+(n+1)+" must be a full-card enquiry link.");
           const linkHref=await link.getAttribute("href");
-          const cardHref=await card.getAttribute("data-enquiry-url");
+          const cardHref=await link.getAttribute("data-enquiry-url");
           const target=new URL(linkHref,"https://instantlegalservices.in");
-          if(cardHref!==linkHref||target.searchParams.get("service")!=="marriage-services"||!target.searchParams.get("option")||await card.getAttribute("tabindex")!=="0")throw new Error("Marriage service card "+(n+1)+" is not keyboard-accessible or does not open its selected existing enquiry form.");
+          if(cardHref!==linkHref||target.searchParams.get("service")!=="marriage-services"||!target.searchParams.get("option")||Number(await link.evaluate(el=>el.tabIndex))<0)throw new Error("Marriage service card "+(n+1)+" is not keyboard-accessible or does not open its selected existing enquiry form.");
         }
         if(!(await page.locator("main").innerText()).includes("₹299 initial enquiry and coordination fee"))throw new Error("Marriage page must disclose the ₹299 initial enquiry fee.");
-        const firstMarriageHref=await marriageCards.first().locator("a.cta").getAttribute("href");
+        const firstMarriageHref=await marriageCards.first().locator("a.marriage-card-link").getAttribute("href");
         const firstMarriageUrl=new URL(firstMarriageHref,"https://instantlegalservices.in");
         await marriageCards.first().click({position:{x:10,y:10}});
         await page.waitForURL(url=>url.pathname===firstMarriageUrl.pathname&&url.searchParams.get("service")==="marriage-services"&&url.searchParams.get("option")===firstMarriageUrl.searchParams.get("option"),{timeout:10000});
