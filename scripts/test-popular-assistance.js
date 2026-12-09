@@ -4,7 +4,7 @@ const fs = require("node:fs");
 
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"'))throw new Error("Standard service enquiries must use free CRM intake while published offers and Traffic Challan use the paid CRM-linked checkout.");
+if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes('"marriage-services":{title:"Marriage Services — Court Marriage & Registration"')||!assistanceSource.includes("marriagePaymentModal"))throw new Error("Standard service enquiries, Traffic Challan and Marriage paid CRM-linked checkout contracts must remain present.");
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -67,7 +67,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     const newRoutes={
       consumer:["consumer","services/consumer-banking-disputes/","consumer-banking-disputes","Consumer & Banking Dispute Assistance"],
       cyber:["cyber","services/cyber-fraud-assistance/","cyber-fraud-assistance","Cyber Fraud Assistance"],
-      family:["family","services/matrimonial-family/","matrimonial-family","Matrimonial & Family Assistance"],
+      family:["family","services/marriage-services/","marriage-services","Marriage Services — Court Marriage & Registration"],
       property:["property","services/property-documentation/","property-documentation","Property & Documentation Assistance"],
       tax:["tax","services/income-tax-itr/","income-tax-itr","Income Tax & ITR Assistance"]
     };
@@ -77,6 +77,51 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
       if(await card.count()!==1)throw new Error(key+" homepage card missing.");
       if(await card.getAttribute("href")!==href)throw new Error(key+" card route mismatch.");
       await page.goto(base+"/"+href);
+      if(key==="family"){
+        if(await page.locator("main .item").count()!==8)throw new Error("Marriage SEO page must show eight service cards with document lists.");
+        if(!(await page.locator("main h1").innerText()).includes("Court Marriage"))throw new Error("Marriage SEO page heading missing court-marriage search intent.");
+        if((await page.locator('meta[name="description"]').getAttribute("content")||"").length<100)throw new Error("Marriage SEO description is too short.");
+        if((await page.locator('link[rel="canonical"]').getAttribute("href"))!=="https://instantlegalservices.in/"+href)throw new Error("Marriage SEO canonical mismatch.");
+        const marriageSchema=await page.locator('script[type="application/ld+json"]').innerText();
+        if(!marriageSchema.includes('"Service"')||!marriageSchema.includes('"FAQPage"'))throw new Error("Marriage Service/FAQ structured data missing.");
+        const marriageCards=page.locator("main .item");
+        for(let n=0;n<8;n++){
+          const card=marriageCards.nth(n);
+          if(await card.locator("ul li").count()<3)throw new Error("Marriage service card "+(n+1)+" is missing its required-document checklist.");
+          const link=card.locator("a.marriage-card-link");
+          if(await link.count()!==1)throw new Error("Marriage service card "+(n+1)+" must be a full-card enquiry link.");
+          const linkHref=await link.getAttribute("href");
+          const cardHref=await link.getAttribute("data-enquiry-url");
+          const target=new URL(linkHref,"https://instantlegalservices.in");
+          if(cardHref!==linkHref||target.searchParams.get("service")!=="marriage-services"||!target.searchParams.get("option")||Number(await link.evaluate(el=>el.tabIndex))<0)throw new Error("Marriage service card "+(n+1)+" is not keyboard-accessible or does not open its selected existing enquiry form.");
+        }
+        if(!(await page.locator("main").innerText()).includes("₹299 initial enquiry and coordination fee"))throw new Error("Marriage page must disclose the ₹299 initial enquiry fee.");
+        const firstMarriageHref=await marriageCards.first().locator("a.marriage-card-link").getAttribute("href");
+        const firstMarriageUrl=new URL(firstMarriageHref,"https://instantlegalservices.in");
+        await marriageCards.first().click({position:{x:10,y:10}});
+        await page.waitForURL(url=>url.pathname===firstMarriageUrl.pathname&&url.searchParams.get("service")==="marriage-services"&&url.searchParams.get("option")===firstMarriageUrl.searchParams.get("option"),{timeout:10000});
+        if((await page.locator("#standardHelp h1").innerText()).trim()!=="Marriage Services — Court Marriage & Registration")throw new Error("Marriage enquiry heading did not prefill.");
+        if(await page.locator("#serviceOption").inputValue()!==firstMarriageUrl.searchParams.get("option"))throw new Error("Selected marriage service did not prefill in the existing enquiry form.");
+        if((await page.locator("#matter").inputValue())!=="Family / Matrimonial")throw new Error("Marriage enquiry did not prefill the Family / Matrimonial matter category.");
+        await page.locator("#name").fill("CI Marriage Enquiry Test");
+        await page.locator("#mobile").fill("9876543210");
+        await page.locator("#state").fill("Uttar Pradesh");
+        await page.locator("#city").fill("Bareilly");
+        await page.locator("#brief").fill("Please review the marriage-service enquiry and required documents.");
+        await page.locator("#consent").check();
+        await page.evaluate(()=>{
+          window.__ilsMarriageCheckout={order:null};
+          window.ILS_TOOLS={createOrder:async(slug,details,a,b,options)=>{window.__ilsMarriageCheckout.order={slug,details,options};return {ok:true};}};
+        });
+        await page.locator("#assistForm button[type=submit]").click();
+        await page.waitForFunction(()=>window.__ilsMarriageCheckout?.order!==null);
+        const marriageCheckout=await page.evaluate(()=>window.__ilsMarriageCheckout.order);
+        if(marriageCheckout.slug!=="ils-enquiry-fee-199"||marriageCheckout.details?.initial_enquiry_fee_inr!==299||marriageCheckout.details?.service_option!==firstMarriageUrl.searchParams.get("option"))throw new Error("Marriage enquiry did not create the existing ₹299 CRM-linked order with the selected service.");
+        if(marriageCheckout.options?.autoPay!==true||marriageCheckout.options?.forceQr!==true||marriageCheckout.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Marriage enquiry did not open the existing UPI checkout in its payment modal.");
+        if(await page.locator("#marriagePaymentModal").evaluate(el=>el.hidden))throw new Error("Marriage ₹299 payment modal did not open after enquiry submission.");
+        console.log("MARRIAGE_SERVICE_DOCUMENTS_FORM_PREFILL_AND_299_UPI_MODAL=PASS");
+        continue;
+      }
       if(await page.locator("main .item").count()!==4)throw new Error(key+" SEO page must show four assistance options.");
       if((await page.locator("main h1").innerText()).trim().length===0)throw new Error(key+" SEO page heading missing.");
       if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" SEO description missing.");
@@ -123,9 +168,9 @@ if(!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!ass
     const toolsModule=await (await page.request.get(base+"/assets/ils-tools.js")).text();
     if(!toolsModule.includes("'ils-enquiry-fee-199':'ils-enquiry-fee-199'")||!toolsModule.includes("if(options.autoPay===true)"))throw new Error("Dedicated fixed-price UPI checkout is not registered for immediate form checkout.");
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
-    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer/Traffic Challan checkout branches must both exist.");
-    if(!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes("initial_enquiry_fee_inr:isTrafficChallanPaid?299:null")||!assistanceSource.includes('createOrder("ils-enquiry-fee-199"'))throw new Error("Traffic Challan paid enquiry must create a CRM-linked ₹299 UPI checkout.");
-    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer||isTrafficChallanPaid){"))throw new Error("Published launch offers and Traffic Challan paid assistance must use the configured ₹299 UPI checkout.");
+    if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer/Traffic Challan/Marriage checkout branches must all exist.");
+    if(!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes("initial_enquiry_fee_inr:isPaidEnquiry?299:null")||!assistanceSource.includes('"marriage-services":{title:"Marriage Services — Court Marriage & Registration"')||!assistanceSource.includes('createOrder("ils-enquiry-fee-199"'))throw new Error("Traffic Challan and Marriage paid enquiries must create a CRM-linked ₹299 UPI checkout.");
+    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes('paymentContainerId:isMarriagePaid?"marriagePaymentStatus":"assistStatus"'))throw new Error("Published launch offers, Traffic Challan and Marriage paid assistance must use the configured ₹299 UPI checkout.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
     if(!assistanceSource.includes('pending.requiresReentry')||!assistanceSource.includes('your enquiry details were not saved in the browser'))throw new Error("Assistance privacy-safe post-login re-entry notice is missing.");

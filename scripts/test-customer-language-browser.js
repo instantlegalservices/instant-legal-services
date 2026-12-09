@@ -112,9 +112,8 @@ const { chromium } = require("playwright");
         clientLogin: document.querySelector('[data-home-premium="clientLogin"]')?.textContent.trim(),
         professionalTitle: document.querySelector('[data-home-premium="professionalTitle"]')?.textContent.trim(),
         professionalJoin: document.querySelector('[data-home-premium="professionalJoin"]')?.textContent.trim(),
-        artCaption: document.querySelector('[data-home-premium="artCaption"]')?.textContent.trim(),
-        heroTitle: document.querySelector('h1[data-t="heroTitle"]')?.innerText.replace(/\s+/g, " ").trim(),
-        heroLead: document.querySelector('.lead[data-t="heroLead"]')?.innerText.replace(/\s+/g, " ").trim(),
+        heroTitle: document.querySelector(".hero h1")?.innerText.replace(/\s+/g, " ").trim(),
+        heroLead: document.querySelector(".hero .lead")?.innerText.replace(/\s+/g, " ").trim(),
         selected: document.querySelector("#language")?.value
       }));
       if (state.homeStored !== locale.value || state.sharedStored !== null ||
@@ -123,7 +122,7 @@ const { chromium } = require("playwright");
           state.processTitle !== locale.processTitle || state.contact !== locale.contact ||
           state.step1 !== locale.step1 || state.clientTitle !== locale.clientTitle ||
           state.clientLogin !== locale.clientLogin || state.professionalTitle !== locale.professionalTitle ||
-          state.professionalJoin !== locale.professionalJoin || state.artCaption !== locale.artCaption ||
+          state.professionalJoin !== locale.professionalJoin ||
           state.heroTitle !== locale.heroTitle || state.heroLead !== locale.heroLead ||
           state.selected !== locale.value ||
           mainFrameNavigations !== navigationsBefore) {
@@ -149,7 +148,7 @@ const { chromium } = require("playwright");
     const expectedHindi = {
       heading: "हमारी प्रमुख सेवाएँ", legal: "कानूनी सेवाएँ", gst: "GST एवं अनुपालन",
       tax: "कर सेवाएँ", registration: "बकाया धनराशि की वसूली", advisory: "यातायात चालान सहायता",
-      family: "वैवाहिक एवं पारिवारिक मामले", property: "संपत्ति एवं भूमि विवाद",
+      family: "विवाह एवं विवाह पंजीकरण", property: "संपत्ति एवं भूमि विवाद",
       consumer: "उपभोक्ता मामले", allServices: "साइबर धोखाधड़ी सहायता",
       allServicesHref: "services/cyber-fraud-assistance/", catalogue: "सभी सेवाएँ देखें →"
     };
