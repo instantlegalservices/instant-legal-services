@@ -37,7 +37,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Administrator access required';
   END IF;
-  IF p_target_user_id IS NULL OR p_status NOT IN ('PENDING','ACTIVE','SUSPENDED','RETIRED') THEN
+  IF p_target_user_id IS NULL OR p_status IS NULL OR p_status NOT IN ('PENDING','ACTIVE','SUSPENDED','RETIRED') THEN
     RAISE EXCEPTION 'Invalid verifier assignment';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_target_user_id) THEN
