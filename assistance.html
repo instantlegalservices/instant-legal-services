@@ -367,7 +367,7 @@ const serviceOptionChoices={
 };
 document.addEventListener("DOMContentLoaded",()=>{
  const marriageModal=document.getElementById("marriagePaymentModal");
- let marriageCheckoutStarted=false;
+ let checkoutStarted=false;
  const closeMarriageModal=()=>{if(marriageModal){marriageModal.hidden=true;document.body.style.overflow="";}};
  document.getElementById("closeMarriagePayment")?.addEventListener("click",closeMarriageModal);
  marriageModal?.addEventListener("click",event=>{if(event.target===marriageModal)closeMarriageModal();});
@@ -406,7 +406,8 @@ document.addEventListener("DOMContentLoaded",()=>{
    return;
   }
   if(!offer){
-   note.textContent="The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a separately agreed service price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.";
+   const paidServiceKeys=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
+   note.textContent=paidServiceKeys.includes(service)?"₹299 initial enquiry and coordination fee is payable by UPI immediately after successful submission. It is credited in full against eligible ILS assistance fees for the same matter if you proceed; it is not an additional fee. Any remaining service fee and scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.":"The ₹299 initial assessment and coordination payment is collected only where shown at checkout. It is credited in full against eligible ILS fees for the same matter; it is never added on top of a separately agreed service price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.";
    return;
   }
   const total="₹"+offer.displayedPrice.toLocaleString("en-IN");
@@ -426,7 +427,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  const form=document.getElementById("assistForm");
  form?.addEventListener("submit",async e=>{
   e.preventDefault();
-  if(service==="marriage-services"&&marriageCheckoutStarted){const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";return;}
+  if(checkoutStarted){const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";return;}
   const s=document.getElementById("assistStatus");s.className="status";s.textContent="Submitting…";s.style.display="block";
   const mobile=document.getElementById("mobile").value.trim();
   if(!/^[0-9]{10}$/.test(mobile)){s.className="status err";s.textContent="Please enter a valid 10-digit mobile number.";return}
@@ -459,22 +460,27 @@ document.addEventListener("DOMContentLoaded",()=>{
    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   // Published offers, Traffic Challan and Marriage enquiries use the existing linked ₹299 UPI checkout.
-   const isTrafficChallanPaid=intakeService==="traffic-challan";
+   // Popular Assistance service enquiries (except Marriage) and published offers use the existing linked ₹299 UPI checkout.
    const isMarriagePaid=intakeService==="marriage-services";
-   const isPaidEnquiry=isTrafficChallanPaid||isMarriagePaid;
-   if(catalogueOffer||isPaidEnquiry){
+   const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
+   const isPaidEnquiry=popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid;
+   const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
+   if(needsPaymentModal){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
-    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:(isPaidEnquiry?(isMarriagePaid?"marriage-initial-enquiry":"traffic-challan-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:(isPaidEnquiry?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:(isPaidEnquiry?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:(isPaidEnquiry?true:null),catalogue_offer_advance_inr:catalogueOffer?299:(isPaidEnquiry?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:(isPaidEnquiry?0:null),initial_enquiry_fee_inr:isPaidEnquiry?299:null,intake_fee_type:isPaidEnquiry?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
-    s.className="status";s.textContent=isMarriagePaid?"Your marriage-service enquiry is being created. Opening the ₹299 ILS UPI payment…":(isTrafficChallanPaid?"Your Traffic Challan enquiry is being created. Continue to the ₹299 ILS UPI payment…":"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…");
-    if(isMarriagePaid){marriageCheckoutStarted=true;const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";}
-    await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:isMarriagePaid?"marriagePaymentStatus":"assistStatus"});
+    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:((isPaidEnquiry||isMarriagePaid)?(isMarriagePaid?"marriage-initial-enquiry":intakeService+"-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:((isPaidEnquiry||isMarriagePaid)?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:((isPaidEnquiry||isMarriagePaid)?true:null),catalogue_offer_advance_inr:catalogueOffer?299:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:((isPaidEnquiry||isMarriagePaid)?0:null),initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null,intake_fee_type:(isPaidEnquiry||isMarriagePaid)?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
+    s.className="status";s.textContent=catalogueOffer?"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…":"Your enquiry has been submitted. Opening the ₹299 ILS UPI payment…";
+    checkoutStarted=true;
+    const modal=document.getElementById("marriagePaymentModal");
+    document.getElementById("marriagePaymentTitle").textContent=catalogueOffer?"Complete your ₹299 advance payment": "Complete your ₹299 initial enquiry and coordination payment";
+    modal.querySelector("p").textContent="Your enquiry details have been submitted to ILS. Complete the UPI payment below. Your order is confirmed only after payment verification. The ₹299 is credited against eligible ILS charges for this same matter.";
+    modal.hidden=false;document.body.style.overflow="hidden";
+    await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:"marriagePaymentStatus"});
     return;
    }
    await ILS.submitRequirement(inquiryPayload);
-   s.className="status ok";s.textContent="Enquiry submitted successfully. No payment is required to request a callback. Any paid assessment or final service fee will be disclosed and confirmed separately before work begins.";form.reset()}catch(err){s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
+   s.className="status ok";s.textContent="Enquiry submitted successfully. No payment is required to request a callback. Any paid assessment or final service fee will be disclosed and confirmed separately before work begins.";form.reset()}catch(err){checkoutStarted=false;const paymentStatus=document.getElementById("marriagePaymentStatus");if(paymentStatus&& !document.getElementById("marriagePaymentModal").hidden){paymentStatus.className="status err";paymentStatus.textContent="Unable to open payment: "+(err.message||"service unavailable");}s.className="status err";s.textContent="Unable to submit right now: "+(err.message||"service unavailable")}}
  );
 });
 })();
