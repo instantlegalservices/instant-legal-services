@@ -213,13 +213,30 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
 
 <section class="panel admin-workspace-panel" id="govRouteVerificationPanel" data-admin-workspace="operations">
 <h2>🌐 Official Route Verification</h2>
-<p style="color:#9ca7b6;margin-top:-6px">Admin-only live verification of the 10 ILS official-route catalogue entries. Uses your current authenticated admin session; no customer signup or production payment flow is touched.</p>
+<p style="color:#9ca7b6;margin-top:-6px">Admin-only verification of the current government-route registry. An ACTIVE Government Route Verifier assignment is required; checks never activate routes automatically.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
 <button id="verifyGovRoutesBtn" class="btnx primary" type="button">Verify All Official Routes</button>
 <button id="refreshGovRoutesBtn" class="btnx secondary" type="button">Refresh Results</button>
 </div>
 <div id="govRouteVerificationMsg" class="msg"></div>
-<div class="table-wrap"><table class="action-queue-table"><thead><tr><th>Code</th><th>Official route</th><th>Status</th><th>HTTP</th><th>Final URL</th><th>Redirects</th><th>Error</th></tr></thead><tbody id="govRouteVerificationBody"><tr><td colspan="7" style="text-align:center">Loading route verification state…</td></tr></tbody></table></div>
+<div class="panel" style="margin:14px 0;padding:14px;background:#111827;border:1px solid #344256">
+ <h3 style="margin:0 0 8px">Government Route Verifier Access</h3>
+ <p style="color:#9ca7b6;margin:0 0 12px">Admin-only assignment. Search by the exact registered email, select the account, then explicitly set its access status. Every change is audited.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+  <div style="flex:1;min-width:220px"><label for="govVerifierEmailSearch">Registered account email</label><input id="govVerifierEmailSearch" type="email" autocomplete="off" placeholder="name@example.com"></div>
+  <button id="searchGovVerifierUserBtn" class="btnx secondary" type="button">Find account</button>
+ </div>
+ <div id="govVerifierSearchResults" style="margin-top:8px"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px">
+  <div style="flex:1;min-width:220px"><label for="govVerifierSelectedUser">Selected auth user ID</label><input id="govVerifierSelectedUser" readonly placeholder="Select a verified account above"></div>
+  <div style="min-width:160px"><label for="govVerifierStatus">Access status</label><select id="govVerifierStatus"><option value="PENDING">PENDING</option><option value="ACTIVE">ACTIVE</option><option value="SUSPENDED">SUSPENDED</option><option value="RETIRED">RETIRED</option></select></div>
+  <button id="saveGovVerifierAssignmentBtn" class="btnx primary" type="button" disabled>Save assignment</button>
+ </div>
+ <div id="govVerifierAssignmentMsg" class="msg" style="margin-top:8px"></div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px"><strong>Current verifier assignments</strong><button id="refreshGovVerifierAssignmentsBtn" class="btnx secondary" type="button">Refresh roster</button></div>
+ <div class="table-wrap"><table class="action-queue-table"><thead><tr><th>Account</th><th>User ID</th><th>Status</th><th>Updated</th></tr></thead><tbody id="govVerifierAssignmentBody"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</div>
+<div class="table-wrap"><table class="action-queue-table"><thead><tr><th>Route</th><th>Service</th><th>Official URL</th><th>Route status</th><th>Latest check</th><th>HTTP</th><th>Evidence gap</th></tr></thead><tbody id="govRouteVerificationBody"><tr><td colspan="7" style="text-align:center">Loading route verification state…</td></tr></tbody></table></div>
 </section>
 
     <section class="panel admin-workspace-panel" id="actionAssistanceQueuePanel" data-admin-workspace="operations">
@@ -1615,10 +1632,68 @@ async function loadGovRouteVerification(){
  const body=$("govRouteVerificationBody");if(!body)return;
  body.innerHTML='<tr><td colspan="7" style="text-align:center">Loading…</td></tr>';
  try{
-  const {data,error}=await sb.from("ils_government_route_catalog").select("service_code,title,official_url,verification_status,last_http_status,last_final_url,last_redirect_count,verification_error").eq("active",true).order("service_code");
+  const {data:routes,error}=await sb.from("gov_service_routes")
+   .select("id,route_code,official_domain,official_service_url,route_status,service:gov_service_passports!inner(service_code,service_name),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
+   .order("priority",{ascending:true});
   if(error)throw error;
-  body.innerHTML=(data||[]).map(r=>'<tr><td>'+esc(r.service_code)+'</td><td><a href="'+esc(r.official_url||"")+'" target="_blank" rel="noopener">'+esc(r.title||"—")+'</a></td><td>'+esc(r.verification_status||"—")+'</td><td>'+esc(r.last_http_status??"—")+'</td><td style="max-width:360px;word-break:break-all">'+esc(r.last_final_url||"—")+'</td><td>'+esc(r.last_redirect_count??"—")+'</td><td>'+esc(r.verification_error||"—")+'</td></tr>').join("")||'<tr><td colspan="7" style="text-align:center">No active routes.</td></tr>';
+  const ids=(routes||[]).map(r=>r.id);
+  let latest={};
+  if(ids.length){
+   const {data:snapshots,error:snapshotError}=await sb.from("gov_route_verification_snapshots")
+    .select("route_id,result,http_status,final_url,checked_at,failure_reason")
+    .in("route_id",ids).order("checked_at",{ascending:false});
+   if(snapshotError)throw snapshotError;
+   for(const snap of snapshots||[])if(!latest[snap.route_id])latest[snap.route_id]=snap;
+  }
+  body.innerHTML=(routes||[]).map(r=>{
+   const snap=latest[r.id]||{};
+   const service=Array.isArray(r.service)?r.service[0]:r.service;
+   const state=Array.isArray(r.state)?r.state[0]:r.state;
+   const district=Array.isArray(r.district)?r.district[0]:r.district;
+   const authority=Array.isArray(r.authority)?r.authority[0]:r.authority;
+   const geography=[state?.state_name,district?.district_name,authority?.authority_name].filter(Boolean).join(" / ");
+   return '<tr><td>'+esc(r.route_code||"—")+'</td><td>'+esc(service?.service_name||service?.service_code||"—")+'</td><td style="max-width:240px;word-break:break-all"><a href="'+esc(r.official_service_url||"")+'" target="_blank" rel="noopener">'+esc(r.official_domain||"Open official route")+'</a></td><td>'+esc(r.route_status||"—")+'</td><td>'+esc(snap.result||"NOT CHECKED")+'</td><td>'+esc(snap.http_status??"—")+'</td><td>'+esc(snap.failure_reason||(!geography?"Geography / authority metadata missing":"—"))+'</td></tr>';
+  }).join("")||'<tr><td colspan="7" style="text-align:center">No government routes configured.</td></tr>';
  }catch(e){body.innerHTML='<tr><td colspan="7" style="text-align:center">Unable to load route state: '+esc(e?.message||"Unknown error")+'</td></tr>';}
+}
+
+async function searchGovVerifierUsers(){
+ const q=$("govVerifierEmailSearch").value.trim();
+ const box=$("govVerifierSearchResults");box.innerHTML="Searching…";
+ try{
+  const {data,error}=await sb.functions.invoke("ils-admin-gov-verifier-assignments",{body:{action:"search_users",query:q}});
+  if(error)throw error;
+  const users=data?.users||[];
+  box.innerHTML=users.length?users.map(u=>'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #344256"><span>'+esc(u.email)+'<small style="display:block;color:#9ca7b6">'+esc(u.id)+'</small></span><button class="btnx secondary chooseGovVerifierUser" type="button" data-id="'+esc(u.id)+'" data-email="'+esc(u.email)+'">Select</button></div>').join(""):'<p>No matching account found.</p>';
+  box.querySelectorAll(".chooseGovVerifierUser").forEach(btn=>btn.addEventListener("click",()=>{
+   $("govVerifierSelectedUser").value=btn.dataset.id;
+   $("saveGovVerifierAssignmentBtn").disabled=false;
+   msg("govVerifierAssignmentMsg","Selected account: "+btn.dataset.email,"ok");
+  }));
+ }catch(e){box.textContent="Account search failed: "+(e?.message||"Admin authorization required.");}
+}
+async function saveGovVerifierAssignment(){
+ const userId=$("govVerifierSelectedUser").value.trim(),status=$("govVerifierStatus").value;
+ if(!userId){msg("govVerifierAssignmentMsg","पहले registered account चुनें।","err");return;}
+ if(!confirm("Confirm Government Route Verifier status '"+status+"' for this account? ACTIVE status permits route verification."))return;
+ const btn=$("saveGovVerifierAssignmentBtn");btn.disabled=true;
+ try{
+  const {data,error}=await sb.functions.invoke("ils-admin-gov-verifier-assignments",{body:{action:"set_status",user_id:userId,status}});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.code||"Assignment rejected");
+  msg("govVerifierAssignmentMsg","Verifier assignment updated: "+status,"ok");
+  await loadGovVerifierAssignments();
+ }catch(e){msg("govVerifierAssignmentMsg","Assignment failed: "+(e?.message||"Unknown error"),"err");}
+ finally{btn.disabled=false;}
+}
+async function loadGovVerifierAssignments(){
+ const body=$("govVerifierAssignmentBody");if(!body)return;body.innerHTML='<tr><td colspan="4">Loading…</td></tr>';
+ try{
+  const {data,error}=await sb.functions.invoke("ils-admin-gov-verifier-assignments",{body:{action:"list"}});
+  if(error)throw error;
+  const rows=data?.verifiers||[];
+  body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+esc(r.email||"Unknown account")+'</td><td>'+esc(r.user_id)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.updated_at?new Date(r.updated_at).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="4" style="text-align:center">No verifier assignments.</td></tr>';
+ }catch(e){body.innerHTML='<tr><td colspan="4">Roster unavailable: '+esc(e?.message||"Admin authorization required.")+'</td></tr>';}
 }
 async function verifyGovRoutes(){
  const btn=$("verifyGovRoutesBtn");if(btn)btn.disabled=true;
@@ -1723,7 +1798,7 @@ $("logoutBtn").addEventListener("click",async()=>{
   await sb.auth.signOut();
   location.href="admin.html";
 });
-$("refreshBtn").addEventListener("click",async()=>{msg("appMsg","Refreshing…","");await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);msg("appMsg","Dashboard refreshed.","ok")});
+$("refreshBtn").addEventListener("click",async()=>{msg("appMsg","Refreshing…","");await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification(),loadGovVerifierAssignments()]);msg("appMsg","Dashboard refreshed.","ok")});
 
 $("loadAdvocatesBtn").addEventListener("click",loadAdvocates);
 function positionSmartMenu(toggle,menu){
@@ -1808,6 +1883,9 @@ $("clearProfessionalFeeBtn").addEventListener("click",clearProfessionalFeeForm);
 $("refreshActionQueueBtn").addEventListener("click",loadActionAssistanceQueue);
 $("verifyGovRoutesBtn").addEventListener("click",verifyGovRoutes);
 $("refreshGovRoutesBtn").addEventListener("click",loadGovRouteVerification);
+$("searchGovVerifierUserBtn").addEventListener("click",searchGovVerifierUsers);
+$("saveGovVerifierAssignmentBtn").addEventListener("click",saveGovVerifierAssignment);
+$("refreshGovVerifierAssignmentsBtn").addEventListener("click",loadGovVerifierAssignments);
 $("actionQueueSearch").addEventListener("input",renderActionAssistanceQueue);
 $("actionQueueStatusFilter").addEventListener("change",renderActionAssistanceQueue);
 $("refreshUpiProofsBtn").addEventListener("click",loadUpiProofs);
