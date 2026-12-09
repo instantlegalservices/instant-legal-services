@@ -47,8 +47,16 @@ try {
   ];
   assert.ok(homepageCards.length >= expectedHomepageCards.length, "homepage must expose all nine required assistance cards");
   for (const expected of expectedHomepageCards) {
-    assert.ok(homepageCards.some(card => card.label === expected.label && card.href === expected.href),
-      "homepage card must retain its expected destination: " + expected.label);
+    const expectedDestination = new URL(expected.href, baseUrl);
+    const hasExpectedCard = homepageCards.some(card => {
+      if (card.label !== expected.label) return false;
+      const actualDestination = new URL(card.href, baseUrl);
+      return actualDestination.pathname === expectedDestination.pathname &&
+        actualDestination.search === expectedDestination.search;
+    });
+    assert.ok(hasExpectedCard,
+      "homepage card must retain its expected destination: " + expected.label +
+      "; observed: " + JSON.stringify(homepageCards.filter(card => card.label === expected.label)));
     await page.goto(new URL(expected.href, baseUrl).toString(), { waitUntil: "domcontentloaded" });
     const cta = page.locator('a[href*="assistance.html?service="]').first();
     await cta.waitFor({ state: "visible" });
