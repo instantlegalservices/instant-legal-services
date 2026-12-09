@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const migrationPath = path.join(__dirname, "..", "supabase", "migrations", "20261209180000_harden_private_client_portal_rpcs.sql");
 const sql = fs.readFileSync(migrationPath, "utf8");
+const portalHtml = fs.readFileSync(path.join(__dirname, "..", "portal.html"), "utf8");
 
 const required = [
   ["private token must have an expiry", /client_access_expires_at IS NOT NULL/],
@@ -20,4 +21,13 @@ for (const [label, pattern] of required) {
 for (const fn of ["get_client_assigned_advocate", "get_client_portal", "send_client_portal_message"]) {
   if (!sql.includes("FUNCTION public." + fn + "(")) throw new Error("Missing protected RPC replacement: " + fn);
 }
-console.log("PASS: private client portal RPC migration contains expiry, assignment-contact, approved-advocate, message-size, rate-limit and search_path controls.");
+if (!portalHtml.includes(`id="clientChatInput" rows="3" maxlength="3000"`)) {
+  throw new Error("Client portal chat textarea must enforce the 3000 character limit");
+}
+if (!portalHtml.includes("if(msg.length>3000)")) {
+  throw new Error("Client portal chat handler must reject messages above 3000 characters before RPC");
+}
+if (!portalHtml.includes("r.data?.message")) {
+  throw new Error("Client portal must surface RPC validation and rate-limit messages");
+}
+console.log("PASS: private client portal RPC migration and UI agree on token expiry, advocate disclosure, message size, rate limit and search_path controls.");
