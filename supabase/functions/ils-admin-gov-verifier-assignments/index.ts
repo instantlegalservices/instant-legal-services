@@ -15,7 +15,7 @@ const emailOf = (u: any) => String(u?.email || "");
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null,{status:204,headers:HEADERS});
   if (req.method !== "POST") return json({ok:false,code:"METHOD_NOT_ALLOWED"},405);
-  const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
   if(!token) return json({ok:false,code:"AUTH_REQUIRED"},401);
   if(!URL||!SERVICE_KEY) return json({ok:false,code:"SERVER_CONFIG_MISSING"},503);
   const db=createClient(URL,SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
