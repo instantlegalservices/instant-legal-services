@@ -8,6 +8,8 @@ on:
       - "scripts/test-business-compliance-enquiry.js"
       - "scripts/test-public-lead-privileges.js"
       - "scripts/test-admin-crm-security-migrations.js"
+      - "scripts/test-client-portal-security-contract.js"
+      - "scripts/test-private-client-portal-rpcs.sql"
       - ".github/workflows/test-business-compliance-enquiry.yml"
       - "supabase/migrations/**"
   workflow_dispatch:
