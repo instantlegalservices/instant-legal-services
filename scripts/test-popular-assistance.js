@@ -265,7 +265,7 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
     const paidOffer=await page.evaluate(()=>window.__ilsInquiryTest);
     if(paidOffer.lead!==null||paidOffer.order?.slug!=="ils-enquiry-fee-199")throw new Error("Launch offer must use only the existing UPI order handoff.");
     if(paidOffer.order?.details?.catalogue_offer_advance_included_in_total!==true||paidOffer.order?.details?.catalogue_offer_balance_after_advance_inr!==700)throw new Error("GST registration offer must carry ₹299 included advance and ₹700 remaining balance.");
-    if(paidOffer.order?.options?.autoPay!==true||paidOffer.order?.options?.forceQr!==true||paidOffer.order?.options?.paymentContainerId!=="assistStatus")throw new Error("Launch offer did not retain the existing UPI QR checkout.");
+    if(paidOffer.order?.options?.autoPay!==true||paidOffer.order?.options?.forceQr!==true||paidOffer.order?.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Launch offer did not retain the existing UPI QR checkout.");
     const launchCopy=await page.locator("#feeAdjustmentCopy").innerText();
     if(!launchCopy.includes("₹999")||!launchCopy.includes("₹700")||!launchCopy.includes("not an extra fee"))throw new Error("GST launch offer must clearly show total price and remaining balance.");
     console.log("FREE_STANDARD_ENQUIRY_AND_PAID_LAUNCH_OFFER_UPI=PASS");
