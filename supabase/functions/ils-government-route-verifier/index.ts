@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { evaluateGeography } from "./jurisdiction.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -149,7 +150,7 @@ Deno.serve(async (req) => {
     ? [...new Set(body.service_codes.map((v: unknown) => String(v).trim()).filter(Boolean))].slice(0, 30)
     : [];
   let query = admin.from("gov_service_routes")
-    .select("id,route_code,route_level,official_domain,official_service_url,official_source_url,state_id,district_id,authority_id,route_status,service:gov_service_passports!inner(service_code,service_name,state_id,district_id,tehsil_id,authority_id),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
+    .select("id,route_code,route_level,official_domain,official_service_url,official_source_url,state_id,district_id,authority_id,route_status,service:gov_service_passports!inner(service_code,service_name,state_id,district_id,tehsil_id,authority_id,state:gov_states(state_name),district:gov_districts(district_name),tehsil:gov_tehsils(tehsil_name),authority:gov_authorities(authority_name)),state:gov_states(state_name),district:gov_districts(district_name),tehsil:gov_tehsils(tehsil_name),authority:gov_authorities(authority_name)")
     .eq("route_status", "REVIEW").order("priority", { ascending: true });
   if (requested.length) query = query.in("route_code", requested);
   const { data: routes, error: routeError } = await query;
@@ -184,11 +185,15 @@ Deno.serve(async (req) => {
       const stateMeta = relationOne(route.state);
       const districtMeta = relationOne(route.district);
       const authorityMeta = relationOne(route.authority);
-      const stateName = stateMeta?.state_name || "";
-      const districtName = districtMeta?.district_name || "";
-      const geographyMatch = !!(stateName && content.includes(stateName.toLowerCase()) &&
-        (!districtName || content.includes(districtName.toLowerCase())));
-      const authorityName = authorityMeta?.authority_name || "";
+      const serviceState = relationOne(serviceMeta?.state);
+      const serviceDistrict = relationOne(serviceMeta?.district);
+      const serviceTehsil = relationOne(serviceMeta?.tehsil);
+      const stateName = stateMeta?.state_name || serviceState?.state_name || "";
+      const districtName = districtMeta?.district_name || serviceDistrict?.district_name || "";
+      const tehsilName = relationOne(route.tehsil)?.tehsil_name || serviceTehsil?.tehsil_name || "";
+      const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content);
+      const geographyMatch = geography.match;
+      const authorityName = authorityMeta?.authority_name || relationOne(serviceMeta?.authority)?.authority_name || "";
       const authorityMatch = !!(authorityName && content.includes(authorityName.toLowerCase()));
       const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch;
       const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
@@ -200,7 +205,8 @@ Deno.serve(async (req) => {
         service_page: { url: page.finalUrl, title, content_type: page.contentType },
         official_source: { url: source.finalUrl, title: pageTitle(source.html), content_type: source.contentType, http_status: source.status },
         evidence_flags: { official_domain_match: domainOk, service_identity_match: serviceIdentity, official_source_identity_match: sourceOk, geography_match: geographyMatch, authority_match: authorityMatch, https_ok: httpsOk },
-        missing_metadata: { state: !stateName, district: !districtName, authority: !authorityName },
+        jurisdiction: { route_level: route.route_level, geography_applicable: geography.applicable, geography_missing: geography.missing },
+        missing_metadata: { state: !stateName, district: !districtName, tehsil: !tehsilName, authority: !authorityName },
         checked_at: new Date().toISOString()
       };
       const { data: snapshotId, error: recordError } = await authenticated.rpc("record_government_route_verification", {
@@ -215,7 +221,7 @@ Deno.serve(async (req) => {
         p_authority_match: authorityMatch,
         p_https_ok: httpsOk,
         p_result: result,
-        p_failure_reason: pass ? null : "One or more route identity, geography, authority or HTTP checks remain unverified.",
+        p_failure_reason: pass ? null : "One or more route identity, applicable geography, authority or HTTP checks remain unverified.",
         p_source_snapshot: sourceSnapshot
       });
       results.push({ route_code: route.route_code, result: recordError ? "HOLD" : result, snapshot_id: recordError ? null : snapshotId, http_status: page.status, service_identity_match: serviceIdentity, official_source_identity_match: sourceOk, geography_match: geographyMatch, authority_match: authorityMatch, duration_ms: Date.now() - started, failure: recordError?.message || null });
