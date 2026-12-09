@@ -1,5 +1,5 @@
 name: Business Compliance Enquiry E2E
-# PR regression also executes the private client portal RPC migration fixture.
+# PR regression executes private client portal RPC migration and UI contract fixtures (including the 3000-character client chat limit).
 
 on:
   pull_request:
