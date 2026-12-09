@@ -4,7 +4,7 @@ const fs = require("node:fs");
 
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
 if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes('"marriage-services":{title:"Marriage Services — Court Marriage & Registration"')||!assistanceSource.includes("marriagePaymentModal"))throw new Error("Standard service enquiries, Traffic Challan and Marriage paid CRM-linked checkout contracts must remain present.");
+if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes('"marriage-services":{title:"Marriage Services — Court Marriage & Registration"')||!assistanceSource.includes("marriagePaymentModal"))throw new Error("Standard service enquiries, Traffic Challan and Marriage paid CRM-linked checkout contracts must remain present.");
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
