@@ -1,5 +1,10 @@
 name: Checkout Resume UI E2E
 
+# This E2E mutates shared TEST payment_proofs rows; serialize runs to avoid cross-run cleanup races.
+concurrency:
+  group: ils-shared-test-upi-proof-e2e
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
   pull_request:
