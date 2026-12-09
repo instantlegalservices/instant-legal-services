@@ -46,8 +46,8 @@ const assignmentMigration = fs.readFileSync(path.join(root, "supabase/migrations
 for (const token of [
   'from("ils_admin_users")',
   'db.auth.getUser(token)',
-  'action === "search_users"',
-  'action === "set_status"',
+  'body.action==="search_users"',
+  'body.action==="set_status"',
   'ils_admin_set_gov_verifier_status',
   'p_actor_user_id:actor',
   'p_target_user_id:userId',
