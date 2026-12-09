@@ -45,7 +45,7 @@ try {
     { label: "Consumer Matters", href: "services/consumer-banking-disputes/" },
     { label: "Cyber Fraud Assistance", href: "services/cyber-fraud-assistance/" }
   ];
-  assert.equal(homepageCards.length, 9, "homepage must expose all nine assistance cards");
+  assert.equal(homepageCards.length, 10, "homepage must expose all nine original assistance cards plus the dedicated Marriage card");
   for (const expected of expectedHomepageCards) {
     assert.ok(homepageCards.some(card => card.label === expected.label && card.href === expected.href),
       "homepage card must retain its expected destination: " + expected.label);
