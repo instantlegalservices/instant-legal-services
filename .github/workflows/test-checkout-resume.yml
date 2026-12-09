@@ -24,6 +24,7 @@ on:
       - "assets/ils-tools.js"
       - "assets/ils-core.js"
       - "scripts/test-popular-assistance.js"
+      - "scripts/test-popular-assistance-universal-payment.js"
       - ".github/workflows/test-checkout-resume.yml"
 
 jobs:
