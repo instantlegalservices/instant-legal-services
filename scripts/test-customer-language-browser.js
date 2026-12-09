@@ -148,7 +148,7 @@ const { chromium } = require("playwright");
     const expectedHindi = {
       heading: "हमारी प्रमुख सेवाएँ", legal: "कानूनी सेवाएँ", gst: "GST एवं अनुपालन",
       tax: "कर सेवाएँ", registration: "बकाया धनराशि की वसूली", advisory: "यातायात चालान सहायता",
-      family: "विवाह एवं विवाह पंजीकरण", property: "संपत्ति एवं भूमि विवाद",
+      family: "पारिवारिक एवं वैवाहिक मामले", property: "संपत्ति एवं भूमि विवाद",
       consumer: "उपभोक्ता मामले", allServices: "साइबर धोखाधड़ी सहायता",
       allServicesHref: "services/cyber-fraud-assistance/", catalogue: "सभी सेवाएँ देखें →"
     };
