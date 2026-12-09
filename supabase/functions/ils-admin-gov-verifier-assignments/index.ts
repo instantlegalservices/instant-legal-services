@@ -42,7 +42,8 @@ Deno.serve(async (req) => {
   if(body.action==="list"){
     const {data,error}=await db.from("gov_verifiers").select("id,user_id,status,created_at,updated_at,created_by").order("updated_at",{ascending:false});
     if(error) return json({ok:false,code:"VERIFIER_LIST_FAILED"},503);
-    return json({ok:true,verifiers:data||[]});
+    const verifiers=await Promise.all((data||[]).map(async (row:any)=>{const {data:user}=await db.auth.admin.getUserById(row.user_id);return {...row,email:user?.user?.email||null};}));
+    return json({ok:true,verifiers});
   }
   if(body.action==="set_status"){
     const userId=String(body.user_id||"").trim();
