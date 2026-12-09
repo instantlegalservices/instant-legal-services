@@ -3,7 +3,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const fn = fs.readFileSync(path.join(root, "supabase/functions/ils-government-route-verifier/index.ts"), "utf8");
 const admin = fs.readFileSync(path.join(root, "admin.html"), "utf8");
-const { evaluateGeography } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.js");
+const { evaluateGeography } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.cjs");
 function must(condition, message) { if (!condition) throw new Error(message); }
 for (const token of [
   'from("gov_service_routes")',
