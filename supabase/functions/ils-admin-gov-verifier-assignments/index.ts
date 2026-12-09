@@ -51,22 +51,10 @@ Deno.serve(async (req) => {
       return json({ok:false,code:"INVALID_ASSIGNMENT"},400);
     const {data:userResult,error:userError}=await db.auth.admin.getUserById(userId);
     if(userError||!userResult?.user) return json({ok:false,code:"AUTH_USER_NOT_FOUND"},404);
-    const {data:existing,error:readError}=await db.from("gov_verifiers").select("id,status").eq("user_id",userId).maybeSingle();
-    if(readError) return json({ok:false,code:"ASSIGNMENT_LOOKUP_FAILED"},503);
-    let verifierId=existing?.id||null;
-    if(existing){
-      const {error}=await db.from("gov_verifiers").update({status,updated_at:new Date().toISOString()}).eq("id",existing.id);
-      if(error) return json({ok:false,code:"ASSIGNMENT_UPDATE_FAILED"},503);
-    }else{
-      const {data:created,error}=await db.from("gov_verifiers").insert({user_id:userId,status,created_by:actor}).select("id").single();
-      if(error) return json({ok:false,code:"ASSIGNMENT_CREATE_FAILED"},503);
-      verifierId=created.id;
-    }
-    const {error:auditError}=await db.from("gov_verifier_assignment_audit").insert({
-      verifier_id:verifierId,target_user_id:userId,actor_user_id:actor,
-      action:existing?"STATUS_CHANGED":"ASSIGNED",previous_status:existing?.status||null,new_status:status
+    const {data:result,error:rpcError}=await db.rpc("ils_admin_set_gov_verifier_status",{
+      p_actor_user_id:actor,p_target_user_id:userId,p_status:status
     });
-    if(auditError) return json({ok:false,code:"AUDIT_WRITE_FAILED",message:"Status was updated but audit write failed; reconcile before further changes."},503);
+    if(rpcError) return json({ok:false,code:"ASSIGNMENT_RPC_FAILED",message:rpcError.message},503);
     return json({ok:true,user_id:userId,status});
   }
   return json({ok:false,code:"UNKNOWN_ACTION"},400);
