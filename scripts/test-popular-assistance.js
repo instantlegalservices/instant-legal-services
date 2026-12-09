@@ -19,7 +19,10 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
     const base=(process.env.BASE_URL||"http://127.0.0.1:4173/").replace(/\/$/,"");
     await page.goto(base+"/");
     const cards=page.locator("#popular-assistance .popular-card");
-    if(await cards.count()!==9)throw new Error("Expected nine Popular Assistance cards.");
+    if(await cards.count()!==10)throw new Error("Expected ten Popular Assistance cards, including the dedicated Court Marriage card.");
+    const marriageCard=page.locator("#popular-assistance .popular-card.marriage");
+    if(await marriageCard.count()!==1||await marriageCard.getAttribute("href")!=="services/marriage-services/")throw new Error("Dedicated Court Marriage card is missing or has the wrong route.");
+    if(!(await marriageCard.innerText()).includes("Court Marriage"))throw new Error("Dedicated Court Marriage card label is missing.");
     const heroEnd=await page.locator("#start").evaluate(el=>el.compareDocumentPosition(document.querySelector("#popular-assistance")) & Node.DOCUMENT_POSITION_FOLLOWING);
     const businessAfter=await page.locator("#popular-assistance").evaluate(el=>el.compareDocumentPosition(document.querySelector("#business-lines")) & Node.DOCUMENT_POSITION_FOLLOWING);
     if(!heroEnd||!businessAfter)throw new Error("Popular Assistance must sit immediately after the search/intake hero and before the following homepage sections.");
@@ -29,6 +32,10 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
      if(await page.locator("#popular-assistance .popular-fee-note").count()!==1||!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("₹299 initial assessment and coordination fee"))throw new Error("Homepage service cards must disclose the enquiry fee adjustment.");
     await page.selectOption("#language","hi-IN");
     if(await page.locator("#popular-assistance-title").innerText()!=="हमारी प्रमुख सेवाएँ")throw new Error("Hindi language did not localize Popular Assistance title.");
+    if(!(await marriageCard.innerText()).includes("विवाह एवं कोर्ट मैरिज"))throw new Error("Dedicated marriage card did not localize to Hindi.");
+    await page.selectOption("#language","en-IN");
+    if(!(await marriageCard.innerText()).includes("Court Marriage & Registration"))throw new Error("Dedicated marriage card did not localize to English.");
+    await page.selectOption("#language","hi-IN");
      if(!(await page.locator("#popular-assistance .popular-fee-note").innerText()).includes("अतिरिक्त नहीं"))throw new Error("Homepage fee adjustment note did not localize to Hindi.");
     const routes={
       legal:"services/legal-drafting/",
