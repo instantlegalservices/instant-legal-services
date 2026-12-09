@@ -1,4 +1,4 @@
-const CACHE = "ils-v14-professional-ui";
+const CACHE = "ils-v15-homepage-contact-refresh";
 
 const STATIC_ASSETS = [
   "./",
@@ -16,7 +16,7 @@ const STATIC_ASSETS = [
   "./manifest.webmanifest",
   "./assets/ils.css",
   "./assets/ils-core.js?v=13",
-  "./assets/pwa.js?v=16"
+  "./assets/pwa.js?v=17"
 ];
 
 self.addEventListener("install", event => {
