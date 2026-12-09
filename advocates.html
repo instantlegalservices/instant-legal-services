@@ -60,15 +60,17 @@ async function renderAdv(){
  try{
   const rows=await ILS.advocates({limit:50,q:aq.value.trim(),state:astate.value,area:aarea.value});
   if(requestId!==advRequestSequence)return;
-  advGrid.innerHTML=rows.length?rows.map(function(a){
+  advGrid.innerHTML=rows.length?rows.map(function(a,index){
    const areas=ILS.split(a.primary_practice_area).slice(0,5);
    const photo=a.photo_url||a.profile_photo_url;
-   const profile=JSON.stringify(a).replace(/\\/g,"\\\\").replace(/'/g,"&#39;");
    const photoHtml=photo?'<img class="adv-photo" loading="lazy" decoding="async" src="'+ILS.esc(photo)+'" alt="'+ILS.esc(a.advocate_name||"Advocate")+'">':'<div class="adv-photo" aria-hidden="true"></div>';
    const areaHtml=areas.length?areas.map(function(x){return '<span class="chip">'+ILS.esc(x)+'</span>';}).join(""):'<span class="chip">Professional profile</span>';
    const experience=a.years_of_practice?'<div class="adv-experience">'+ILS.esc(a.years_of_practice)+' Years Experience</div>':'';
-   return '<article class="adv-card"><div class="adv-top">'+photoHtml+'<div class="adv-identity"><div class="adv-name">'+ILS.esc(a.advocate_name||"Advocate")+'</div><div class="verified">✓ '+ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":"Verified Advocate")+'</div><div class="meta">'+ILS.esc(a.district_court||a.practice_state||"Jurisdiction not specified")+'</div>'+experience+'</div></div><div class="adv-details"><p class="adv-practice-label">PRACTICE AREAS</p><div class="chips">'+areaHtml+'</div></div><div class="actions"><button class="btn adv-view" type="button" onclick="showProfile('+profile+')">View Profile →</button><a class="btn adv-contact" href="assistance.html?advocate='+encodeURIComponent(a.id)+'">Contact</a></div></article>';
+   return '<article class="adv-card"><div class="adv-top">'+photoHtml+'<div class="adv-identity"><div class="adv-name">'+ILS.esc(a.advocate_name||"Advocate")+'</div><div class="verified">✓ '+ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":"Verified Advocate")+'</div><div class="meta">'+ILS.esc(a.district_court||a.practice_state||"Jurisdiction not specified")+'</div>'+experience+'</div></div><div class="adv-details"><p class="adv-practice-label">PRACTICE AREAS</p><div class="chips">'+areaHtml+'</div></div><div class="actions"><button class="btn adv-view" type="button" data-profile-index="'+index+'">View Profile →</button><a class="btn adv-contact" href="assistance.html?advocate='+encodeURIComponent(a.id)+'">Contact</a></div></article>';
   }).join(""):'<div class="empty adv-empty">No profiles match your search.</div>';
+  advGrid.querySelectorAll(".adv-view").forEach(function(button){
+   button.addEventListener("click",function(){showProfile(rows[Number(button.dataset.profileIndex)]);});
+  });
  }catch(error){
   if(requestId===advRequestSequence)advGrid.innerHTML='<div class="empty adv-empty">Advocate profiles could not be loaded. Please try again.</div>';
   console.error("ILS advocate search:",error);
