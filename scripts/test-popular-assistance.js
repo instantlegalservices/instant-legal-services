@@ -90,13 +90,16 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
           if(await card.locator("ul li").count()<3)throw new Error("Marriage service card "+(n+1)+" is missing its required-document checklist.");
           const link=card.locator("a.cta");
           if(await link.count()!==1)throw new Error("Marriage service card "+(n+1)+" must have one enquiry action.");
-          const target=new URL(await link.getAttribute("href"),"https://instantlegalservices.in");
-          if(target.searchParams.get("service")!=="marriage-services"||!target.searchParams.get("option"))throw new Error("Marriage service card "+(n+1)+" does not open the selected existing enquiry form.");
+          const linkHref=await link.getAttribute("href");
+          const cardHref=await card.getAttribute("data-enquiry-url");
+          const target=new URL(linkHref,"https://instantlegalservices.in");
+          if(cardHref!==linkHref||target.searchParams.get("service")!=="marriage-services"||!target.searchParams.get("option")||await card.getAttribute("tabindex")!=="0")throw new Error("Marriage service card "+(n+1)+" is not keyboard-accessible or does not open its selected existing enquiry form.");
         }
         if(!(await page.locator("main").innerText()).includes("₹299 initial enquiry and coordination fee"))throw new Error("Marriage page must disclose the ₹299 initial enquiry fee.");
         const firstMarriageHref=await marriageCards.first().locator("a.cta").getAttribute("href");
         const firstMarriageUrl=new URL(firstMarriageHref,"https://instantlegalservices.in");
-        await page.goto(base+firstMarriageUrl.pathname+firstMarriageUrl.search);
+        await marriageCards.first().click({position:{x:10,y:10}});
+        await page.waitForURL(url=>url.pathname===firstMarriageUrl.pathname&&url.searchParams.get("service")==="marriage-services"&&url.searchParams.get("option")===firstMarriageUrl.searchParams.get("option"),{timeout:10000});
         if((await page.locator("#standardHelp h1").innerText()).trim()!=="Marriage Services — Court Marriage & Registration")throw new Error("Marriage enquiry heading did not prefill.");
         if(await page.locator("#serviceOption").inputValue()!==firstMarriageUrl.searchParams.get("option"))throw new Error("Selected marriage service did not prefill in the existing enquiry form.");
         if((await page.locator("#matter").inputValue())!=="Family / Matrimonial")throw new Error("Marriage enquiry did not prefill the Family / Matrimonial matter category.");
