@@ -21,4 +21,10 @@ function evaluateGeography(routeLevel, stateName, districtName, tehsilName, cont
   return { match: false, applicable: true, missing: ["unsupported_route_level"] };
 }
 
-module.exports = { evaluateGeography };
+function hasAuthorityEvidence(authorityName, ...evidence) {
+  const authority = String(authorityName || "").trim().toLowerCase();
+  if (!authority) return false;
+  const combined = evidence.map(value => String(value || "").toLowerCase()).join(" ");
+  return combined.includes(authority);
+}
+module.exports = { evaluateGeography, hasAuthorityEvidence };
