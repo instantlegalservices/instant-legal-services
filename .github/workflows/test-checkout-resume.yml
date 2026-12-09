@@ -357,6 +357,7 @@ jobs:
                 sessionStorage.setItem('ils_pending_checkout', JSON.stringify({
                   slug: 'official-route-guidance',
                   checkoutIntentId: 'negative-callback-intent',
+                  requiresReentry: true,
                   toolRunId: null, returnTo, createdAt: Date.now()
                 }));
               });
