@@ -932,6 +932,57 @@
           ]
         }
       ]
+    },
+    {
+      "slug": "marriage-services",
+      "title": "Court Marriage, Marriage Registration & Certificate Assistance in India | ILS",
+      "description": "Explore court marriage under the Special Marriage Act, marriage registration, marriage certificate, Hindu and interfaith marriage documentation, affidavits and correction assistance across India. View service-wise document checklists and submit an ILS enquiry.",
+      "h1": "Court Marriage, Marriage Registration & Marriage Certificate Assistance",
+      "summary": "Find the right starting point for court marriage, marriage registration after a ceremony, marriage certificate applications, Hindu or interfaith marriage documentation, affidavits and certificate corrections. Select a service to open the existing ILS enquiry form. The exact process and documents depend on the applicable law, state rules and competent Marriage Officer or registration authority.",
+      "documents": [
+        "Age / date-of-birth proof for both parties",
+        "Current address proof for both parties",
+        "Recent passport-size photographs",
+        "Marital-status details and declaration / affidavit as prescribed",
+        "Divorce decree or former spouse's death certificate, if applicable",
+        "Witness identity and address proof, as required by the office"
+      ],
+      "sections": [
+        {
+          "heading": "Marriage and civil registration routes",
+          "paragraphs": [
+            "Court marriage under the Special Marriage Act, 1954 is a civil solemnisation route subject to statutory eligibility, notice and procedure.",
+            "Registration of a marriage already solemnised under applicable personal law follows the relevant state rules and competent registration authority.",
+            "Hindu marriage registration, interfaith marriage enquiries, Arya Samaj ceremony documentation and marriage certificate correction require route-specific review. An Arya Samaj certificate should not automatically be treated as a government marriage certificate."
+          ]
+        },
+        {
+          "heading": "How the ILS marriage enquiry works",
+          "paragraphs": [
+            "Choose court marriage, marriage registration, marriage certificate, interfaith procedure or another marriage-related service.",
+            "Review the indicative document checklist and submit the existing ILS enquiry form with your state and district.",
+            "ILS records the selected service through the existing CRM-linked order flow and opens the ₹299 initial enquiry and coordination UPI checkout where applicable.",
+            "Further document requirements, professional availability, applicable scope and any additional charges are confirmed before paid work begins."
+          ]
+        },
+        {
+          "heading": "Documents, fees and important information",
+          "paragraphs": [
+            "The document list is indicative only. Requirements vary by state, local authority, marriage category, personal law and individual facts. The competent Marriage Officer or registration authority determines the final requirements.",
+            "Where applicable, the ₹299 initial enquiry and coordination fee is credited against eligible ILS charges for the same matter if you proceed. Government, court, statutory, stamp duty and third-party charges are separate.",
+            "ILS does not issue government marriage certificates, guarantee solemnisation or registration, or replace the competent authority. Do not send OTPs, passwords, PINs or payment credentials."
+          ]
+        },
+        {
+          "heading": "Frequently asked questions",
+          "paragraphs": [
+            "Court marriage generally refers to civil solemnisation under the Special Marriage Act, while marriage registration records a marriage already solemnised under the applicable law and state rules.",
+            "The Special Marriage Act provides a civil route for eligible couples, including interfaith couples, subject to statutory conditions, notice and procedure.",
+            "No. Requirements vary by state, authority, route and circumstances. Confirm the final checklist with the competent office.",
+            "An Arya Samaj certificate is not automatically a substitute for a government marriage certificate; the applicable registration route must be verified."
+          ]
+        }
+      ]
     }
   ]
 }
