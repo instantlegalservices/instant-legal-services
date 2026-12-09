@@ -65,6 +65,12 @@ INSERT INTO public.advocate_registrations (
   'Approved', 'Approved'
 );
 
+UPDATE public.client_requirements c
+SET assigned_advocate_id = a.id
+FROM public.advocate_registrations a
+WHERE c.client_access_token = 'fixture-token-valid'
+  AND a.advocate_name = 'Approved Fixture Advocate';
+
 INSERT INTO public.advocate_assignments (
   lead_id, advocate_id, status, client_can_see_contact
 )
