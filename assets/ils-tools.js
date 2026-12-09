@@ -138,6 +138,7 @@ window.ILS_TOOLS = (() => {
           // Keep only a short-lived navigation marker; the customer re-enters details after sign-in.
           sessionStorage.setItem('ils_pending_checkout',JSON.stringify({
             slug,requiresReentry:true,
+            ...(typeof details?.checkout_intent_id==='string' ? {checkoutIntentId:details.checkout_intent_id} : {}),
             returnTo:window.location.pathname+window.location.search+window.location.hash,
             createdAt:Date.now()
           }));
