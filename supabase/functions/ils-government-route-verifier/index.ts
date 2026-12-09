@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
     ? [...new Set(body.service_codes.map((v: unknown) => String(v).trim()).filter(Boolean))].slice(0, 30)
     : [];
   let query = admin.from("gov_service_routes")
-    .select("id,route_code,route_level,official_domain,official_service_url,official_source_url,state_id,district_id,authority_id,route_status,service:gov_service_passports!inner(service_code,service_name,state_id,district_id,tehsil_id,authority_id,state:gov_states(state_name),district:gov_districts(district_name),tehsil:gov_tehsils(tehsil_name),authority:gov_authorities(authority_name)),state:gov_states(state_name),district:gov_districts(district_name),tehsil:gov_tehsils(tehsil_name),authority:gov_authorities(authority_name)")
+    .select("id,route_code,route_level,official_domain,official_service_url,official_source_url,state_id,district_id,authority_id,route_status,service:gov_service_passports!inner(service_code,service_name,state_id,district_id,tehsil_id,authority_id,state:gov_states(state_name),district:gov_districts(district_name),tehsil:gov_tehsils(tehsil_name),authority:gov_authorities(authority_name)),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
     .eq("route_status", "REVIEW").order("priority", { ascending: true });
   if (requested.length) query = query.in("route_code", requested);
   const { data: routes, error: routeError } = await query;
@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
       const serviceTehsil = relationOne(serviceMeta?.tehsil);
       const stateName = stateMeta?.state_name || serviceState?.state_name || "";
       const districtName = districtMeta?.district_name || serviceDistrict?.district_name || "";
-      const tehsilName = relationOne(route.tehsil)?.tehsil_name || serviceTehsil?.tehsil_name || "";
+      const tehsilName = serviceTehsil?.tehsil_name || "";
       const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content);
       const geographyMatch = geography.match;
       const authorityName = authorityMeta?.authority_name || relationOne(serviceMeta?.authority)?.authority_name || "";
