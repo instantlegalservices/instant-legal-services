@@ -327,7 +327,7 @@
 
             if (
               script &&
-              !script.includes("sw.js?v=13")
+              !script.includes("sw.js?v=14")
             ) {
               await registration.unregister();
             }
@@ -336,7 +336,7 @@
 
           const registration =
             await navigator.serviceWorker.register(
-              "./sw.js?v=13",
+              "./sw.js?v=14",
               {
                 updateViaCache: "none"
               }
