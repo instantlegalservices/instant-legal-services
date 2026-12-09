@@ -122,7 +122,9 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
           window.ILS_TOOLS={createOrder:async(slug,details,a,b,options)=>{window.__ilsMarriageCheckout.order={slug,details,options};return {ok:true};}};
         });
         await page.locator("#assistForm button[type=submit]").click();
-        await page.waitForFunction(()=>window.__ilsMarriageCheckout?.order!==null);
+        await page.waitForFunction(()=>window.__ilsMarriageCheckout?.order!==null||(document.getElementById("assistStatus")?.textContent||"").trim().length>0,null,{timeout:10000});
+        const marriageDiagnostic=await page.evaluate(()=>({url:location.href,status:document.getElementById("assistStatus")?.textContent||"",paymentStatus:document.getElementById("marriagePaymentStatus")?.textContent||"",service:document.getElementById("service")?.value||"",formValid:document.getElementById("assistForm")?.checkValidity(),order:window.__ilsMarriageCheckout?.order}));
+        if(!marriageDiagnostic.order)throw new Error("Marriage checkout callback missing: "+JSON.stringify(marriageDiagnostic));
         const marriageCheckout=await page.evaluate(()=>window.__ilsMarriageCheckout.order);
         if(marriageCheckout.slug!=="ils-enquiry-fee-199"||marriageCheckout.details?.initial_enquiry_fee_inr!==299||marriageCheckout.details?.service_option!==firstMarriageUrl.searchParams.get("option"))throw new Error("Marriage enquiry did not create the existing ₹299 CRM-linked order with the selected service.");
         if(marriageCheckout.options?.autoPay!==true||marriageCheckout.options?.forceQr!==true||marriageCheckout.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Marriage enquiry did not open the existing UPI checkout in its payment modal.");
