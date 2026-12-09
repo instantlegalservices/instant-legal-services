@@ -464,19 +464,22 @@ document.addEventListener("DOMContentLoaded",()=>{
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
    const isPaidEnquiry=popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid;
-   const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
-   if(needsPaymentModal){
+   const needsPaymentModal=Boolean(isPaidEnquiry||isMarriagePaid);
+   if(catalogueOffer||needsPaymentModal){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
     const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:((isPaidEnquiry||isMarriagePaid)?(isMarriagePaid?"marriage-initial-enquiry":intakeService+"-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:((isPaidEnquiry||isMarriagePaid)?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:((isPaidEnquiry||isMarriagePaid)?true:null),catalogue_offer_advance_inr:catalogueOffer?299:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:((isPaidEnquiry||isMarriagePaid)?0:null),initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null,intake_fee_type:(isPaidEnquiry||isMarriagePaid)?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
     s.className="status";s.textContent=catalogueOffer?"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…":"Your enquiry has been submitted. Opening the ₹299 ILS UPI payment…";
-    checkoutStarted=true;
-    const modal=document.getElementById("marriagePaymentModal");
-    document.getElementById("marriagePaymentTitle").textContent=catalogueOffer?"Complete your ₹299 advance payment": "Complete your ₹299 initial enquiry and coordination payment";
-    modal.querySelector("p").textContent="Your enquiry details have been submitted to ILS. Complete the UPI payment below. Your order is confirmed only after payment verification. The ₹299 is credited against eligible ILS charges for this same matter.";
-    modal.hidden=false;document.body.style.overflow="hidden";
-    await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:"marriagePaymentStatus"});
+    const paymentContainerId=catalogueOffer?"assistStatus":"marriagePaymentStatus";
+    if(needsPaymentModal){
+     checkoutStarted=true;
+     const modal=document.getElementById("marriagePaymentModal");
+     document.getElementById("marriagePaymentTitle").textContent="Complete your ₹299 initial enquiry and coordination payment";
+     modal.querySelector("p").textContent="Your enquiry details have been submitted to ILS. Complete the UPI payment below. Your order is confirmed only after payment verification. The ₹299 is credited against eligible ILS charges for this same matter.";
+     modal.hidden=false;document.body.style.overflow="hidden";
+    }
+    await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId});
     return;
    }
    await ILS.submitRequirement(inquiryPayload);
