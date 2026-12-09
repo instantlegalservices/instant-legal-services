@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import jurisdiction from "./jurisdiction.cjs";
-const { evaluateGeography } = jurisdiction;
+const { evaluateGeography, hasAuthorityEvidence } = jurisdiction;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -192,10 +192,10 @@ Deno.serve(async (req) => {
       const stateName = stateMeta?.state_name || serviceState?.state_name || "";
       const districtName = districtMeta?.district_name || serviceDistrict?.district_name || "";
       const tehsilName = serviceTehsil?.tehsil_name || "";
-      const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content);
+      const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent);
       const geographyMatch = geography.match;
       const authorityName = authorityMeta?.authority_name || relationOne(serviceMeta?.authority)?.authority_name || "";
-      const authorityMatch = !!(authorityName && content.includes(authorityName.toLowerCase()));
+      const authorityMatch = hasAuthorityEvidence(authorityName, content, sourceContent);
       const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch;
       const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
       const sourceSnapshot = {
