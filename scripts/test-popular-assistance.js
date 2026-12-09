@@ -177,7 +177,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
     const assistanceSource=await (await page.request.get(base+"/assistance.html")).text();
     if(!assistanceSource.includes('intake_source:"ils-universal-service-form"')||!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)"))throw new Error("Free standard CRM intake and paid launch-offer/Traffic Challan/Marriage checkout branches must all exist.");
     if(!assistanceSource.includes('"traffic-challan":{title:"Traffic Challan Paid Assistance"')||!assistanceSource.includes("initial_enquiry_fee_inr:isPaidEnquiry?299:null")||!assistanceSource.includes('"marriage-services":{title:"Marriage Services — Court Marriage & Registration"')||!assistanceSource.includes('createOrder("ils-enquiry-fee-199"'))throw new Error("Traffic Challan and Marriage paid enquiries must create a CRM-linked ₹299 UPI checkout.");
-    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes('paymentContainerId:isMarriagePaid?"marriagePaymentStatus":"assistStatus"'))throw new Error("Published launch offers, Traffic Challan and Marriage paid assistance must use the configured ₹299 UPI checkout.");
+    if(!assistanceSource.includes('createOrder("ils-enquiry-fee-199"')||!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.includes('paymentContainerId:"marriagePaymentStatus"')||!assistanceSource.includes('"matrimonial-family","property-documentation","income-tax-itr","business-compliance"'))throw new Error("Popular Assistance enquiries excluding Marriage, published offers and existing paid journeys must use the configured ₹299 UPI checkout modal.");
     if(!assistanceSource.includes("₹299")||assistanceSource.includes("₹199"))throw new Error("Customer checkout must display ₹299 and must not retain ₹199 pricing copy.");
     if(!toolsModule.includes('requiresReentry:true')||toolsModule.includes('details:savedDetails'))throw new Error("Unauthenticated checkout must not persist customer intake details in browser storage.");
     if(!assistanceSource.includes('pending.requiresReentry')||!assistanceSource.includes('your enquiry details were not saved in the browser'))throw new Error("Assistance privacy-safe post-login re-entry notice is missing.");
@@ -223,7 +223,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
     if(await page.locator("#standardHelp h1").innerText()!=="Money Recovery Assistance")throw new Error("Money Recovery heading did not prefill.");
     if(!(await page.locator("#brief").inputValue()).includes("recovery of an outstanding amount"))throw new Error("Money Recovery brief did not prefill.");
     await page.evaluate(()=>{localStorage.setItem("ils-language","en-IN");localStorage.setItem("ils-home-lang","en-IN");});
-    await page.goto(base+"/assistance.html?service=legal-drafting");
+    await page.goto(base+"/assistance.html");
     await page.evaluate(()=>{
       window.__ilsInquiryTest={lead:null,order:null};
       window.ILS.submitRequirement=async payload=>{window.__ilsInquiryTest.lead=payload;return {success:true};};
@@ -235,7 +235,7 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
     await page.locator("#city").fill("Bareilly");
     await page.locator("#matter").selectOption("Other");
     await page.locator("#brief").fill("Please review this legal drafting enquiry and contact me about the required document.");
-    await page.locator("#serviceOption").selectOption({index:1});
+    
     await page.locator("#consent").check();
     const formValidity=await page.locator("#assistForm").evaluate(form=>({valid:form.checkValidity(),invalid:[...form.querySelectorAll(":invalid")].map(el=>({id:el.id,name:el.name,tag:el.tagName,value:el.value,required:el.required}))}));
     if(!formValidity.valid)throw new Error("Free enquiry form has invalid required fields: "+JSON.stringify(formValidity.invalid));
@@ -244,8 +244,8 @@ if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistance
     await page.waitForFunction(()=>Boolean(window.__ilsInquiryTest)&&window.__ilsInquiryTest.lead!==null,{timeout:10000}).catch(async()=>{const state=await page.evaluate(()=>({status:document.querySelector("#assistStatus")?.innerText,url:location.href,form:!!document.querySelector("#assistForm"),ils:typeof window.ILS,submit:typeof window.ILS?.submitRequirement}));throw new Error("Free enquiry did not reach CRM submit handler: "+JSON.stringify({state,pageErrors}));});
     const freeInquiry=await page.evaluate(()=>window.__ilsInquiryTest);
     if(freeInquiry.lead?.name!=="CI Free Enquiry Test"||freeInquiry.lead?.mobile!=="9876543210"||freeInquiry.lead?.state!=="Uttar Pradesh"||freeInquiry.lead?.city!=="Bareilly")throw new Error("Free standard enquiry did not submit the complete CRM payload.");
-    if(freeInquiry.order!==null)throw new Error("Free standard enquiry must not create a payment order.");
-    if(!(await page.locator("#assistStatus").innerText()).includes("No payment is required"))throw new Error("Free enquiry confirmation is missing.");
+    if(freeInquiry.order!==null)throw new Error("Generic callback form without a Popular Assistance service route must not create a payment order.");
+    if(!(await page.locator("#assistStatus").innerText()).includes("No payment is required"))throw new Error("Free generic callback enquiry confirmation is missing.");
 
     await page.goto(base+"/assistance.html?service=business-compliance&option="+encodeURIComponent("GST Registration – Launch Offer"));
     await page.evaluate(()=>{
