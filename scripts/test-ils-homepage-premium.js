@@ -153,9 +153,18 @@ window.supabase = {
       }
     }
 
-    // Verify the redesigned hierarchy without removing the existing nine service paths.
-    if (await page.locator("#popular-assistance .popular-card").count() !== 9) {
-      throw new Error("All nine existing Popular Assistance cards must remain.");
+    // Verify the redesigned hierarchy, preserving all nine existing paths plus the dedicated Marriage card.
+    const popularCards = page.locator("#popular-assistance .popular-card");
+    if (await popularCards.count() !== 10) {
+      throw new Error("All nine existing Popular Assistance cards plus the dedicated Marriage card must remain.");
+    }
+    for (const cardClass of ["legal","consumer","cyber","family","property","tax","recovery","gst","traffic","marriage"]) {
+      if (await page.locator("#popular-assistance .popular-card." + cardClass).count() !== 1) {
+        throw new Error("Popular Assistance card missing or duplicated: " + cardClass);
+      }
+    }
+    if (await page.locator("#popular-assistance .popular-card.marriage").getAttribute("href") !== "services/marriage-services/") {
+      throw new Error("Dedicated Marriage card must retain the existing Marriage Services route.");
     }
     const orderedSections = ["#start", "#popular-assistance", ".ils-business-plan-banner", ".ils-contact-strip", ".ils-process-strip", "#ils-launch-offers", "#business-lines"];
     const positions = await page.evaluate(selectors => selectors.map(selector =>
