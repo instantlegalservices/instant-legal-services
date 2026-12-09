@@ -112,8 +112,8 @@ const { chromium } = require("playwright");
         clientLogin: document.querySelector('[data-home-premium="clientLogin"]')?.textContent.trim(),
         professionalTitle: document.querySelector('[data-home-premium="professionalTitle"]')?.textContent.trim(),
         professionalJoin: document.querySelector('[data-home-premium="professionalJoin"]')?.textContent.trim(),
-        heroTitle: document.querySelector('h1[data-t="heroTitle"]')?.innerText.replace(/\s+/g, " ").trim(),
-        heroLead: document.querySelector('.lead[data-t="heroLead"]')?.innerText.replace(/\s+/g, " ").trim(),
+        heroTitle: document.querySelector(".hero h1")?.innerText.replace(/\s+/g, " ").trim(),
+        heroLead: document.querySelector(".hero .lead")?.innerText.replace(/\s+/g, " ").trim(),
         selected: document.querySelector("#language")?.value
       }));
       if (state.homeStored !== locale.value || state.sharedStored !== null ||
