@@ -3,8 +3,24 @@
 <link rel="canonical" href="https://instantlegalservices.in/advocates.html">
 <link rel="stylesheet" href="assets/ils.css">
 <style>
-/* Compact, page-scoped directory styling. */
-.adv-directory{padding:22px 0 38px}.adv-directory .toolbar{gap:8px;margin-bottom:12px}.adv-directory .toolbar input,.adv-directory .toolbar select{min-height:42px;padding:9px 11px;font-size:13px}.adv-directory #advGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.adv-directory .adv-card{padding:13px;display:flex;flex-direction:column;gap:8px;min-width:0}.adv-directory .adv-top{gap:11px;align-items:center;min-width:0}.adv-directory .adv-photo{width:68px;height:68px;flex:0 0 68px;border-radius:13px}.adv-directory .adv-name{font-size:16px;line-height:1.2;overflow-wrap:anywhere}.adv-directory .verified{font-size:11px;margin-top:4px}.adv-directory .meta{font-size:11px;line-height:1.35;margin-top:4px}.adv-directory .adv-card>p{font-size:12px;line-height:1.45;margin:0!important}.adv-directory .chips{gap:5px;margin-top:0}.adv-directory .chip{font-size:10px;padding:3px 7px}.adv-directory .adv-card .actions{margin-top:2px;justify-content:flex-end}.adv-directory .adv-card .actions .btn{min-height:34px;padding:6px 11px;font-size:11px}@media(max-width:620px){.adv-directory{padding:14px 0 26px}.adv-directory #advGrid{grid-template-columns:1fr;gap:9px}.adv-directory .adv-card{padding:11px;border-radius:14px;gap:7px}.adv-directory .adv-photo{width:64px;height:64px;flex-basis:64px}.adv-directory .adv-name{font-size:15px}.adv-directory .adv-card>p{font-size:11px}.adv-directory .toolbar{grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}.adv-directory .toolbar input{grid-column:1/-1}}@media(prefers-reduced-motion:reduce){.adv-directory .adv-card{transition:none}}
+/* Reference-led advocate directory: page-scoped styles only. */
+.adv-directory{padding:28px 0 42px}.adv-directory>.wrap{background:#081b2b;border:1px solid rgba(130,170,200,.12);border-radius:26px;padding:28px}
+.adv-directory-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}.adv-directory-head h2{margin:0;font-size:clamp(22px,3vw,30px);color:#f5f8fc}
+.adv-network-badge{display:inline-flex;align-items:center;white-space:nowrap;background:#073d37;color:#b9f4df;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:750}
+.adv-directory-intro{color:#e2eaf2;font-size:16px;font-weight:650;margin:12px 0 20px}
+.adv-directory .toolbar{display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 1fr;gap:9px;margin:0 0 16px}.adv-directory .toolbar input,.adv-directory .toolbar select{min-height:44px;padding:10px 12px;border-radius:12px;font-size:14px}
+.adv-directory #advGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.adv-directory .adv-card{background:#142d43;border:1px solid rgba(160,190,215,.09);border-radius:22px;padding:20px 18px;display:flex;flex-direction:column;min-width:0;color:#f7f9fc;box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.adv-directory .adv-top{display:flex;gap:18px;align-items:center;min-width:0;padding-bottom:17px;border-bottom:1px solid rgba(190,215,235,.18)}
+.adv-directory .adv-photo{width:112px;height:112px;flex:0 0 112px;object-fit:cover;object-position:center;border-radius:17px;background:#d7d4c8}
+.adv-directory .adv-identity{min-width:0}.adv-directory .adv-name{font-size:clamp(18px,2vw,23px);line-height:1.2;font-weight:800;overflow-wrap:anywhere;color:#fff;margin-bottom:8px}
+.adv-directory .verified{display:flex;align-items:center;gap:6px;color:#8ce4cb;font-size:14px;font-weight:750;margin:0 0 8px}.adv-directory .meta{font-size:14px;line-height:1.4;color:#e0e8f0;margin-top:5px}.adv-directory .adv-experience{font-size:14px;font-weight:700;color:#f2f5f8;margin-top:5px}
+.adv-directory .adv-details{padding-top:15px;display:flex;flex-direction:column;gap:10px;flex:1}.adv-directory .adv-practice-label{font-size:13px;font-weight:800;letter-spacing:.04em;color:#f0f4f8;margin:0}
+.adv-directory .chips{display:flex;flex-wrap:wrap;gap:7px;margin:0}.adv-directory .chip{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:#30485d;color:#f4f7fa;border:0}
+.adv-directory .adv-card .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.adv-directory .adv-card .actions .btn{display:flex;align-items:center;justify-content:center;min-height:48px;padding:10px 12px;border-radius:14px;font-size:14px;font-weight:800;text-align:center}
+.adv-directory .adv-card .actions .adv-view{background:#e3b64f;color:#101820;border:1px solid #e3b64f}.adv-directory .adv-card .actions .adv-contact{background:transparent;color:#f4f7fb;border:1px solid #71869a}.adv-directory .adv-empty{grid-column:1/-1;color:#e8eef4}
+@media(max-width:760px){.adv-directory{padding:16px 0 28px}.adv-directory>.wrap{padding:18px 14px;border-radius:22px}.adv-directory-head{align-items:flex-start}.adv-directory-head h2{font-size:22px}.adv-network-badge{font-size:11px;padding:7px 10px}.adv-directory-intro{font-size:14px;line-height:1.45;margin:10px 0 16px}.adv-directory .toolbar{grid-template-columns:1fr 1fr;gap:8px}.adv-directory .toolbar input{grid-column:1/-1}.adv-directory #advGrid{grid-template-columns:1fr;gap:12px}.adv-directory .adv-card{padding:16px 14px;border-radius:19px}.adv-directory .adv-top{gap:14px;padding-bottom:14px}.adv-directory .adv-photo{width:104px;height:104px;flex-basis:104px;border-radius:15px}.adv-directory .adv-name{font-size:19px}.adv-directory .verified,.adv-directory .meta,.adv-directory .adv-experience{font-size:13px}.adv-directory .adv-details{padding-top:13px;gap:9px}.adv-directory .chip{font-size:12px;padding:6px 9px}.adv-directory .adv-card .actions{gap:8px;margin-top:14px}.adv-directory .adv-card .actions .btn{min-height:46px;font-size:13px;padding:9px 7px}}
+@media(max-width:380px){.adv-directory .adv-photo{width:88px;height:88px;flex-basis:88px}.adv-directory .adv-name{font-size:17px}}@media(prefers-reduced-motion:reduce){.adv-directory .adv-card{transition:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/ils-core.js" defer></script><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07101c"><script src="assets/pwa.js" defer></script></head>
 <body>
@@ -24,7 +40,7 @@
 </div></header>
 
 <main><section class="page-hero"><div class="wrap"><span class="eyebrow">Professional Network</span><h1>Find an Advocate</h1><p>Search approved public professional profiles by name, state, jurisdiction or practice area. Public listing is factual and is not a ranking or endorsement.</p></div></section>
-<section class="section alt adv-directory"><div class="wrap"><div class="toolbar"><input id="aq" placeholder="Search name, court, state or practice area"><select id="astate"><option value="">All states</option></select><select id="aarea"><option value="">All practice areas</option></select></div><div id="advGrid" class="grid feature-grid"><div class="empty">Loading profiles…</div></div></div></section></main>
+<section class="section alt adv-directory"><div class="wrap"><div class="adv-directory-head"><h2>Approved Advocates</h2><span class="adv-network-badge">✓ Verified Network</span></div><p class="adv-directory-intro">Find experienced legal professionals for your needs.</p><div class="toolbar"><input id="aq" placeholder="Search name, court, state or practice area" aria-label="Search advocates"><select id="astate" aria-label="Filter by state"><option value="">All states</option></select><select id="aarea" aria-label="Filter by practice area"><option value="">All practice areas</option></select></div><div id="advGrid"><div class="empty adv-empty">Loading profiles…</div></div></div></section></main>
 <div id="profileModal" class="profile-modal"><div class="modal-box"><button class="close" onclick="closeProfile()">×</button><div id="profileContent"></div></div></div>
 
 <footer class="footer"><div class="wrap footer-grid">
@@ -39,7 +55,27 @@ const STATES=["Andhra Pradesh","Bihar","Delhi","Gujarat","Haryana","Jharkhand","
 const AREAS=["Criminal Law","Bail & Anticipatory Bail","NDPS Law","Cyber Crime","Family / Matrimonial Law","Civil / Property Law","Consumer Law","Banking & Financial Disputes","Cheque Bounce / NI Act","Motor Vehicle & Accident Claims","Labour & Employment Law","Service Matters","Commercial & Corporate Law","Taxation & GST","Constitutional & Writ Matters","Arbitration & ADR","Real Estate","Legal Drafting & Documentation"];
 function opts(){STATES.forEach(x=>astate.insertAdjacentHTML("beforeend",`<option>${x}</option>`));AREAS.forEach(x=>aarea.insertAdjacentHTML("beforeend",`<option>${x}</option>`))}
 let advDebounceTimer=null,advRequestSequence=0;
-async function renderAdv(){const requestId=++advRequestSequence;try{const rows=await ILS.advocates({limit:50,q:aq.value.trim(),state:astate.value,area:aarea.value});if(requestId!==advRequestSequence)return;advGrid.innerHTML=rows.length?rows.map(a=>`<article class="card adv-card" onclick='showProfile(${JSON.stringify(a).replace(/'/g,"&#39;")})'><div class="adv-top">${a.photo_url||a.profile_photo_url?`<img class="adv-photo" loading="lazy" decoding="async" src="${ILS.esc(a.photo_url||a.profile_photo_url)}" alt="${ILS.esc(a.advocate_name||"Advocate")}">`:`<div class="adv-photo"></div>`}<div><div class="adv-name">${ILS.esc(a.advocate_name||"Advocate")}</div><div class="verified">✓ ${ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":"Verified Advocate")}</div><div class="meta">${ILS.esc(a.practice_state||"India")}${a.years_of_practice ? " · "+ILS.esc(a.years_of_practice)+" yrs experience" : ""}</div></div></div><p style="margin-top:12px">${ILS.esc(a.district_court||"Jurisdiction not specified")}</p><div class="chips">${ILS.split(a.primary_practice_area).slice(0,4).map(x=>`<span class="chip">${ILS.esc(x)}</span>`).join("")}<div class="actions"><button class="btn btn-ghost btn-small" type="button">View Profile</button></div></div></article>`).join(""):`<div class="empty" style="grid-column:1/-1">No profiles match your search.</div>`}catch(error){if(requestId===advRequestSequence)advGrid.innerHTML='<div class="empty" style="grid-column:1/-1">Advocate profiles could not be loaded. Please try again.</div>';console.error("ILS advocate search:",error)}}
+async function renderAdv(){
+ const requestId=++advRequestSequence;
+ try{
+  const rows=await ILS.advocates({limit:50,q:aq.value.trim(),state:astate.value,area:aarea.value});
+  if(requestId!==advRequestSequence)return;
+  advGrid.innerHTML=rows.length?rows.map(function(a,index){
+   const areas=ILS.split(a.primary_practice_area).slice(0,5);
+   const photo=a.photo_url||a.profile_photo_url;
+   const photoHtml=photo?'<img class="adv-photo" loading="lazy" decoding="async" src="'+ILS.esc(photo)+'" alt="'+ILS.esc(a.advocate_name||"Advocate")+'">':'<div class="adv-photo" aria-hidden="true"></div>';
+   const areaHtml=areas.length?areas.map(function(x){return '<span class="chip">'+ILS.esc(x)+'</span>';}).join(""):'<span class="chip">Professional profile</span>';
+   const experience=a.years_of_practice?'<div class="adv-experience">'+ILS.esc(a.years_of_practice)+' Years Experience</div>':'';
+   return '<article class="adv-card"><div class="adv-top">'+photoHtml+'<div class="adv-identity"><div class="adv-name">'+ILS.esc(a.advocate_name||"Advocate")+'</div><div class="verified">✓ '+ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":"Verified Advocate")+'</div><div class="meta">'+ILS.esc(a.district_court||a.practice_state||"Jurisdiction not specified")+'</div>'+experience+'</div></div><div class="adv-details"><p class="adv-practice-label">PRACTICE AREAS</p><div class="chips">'+areaHtml+'</div></div><div class="actions"><button class="btn adv-view" type="button" data-profile-index="'+index+'">View Profile →</button><a class="btn adv-contact" href="assistance.html?advocate='+encodeURIComponent(a.id)+'">Contact</a></div></article>';
+  }).join(""):'<div class="empty adv-empty">No profiles match your search.</div>';
+  advGrid.querySelectorAll(".adv-view").forEach(function(button){
+   button.addEventListener("click",function(){showProfile(rows[Number(button.dataset.profileIndex)]);});
+  });
+ }catch(error){
+  if(requestId===advRequestSequence)advGrid.innerHTML='<div class="empty adv-empty">Advocate profiles could not be loaded. Please try again.</div>';
+  console.error("ILS advocate search:",error);
+ }
+}
 const requestedProfile=new URLSearchParams(window.location.search).get("profile");
 let requestedProfileHandled=false;
 function scheduleAdvocateSearch(){clearTimeout(advDebounceTimer);advDebounceTimer=setTimeout(renderAdv,350)}
