@@ -40,5 +40,27 @@ must(!fn.includes(".from(\"gov_route_verification_snapshots\").insert"), "Snapsh
 must(admin.includes('from("gov_service_routes")'), "Admin route view must use current route registry");
 must(admin.includes('from("gov_route_verification_snapshots")'), "Admin route view must show persisted verification evidence");
 must(!admin.includes('from("ils_government_route_catalog")'), "Admin must not query obsolete route catalog");
+
+const assignmentEndpoint = fs.readFileSync(path.join(root, "supabase/functions/ils-admin-gov-verifier-assignments/index.ts"), "utf8");
+const assignmentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261209150000_add_gov_verifier_assignment_audit.sql"), "utf8");
+for (const token of [
+  'from("ils_admin_users")',
+  'db.auth.getUser(token)',
+  'action === "search_users"',
+  'action === "set_status"',
+  'ils_admin_set_gov_verifier_status',
+  'p_actor_user_id:actor',
+  'p_target_user_id:userId',
+]) must(assignmentEndpoint.includes(token), "Verifier assignment endpoint missing security contract: " + token);
+for (const token of [
+  'CREATE TABLE IF NOT EXISTS public.gov_verifier_assignment_audit',
+  'SECURITY DEFINER',
+  'public.ils_admin_users',
+  'REVOKE ALL ON FUNCTION public.ils_admin_set_gov_verifier_status',
+  'GRANT EXECUTE ON FUNCTION public.ils_admin_set_gov_verifier_status(uuid,uuid,text) TO service_role',
+]) must(assignmentMigration.includes(token), "Verifier assignment migration missing contract: " + token);
+must(admin.includes('id="govVerifierEmailSearch"') && admin.includes('id="govVerifierSelectedUser"'), "Admin verifier assignment UI must require a selected registered auth user");
+must(admin.includes('ACTIVE status permits route verification'), "Admin must explicitly confirm activation");
+
 console.log("PASS government route verifier — current schema, ACTIVE verifier gate, bounded HTTPS fetch, authenticated RPC evidence, no auto-activation");
 console.log("PASS admin government route workspace — current route registry and verification snapshots");
