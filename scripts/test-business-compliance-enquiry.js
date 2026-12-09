@@ -41,11 +41,12 @@ try {
     { label: "Money Recovery", href: "popular-assistance.html?service=money-recovery" },
     { label: "Traffic Challan", href: "popular-assistance.html?service=traffic-challan" },
     { label: "Matrimonial and Family matters", href: "services/matrimonial-family/" },
+    { label: "Court Marriage and Marriage Registration", href: "services/marriage-services/" },
     { label: "Property and Real Estate", href: "services/property-documentation/" },
     { label: "Consumer Matters", href: "services/consumer-banking-disputes/" },
     { label: "Cyber Fraud Assistance", href: "services/cyber-fraud-assistance/" }
   ];
-  assert.equal(homepageCards.length, 9, "homepage must expose all nine assistance cards");
+  assert.equal(homepageCards.length, 10, "homepage must expose nine core assistance cards plus the dedicated Marriage card");
   for (const expected of expectedHomepageCards) {
     assert.ok(homepageCards.some(card => card.label === expected.label && card.href === expected.href),
       "homepage card must retain its expected destination: " + expected.label);
@@ -69,7 +70,7 @@ try {
         "GST and business cards must route through business compliance intake");
     }
   }
-  console.log("PASS: all nine homepage assistance cards reach their landing page and universal enquiry form.");
+  console.log("PASS: all ten homepage assistance cards (nine core categories plus dedicated Marriage) reach their landing page and universal enquiry form.");
 
   // Both the multilingual service router and the dedicated GST page must
   // point straight to the single universal form with the GST option preselected.
