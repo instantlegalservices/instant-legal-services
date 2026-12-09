@@ -12,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/functions/ils-government-route-verifier/**'
+      - 'supabase/functions/ils-admin-gov-verifier-assignments/**'
+      - 'supabase/migrations/20261209150000_add_gov_verifier_assignment_audit.sql'
       - 'scripts/test-gov-route-verifier-contract.js'
       - 'admin.html'
       - '.github/workflows/gov-route-verifier-contract.yml'
