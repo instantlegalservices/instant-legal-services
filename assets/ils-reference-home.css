@@ -233,3 +233,23 @@ h1 span{display:inline;background:linear-gradient(90deg,#ffe69b,#e9b33f);-webkit
 @media(min-width:621px) and (max-width:900px){
   .hero-trust{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+
+/* Mobile AI intake repair: keep the heading badge on one line and stack the
+   prompt/action controls so the submit button can never cover typed text. */
+.intake-head{min-width:0}
+.intake-head b{min-width:0;flex-wrap:nowrap;overflow-wrap:normal}
+.intake-head b:before{flex:0 0 auto;white-space:nowrap;word-break:keep-all;line-height:1}
+@media(max-width:620px){
+  .intake{min-width:0;width:100%;max-width:100%;overflow:hidden}
+  .intake-head{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:7px!important}
+  .intake-head b{display:flex!important;align-items:center!important;gap:8px!important;width:100%;font-size:15px!important;line-height:1.35!important}
+  .intake-head b:before{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important;padding:0!important;content:"✦"!important;font-size:20px!important;border-radius:11px!important}
+  .intake-head small{display:block!important;width:100%;max-width:100%!important;text-align:left!important;font-size:10px!important;line-height:1.4!important}
+  .inputrow{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;padding:8px!important;border-radius:17px!important;box-sizing:border-box!important}
+  .inputrow textarea{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:100%!important;height:88px!important;min-height:88px!important;max-height:160px!important;padding:11px 12px!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:12px!important;font-size:14px!important;line-height:1.45!important;box-sizing:border-box!important;overflow-wrap:anywhere!important}
+  .inputrow #understand{display:flex!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:46px!important;height:auto!important;margin:0!important;padding:10px 12px!important;border-radius:12px!important;font-size:13px!important;line-height:1.25!important;white-space:normal!important;box-sizing:border-box!important}
+  .intake-actions{display:grid!important;grid-template-columns:52px minmax(0,1fr)!important;gap:8px!important;width:100%!important;min-width:0!important;margin-top:8px!important}
+  .intake-actions #voice{width:52px!important;min-width:52px!important;height:42px!important;min-height:42px!important;border-radius:12px!important}
+  .intake-actions #speak{width:100%!important;min-width:0!important;min-height:42px!important;white-space:normal!important}
+}
