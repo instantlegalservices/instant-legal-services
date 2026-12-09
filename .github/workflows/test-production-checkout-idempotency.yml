@@ -1,0 +1,39 @@
+name: Production Schema Checkout Idempotency Regression
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261209183100_atomic_checkout_intent_idempotency.sql"
+      - "scripts/test-production-checkout-idempotency.sh"
+      - ".github/workflows/test-production-checkout-idempotency.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-schema-idempotency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and jq
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client jq
+      - name: Test Production-schema migration and concurrent checkout calls
+        run: bash scripts/test-production-checkout-idempotency.sh
