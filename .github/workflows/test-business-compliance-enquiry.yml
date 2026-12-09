@@ -49,6 +49,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-targeted-customer-notification-migration.sql
+      - name: Execute private client portal RPC migration and behavior tests on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-private-client-portal-rpcs.sql
       - name: Verify private client portal RPC security contract
         run: node scripts/test-client-portal-security-contract.js
       - name: Install Playwright
