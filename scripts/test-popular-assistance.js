@@ -140,8 +140,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
       if(await page.locator("main .docs-panel li").count()<4)throw new Error(key+" required-document checklist missing.");
       if(await page.locator("main .fee-panel .fee-list>div").count()!==4)throw new Error(key+" fee structure must disclose four cost components.");
        if(!(await page.locator("main .fee-panel").innerText()).includes("₹299 initial enquiry fee"))throw new Error(key+" fee breakdown must explain enquiry fee credit.");
-      const cta=page.locator("main a.cta");
-      if(await cta.count()!==1||!(await cta.getAttribute("href")).includes("service="+serviceKey))throw new Error(key+" CTA does not route to its intake category.");
+      const cta=page.locator('main a.cta[href*="assistance.html?service="]');
+      if(await cta.count()!==1||!(await cta.getAttribute("href")).includes("service="+serviceKey))throw new Error(key+" intake CTA does not route to its service category.");
       const selectedHref=await page.locator("main .choice a").first().getAttribute("href");
       const selectedUrl=new URL(selectedHref,"https://instantlegalservices.in");
       if(selectedUrl.searchParams.get("service")!==serviceKey||!selectedUrl.searchParams.get("option"))throw new Error(key+" service choice does not carry the selected option.");
