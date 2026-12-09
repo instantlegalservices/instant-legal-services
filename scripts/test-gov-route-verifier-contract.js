@@ -3,7 +3,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const fn = fs.readFileSync(path.join(root, "supabase/functions/ils-government-route-verifier/index.ts"), "utf8");
 const admin = fs.readFileSync(path.join(root, "admin.html"), "utf8");
-const { evaluateGeography } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.cjs");
+const { evaluateGeography, hasAuthorityEvidence } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.cjs");
 function must(condition, message) { if (!condition) throw new Error(message); }
 for (const token of [
   'from("gov_service_routes")',
@@ -30,6 +30,9 @@ must(evaluateGeography("DISTRICT", "Uttar Pradesh", "", "", "Uttar Pradesh").mat
 must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "Aonla", "Uttar Pradesh Bareilly Aonla").match === true, "Tehsil route should require state, district and tehsil evidence");
 must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "", "Uttar Pradesh Bareilly").match === false, "Tehsil route must fail closed when tehsil metadata is missing");
 must(evaluateGeography("UNKNOWN", "", "", "", "anything").match === false, "Unknown route levels must fail closed");
+must(hasAuthorityEvidence("Ministry of Road Transport", "portal home", "Ministry of Road Transport and Highways"), "Authority evidence may be established by the official source page");
+must(hasAuthorityEvidence("GST Council", "GST portal", "GST Council guidance"), "Authority evidence should match case-insensitively across evidence pages");
+must(hasAuthorityEvidence("", "any source"), false, "Missing authority metadata must fail closed");
 
 must(!fn.includes("ils_government_route_catalog"), "Obsolete government route catalog must not be referenced");
 must(!fn.includes(".from(\"gov_route_verification_snapshots\").insert"), "Snapshot writes must go through the authenticated RPC");
