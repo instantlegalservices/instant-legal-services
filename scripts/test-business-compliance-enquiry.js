@@ -32,16 +32,14 @@ try {
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
-  const homepageCards = [...homepageSource.matchAll(/<a\b[^>]*>/g)]
-    .map(match => {
-      const tag = match[0];
-      const classes = tag.match(/\bclass="([^"]*)"/);
-      const href = tag.match(/\bhref="([^"]*)"/);
-      const label = tag.match(/\baria-label="([^"]*)"/);
-      if (!classes || !/\bpopular-card\b/.test(classes[1]) || !href || !label) return null;
-      return { href: href[1], label: label[1] };
-    })
-    .filter(Boolean);
+  const homepageAnchorTags = homepageSource.split(/<a\\b/i).slice(1)
+    .map(part => part.slice(0, part.indexOf(">") + 1));
+  const homepageCards = homepageAnchorTags
+    .filter(tag => /popular-card/i.test(tag))
+    .map(tag => ({
+      href: (tag.match(/href=["']([^"']+)["']/i) || [])[1] || "",
+      label: (tag.match(/aria-label=["']([^"']+)["']/i) || [])[1] || ""
+    }));
   const expectedHomepageCards = [
     { label: "Legal Services", href: "services/legal-drafting/" },
     { label: "GST and Compliance", href: "services/gst-assistance/" },
@@ -56,8 +54,11 @@ try {
   assert.ok(homepageCards.length >= expectedHomepageCards.length, "homepage must expose all nine required assistance cards");
   for (const expected of expectedHomepageCards) {
     const expectedDestination = new URL(expected.href, baseUrl);
-    const hasExpectedCard = homepageCards.some(card => {
-      const actualDestination = new URL(card.href, baseUrl);
+    const hasExpectedCard = homepageAnchorTags.some(tag => {
+      if (!/popular-card/i.test(tag)) return false;
+      const href = (tag.match(/href=["']([^"']+)["']/i) || [])[1];
+      if (!href) return false;
+      const actualDestination = new URL(href, baseUrl);
       return actualDestination.pathname === expectedDestination.pathname &&
         actualDestination.search === expectedDestination.search;
     });
