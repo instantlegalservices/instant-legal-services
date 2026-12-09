@@ -1,4 +1,5 @@
 name: Business Compliance Enquiry E2E
+# PR regression also executes the private client portal RPC migration fixture.
 
 on:
   pull_request:
