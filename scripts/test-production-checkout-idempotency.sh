@@ -85,7 +85,7 @@ call_order() {
       NULL
     );
     COMMIT;
-  " | grep -E '^\\{' | tail -n 1
+  " | grep -E '^\{' | tail -n 1
 }
 
 # Race two independent sessions against the same intent.
