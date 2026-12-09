@@ -603,7 +603,7 @@ async function loadLeads(){
   document.querySelectorAll(".deleteLead").forEach(btn=>{
     btn.addEventListener("click",()=>{
       if(btn.disabled)return;
-      adminPermanentDelete("client",btn.dataset.id);
+      adminPermanentDelete("client",btn.dataset.id,"appMsg");
     });
   });
 }
@@ -1664,17 +1664,17 @@ function renderClientDeletionRows(){
     '</tr>').join(""):'<tr><td colspan="6" style="text-align:center">No clients found.</td></tr>';
 }
 
-async function adminPermanentDelete(entityType,entityId){
+async function adminPermanentDelete(entityType,entityId,feedbackId="deletionMsg"){
   const labels={advocate:"advocate profile",professional:"professional profile",client:"client and all related data",order:"order and related payment data"};
   const label=labels[entityType]||entityType;
   if(!entityId)return;
   if(!confirm("WARNING: This will permanently delete the "+label+". This cannot be undone. Continue?"))return;
   const typed=prompt('Type exactly DELETE PERMANENTLY to confirm permanent deletion of this '+label+'.');
   if(typed!=="DELETE PERMANENTLY"){
-    msg("deletionMsg","Deletion cancelled. Exact confirmation was not entered.","");
+    msg(feedbackId,"Deletion cancelled. Exact confirmation was not entered.","");
     return;
   }
-  msg("deletionMsg","Deleting "+label+" safely…","");
+  msg(feedbackId,"Deleting "+label+" safely…","");
   try{
     const {data,error}=await sb.functions.invoke("admin-delete-data",{body:{entity_type:entityType,entity_id:String(entityId),confirm:"DELETE PERMANENTLY"}});
     if(error)throw error;
@@ -1684,11 +1684,11 @@ async function adminPermanentDelete(entityType,entityId){
     if(data.auth_delete_skipped)cleanup.push("login retained for safety");
     const storageFailures=(data.storage||[]).filter(x=>!x.ok);
     if(storageFailures.length)cleanup.push(storageFailures.length+" stored file cleanup(s) need review");
-    msg("deletionMsg",data.message+(cleanup.length?" ("+cleanup.join("; ")+")":""),"ok");
+    msg(feedbackId,data.message+(cleanup.length?" ("+cleanup.join("; ")+")":""),"ok");
     await Promise.all([loadStats(),loadLeads(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows()]);
   }catch(e){
     console.error("Permanent deletion:",e);
-    msg("deletionMsg","Deletion failed: "+(e?.message||"Unknown error"),"err");
+    msg(feedbackId,"Deletion failed: "+(e?.message||"Unknown error"),"err");
   }
 }
 
