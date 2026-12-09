@@ -49,15 +49,36 @@
       const button =
         event.target.closest("[data-install-app]");
 
-      if (!button || !deferred) return;
+      if (!button) return;
 
-      deferred.prompt();
+      if (deferred) {
+        deferred.prompt();
 
-      await deferred.userChoice;
+        await deferred.userChoice;
 
-      deferred = null;
+        deferred = null;
+        button.hidden = true;
+        return;
+      }
 
-      button.hidden = true;
+      /*
+        Keep the install entry point available even when the
+        browser does not expose beforeinstallprompt (notably
+        iOS Safari and some desktop/mobile browser states).
+        Give platform-specific manual installation guidance.
+      */
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+
+      if (isIOS) {
+        window.alert("To install ILS: tap Share in Safari, then choose “Add to Home Screen”.");
+      } else if (isAndroid) {
+        window.alert("To install ILS: open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.");
+      } else {
+        window.alert("To install ILS: use the Install icon in your browser address bar, or open the browser menu and choose “Install page as app”.");
+      }
 
     }
   );
