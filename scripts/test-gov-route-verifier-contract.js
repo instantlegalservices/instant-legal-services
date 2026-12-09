@@ -3,6 +3,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const fn = fs.readFileSync(path.join(root, "supabase/functions/ils-government-route-verifier/index.ts"), "utf8");
 const admin = fs.readFileSync(path.join(root, "admin.html"), "utf8");
+const { evaluateGeography } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.js");
 function must(condition, message) { if (!condition) throw new Error(message); }
 for (const token of [
   'from("gov_service_routes")',
@@ -12,12 +13,24 @@ for (const token of [
   'p_result: result',
   'official_source_identity_match',
   'const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch',
+  'evaluateGeography(route.route_level, stateName, districtName, tehsilName, content)',
   'cross_host_redirect_blocked',
   'AbortSignal.timeout(9000)',
   'readBounded(response)',
   'activated: 0',
   'new Set([',
 ]) must(fn.includes(token), "Government route verifier contract missing: " + token);
+
+must(evaluateGeography("NATIONAL", "", "", "", "central government portal").match === true, "National route must not require state/district evidence");
+must(evaluateGeography("NATIONAL", "", "", "", "central government portal").applicable === false, "National geography must be recorded as not applicable");
+must(evaluateGeography("STATE", "Uttar Pradesh", "", "", "Uttar Pradesh eDistrict").match === true, "State route should require and accept state evidence");
+must(evaluateGeography("STATE", "", "", "", "eDistrict").match === false, "State route must fail closed when state metadata is missing");
+must(evaluateGeography("DISTRICT", "Uttar Pradesh", "Bareilly", "", "Uttar Pradesh Bareilly").match === true, "District route should require both state and district evidence");
+must(evaluateGeography("DISTRICT", "Uttar Pradesh", "", "", "Uttar Pradesh").match === false, "District route must fail closed when district metadata is missing");
+must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "Aonla", "Uttar Pradesh Bareilly Aonla").match === true, "Tehsil route should require state, district and tehsil evidence");
+must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "", "Uttar Pradesh Bareilly").match === false, "Tehsil route must fail closed when tehsil metadata is missing");
+must(evaluateGeography("UNKNOWN", "", "", "", "anything").match === false, "Unknown route levels must fail closed");
+
 must(!fn.includes("ils_government_route_catalog"), "Obsolete government route catalog must not be referenced");
 must(!fn.includes(".from(\"gov_route_verification_snapshots\").insert"), "Snapshot writes must go through the authenticated RPC");
 must(admin.includes('from("gov_service_routes")'), "Admin route view must use current route registry");
