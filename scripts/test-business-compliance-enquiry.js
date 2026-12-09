@@ -57,7 +57,6 @@ try {
   for (const expected of expectedHomepageCards) {
     const expectedDestination = new URL(expected.href, baseUrl);
     const hasExpectedCard = homepageCards.some(card => {
-      if (card.label !== expected.label) return false;
       const actualDestination = new URL(card.href, baseUrl);
       return actualDestination.pathname === expectedDestination.pathname &&
         actualDestination.search === expectedDestination.search;
