@@ -15,7 +15,7 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 </script>
 <script src="assets/ils-core.js?v=20260927-connfix2" defer></script>
 <script src="assets/ils-payments.js?v=20260927-connfix2" defer></script>
-<script src="assets/ils-tools.js?v=20260927-qr2" defer></script>
+<script src="assets/ils-tools.js?v=20261209-advocate299" defer></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07101c">
 <script src="assets/pwa.js" defer></script>
 <style>
@@ -436,6 +436,8 @@ document.addEventListener("DOMContentLoaded",()=>{
    const catalogueOffer=catalogueOffers[selectedOption]||null;
    const baseBrief=document.getElementById("brief").value.trim();
    const intakeService=new URLSearchParams(location.search).get("service")||"";
+   const advocateId=new URLSearchParams(location.search).get("advocate")||"";
+   const isAdvocateContact=Boolean(advocateId);
    const businessType=intakeService==="business-compliance"?(document.getElementById("businessType").value||""):"";
    const packageCycleLabel=packageCycle==="annual"?"Annual prepaid":packageCycle==="monthly"?"Monthly":packageCycle==="one_time"?"One-time project":"";
    const packageSummary=selectedBusinessPlan==="Custom Business Plan"?[
@@ -464,20 +466,20 @@ document.addEventListener("DOMContentLoaded",()=>{
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
    const hasBusinessPlan=Boolean(params.get("plan"));
-   const isPaidEnquiry=popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&!(intakeService==="business-compliance"&&hasBusinessPlan);
+   const isPaidEnquiry=(popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&!(intakeService==="business-compliance"&&hasBusinessPlan))||isAdvocateContact;
    const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
    if(catalogueOffer||needsPaymentModal){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
     // The order-creation trigger creates and links the CRM lead atomically to this service request.
     // Do not insert a second standalone lead before checkout.
-    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:((isPaidEnquiry||isMarriagePaid)?(isMarriagePaid?"marriage-initial-enquiry":intakeService+"-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:((isPaidEnquiry||isMarriagePaid)?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:((isPaidEnquiry||isMarriagePaid)?true:null),catalogue_offer_advance_inr:catalogueOffer?299:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:((isPaidEnquiry||isMarriagePaid)?0:null),initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null,intake_fee_type:(isPaidEnquiry||isMarriagePaid)?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
-    s.className="status";s.textContent=catalogueOffer?"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…":"Your enquiry has been submitted. Opening the ₹299 ILS UPI payment…";
+    const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_channel:isAdvocateContact?"ils-advocate-contact":null,intake_service:intakeService||(isAdvocateContact?"advocate-contact":""),advocate_id:isAdvocateContact?advocateId:null,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:((isPaidEnquiry||isMarriagePaid)?(isMarriagePaid?"marriage-initial-enquiry":isAdvocateContact?"advocate-contact-initial-enquiry":intakeService+"-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:((isPaidEnquiry||isMarriagePaid)?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:((isPaidEnquiry||isMarriagePaid)?true:null),catalogue_offer_advance_inr:catalogueOffer?299:((isPaidEnquiry||isMarriagePaid)?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:((isPaidEnquiry||isMarriagePaid)?0:null),initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null,intake_fee_type:(isPaidEnquiry||isMarriagePaid)?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
+    s.className="status";s.textContent=catalogueOffer?"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…":isAdvocateContact?"Your advocate contact request has been submitted. Opening the ₹299 initial enquiry payment…":"Your enquiry has been submitted. Opening the ₹299 ILS UPI payment…";
     const paymentContainerId="marriagePaymentStatus";
     if(needsPaymentModal){
      checkoutStarted=true;
      const modal=document.getElementById("marriagePaymentModal");
      document.getElementById("marriagePaymentTitle").textContent=catalogueOffer?"Complete your ₹299 offer advance payment":"Complete your ₹299 initial enquiry and coordination payment";
-     modal.querySelector("p").textContent=catalogueOffer?"Your offer enquiry has been submitted. Complete the UPI advance payment below. The ₹299 advance is included in the published offer price, not added on top. Your order is confirmed only after payment verification.":"Your enquiry details have been submitted to ILS. Complete the UPI payment below. Your order is confirmed only after payment verification. The ₹299 is credited against eligible ILS charges for this same matter.";
+     modal.querySelector("p").textContent=catalogueOffer?"Your offer enquiry has been submitted. Complete the UPI advance payment below. The ₹299 advance is included in the published offer price, not added on top. Your order is confirmed only after payment verification.":isAdvocateContact?"Your request to contact the selected advocate has been submitted to ILS. Complete the ₹299 UPI payment below. Your order is confirmed only after payment verification. The fee is credited against eligible ILS charges for this same matter.":"Your enquiry details have been submitted to ILS. Complete the UPI payment below. Your order is confirmed only after payment verification. The ₹299 is credited against eligible ILS charges for this same matter.";
      modal.hidden=false;document.body.style.overflow="hidden";
     }
     await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId});
