@@ -463,7 +463,8 @@ document.addEventListener("DOMContentLoaded",()=>{
    // Popular Assistance service enquiries (except Marriage) and published offers use the existing linked ₹299 UPI checkout.
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
-   const isPaidEnquiry=popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid;
+   const hasBusinessPlan=Boolean(params.get("plan"));
+   const isPaidEnquiry=popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&!(intakeService==="business-compliance"&&hasBusinessPlan);
    const needsPaymentModal=Boolean(isPaidEnquiry||isMarriagePaid);
    if(catalogueOffer||needsPaymentModal){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");
