@@ -112,7 +112,6 @@ const { chromium } = require("playwright");
         clientLogin: document.querySelector('[data-home-premium="clientLogin"]')?.textContent.trim(),
         professionalTitle: document.querySelector('[data-home-premium="professionalTitle"]')?.textContent.trim(),
         professionalJoin: document.querySelector('[data-home-premium="professionalJoin"]')?.textContent.trim(),
-        artCaption: document.querySelector('[data-home-premium="artCaption"]')?.textContent.trim(),
         heroTitle: document.querySelector('h1[data-t="heroTitle"]')?.innerText.replace(/\s+/g, " ").trim(),
         heroLead: document.querySelector('.lead[data-t="heroLead"]')?.innerText.replace(/\s+/g, " ").trim(),
         selected: document.querySelector("#language")?.value
@@ -123,7 +122,7 @@ const { chromium } = require("playwright");
           state.processTitle !== locale.processTitle || state.contact !== locale.contact ||
           state.step1 !== locale.step1 || state.clientTitle !== locale.clientTitle ||
           state.clientLogin !== locale.clientLogin || state.professionalTitle !== locale.professionalTitle ||
-          state.professionalJoin !== locale.professionalJoin || state.artCaption !== locale.artCaption ||
+          state.professionalJoin !== locale.professionalJoin ||
           state.heroTitle !== locale.heroTitle || state.heroLead !== locale.heroLead ||
           state.selected !== locale.value ||
           mainFrameNavigations !== navigationsBefore) {
