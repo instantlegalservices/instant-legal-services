@@ -462,8 +462,8 @@ document.addEventListener("DOMContentLoaded",()=>{
    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   // Popular Assistance service enquiries (except Marriage) and published offers use the existing linked ₹299 UPI checkout.
    // Paid Popular Assistance enquiries (except Marriage), advocate-contact enquiries and explicit offers use the linked ₹299 UPI checkout. Standard Business Compliance enquiries remain free CRM leads.
+   const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr"];
    const isPaidEnquiry=(popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid)||isAdvocateContact;
    const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
