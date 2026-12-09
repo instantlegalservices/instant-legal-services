@@ -1668,12 +1668,9 @@ async function adminPermanentDelete(entityType,entityId,feedbackId="deletionMsg"
   const labels={advocate:"advocate profile",professional:"professional profile",client:"client and all related data",order:"order and related payment data"};
   const label=labels[entityType]||entityType;
   if(!entityId)return;
-  if(!confirm("WARNING: This will permanently delete the "+label+". This cannot be undone. Continue?"))return;
-  const typed=prompt('Type exactly DELETE PERMANENTLY to confirm permanent deletion of this '+label+'.');
-  if(typed!=="DELETE PERMANENTLY"){
-    msg(feedbackId,"Deletion cancelled. Exact confirmation was not entered.","");
-    return;
-  }
+  // One native confirmation only: mobile browsers may suppress a prompt()
+  // opened immediately after confirm(), preventing the delete request from firing.
+  if(!confirm("WARNING: Permanently delete the "+label+" and its related data? This cannot be undone. Continue?"))return;
   msg(feedbackId,"Deleting "+label+" safely…","");
   try{
     const {data,error}=await sb.functions.invoke("admin-delete-data",{body:{entity_type:entityType,entity_id:String(entityId),confirm:"DELETE PERMANENTLY"}});
