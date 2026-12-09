@@ -8,6 +8,7 @@ on:
       - "customer-portal.html"
       - "assistance.html"
       - "scripts/test-popular-assistance.js"
+      - "scripts/test-popular-assistance-universal-payment.js"
       - "admin.html"
       - "assets/ils-tools.js"
       - "assets/ils-core.js"
@@ -23,6 +24,7 @@ on:
       - "assets/ils-tools.js"
       - "assets/ils-core.js"
       - "scripts/test-popular-assistance.js"
+      - "scripts/test-popular-assistance-universal-payment.js"
       - ".github/workflows/test-checkout-resume.yml"
 
 jobs:
@@ -112,6 +114,11 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173
         run: node scripts/test-popular-assistance.js
+
+      - name: Verify all Popular Assistance categories open the shared ₹299 UPI payment modal
+        env:
+          BASE_URL: http://127.0.0.1:4173
+        run: node scripts/test-popular-assistance-universal-payment.js
 
       - name: Verify checkout return and tab-scoped storage
         env:

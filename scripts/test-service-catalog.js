@@ -29,8 +29,7 @@ const fs = require("fs");
  if(!home.includes(".ils-home-offers-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))"))throw new Error("Homepage desktop launch-offer grid must display five balanced cards.");
  console.log("HOMEPAGE_FIVE_LAUNCH_OFFERS_AND_RESPONSIVE_LAYOUT=PASS");
 const assistanceSource=fs.readFileSync("assistance.html","utf8");
-if(!assistanceSource.includes('intake_source:"ils-universal-service-form"'))throw new Error("Catalogue checkout must use the database CRM-link trigger source marker.");
-if(!assistanceSource.includes("if(catalogueOffer||isPaidEnquiry){")||!assistanceSource.includes("const isPaidEnquiry=isTrafficChallanPaid||isMarriagePaid;")||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes("initial_enquiry_fee_inr:isPaidEnquiry?299:null"))throw new Error("Standard enquiries must use free CRM intake; published launch offers, Traffic Challan and Marriage paid enquiries may enter the ₹299 UPI checkout.");
+if(!assistanceSource.includes("if(catalogueOffer||needsPaymentModal){")||!assistanceSource.includes("const hasBusinessPlan=Boolean(params.get(")||!assistanceSource.includes('intakeService==="business-compliance"&&hasBusinessPlan')||!assistanceSource.includes("await ILS.submitRequirement(inquiryPayload)")||!assistanceSource.includes("initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null")||!assistanceSource.includes('const paymentContainerId=catalogueOffer?"assistStatus":"marriagePaymentStatus"'))throw new Error("Standard callback enquiries and selected business plans must remain free; other non-Marriage Popular Assistance service enquiries and existing paid offers retain their configured CRM-linked ₹299 UPI checkout targets.");
 console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
  try {
   for(const viewport of [{width:390,height:844,legacy:false},{width:1440,height:900,legacy:true}]){
