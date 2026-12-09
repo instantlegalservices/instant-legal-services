@@ -367,6 +367,7 @@ const serviceOptionChoices={
 };
 document.addEventListener("DOMContentLoaded",()=>{
  const marriageModal=document.getElementById("marriagePaymentModal");
+ let marriageCheckoutStarted=false;
  const closeMarriageModal=()=>{if(marriageModal){marriageModal.hidden=true;document.body.style.overflow="";}};
  document.getElementById("closeMarriagePayment")?.addEventListener("click",closeMarriageModal);
  marriageModal?.addEventListener("click",event=>{if(event.target===marriageModal)closeMarriageModal();});
@@ -424,7 +425,9 @@ document.addEventListener("DOMContentLoaded",()=>{
  resumePendingCheckout();
  const form=document.getElementById("assistForm");
  form?.addEventListener("submit",async e=>{
-  e.preventDefault();const s=document.getElementById("assistStatus");s.className="status";s.textContent="Submitting…";s.style.display="block";
+  e.preventDefault();
+  if(service==="marriage-services"&&marriageCheckoutStarted){const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";return;}
+  const s=document.getElementById("assistStatus");s.className="status";s.textContent="Submitting…";s.style.display="block";
   const mobile=document.getElementById("mobile").value.trim();
   if(!/^[0-9]{10}$/.test(mobile)){s.className="status err";s.textContent="Please enter a valid 10-digit mobile number.";return}
   try{
@@ -466,7 +469,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     // Do not insert a second standalone lead before checkout.
     const details={mode:"client-service-inquiry",intake_source:"ils-universal-service-form",intake_service:intakeService,service_option:selectedOption,catalogue_offer_code:catalogueOffer?catalogueOffer.code:(isPaidEnquiry?(isMarriagePaid?"marriage-initial-enquiry":"traffic-challan-initial-enquiry"):null),catalogue_offer_displayed_price_inr:catalogueOffer?catalogueOffer.displayedPrice:(isPaidEnquiry?299:null),catalogue_offer_period:catalogueOffer?catalogueOffer.period:(isPaidEnquiry?"one_time":null),catalogue_offer_advance_included_in_total:catalogueOffer?true:(isPaidEnquiry?true:null),catalogue_offer_advance_inr:catalogueOffer?299:(isPaidEnquiry?299:null),catalogue_offer_balance_after_advance_inr:catalogueOffer?offerBalance:(isPaidEnquiry?0:null),initial_enquiry_fee_inr:isPaidEnquiry?299:null,intake_fee_type:isPaidEnquiry?"initial_enquiry_and_coordination":null,catalogue_offer_next_cycle_price_inr:catalogueOffer?.period==="monthly"?catalogueOffer.displayedPrice:null,business_type:businessType,selected_business_plan:selectedBusinessPlan||null,package_billing_cycle:packageCycle||null,package_industry:packageIndustry||null,package_invoice_volume:packageInvoices||null,package_gstin_count:packageGstins||null,package_modules:packageModules,package_estimate:packageCycle!=="one_time"?packageEstimate:null,...inquiryPayload,brief:finalBrief.slice(0,3000)};
     s.className="status";s.textContent=isMarriagePaid?"Your marriage-service enquiry is being created. Opening the ₹299 ILS UPI payment…":(isTrafficChallanPaid?"Your Traffic Challan enquiry is being created. Continue to the ₹299 ILS UPI payment…":"Preparing your ₹299 offer advance payment. This advance is included in the displayed offer price…");
-    if(isMarriagePaid){const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";}
+    if(isMarriagePaid){marriageCheckoutStarted=true;const modal=document.getElementById("marriagePaymentModal");modal.hidden=false;document.body.style.overflow="hidden";}
     await window.ILS_TOOLS.createOrder("ils-enquiry-fee-199",details,null,null,{resumeCheckout:true,forceQr:true,autoPay:true,paymentContainerId:isMarriagePaid?"marriagePaymentStatus":"assistStatus"});
     return;
    }
