@@ -32,7 +32,7 @@ try {
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
-  const homepageAnchorTags = [...homepageSource.matchAll(/<a(?:\\s|>)[^>]*>/gi)]
+  const homepageAnchorTags = [...homepageSource.matchAll(/<a(?:\s|>)[^>]*>/gi)]
     .map(match => match[0]);
   const homepageCards = homepageAnchorTags
     .filter(tag => /popular-card/i.test(tag))
