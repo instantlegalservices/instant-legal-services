@@ -39,8 +39,8 @@ if(!photoHandler.includes("const rejectPhoto=")||!photoHandler.includes("status.
 console.log("PASS professional photo validation — invalid type/size clears selection and reports inline");
 
 const assistance=read("assistance.html");
-for(const marker of ['if(catalogueOffer||isTrafficChallanPaid){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"','"traffic-challan":{title:"Traffic Challan Paid Assistance"','initial_enquiry_fee_inr:isTrafficChallanPaid?299:null'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
-console.log("PASS assistance.html — conditional business fields, free CRM path and offer checkout branch present");
+for(const marker of ['if(catalogueOffer||isPaidEnquiry){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"','"traffic-challan":{title:"Traffic Challan Paid Assistance"','"marriage-services":{title:"Marriage Services — Court Marriage & Registration"','initial_enquiry_fee_inr:isPaidEnquiry?299:null','paymentContainerId:isMarriagePaid?"marriagePaymentStatus":"assistStatus"','marriagePaymentModal','marriageCheckoutStarted'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
+console.log("PASS assistance.html — existing free/traffic/business intake preserved; marriage service links to single ₹299 UPI checkout modal");
 const bootstrap=read("ils-test-operator-bootstrap.html");
 if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");
 console.log("PASS TEST operator bootstrap — isolated and Auth-gated");
