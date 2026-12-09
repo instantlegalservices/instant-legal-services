@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "business-compliance.html"
+      - "portal.html"
       - "assets/ils-core.js"
       - "scripts/test-business-compliance-enquiry.js"
       - "scripts/test-public-lead-privileges.js"
