@@ -1766,7 +1766,7 @@ document.addEventListener("click",e=>{
   const o=e.target.closest("[data-delete-order]");
   if(o)adminPermanentDelete("order",o.dataset.deleteOrder);
   const d=e.target.closest("[data-delete-client]");
-  if(d)adminPermanentDelete("client",d.dataset.deleteClient);
+  if(d)adminPermanentDelete("client",d.dataset.deleteClient,"appMsg");
   const m=e.target.closest("[data-client-manage]");
   if(m)openLeadManager(m.dataset.clientManage);
 });
