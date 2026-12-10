@@ -17,7 +17,7 @@ $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS service_requests_user_checkout_intent_uidx
 ON public.service_requests (
-  user_id,
+  (COALESCE(user_id::text, '<anonymous>')),
   (NULLIF(BTRIM(details->>'checkout_intent_id'), ''))
 )
 WHERE NULLIF(BTRIM(details->>'checkout_intent_id'), '') IS NOT NULL;
