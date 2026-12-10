@@ -465,7 +465,6 @@ document.addEventListener("DOMContentLoaded",()=>{
    // Standard callback enquiries and selected business plans remain free; other paid Popular Assistance enquiries and explicit catalogue offers use the linked ₹299 UPI checkout.
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
-   const hasBusinessPlan=Boolean(params.get("plan"));
    const isPaidEnquiry=(popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&intakeService!=="business-compliance")||isAdvocateContact;
    const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
    if(catalogueOffer||needsPaymentModal){
