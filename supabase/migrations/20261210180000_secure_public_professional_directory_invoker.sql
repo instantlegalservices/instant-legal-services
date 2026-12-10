@@ -275,7 +275,10 @@ AS $function$
   LIMIT 250;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.ils_admin_list_professional_join_requests()
+CREATE OR REPLACE FUNCTION public.ils_admin_list_professional_join_requests(
+  p_status text DEFAULT NULL,
+  p_search text DEFAULT NULL
+)
 RETURNS SETOF jsonb
 LANGUAGE sql
 STABLE
@@ -285,14 +288,20 @@ AS $function$
   SELECT to_jsonb(pj)
   FROM public.professional_join_requests pj
   WHERE public.ils_is_admin()
+    AND (p_status IS NULL OR pj.status = p_status)
+    AND (
+      p_search IS NULL
+      OR concat_ws(' ', pj.full_name, pj.email, pj.mobile, pj.professional_type, pj.city)
+         ILIKE '%' || p_search || '%'
+    )
   ORDER BY pj.created_at DESC
   LIMIT 250;
 $function$;
 
 REVOKE ALL ON FUNCTION public.ils_admin_list_advocate_registrations() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.ils_admin_list_professional_join_requests() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.ils_admin_list_professional_join_requests(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.ils_admin_list_advocate_registrations() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.ils_admin_list_professional_join_requests() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_admin_list_professional_join_requests(text, text) TO authenticated;
 
 -- Fail closed if the resulting ACL or view mode differs from the reviewed contract.
 DO $verify$
