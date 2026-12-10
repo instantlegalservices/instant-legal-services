@@ -305,10 +305,14 @@ BEGIN
     RAISE EXCEPTION 'Required admin RLS policies are missing';
   END IF;
 
+  -- Explicitly enumerate sensitive and registration-only fields. These must
+  -- remain inaccessible to anon even if a future grant is added accidentally.
   FOREACH v_column IN ARRAY ARRAY[
     'mobile', 'email', 'admin_notes', 'auth_user_id',
     'address', 'aadhaar_hash', 'aadhaar_last4',
-    'certificate_of_practice', 'firm_or_organization'
+    'certificate_of_practice', 'firm_or_organization', 'extra_skills',
+    'profile_photo_path', 'photo_storage_path', 'enrollment_year',
+    'undertaking_accepted', 'undertaking_signed_name', 'undertaking_signed_at'
   ] LOOP
     IF EXISTS (
       SELECT 1
