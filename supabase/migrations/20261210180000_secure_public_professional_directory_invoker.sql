@@ -1,7 +1,7 @@
 -- Restore the public professional directory through SECURITY INVOKER views.
 -- Public listing remains limited to approved profiles explicitly opted into public display.
--- Anonymous users receive column-level SELECT only; registration writes remain Edge-Function mediated.
--- This migration is idempotent and intentionally does not change authenticated admin grants.
+-- Anonymous and non-admin authenticated users receive only public directory columns.
+-- Admin CRM reads use explicit SECURITY DEFINER RPCs; admin writes retain RLS-guarded table grants.
 
 DO $migration$
 DECLARE
@@ -25,6 +25,8 @@ BEGIN
     );
 
     -- Table-level REVOKE does not clear column-level grants.
+    -- Authenticated users must not retain broad SELECT: RLS filters rows, not columns.
+    EXECUTE format('REVOKE SELECT ON TABLE public.%I FROM authenticated', v_table);
     FOR v_column IN
       SELECT column_name
       FROM information_schema.columns
@@ -37,6 +39,10 @@ BEGIN
           v_privilege, v_column, v_table
         );
       END LOOP;
+      EXECUTE format(
+        'REVOKE SELECT (%I) ON TABLE public.%I FROM authenticated',
+        v_column, v_table
+      );
     END LOOP;
   END LOOP;
 END
@@ -252,6 +258,42 @@ GRANT SELECT ON TABLE
   public.ils_public_advocate_directory
 TO anon, authenticated;
 
+-- Admin CRM must read private application fields without granting those fields
+-- to every authenticated account. SECURITY DEFINER is guarded by the existing
+-- authoritative ils_is_admin() membership check and returns only the bounded queue.
+CREATE OR REPLACE FUNCTION public.ils_admin_list_advocate_registrations()
+RETURNS SETOF jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  SELECT to_jsonb(ar)
+  FROM public.advocate_registrations ar
+  WHERE public.ils_is_admin()
+  ORDER BY ar.created_at DESC
+  LIMIT 250;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.ils_admin_list_professional_join_requests()
+RETURNS SETOF jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  SELECT to_jsonb(pj)
+  FROM public.professional_join_requests pj
+  WHERE public.ils_is_admin()
+  ORDER BY pj.created_at DESC
+  LIMIT 250;
+$function$;
+
+REVOKE ALL ON FUNCTION public.ils_admin_list_advocate_registrations() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.ils_admin_list_professional_join_requests() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ils_admin_list_advocate_registrations() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_admin_list_professional_join_requests() TO authenticated;
+
 -- Fail closed if the resulting ACL or view mode differs from the reviewed contract.
 DO $verify$
 DECLARE
@@ -287,6 +329,17 @@ BEGIN
   IF has_table_privilege('anon', 'public.advocate_registrations', 'SELECT')
      OR has_table_privilege('anon', 'public.professional_join_requests', 'SELECT') THEN
     RAISE EXCEPTION 'Anonymous users unexpectedly retain table-level SELECT';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.advocate_registrations', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.professional_join_requests', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.advocate_registrations', 'mobile', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.professional_join_requests', 'mobile', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users unexpectedly retain private table/column SELECT';
+  END IF;
+  IF NOT has_column_privilege('authenticated', 'public.advocate_registrations', 'id', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.professional_join_requests', 'id', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated public-directory column grants are incomplete';
   END IF;
 
   IF NOT EXISTS (
