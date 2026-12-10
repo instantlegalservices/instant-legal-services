@@ -776,16 +776,13 @@ async function loadProfessionals(){
   body.innerHTML='<tr><td colspan="8" style="text-align:center">Loading…</td></tr>';
   const status=$("adminProfessionalStatus")?.value||"";
   const term=$("adminProfessionalSearch")?.value.trim()||"";
-  const {data,error}=await sb.rpc("ils_admin_list_professional_join_requests");
+  const safeTerm=term.replace(/[,%()]/g," ").trim();
+  const {data,error}=await sb.rpc("ils_admin_list_professional_join_requests",{
+    p_status:status||null,
+    p_search:safeTerm||null
+  });
   if(error){body.innerHTML='<tr><td colspan="8" style="text-align:center">Unable to load professional applications.</td></tr>';msg("professionalAdminMsg","Professional queue error: "+error.message,"err");return;}
-  let rows=data||[];
-  if(status)rows=rows.filter(p=>String(p.status||"")===status);
-  if(term){
-    const needle=term.replace(/[,%()]/g," ").trim().toLowerCase();
-    if(needle)rows=rows.filter(p=>[p.full_name,p.email,p.mobile,p.professional_type,p.city]
-      .some(value=>String(value||"").toLowerCase().includes(needle)));
-  }
-  allProfessionals=rows;
+  allProfessionals=data||[];
   if(!allProfessionals.length){body.innerHTML='<tr><td colspan="8" style="text-align:center">No matching professional applications.</td></tr>';return;}
   body.innerHTML=allProfessionals.map(p=>{
     const label=professionalLabels[p.professional_type]||p.professional_type;
