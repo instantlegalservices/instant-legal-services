@@ -1,0 +1,43 @@
+name: Public Professional Directory Security Integration
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql"
+      - "supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql"
+      - "scripts/test-public-directory-security-invoker.sql"
+      - "scripts/test-public-directory-security-invoker.js"
+      - "admin.html"
+      - ".github/workflows/test-public-directory-security-invoker.yml"
+  workflow_dispatch:
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_directory_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_directory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Validate guarded admin CRM integration and static security contract
+        run: node scripts/test-public-directory-security-invoker.js
+      - name: Execute migration and role-based behavior tests on disposable PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_directory_test -v ON_ERROR_STOP=1 -f scripts/test-public-directory-security-invoker.sql

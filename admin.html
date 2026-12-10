@@ -774,15 +774,13 @@ const professionalLabels={ca:"CA",cs:"CS",hr:"HR",gst_practitioner:"GST Practiti
 async function loadProfessionals(){
   const body=$("professionalTableBody");
   body.innerHTML='<tr><td colspan="8" style="text-align:center">Loading…</td></tr>';
-  let q=sb.from("professional_join_requests").select("*").order("created_at",{ascending:false}).limit(250);
   const status=$("adminProfessionalStatus")?.value||"";
   const term=$("adminProfessionalSearch")?.value.trim()||"";
-  if(status)q=q.eq("status",status);
-  if(term){
-    const s=term.replace(/[,%()]/g," ").trim();
-    if(s)q=q.or("full_name.ilike.%"+s+"%,email.ilike.%"+s+"%,mobile.ilike.%"+s+"%,professional_type.ilike.%"+s+"%,city.ilike.%"+s+"%");
-  }
-  const {data,error}=await q;
+  const safeTerm=term.replace(/[,%()]/g," ").trim();
+  const {data,error}=await sb.rpc("ils_admin_list_professional_join_requests",{
+    p_status:status||null,
+    p_search:safeTerm||null
+  });
   if(error){body.innerHTML='<tr><td colspan="8" style="text-align:center">Unable to load professional applications.</td></tr>';msg("professionalAdminMsg","Professional queue error: "+error.message,"err");return;}
   allProfessionals=data||[];
   if(!allProfessionals.length){body.innerHTML='<tr><td colspan="8" style="text-align:center">No matching professional applications.</td></tr>';return;}
@@ -840,11 +838,7 @@ async function loadAdvocates(){
   tbody.innerHTML=
     '<tr><td colspan="8" style="text-align:center">Loading advocate applications…</td></tr>';
 
-  let {data,error}=await sb
-    .from("advocate_registrations")
-    .select("*")
-    .order("created_at",{ascending:false})
-    .limit(250);
+  const {data,error}=await sb.rpc("ils_admin_list_advocate_registrations");
 
   if(error){
 
