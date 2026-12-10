@@ -2,11 +2,11 @@
 const { chromium } = require("playwright");
 
 const locales = [
-  { value: "hi-IN", lang: "hi-IN", dir: "ltr", brand: "अधिवक्ताओं का पैनल | पूरे भारत में मामलों का संचालन", title: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", small: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", kicker: "Legal & Business Compliance Platform" },
+  { value: "hi-IN", lang: "hi-IN", dir: "ltr", brand: "Panel of advocates | handling matters pan India", title: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", small: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", kicker: "Legal & Business Compliance Platform" },
   { value: "en-IN", lang: "en-IN", dir: "ltr", brand: "Panel of advocates | handling matters pan India", title: "🎙️ Tell us what you need", small: "Type or use your voice • simple language", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM" },
-  { value: "hinglish", lang: "en-IN", dir: "ltr", brand: "Advocates ka panel | poore Bharat mein matters handle karte hain", title: "🎙️ Apni need batao", small: "Type karo ya voice use karo • simple language", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM" },
-  { value: "ur-IN", lang: "ur-IN", dir: "rtl", brand: "وکلاء کا پینل | پورے بھارت میں مقدمات کی پیروی", title: "🎙️ اپنی ضرورت بتائیں", small: "لکھیں یا آواز استعمال کریں • آسان زبان", kicker: "قانونی اور کاروباری تعمیل کا پلیٹ فارم" },
-  { value: "bn-IN", lang: "bn-IN", dir: "ltr", brand: "আইনজীবীদের প্যানেল | সারা ভারতে মামলা পরিচালনা", title: "🎙️ আপনার প্রয়োজন বলুন", small: "লিখুন বা কণ্ঠ ব্যবহার করুন • সহজ ভাষা", kicker: "আইনি ও ব্যবসায়িক কমপ্লায়েন্স প্ল্যাটফর্ম" }
+  { value: "hinglish", lang: "en-IN", dir: "ltr", brand: "Panel of advocates | handling matters pan India", title: "🎙️ Apni need batao", small: "Type karo ya voice use karo • simple language", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM" },
+  { value: "ur-IN", lang: "ur-IN", dir: "rtl", brand: "Panel of advocates | handling matters pan India", title: "🎙️ اپنی ضرورت بتائیں", small: "لکھیں یا آواز استعمال کریں • آسان زبان", kicker: "قانونی اور کاروباری تعمیل کا پلیٹ فارم" },
+  { value: "bn-IN", lang: "bn-IN", dir: "ltr", brand: "Panel of advocates | handling matters pan India", title: "🎙️ আপনার প্রয়োজন বলুন", small: "লিখুন বা কণ্ঠ ব্যবহার করুন • সহজ ভাষা", kicker: "আইনি ও ব্যবসায়িক কমপ্লায়েন্স প্ল্যাটফর্ম" }
 ];
 
 (async () => {
