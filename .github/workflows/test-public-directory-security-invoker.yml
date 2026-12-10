@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql"
+      - "supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql"
       - "scripts/test-public-directory-security-invoker.sql"
       - "scripts/test-public-directory-security-invoker.js"
       - "admin.html"
