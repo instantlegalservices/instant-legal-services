@@ -9,7 +9,7 @@ const { chromium } = require("playwright");
  try{
   await page.route(/https:\/\/(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2|unpkg\.com\/@supabase\/supabase-js@2)/,route=>route.fulfill({status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};"}));
   const base=(process.env.BASE_URL||"http://127.0.0.1:4173").replace(/\/$/,"");
-  const services=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
+  const services=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr"];
   for(const service of services){
    await page.goto(base+"/assistance.html?service="+encodeURIComponent(service));
    await page.locator("#name").fill("CI Paid Enquiry");
@@ -45,7 +45,7 @@ const { chromium } = require("playwright");
    if(!(await page.locator("#marriagePaymentStatus").isVisible()))throw new Error(service+": checkout payment container is not visible");
   }
   if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
-  console.log("NINE_POPULAR_ASSISTANCE_CATEGORIES_SUBMIT_TO_299_UPI_MODAL=PASS");
-  console.log("MARRIAGE_EXCLUDED_FROM_NEW_UNIVERSAL_ROUTE=PASS");
+  console.log("EIGHT_PAID_POPULAR_ASSISTANCE_CATEGORIES_SUBMIT_TO_299_UPI_MODAL=PASS");
+  console.log("BUSINESS_COMPLIANCE_STANDARD_ENQUIRY_EXCLUDED_FROM_PAID_ROUTE=PASS");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exit(1);});

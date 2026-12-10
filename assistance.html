@@ -462,11 +462,10 @@ document.addEventListener("DOMContentLoaded",()=>{
    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
-   // Popular Assistance service enquiries (except Marriage) and published offers use the existing linked ₹299 UPI checkout.
+   // Standard callback enquiries and selected business plans remain free; other paid Popular Assistance enquiries and explicit catalogue offers use the linked ₹299 UPI checkout.
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
-   const hasBusinessPlan=Boolean(params.get("plan"));
-   const isPaidEnquiry=(popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&!(intakeService==="business-compliance"&&hasBusinessPlan))||isAdvocateContact;
+   const isPaidEnquiry=(popularAssistancePaidServices.includes(intakeService)&&!isMarriagePaid&&intakeService!=="business-compliance")||isAdvocateContact;
    const needsPaymentModal=Boolean(catalogueOffer||isPaidEnquiry||isMarriagePaid);
    if(catalogueOffer||needsPaymentModal){
     if(!window.ILS_TOOLS?.createOrder)throw new Error("Payment module is not ready. Please try again.");

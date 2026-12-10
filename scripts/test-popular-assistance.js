@@ -74,7 +74,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
     const newRoutes={
       consumer:["consumer","services/consumer-banking-disputes/","consumer-banking-disputes","Consumer & Banking Dispute Assistance"],
       cyber:["cyber","services/cyber-fraud-assistance/","cyber-fraud-assistance","Cyber Fraud Assistance"],
-      family:["family","services/marriage-services/","marriage-services","Marriage Services — Court Marriage & Registration"],
+      family:["family","services/matrimonial-family/","matrimonial-family","Matrimonial & Family Assistance"],
+      marriage:["marriage","services/marriage-services/","marriage-services","Marriage Services — Court Marriage & Registration"],
       property:["property","services/property-documentation/","property-documentation","Property & Documentation Assistance"],
       tax:["tax","services/income-tax-itr/","income-tax-itr","Income Tax & ITR Assistance"]
     };
@@ -84,7 +85,7 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
       if(await card.count()!==1)throw new Error(key+" homepage card missing.");
       if(await card.getAttribute("href")!==href)throw new Error(key+" card route mismatch.");
       await page.goto(base+"/"+href);
-      if(key==="family"){
+      if(key==="marriage"){
         if(await page.locator("main .item").count()!==8)throw new Error("Marriage SEO page must show eight service cards with document lists.");
         if(!(await page.locator("main h1").innerText()).includes("Court Marriage"))throw new Error("Marriage SEO page heading missing court-marriage search intent.");
         if((await page.locator('meta[name="description"]').getAttribute("content")||"").length<100)throw new Error("Marriage SEO description is too short.");
@@ -121,7 +122,9 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
           window.ILS_TOOLS={createOrder:async(slug,details,a,b,options)=>{window.__ilsMarriageCheckout.order={slug,details,options};return {ok:true};}};
         });
         await page.locator("#assistForm button[type=submit]").click();
-        await page.waitForFunction(()=>window.__ilsMarriageCheckout?.order!==null);
+        await page.waitForFunction(()=>window.__ilsMarriageCheckout?.order!==null||(document.getElementById("assistStatus")?.textContent||"").trim().length>0,null,{timeout:10000});
+        const marriageDiagnostic=await page.evaluate(()=>({url:location.href,status:document.getElementById("assistStatus")?.textContent||"",paymentStatus:document.getElementById("marriagePaymentStatus")?.textContent||"",service:document.getElementById("service")?.value||"",formValid:document.getElementById("assistForm")?.checkValidity(),order:window.__ilsMarriageCheckout?.order}));
+        if(!marriageDiagnostic.order)throw new Error("Marriage checkout callback missing: "+JSON.stringify(marriageDiagnostic));
         const marriageCheckout=await page.evaluate(()=>window.__ilsMarriageCheckout.order);
         if(marriageCheckout.slug!=="ils-enquiry-fee-199"||marriageCheckout.details?.initial_enquiry_fee_inr!==299||marriageCheckout.details?.service_option!==firstMarriageUrl.searchParams.get("option"))throw new Error("Marriage enquiry did not create the existing ₹299 CRM-linked order with the selected service.");
         if(marriageCheckout.options?.autoPay!==true||marriageCheckout.options?.forceQr!==true||marriageCheckout.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Marriage enquiry did not open the existing UPI checkout in its payment modal.");
@@ -139,8 +142,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
       if(await page.locator("main .docs-panel li").count()<4)throw new Error(key+" required-document checklist missing.");
       if(await page.locator("main .fee-panel .fee-list>div").count()!==4)throw new Error(key+" fee structure must disclose four cost components.");
        if(!(await page.locator("main .fee-panel").innerText()).includes("₹299 initial enquiry fee"))throw new Error(key+" fee breakdown must explain enquiry fee credit.");
-      const cta=page.locator("main a.cta");
-      if(await cta.count()!==1||!(await cta.getAttribute("href")).includes("service="+serviceKey))throw new Error(key+" CTA does not route to its intake category.");
+      const cta=page.locator('main a.cta[href*="assistance.html?service="]');
+      if(await cta.count()!==1||!(await cta.getAttribute("href")).includes("service="+serviceKey))throw new Error(key+" intake CTA does not route to its service category.");
       const selectedHref=await page.locator("main .choice a").first().getAttribute("href");
       const selectedUrl=new URL(selectedHref,"https://instantlegalservices.in");
       if(selectedUrl.searchParams.get("service")!==serviceKey||!selectedUrl.searchParams.get("option"))throw new Error(key+" service choice does not carry the selected option.");
@@ -150,7 +153,7 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
       if(!(await page.locator("#matter").inputValue()))throw new Error(key+" legal matter category did not prefill.");
       if(await page.locator("#serviceOption").inputValue()!==selectedUrl.searchParams.get("option"))throw new Error(key+" selected service option did not prefill in enquiry form.");
     }
-    console.log("FIVE_NEW_SERVICE_PAGES_AND_INTAKE_PREFILLS=PASS");
+    console.log("SIX_SERVICE_PAGES_AND_INTAKE_PREFILLS=PASS");
     const customerPortal=await (await page.request.get(base+"/customer-portal.html")).text();
     for(const marker of ['id="clientDashboard"','id="paymentHistory"','from("orders")','eq("user_id",user.id)','from("payment_proofs")','from("payments")','id="refreshPayments"','id="logoutBtn"']){
       if(!customerPortal.includes(marker))throw new Error("Customer portal payment history is missing secure feature: "+marker);

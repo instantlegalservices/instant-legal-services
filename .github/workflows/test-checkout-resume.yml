@@ -19,6 +19,8 @@ on:
       - "assets/ils-core.js"
       - "assets/ils-upi-qr.jpg"
       - ".github/workflows/test-checkout-resume.yml"
+      - "supabase/migrations/20261209183100_atomic_checkout_intent_idempotency.sql"
+      - "scripts/test-production-checkout-idempotency.sh"
   push:
     paths:
       - "customer-portal.html"
@@ -1130,3 +1132,31 @@ jobs:
         if: always()
         run: |
           if [ -f /tmp/ils-http-auth.pid ]; then kill "$(cat /tmp/ils-http-auth.pid)" || true; fi
+
+  production-schema-checkout-idempotency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client and jq
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client jq
+      - name: Test Production-schema migration and concurrent checkout calls
+        run: bash scripts/test-production-checkout-idempotency.sh
