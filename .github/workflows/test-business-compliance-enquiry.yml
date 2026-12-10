@@ -1,13 +1,17 @@
 name: Business Compliance Enquiry E2E
+# PR regression executes private client portal RPC migration and UI contract fixtures (including the 3000-character client chat limit).
 
 on:
   pull_request:
     paths:
       - "business-compliance.html"
+      - "portal.html"
       - "assets/ils-core.js"
       - "scripts/test-business-compliance-enquiry.js"
       - "scripts/test-public-lead-privileges.js"
       - "scripts/test-admin-crm-security-migrations.js"
+      - "scripts/test-client-portal-security-contract.js"
+      - "scripts/test-private-client-portal-rpcs.sql"
       - ".github/workflows/test-business-compliance-enquiry.yml"
       - "supabase/migrations/**"
   workflow_dispatch:
@@ -49,6 +53,13 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-targeted-customer-notification-migration.sql
+      - name: Execute private client portal RPC migration and behavior tests on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-private-client-portal-rpcs.sql
+      - name: Verify private client portal RPC security contract
+        run: node scripts/test-client-portal-security-contract.js
       - name: Install Playwright
         run: |
           npm install --no-save playwright@1.55.0
