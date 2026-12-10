@@ -176,11 +176,27 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.is_admin', 'false', false);
 DO $authenticated_checks$
 BEGIN
-  IF (SELECT count(*) FROM public.advocate_registrations) <> 1 THEN
+  IF (SELECT count(id) FROM public.advocate_registrations) <> 1 THEN
     RAISE EXCEPTION 'non-admin authenticated user can see non-public advocate rows';
   END IF;
-  IF (SELECT count(*) FROM public.professional_join_requests) <> 2 THEN
+  IF (SELECT count(id) FROM public.professional_join_requests) <> 2 THEN
     RAISE EXCEPTION 'non-admin authenticated user can see non-public or non-CA/CS professional rows';
+  END IF;
+  BEGIN
+    EXECUTE 'SELECT mobile FROM public.advocate_registrations LIMIT 1';
+    RAISE EXCEPTION 'non-admin authenticated user unexpectedly read private mobile';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    EXECUTE 'SELECT admin_notes FROM public.professional_join_requests LIMIT 1';
+    RAISE EXCEPTION 'non-admin authenticated user unexpectedly read private admin notes';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  IF (SELECT count(*) FROM public.ils_admin_list_advocate_registrations()) <> 0
+     OR (SELECT count(*) FROM public.ils_admin_list_professional_join_requests()) <> 0 THEN
+    RAISE EXCEPTION 'non-admin authenticated user unexpectedly accessed admin CRM RPCs';
   END IF;
 END
 $authenticated_checks$;
@@ -189,15 +205,26 @@ RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.is_admin', 'true', false);
 DO $admin_checks$
+DECLARE
+  v_mobile text;
 BEGIN
-  IF (SELECT count(*) FROM public.advocate_registrations) <> 3 THEN
-    RAISE EXCEPTION 'admin cannot read all advocate CRM rows';
+  IF (SELECT count(*) FROM public.ils_admin_list_advocate_registrations()) <> 3 THEN
+    RAISE EXCEPTION 'admin RPC cannot read all advocate CRM rows';
   END IF;
-  IF (SELECT count(*) FROM public.professional_join_requests) <> 4 THEN
-    RAISE EXCEPTION 'admin cannot read all professional CRM rows';
+  IF (SELECT count(*) FROM public.ils_admin_list_professional_join_requests()) <> 4 THEN
+    RAISE EXCEPTION 'admin RPC cannot read all professional CRM rows';
   END IF;
-  IF (SELECT mobile FROM public.advocate_registrations WHERE id = 1) <> '9999990001' THEN
-    RAISE EXCEPTION 'admin cannot read private CRM fields';
+  SELECT item->>'mobile' INTO v_mobile
+  FROM public.ils_admin_list_advocate_registrations() AS item
+  WHERE item->>'id' = '1';
+  IF v_mobile <> '9999990001' THEN
+    RAISE EXCEPTION 'admin RPC cannot read private CRM fields';
+  END IF;
+  UPDATE public.advocate_registrations
+  SET admin_notes = 'admin write verified'
+  WHERE id = 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'admin cannot update authorized CRM rows';
   END IF;
 END
 $admin_checks$;
