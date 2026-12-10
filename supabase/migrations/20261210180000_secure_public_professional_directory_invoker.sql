@@ -257,7 +257,6 @@ DO $verify$
 DECLARE
   v_view text;
   v_relation regclass;
-  v_expected_columns text[];
   v_column text;
 BEGIN
   FOREACH v_view IN ARRAY ARRAY[
@@ -288,6 +287,22 @@ BEGIN
   IF has_table_privilege('anon', 'public.advocate_registrations', 'SELECT')
      OR has_table_privilege('anon', 'public.professional_join_requests', 'SELECT') THEN
     RAISE EXCEPTION 'Anonymous users unexpectedly retain table-level SELECT';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'advocate_registrations'
+      AND policyname = 'ils_admin_advocate_registrations_all'
+      AND cmd = 'ALL'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'professional_join_requests'
+      AND policyname = 'ils_admin_professional_join_requests_all'
+      AND cmd = 'ALL'
+  ) THEN
+    RAISE EXCEPTION 'Required admin RLS policies are missing';
   END IF;
 
   FOREACH v_column IN ARRAY ARRAY[
