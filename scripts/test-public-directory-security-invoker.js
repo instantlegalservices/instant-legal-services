@@ -1,0 +1,32 @@
+"use strict";
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+
+const sql = fs.readFileSync(
+  "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql",
+  "utf8"
+).toLowerCase();
+
+for (const token of [
+  "security_invoker = true",
+  "ils_public_directory_select_approved",
+  "to anon, authenticated",
+  "professional_type in ('ca', 'cs')",
+  "grant select on table",
+  "revoke all privileges on table public.%i from anon, public",
+  "has_table_privilege('anon', 'public.advocate_registrations', 'select')",
+  "has_table_privilege('anon', 'public.professional_join_requests', 'select')",
+  "aadhaar_hash",
+  "admin_notes",
+  "create or replace view public.ils_public_advocate_directory",
+  "union all"
+]) {
+  assert.ok(sql.includes(token), "missing security contract: " + token);
+}
+
+assert.doesNotMatch(sql, /grant\s+(insert|update|delete|truncate)\s+on\s+table\s+public\.(approved_advocates_public|public_advocate_directory|ils_public_advocate_directory)/);
+assert.doesNotMatch(sql, /security_definer/);
+assert.doesNotMatch(sql, /disable\s+row\s+level\s+security|drop\s+table|delete\s+from/);
+assert.ok(sql.includes("public_profile"));
+assert.ok(sql.includes("verification_status"));
+console.log("PASS: public professional directory migration preserves the view API while enforcing invoker mode, opt-in approval RLS, column-scoped source grants, and read-only public views.");
