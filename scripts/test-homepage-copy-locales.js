@@ -2,11 +2,11 @@
 const { chromium } = require("playwright");
 
 const locales = [
-  { value: "hi-IN", lang: "hi-IN", dir: "ltr", brand: "कानून समझना • सही रास्ता पाना", title: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", small: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", kicker: "Legal & Business Compliance Platform" },
-  { value: "en-IN", lang: "en-IN", dir: "ltr", brand: "Understand the law • Find the right route", title: "🎙️ Tell us what you need", small: "Type or use your voice • simple language", kicker: "Clear legal information and practical guidance" },
-  { value: "hinglish", lang: "en-IN", dir: "ltr", brand: "Law samjho • Sahi route chuno", title: "🎙️ Apni need batao", small: "Type karo ya voice use karo • simple language", kicker: "Simple legal information aur practical guidance" },
-  { value: "ur-IN", lang: "ur-IN", dir: "rtl", brand: "قانون سمجھیں • صحیح راستہ پائیں", title: "🎙️ اپنی ضرورت بتائیں", small: "لکھیں یا آواز استعمال کریں • آسان زبان", kicker: "آسان قانونی معلومات اور عملی رہنمائی" },
-  { value: "bn-IN", lang: "bn-IN", dir: "ltr", brand: "আইন বুঝুন • সঠিক পথ খুঁজুন", title: "🎙️ আপনার প্রয়োজন বলুন", small: "লিখুন বা কণ্ঠ ব্যবহার করুন • সহজ ভাষা", kicker: "সহজ আইনি তথ্য ও ব্যবহারিক নির্দেশনা" }
+  { value: "hi-IN", lang: "hi-IN", dir: "ltr", brand: "अधिवक्ताओं का पैनल | पूरे भारत में मामलों का संचालन", title: "अपनी कानूनी या अनुपालन आवश्यकता बताएं", small: "AI आधारित मार्गदर्शन, सही सेवा सुझाव और त्वरित समाधान", kicker: "Legal & Business Compliance Platform" },
+  { value: "en-IN", lang: "en-IN", dir: "ltr", brand: "Panel of advocates | handling matters pan India", title: "🎙️ Tell us what you need", small: "Type or use your voice • simple language", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM" },
+  { value: "hinglish", lang: "en-IN", dir: "ltr", brand: "Advocates ka panel | poore Bharat mein matters handle karte hain", title: "🎙️ Apni need batao", small: "Type karo ya voice use karo • simple language", kicker: "LEGAL & BUSINESS COMPLIANCE PLATFORM" },
+  { value: "ur-IN", lang: "ur-IN", dir: "rtl", brand: "وکلاء کا پینل | پورے بھارت میں مقدمات کی پیروی", title: "🎙️ اپنی ضرورت بتائیں", small: "لکھیں یا آواز استعمال کریں • آسان زبان", kicker: "قانونی اور کاروباری تعمیل کا پلیٹ فارم" },
+  { value: "bn-IN", lang: "bn-IN", dir: "ltr", brand: "আইনজীবীদের প্যানেল | সারা ভারতে মামলা পরিচালনা", title: "🎙️ আপনার প্রয়োজন বলুন", small: "লিখুন বা কণ্ঠ ব্যবহার করুন • সহজ ভাষা", kicker: "আইনি ও ব্যবসায়িক কমপ্লায়েন্স প্ল্যাটফর্ম" }
 ];
 
 (async () => {
