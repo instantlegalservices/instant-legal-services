@@ -1,5 +1,10 @@
 name: Checkout Resume UI E2E
 
+# Serialize runs because checkout E2E mutates shared TEST UPI proof records.
+concurrency:
+  group: ils-shared-test-upi-proof-e2e
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
   pull_request:
