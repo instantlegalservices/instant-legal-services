@@ -10,6 +10,9 @@ const sql = fs.readFileSync(
 for (const token of [
   "security_invoker = true",
   "ils_public_directory_select_approved",
+  "ils_admin_advocate_registrations_all",
+  "ils_admin_professional_join_requests_all",
+  "public.ils_is_admin()",
   "to anon, authenticated",
   "professional_type in ('ca', 'cs')",
   "grant select on table",
