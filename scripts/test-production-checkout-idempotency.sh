@@ -138,4 +138,21 @@ if psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "
 fi
 grep -q "service_requests_user_checkout_intent_uidx" /tmp/ils-direct-duplicate.err
 
-echo "PASS: concurrent same-intent calls return one order; service conflicts fail; users are isolated; direct duplicate writes are blocked."
+# Nullable legacy user_id rows must not bypass the database uniqueness guarantee.
+ANONYMOUS_INTENT="ci-anonymous-checkout-intent-20261209"
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "
+  INSERT INTO public.service_requests(user_id,service_id,details,status)
+  SELECT NULL, id, jsonb_build_object('checkout_intent_id','$ANONYMOUS_INTENT'), 'pending'
+  FROM public.services WHERE slug='digital-form-assistance';
+"
+if psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "
+  INSERT INTO public.service_requests(user_id,service_id,details,status)
+  SELECT NULL, id, jsonb_build_object('checkout_intent_id','$ANONYMOUS_INTENT'), 'pending'
+  FROM public.services WHERE slug='digital-form-assistance';
+" >/tmp/ils-anonymous-duplicate.out 2>/tmp/ils-anonymous-duplicate.err; then
+  echo "Expected unique index to reject duplicate anonymous checkout intent" >&2
+  exit 1
+fi
+grep -q "service_requests_user_checkout_intent_uidx" /tmp/ils-anonymous-duplicate.err
+
+echo "PASS: concurrent same-intent calls return one order; service conflicts fail; users are isolated; direct duplicates and nullable-user duplicates are blocked."
