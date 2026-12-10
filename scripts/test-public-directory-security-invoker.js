@@ -6,6 +6,7 @@ const sql = fs.readFileSync(
   "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql",
   "utf8"
 ).toLowerCase();
+const admin = fs.readFileSync("admin.html", "utf8");
 
 for (const token of [
   "security_invoker = true",
@@ -45,7 +46,12 @@ for (const token of [
 }
 
 assert.doesNotMatch(sql, /grant\s+(insert|update|delete|truncate)\s+on\s+table\s+public\.(approved_advocates_public|public_advocate_directory|ils_public_advocate_directory)/);
-assert.doesNotMatch(sql, /security_definer/);
+assert.match(sql, /create or replace function public\\.ils_admin_list_advocate_registrations\\(\\)[\\s\\S]*?security definer/);
+assert.match(sql, /create or replace function public\\.ils_admin_list_professional_join_requests\\([\\s\\S]*?security definer/);
+assert.match(admin, /rpc\\("ils_admin_list_advocate_registrations"\\)/);
+assert.match(admin, /rpc\\("ils_admin_list_professional_join_requests"/);
+assert.doesNotMatch(admin, /\\.from\\("advocate_registrations"\\)\\s*\\.select\\("\*"\\)/);
+assert.doesNotMatch(admin, /\\.from\\("professional_join_requests"\\)\\.select\\("\*"\\)/);
 assert.doesNotMatch(sql, /disable\s+row\s+level\s+security|drop\s+table|delete\s+from/);
 assert.ok(sql.includes("public_profile"));
 assert.ok(sql.includes("verification_status"));
