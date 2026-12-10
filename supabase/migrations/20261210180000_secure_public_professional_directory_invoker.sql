@@ -55,12 +55,10 @@ CREATE POLICY ils_public_directory_select_approved
   USING (
     COALESCE(public_profile, false) = true
     AND lower(
-      trim(
-        COALESCE(
-          NULLIF(verification_status, ''),
-          NULLIF(status, ''),
-          ''
-        )
+      COALESCE(
+        NULLIF(trim(verification_status), ''),
+        NULLIF(trim(status), ''),
+        ''
       )
     ) = 'approved'
   );
@@ -75,12 +73,10 @@ CREATE POLICY ils_public_directory_select_approved
     professional_type IN ('ca', 'cs')
     AND COALESCE(public_profile, false) = true
     AND lower(
-      trim(
-        COALESCE(
-          NULLIF(verification_status, ''),
-          NULLIF(status, ''),
-          ''
-        )
+      COALESCE(
+        NULLIF(trim(verification_status), ''),
+        NULLIF(trim(status), ''),
+        ''
       )
     ) = 'approved'
   );
