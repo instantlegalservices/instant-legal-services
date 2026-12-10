@@ -51,6 +51,8 @@ CREATE TABLE public.advocate_registrations (
   undertaking_signed_at timestamptz
 );
 
+\i supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql
+
 CREATE TABLE public.professional_join_requests (
   id bigint PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now(),
