@@ -195,7 +195,7 @@ BEGIN
     NULL;
   END;
   IF (SELECT count(*) FROM public.ils_admin_list_advocate_registrations()) <> 0
-     OR (SELECT count(*) FROM public.ils_admin_list_professional_join_requests()) <> 0 THEN
+     OR (SELECT count(*) FROM public.ils_admin_list_professional_join_requests(NULL, NULL)) <> 0 THEN
     RAISE EXCEPTION 'non-admin authenticated user unexpectedly accessed admin CRM RPCs';
   END IF;
 END
@@ -211,7 +211,7 @@ BEGIN
   IF (SELECT count(*) FROM public.ils_admin_list_advocate_registrations()) <> 3 THEN
     RAISE EXCEPTION 'admin RPC cannot read all advocate CRM rows';
   END IF;
-  IF (SELECT count(*) FROM public.ils_admin_list_professional_join_requests()) <> 4 THEN
+  IF (SELECT count(*) FROM public.ils_admin_list_professional_join_requests(NULL, NULL)) <> 4 THEN
     RAISE EXCEPTION 'admin RPC cannot read all professional CRM rows';
   END IF;
   SELECT item->>'mobile' INTO v_mobile
