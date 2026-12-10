@@ -104,7 +104,7 @@ window.supabase = {
       throw new Error("Homepage must retain the existing ILS logo asset.");
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of advocates | handling matters pan India") {
+        "Panel of professionals | handling matters pan India") {
       throw new Error("Approved professional-network tagline is missing or altered.");
     }
     if (!(await page.locator(".header .brand b").innerText()).includes("Instant Legal Services (ILS)")) {
@@ -196,7 +196,7 @@ window.supabase = {
       throw new Error("English launch-offer titles did not localize: " + JSON.stringify(englishOfferTitles));
     }
     if (await page.locator("#brandTag").innerText() !==
-        "Panel of advocates | handling matters pan India") {
+        "Panel of professionals | handling matters pan India") {
       throw new Error("Brand tagline must remain exact during language switching.");
     }
     await page.selectOption("#language", "hi-IN");
