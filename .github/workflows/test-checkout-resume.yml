@@ -1,6 +1,6 @@
 name: Checkout Resume UI E2E
 
-# Serialize runs because checkout E2E mutates shared TEST UPI proof records.
+# This E2E mutates shared TEST payment_proofs rows; serialize runs to avoid cross-run cleanup races.
 concurrency:
   group: ils-shared-test-upi-proof-e2e
   cancel-in-progress: false
