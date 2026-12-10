@@ -7,6 +7,13 @@ const sql = fs.readFileSync(
   "utf8"
 ).toLowerCase();
 const admin = fs.readFileSync("admin.html", "utf8");
+const compatibility = fs.readFileSync(
+  "supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql",
+  "utf8"
+).toLowerCase();
+for (const column of ["admin_notes", "profile_photo_path", "photo_storage_path", "enrollment_year"]) {
+  assert.ok(compatibility.includes("add column if not exists " + column), "missing additive advocate CRM column: " + column);
+}
 
 for (const token of [
   "security_invoker = true",
