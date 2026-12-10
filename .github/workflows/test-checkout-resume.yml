@@ -363,7 +363,8 @@ jobs:
                 // Store only the privacy-safe checkout marker; the customer re-enters details.
                 sessionStorage.setItem('ils_pending_checkout', JSON.stringify({
                   slug: 'official-route-guidance',
-                  checkoutIntentId: 'negative-callback-intent',
+                  checkoutIntentId: '7a36eb16-9be3-4b0b-b6b7-a20413846163',
+                  requiresReentry: true,
                   toolRunId: null, returnTo, createdAt: Date.now()
                 }));
               });
@@ -375,7 +376,7 @@ jobs:
                 status: document.getElementById('paymentStatus')?.textContent || '',
                 guidance: document.getElementById('guidancePack')?.textContent || ''
               }));
-              if (!result.pending?.includes('negative-callback-intent')) throw new Error('UNVERIFIED_CALLBACK_CLEARED_PENDING_CHECKOUT');
+              if (!result.pending?.includes('7a36eb16-9be3-4b0b-b6b7-a20413846163')) throw new Error('UNVERIFIED_CALLBACK_CLEARED_PENDING_CHECKOUT');
               if (/Payment verified|Guidance pack unlocked|Assistance request created/i.test(result.status + ' ' + result.guidance)) {
                 throw new Error('UNVERIFIED_CALLBACK_SHOWED_SUCCESS_OR_UNLOCKED_ACCESS');
               }
@@ -426,9 +427,11 @@ jobs:
                 if (!raw) return null;
                 try { return JSON.parse(raw); } catch { return null; }
               });
-              if (saved?.slug !== 'official-route-guidance' || saved.requiresReentry !== true || saved.details || saved.checkoutIntentId) {
+              if (saved?.slug !== 'official-route-guidance' || saved.requiresReentry !== true || saved.details ||
+                  !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.checkoutIntentId || '')) {
                 throw new Error('PRIVACY_SAFE_CHECKOUT_MARKER_INVALID');
               }
+              const originalCheckoutIntent = saved.checkoutIntentId;
 
               await page.locator('#loginEmail').fill(process.env.ILS_TEST_NONADMIN_CUSTOMER_EMAIL);
               await page.locator('#loginPassword').fill(process.env.ILS_TEST_NONADMIN_CUSTOMER_PASSWORD);
@@ -438,9 +441,13 @@ jobs:
                 const message = document.getElementById('paymentStatus')?.textContent || '';
                 return message.includes('details were not saved in the browser') && message.includes('re-enter');
               }, null, { timeout: 15000 });
-              const markerAfterSignIn = await page.evaluate(() => sessionStorage.getItem('ils_pending_checkout'));
-              if (markerAfterSignIn !== null) {
-                throw new Error('PRIVACY_SAFE_REENTRY_MARKER_NOT_CLEARED');
+              const markerAfterSignIn = await page.evaluate(() => {
+                const raw = sessionStorage.getItem('ils_pending_checkout');
+                try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+              });
+              if (!markerAfterSignIn || markerAfterSignIn.checkoutIntentId !== originalCheckoutIntent ||
+                  markerAfterSignIn.details || markerAfterSignIn.slug !== 'official-route-guidance') {
+                throw new Error('PRIVACY_SAFE_REENTRY_INTENT_NOT_PRESERVED');
               }
 
               // Scope the DB assertion to post-sign-in re-entry. The initial unauthenticated click may
@@ -476,7 +483,7 @@ jobs:
                 if (!userResponse.ok) return { ok: false, reason: 'AUTH_USER_HTTP_' + userResponse.status };
                 const user = await userResponse.json();
                 const requestUrl = new URL(base + '/rest/v1/service_requests');
-                // Browser intent markers are deliberately cleared after re-entry; identify this fresh request by its test start time.
+                // Identify the single resumed request by the per-run problem marker and test start time.
                 requestUrl.searchParams.set('select', 'id,details,created_at');
                 requestUrl.searchParams.set('user_id', 'eq.' + user.id);
                 requestUrl.searchParams.set('details->>problem', 'eq.' + testProblem);
