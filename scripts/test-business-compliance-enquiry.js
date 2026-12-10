@@ -14,7 +14,7 @@ await page.route("**/assets/ils-core.js*", route =>
   route.fulfill({
     status: 200,
     contentType: "application/javascript",
-    body: "window.__submittedLead=null;window.ILS={submitRequirement:async payload=>{window.__submittedLead=payload;}};"
+    body: "window.__submittedLead=null;window.ILS={};"
   })
 );
 await page.route("**/assets/ils-payments.js*", route =>
@@ -107,8 +107,8 @@ try {
   assert.ok(serviceChoices.some(option => option.value === "Business registration"), "business registration option must remain available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
-  // Standard business-compliance enquiries are free callback leads. Only
-  // explicitly selected catalogue launch offers use the existing ₹299 UPI checkout.
+  // Standard business-compliance enquiries use the existing ₹299 UPI checkout.
+  // Stub the order boundary and verify that the complete CRM payload is linked to it.
   await page.locator("#name").fill("Test Business Owner");
   await page.locator("#mobile").fill("9876543210");
   await page.locator("#state").fill("Uttar Pradesh");
@@ -117,26 +117,27 @@ try {
   await page.locator("#serviceOption").selectOption({ label: "Business registration" });
   await page.locator("#brief").fill("Need Udyam and shop registration guidance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.__submittedLead = null; window.ILS = { submitRequirement: async payload => { window.__submittedLead = payload; } }; });
+  await page.evaluate(() => { window.__orderCall = null; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; }; });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.waitForFunction(() => window.__submittedLead !== null);
-  const businessLead = await page.evaluate(() => window.__submittedLead);
-  assert.equal(businessLead.name, "Test Business Owner");
-  assert.equal(businessLead.mobile, "9876543210");
-  assert.equal(businessLead.state, "Uttar Pradesh");
-  assert.equal(businessLead.city, "Bareilly");
-  assert.ok(businessLead.brief.includes("Wholesale / Trading"));
-  assert.ok(businessLead.brief.includes("Business registration"));
-  assert.ok(businessLead.brief.includes("ILS_SOURCE: source=whatsapp; medium=offline; campaign=bareilly_gst_dec2026; content=qr_poster"), "CRM brief must retain UTM attribution in the linked lead");
-  assert.equal(await page.locator("#marriagePaymentModal").isVisible(), false, "standard business callback enquiry must not open payment");
-  assert.equal(await page.locator("#assistStatus").textContent().then(t => t.includes("No payment is required")), true);
-  assert.equal(await page.evaluate(() => window.__orderCall), null, "standard business callback enquiry must not create a payment order");
-
-  // Standard GST enquiries use the same free callback path; published launch
-  // offers below remain paid through the existing ₹299 UPI advance.
+  await page.waitForFunction(() => Array.isArray(window.__orderCall));
+  const businessOrder = await page.evaluate(() => window.__orderCall);
+  assert.equal(businessOrder[0], "ils-enquiry-fee-199");
+  assert.equal(businessOrder[1].name, "Test Business Owner");
+  assert.equal(businessOrder[1].mobile, "9876543210");
+  assert.equal(businessOrder[1].state, "Uttar Pradesh");
+  assert.equal(businessOrder[1].city, "Bareilly");
+  assert.ok(businessOrder[1].brief.includes("Wholesale / Trading"));
+  assert.ok(businessOrder[1].brief.includes("Business registration"));
+  assert.ok(businessOrder[1].brief.includes("ILS_SOURCE: source=whatsapp; medium=offline; campaign=bareilly_gst_dec2026; content=qr_poster"), "CRM brief must retain UTM attribution in the linked order");
+  assert.equal(businessOrder[1].initial_enquiry_fee_inr, 299);
+  assert.equal(businessOrder[1].intake_fee_type, "initial_enquiry_and_coordination");
+  assert.equal(businessOrder[4].forceQr, true, "business enquiry must use UPI QR checkout");
+  assert.equal(businessOrder[4].autoPay, true, "business enquiry must hand off to existing payment flow");
+  assert.equal(await page.locator("#marriagePaymentModal").isVisible(), true, "payment instructions must be shown after enquiry submission");
+  // GST enquiries follow the same ₹299 UPI checkout and retain the selected GST service.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.locator("#universalBusinessEnquiry").click();
-  await page.waitForURL(/assistance\.html\?service=business-compliance/);
+  await page.waitForURL(/assistance\\.html\\?service=business-compliance/);
   assert.equal(await page.locator("#serviceOption").inputValue(), "GST return / notice / portal issue");
   await page.locator("#name").fill("Test GST Business Owner");
   await page.locator("#mobile").fill("9876543210");
@@ -145,16 +146,15 @@ try {
   await page.locator("#businessType").selectOption({ label: "Wholesale / Trading" });
   await page.locator("#brief").fill("Need monthly GST return assistance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.__submittedLead = null; window.ILS = { submitRequirement: async payload => { window.__submittedLead = payload; } }; });
+  await page.evaluate(() => { window.__orderCall = null; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; }; });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.waitForFunction(() => window.__submittedLead !== null);
-  const gstLead = await page.evaluate(() => window.__submittedLead);
-  assert.equal(gstLead.name, "Test GST Business Owner");
-  assert.equal(gstLead.mobile, "9876543210");
-  assert.ok(gstLead.brief.includes("GST return / notice / portal issue"));
-  assert.equal(await page.locator("#marriagePaymentModal").isVisible(), false, "standard GST callback enquiry must not open payment");
-  assert.equal(await page.evaluate(() => window.__orderCall), null, "standard GST callback enquiry must not create a payment order");
-
+  await page.waitForFunction(() => Array.isArray(window.__orderCall));
+  const gstOrder = await page.evaluate(() => window.__orderCall);
+  assert.equal(gstOrder[0], "ils-enquiry-fee-199");
+  assert.equal(gstOrder[1].service_option, "GST return / notice / portal issue");
+  assert.equal(gstOrder[1].initial_enquiry_fee_inr, 299);
+  assert.equal(gstOrder[4].forceQr, true, "GST enquiry must use UPI QR checkout");
+  assert.equal(gstOrder[4].autoPay, true);
   // Homepage launch offers: verify every CTA preserves its product selection
   // through the universal business form and the existing ₹299 UPI enquiry checkout.
   const homepageOffers = [
