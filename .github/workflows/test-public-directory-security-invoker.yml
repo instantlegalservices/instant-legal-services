@@ -5,6 +5,8 @@ on:
     paths:
       - "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql"
       - "scripts/test-public-directory-security-invoker.sql"
+      - "scripts/test-public-directory-security-invoker.js"
+      - "admin.html"
       - ".github/workflows/test-public-directory-security-invoker.yml"
   workflow_dispatch:
 
@@ -31,6 +33,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
+      - name: Validate guarded admin CRM integration and static security contract
+        run: node scripts/test-public-directory-security-invoker.js
       - name: Execute migration and role-based behavior tests on disposable PostgreSQL 17
         env:
           PGPASSWORD: postgres
