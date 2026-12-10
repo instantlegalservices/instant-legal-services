@@ -42,6 +42,40 @@ BEGIN
 END
 $migration$;
 
+-- Ensure the existing admin-all access contract is present in TEST as well as Production.
+-- Production already has these policies; TEST currently has neither.
+DO $admin_policies$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'advocate_registrations'
+      AND policyname = 'ils_admin_advocate_registrations_all'
+  ) THEN
+    CREATE POLICY ils_admin_advocate_registrations_all
+      ON public.advocate_registrations
+      FOR ALL
+      TO authenticated
+      USING (public.ils_is_admin())
+      WITH CHECK (public.ils_is_admin());
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'professional_join_requests'
+      AND policyname = 'ils_admin_professional_join_requests_all'
+  ) THEN
+    CREATE POLICY ils_admin_professional_join_requests_all
+      ON public.professional_join_requests
+      FOR ALL
+      TO authenticated
+      USING (public.ils_is_admin())
+      WITH CHECK (public.ils_is_admin());
+  END IF;
+END
+$admin_policies$;
+
 -- Narrow RLS policies: only approved, opted-in profiles can be read through invoker views.
 ALTER TABLE public.advocate_registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.professional_join_requests ENABLE ROW LEVEL SECURITY;
