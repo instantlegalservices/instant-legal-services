@@ -137,7 +137,7 @@ try {
   // GST enquiries follow the same ₹299 UPI checkout and retain the selected GST service.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await page.locator("#universalBusinessEnquiry").click();
-  await page.waitForURL(/assistance\\.html\\?service=business-compliance/);
+  await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#serviceOption").inputValue(), "GST return / notice / portal issue");
   await page.locator("#name").fill("Test GST Business Owner");
   await page.locator("#mobile").fill("9876543210");
