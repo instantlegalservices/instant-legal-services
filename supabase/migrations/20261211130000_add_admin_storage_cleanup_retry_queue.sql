@@ -43,7 +43,7 @@ begin
     b := item->>'bucket'; p := item->>'path';
     if b not in ('advocate-photo-pending','payment-proofs','client-matter-documents')
        or p is null or btrim(p)='' or p like '/%' or p like '%/'
-       or p ~ '[[:cntrl:]]' or p ~ E'\\\\'
+       or p ~ '[[:cntrl:]]' or position(chr(92) in p) > 0
        or exists (select 1 from unnest(string_to_array(p,'/')) part where part in ('','.','..')) then
       raise exception 'Invalid storage cleanup item';
     end if;
