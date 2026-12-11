@@ -15,6 +15,7 @@ assert.ok(!migration.includes("delete from public.entitlements where user_id=v_u
 assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).length, 4,
   "all four admin deletion entity branches must enqueue before returning");
 assert.ok(migration.includes("on conflict(bucket_id,object_path) do update"));
+assert.ok(migration.includes("where public.ils_storage_cleanup_queue.status <> 'completed';"), "completed object paths must not be re-queued if a path is later reused");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
 assert.ok(worker.includes("const allowedBuckets = new Set"));
 assert.ok(worker.includes('part === ".."'));
