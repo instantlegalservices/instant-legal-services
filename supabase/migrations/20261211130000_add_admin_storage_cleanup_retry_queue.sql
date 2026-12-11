@@ -10,6 +10,7 @@ create table if not exists public.ils_storage_cleanup_queue (
   status text not null default 'pending' check (status in ('pending','processing','completed','needs_review')),
   attempts integer not null default 0 check (attempts >= 0),
   next_attempt_at timestamptz not null default now(),
+  claimed_at timestamptz,
   last_error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -65,12 +66,13 @@ begin
   return query
   with picked as (
     select q.id from public.ils_storage_cleanup_queue q
-    where q.status='pending' and q.next_attempt_at <= now()
+    where (q.status='pending' and q.next_attempt_at <= now())
+       or (q.status='processing' and q.claimed_at < now() - interval '10 minutes')
     order by q.next_attempt_at,q.created_at
     for update skip locked limit greatest(1,least(coalesce(p_limit,50),100))
   )
   update public.ils_storage_cleanup_queue q
-  set status='processing',attempts=q.attempts+1,updated_at=now()
+  set status='processing',attempts=q.attempts+1,claimed_at=now(),updated_at=now()
   from picked where q.id=picked.id
   returning q.id,q.bucket_id,q.object_path,q.attempts;
 end $$;
@@ -123,7 +125,8 @@ begin
     get diagnostics v_count=row_count;
     v_summary:=jsonb_build_object('profile_rows',v_count,'profile_photo_cleanup',v_adv_photo is not null);
     insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
-    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);\n    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',v_storage,'summary',v_summary);
+    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
+    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',v_storage,'summary',v_summary);
   end if;
 
   if p_entity_type='professional' then
@@ -135,7 +138,8 @@ begin
     get diagnostics v_count=row_count;
     v_summary:=jsonb_build_object('profile_rows',v_count);
     insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
-    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);\n    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',v_storage,'summary',v_summary);
+    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
+    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',v_storage,'summary',v_summary);
   end if;
 
   if p_entity_type='order' then
@@ -149,7 +153,8 @@ begin
     delete from public.orders where id=v_order;
     v_summary:=jsonb_build_object('order_deleted',true);
     insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
-    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);\n    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',null,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
+    perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
+    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',null,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
   end if;
 
   v_id:=p_entity_id::bigint;
@@ -182,7 +187,8 @@ begin
   delete from public.client_requirements where id=v_id;
   v_summary:=jsonb_build_object('client_matter_deleted',true,'service_requests_deleted',coalesce(array_length(v_req_ids,1),0),'orders_deleted',coalesce(array_length(v_order_ids,1),0));
   insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
-  perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);\n    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
+  perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
+    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
 end;
 $function$;
 
