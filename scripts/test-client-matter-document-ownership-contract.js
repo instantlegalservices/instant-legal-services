@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("supabase/functions/client-matter-documents/index.ts", "utf8");
+const customerPortal = fs.readFileSync("customer-portal.html", "utf8");
 
 assert.match(source, /async function isAdmin\(user: any\)[\s\S]*?if \(!user\?\.id\) return false[\s\S]*?from\("ils_admin_users"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?return !error && !!data/,
   "admin document access must be bound to an explicitly configured auth user ID");
@@ -42,5 +43,10 @@ assert.match(source, /clientAccess \|\| authenticatedClientAccess\) && document\
   "customer download must reject documents not marked client-visible");
 assert.match(source, /document\.lead_id !== targetClient\.id/,
   "download must reject cross-matter document IDs");
+
+assert.match(customerPortal, /sb\.functions\.invoke\("client-matter-documents",\{body:\{action:"download",client_id:Number\(d\.requirement_id\),document_id:Number\(d\.id\)\}\}\)/,
+  "customer portal must request downloads through the authenticated document Edge Function using the RPC-provided matter ID");
+assert.match(customerPortal, /popup\.location\.href=data\.signed_url/,
+  "customer portal must open only the short-lived signed URL returned by the authorized Edge Function");
 
 console.log("CLIENT_MATTER_DOCUMENT_OWNERSHIP_CONTRACT=PASS");
