@@ -32,4 +32,15 @@ assert.equal(escapeLikePattern("user_name@example.com"), "user\\_name@example.co
 assert.equal(escapeLikePattern("user%name@example.com"), "user\\%name@example.com");
 assert.equal(escapeLikePattern("user\\\\name@example.com"), "user\\\\\\\\name@example.com");
 
+assert.match(source, /async function isClientOwner\(userId: string, clientId: number\)[\s\S]*?customer_profiles[\s\S]*?\.eq\("user_id", userId\)[\s\S]*?\.eq\("client_requirement_id", clientId\)[\s\S]*?\.eq\("status", "active"\)[\s\S]*?service_requests[\s\S]*?\.eq\("user_id", userId\)[\s\S]*?\.eq\("client_requirement_id", clientId\)/,
+  "authenticated customer document access must be bound to an active owned profile or service request");
+assert.match(source, /authenticatedClientAccess = !!\(user\?\.id && await isClientOwner\(user\.id, targetClient\.id\)\)/,
+  "authenticated customer identity must be checked against the target matter");
+assert.match(source, /clientAccess \|\| authenticatedClientAccess[\s\S]*?client_visible === true/,
+  "customer list access must return only client-visible documents");
+assert.match(source, /clientAccess \|\| authenticatedClientAccess\) && document\.client_visible !== true/,
+  "customer download must reject documents not marked client-visible");
+assert.match(source, /document\.lead_id !== targetClient\.id/,
+  "download must reject cross-matter document IDs");
+
 console.log("CLIENT_MATTER_DOCUMENT_OWNERSHIP_CONTRACT=PASS");
