@@ -14,9 +14,12 @@ create table if not exists public.ils_storage_cleanup_queue (
   last_error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  completed_at timestamptz,
-  unique(bucket_id, object_path)
+  completed_at timestamptz
 );
+-- Keep history rows, but permit only one non-completed cleanup lifecycle per object path.
+create unique index if not exists ils_storage_cleanup_queue_active_path_uidx
+  on public.ils_storage_cleanup_queue(bucket_id, object_path)
+  where status <> 'completed';
 alter table public.ils_storage_cleanup_queue enable row level security;
 drop policy if exists ils_storage_cleanup_queue_admin_select on public.ils_storage_cleanup_queue;
 create policy ils_storage_cleanup_queue_admin_select on public.ils_storage_cleanup_queue
@@ -49,7 +52,7 @@ begin
     end if;
     insert into public.ils_storage_cleanup_queue(bucket_id,object_path,entity_type,entity_id,actor_user_id)
     values(b,p,p_entity_type,p_entity_id,p_actor_user_id)
-    on conflict(bucket_id,object_path) do update set
+    on conflict (bucket_id, object_path) where status <> 'completed' do update set
       status='pending', attempts=0, next_attempt_at=now(), last_error=null,
       entity_type=excluded.entity_type, entity_id=excluded.entity_id,
       actor_user_id=excluded.actor_user_id, updated_at=now(), completed_at=null
