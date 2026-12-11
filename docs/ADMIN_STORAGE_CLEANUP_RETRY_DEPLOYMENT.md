@@ -6,6 +6,13 @@
 - Do not run against Production.
 - PR #341 must remain unmerged until reviewed.
 - Do not run the worker until the migration and Edge Function have both been deployed to TEST and the checks below pass.
+- Do not create a paid Supabase development branch for routine migration testing when the disposable GitHub Actions PostgreSQL job is sufficient.
+
+## Zero-cost pre-deployment verification
+
+The pull request runs `.github/workflows/test-admin-storage-cleanup-retry-postgres.yml` against a fresh PostgreSQL 16 service container. It is discarded with the GitHub Actions job and uses synthetic records only; it does not connect to either Supabase project.
+
+The job executes the actual migration and verifies all four Admin deletion branches, transactional queue insertion/rollback, active-path idempotency, completed-path reuse, stale lease recovery, allowlisted buckets, and service-role-only RPC grants. This is database integration evidence, not proof that the deployed Supabase Storage API or Edge Function can remove a real object. Keep the TEST Storage/worker exercise below as a separate deployment gate.
 - Use the Supabase Dashboard migration SQL editor or the approved migration pipeline. Do not expose service-role credentials in browser code, logs, screenshots, or CI output.
 
 ## Preflight (read-only)
