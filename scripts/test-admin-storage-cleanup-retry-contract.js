@@ -11,6 +11,9 @@ assert.ok(migration.includes("ils_enqueue_storage_cleanup(v_storage,p_entity_typ
 assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).length, 4,
   "all four admin deletion entity branches must enqueue before returning");
 assert.ok(migration.includes("on conflict(bucket_id,object_path) do update"));
+assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
+assert.ok(worker.includes("const allowedBuckets = new Set"));
+assert.ok(worker.includes('part === ".."'));
 assert.ok(migration.includes("claimed_at < now() - interval '10 minutes'"),
   "abandoned processing leases must be recoverable");
 assert.ok(worker.includes("ils_claim_storage_cleanup"));
