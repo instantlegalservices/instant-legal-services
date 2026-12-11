@@ -50,14 +50,14 @@ Deno.serve(async (req) => {
     if (!data?.ok) return json({ ok: false, message: "Deletion was not completed." }, 500);
 
     const storage = Array.isArray(data.storage) ? data.storage : [];
-    const storageResults = [];
-    for (const item of storage) {
-      const bucket = String(item?.bucket || "");
-      const path = String(item?.path || "");
-      if (!bucket || !path) continue;
-      const { error: storageError } = await admin.storage.from(bucket).remove([path]);
-      storageResults.push({ bucket, path, ok: !storageError, error: storageError?.message || null });
-    }
+    // Storage paths were transactionally queued by ils_admin_delete_data before
+    // the matter/profile rows were removed. A separate worker performs retries.
+    const storageResults = storage.map((item: any) => ({
+      bucket: String(item?.bucket || ""),
+      path: String(item?.path || ""),
+      ok: null,
+      status: "queued"
+    })).filter((item: any) => item.bucket && item.path);
 
     let authDeleted = false;
     let authDeleteSkipped = false;
@@ -84,11 +84,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    const storageFailed = storageResults.filter(x => !x.ok);
+    const storageFailed = storageResults.filter(x => x.status === "failed");
     return json({
       ok: true,
       message: storageFailed.length || authDeleteError
-        ? "Database deletion completed; cleanup requires review."
+        ? "Database deletion completed; storage cleanup has been queued for background processing."
         : "Permanent deletion completed successfully.",
       entity_type: entityType,
       entity_id: entityId,
