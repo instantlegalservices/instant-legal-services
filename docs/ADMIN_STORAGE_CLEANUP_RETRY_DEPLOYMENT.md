@@ -34,7 +34,7 @@ select pg_get_functiondef(
 
 Expected: all deletion dependencies and three private buckets exist; queue table does not yet exist. If any result differs, STOP and reconcile before applying.
 
-The repo migration history may not contain the historic versions even when the objects exist. Do not infer that the existing schema is absent or recreate the old schema. The new migration creates only the queue/helper/claim objects and replaces the current deletion RPC with the source definition reviewed in this PR.
+The repo migration history may not contain the historic versions even when the objects exist. Do not infer that the existing schema is absent or recreate the old schema. The new migration creates the queue/helper/claim objects and replaces the deletion RPC using the selected-matter-only source from `20261125080658_scope_admin_client_deletion_to_selected_matter.sql`, with transactional enqueue calls. This preserves other matters, orders, and user-wide entitlements.
 
 ## Apply to TEST
 
