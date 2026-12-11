@@ -97,6 +97,65 @@ BEGIN
 END
 $queue_tests$;
 
+
+-- Exercise all four real Admin deletion branches with synthetic-only records.
+DO $admin_delete_e2e$
+DECLARE
+  v_actor uuid := '10000000-0000-4000-8000-000000000001';
+  v_order uuid := '40000000-0000-4000-8000-000000000001';
+  v_request uuid := '30000000-0000-4000-8000-000000000001';
+  v_result jsonb;
+  v_count integer;
+BEGIN
+  INSERT INTO public.ils_admin_users(user_id) VALUES(v_actor);
+  INSERT INTO public.advocate_registrations(id,auth_user_id,photo_storage_path)
+    VALUES(101,v_actor,'synthetic/advocate/photo.png');
+  INSERT INTO public.professional_join_requests(id,auth_user_id,photo_storage_path)
+    VALUES(201,v_actor,'synthetic/professional/photo.png');
+  INSERT INTO public.client_requirements(id) VALUES(301);
+  INSERT INTO public.service_requests(id,client_requirement_id,user_id)
+    VALUES(v_request,301,v_actor);
+  INSERT INTO public.orders(id,user_id,service_request_id)
+    VALUES(v_order,v_actor,v_request);
+  INSERT INTO public.payment_proofs(order_id,screenshot_path)
+    VALUES(v_order,'synthetic/order/payment.png');
+  INSERT INTO public.client_matter_documents(lead_id,storage_path)
+    VALUES(301,'synthetic/client/document.pdf');
+
+  v_result := public.ils_admin_delete_data('advocate','101',v_actor);
+  IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'advocate deletion branch failed';
+  END IF;
+  v_result := public.ils_admin_delete_data('professional','201',v_actor);
+  IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'professional deletion branch failed';
+  END IF;
+  v_result := public.ils_admin_delete_data('order',v_order::text,v_actor);
+  IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'order deletion branch failed';
+  END IF;
+  v_result := public.ils_admin_delete_data('client','301',v_actor);
+  IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'client deletion branch failed';
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.ils_storage_cleanup_queue
+  WHERE object_path IN (
+    'synthetic/advocate/photo.png',
+    'synthetic/professional/photo.png',
+    'synthetic/order/payment.png',
+    'synthetic/client/document.pdf'
+  );
+  IF v_count <> 4 THEN RAISE EXCEPTION 'expected four branch-enqueued objects, found %',v_count; END IF;
+  IF EXISTS (SELECT 1 FROM public.advocate_registrations WHERE id=101)
+     OR EXISTS (SELECT 1 FROM public.professional_join_requests WHERE id=201)
+     OR EXISTS (SELECT 1 FROM public.orders WHERE id=v_order)
+     OR EXISTS (SELECT 1 FROM public.client_requirements WHERE id=301) THEN
+    RAISE EXCEPTION 'one or more synthetic deletion targets survived';
+  END IF;
+END
+$admin_delete_e2e$;
+
 -- A failed enclosing transaction must roll back its queue insert.
 BEGIN;
 SELECT public.ils_enqueue_storage_cleanup(
