@@ -52,7 +52,8 @@ begin
     on conflict(bucket_id,object_path) do update set
       status='pending', attempts=0, next_attempt_at=now(), last_error=null,
       entity_type=excluded.entity_type, entity_id=excluded.entity_id,
-      actor_user_id=excluded.actor_user_id, updated_at=now(), completed_at=null;
+      actor_user_id=excluded.actor_user_id, updated_at=now(), completed_at=null
+    where public.ils_storage_cleanup_queue.status <> 'completed';
     queued := queued + 1;
   end loop;
   return queued;
