@@ -8,6 +8,10 @@ assert.ok(migration.includes("create table if not exists public.ils_storage_clea
 assert.ok(migration.includes("alter table public.ils_storage_cleanup_queue enable row level security"));
 assert.ok(migration.includes("for update skip locked"));
 assert.ok(migration.includes("ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor)"));
+assert.ok(migration.includes("where sr.client_requirement_id=v_id;"), "client deletion must remain limited to selected matter service requests");
+assert.ok(migration.includes("where o.service_request_id=any(v_req_ids);"), "client deletion must remain limited to orders linked to selected matter");
+assert.ok(!migration.includes("or (v_user is not null and sr.user_id=v_user)"), "must not delete other matters for same user");
+assert.ok(!migration.includes("delete from public.entitlements where user_id=v_user"), "must not delete user-wide entitlements");
 assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).length, 4,
   "all four admin deletion entity branches must enqueue before returning");
 assert.ok(migration.includes("on conflict(bucket_id,object_path) do update"));
