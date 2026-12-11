@@ -1,0 +1,39 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false, autoRefreshToken: false } });
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ ok: false, message: "POST required" }, 405);
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  if (!token || token !== SERVICE_ROLE) return json({ ok: false, message: "Service role invocation required." }, 401);
+
+  const { data: claimed, error: claimError } = await admin.rpc("ils_claim_storage_cleanup", { p_limit: 50 });
+  if (claimError) return json({ ok: false, message: claimError.message }, 500);
+
+  const results = [];
+  for (const item of claimed || []) {
+    const { error } = await admin.storage.from(item.bucket_id).remove([item.object_path]);
+    if (!error) {
+      const update = await admin.from("ils_storage_cleanup_queue").update({
+        status: "completed", completed_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString()
+      }).eq("id", item.id);
+      results.push({ id: item.id, ok: !update.error, status: update.error ? "needs_review" : "completed", error: update.error?.message || null });
+    } else {
+      const terminal = Number(item.attempts) >= 8;
+      const delaySeconds = Math.min(86400, 60 * (2 ** Math.min(Number(item.attempts), 10)));
+      const update = await admin.from("ils_storage_cleanup_queue").update({
+        status: terminal ? "needs_review" : "pending",
+        next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString(),
+        last_error: error.message, updated_at: new Date().toISOString()
+      }).eq("id", item.id);
+      results.push({ id: item.id, ok: false, status: terminal ? "needs_review" : "retry_scheduled", error: update.error?.message || error.message });
+    }
+  }
+  return json({ ok: true, claimed: (claimed || []).length, results });
+});
