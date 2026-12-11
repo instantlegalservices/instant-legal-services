@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "supabase/functions/client-matter-documents/index.ts"
+      - "customer-portal.html"
+      - "supabase/functions/admin-delete-data/index.ts"
       - "scripts/test-client-matter-document-ownership-contract.js"
       - ".github/workflows/test-client-matter-document-ownership-contract.yml"
   workflow_dispatch:
