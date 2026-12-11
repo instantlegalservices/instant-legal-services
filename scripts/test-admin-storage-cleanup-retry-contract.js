@@ -14,8 +14,12 @@ assert.ok(!migration.includes("or (v_user is not null and sr.user_id=v_user)"), 
 assert.ok(!migration.includes("delete from public.entitlements where user_id=v_user"), "must not delete user-wide entitlements");
 assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).length, 4,
   "all four admin deletion entity branches must enqueue before returning");
-assert.ok(migration.includes("on conflict(bucket_id,object_path) do update"));
-assert.ok(migration.includes("where public.ils_storage_cleanup_queue.status <> 'completed';"), "completed object paths must not be re-queued if a path is later reused");
+assert.ok(migration.includes("create unique index if not exists ils_storage_cleanup_queue_active_path_uidx"));
+assert.ok(migration.includes("where status <> 'completed';"), "only active cleanup rows may hold a path");
+assert.ok(migration.includes("on conflict (bucket_id, object_path) where status <> 'completed' do update"),
+  "completed history must not block a new cleanup lifecycle for a reused path");
+assert.ok(!/unique\\s*\\(bucket_id\\s*,\\s*object_path\\)/i.test(migration),
+  "a table-level unique constraint would block completed-path reuse");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
 assert.ok(worker.includes("const allowedBuckets = new Set"));
 assert.ok(worker.includes('part === ".."'));
