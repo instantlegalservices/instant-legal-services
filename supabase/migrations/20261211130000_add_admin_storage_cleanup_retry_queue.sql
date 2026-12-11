@@ -41,8 +41,10 @@ begin
   for item in select value from jsonb_array_elements(coalesce(p_items,'[]'::jsonb))
   loop
     b := item->>'bucket'; p := item->>'path';
-    if b is null or b !~ '^[a-z0-9][a-z0-9_-]{1,62}$'
-       or p is null or btrim(p)='' or p like '/%' or p like '%..%' then
+    if b not in ('advocate-photo-pending','payment-proofs','client-matter-documents')
+       or p is null or btrim(p)='' or p like '/%' or p like '%/'
+       or p ~ '[[:cntrl:]]' or p ~ E'\\\\'
+       or exists (select 1 from unnest(string_to_array(p,'/')) part where part in ('','.','..')) then
       raise exception 'Invalid storage cleanup item';
     end if;
     insert into public.ils_storage_cleanup_queue(bucket_id,object_path,entity_type,entity_id,actor_user_id)
