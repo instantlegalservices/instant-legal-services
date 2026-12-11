@@ -17,6 +17,8 @@ create table if not exists public.ils_storage_cleanup_queue (
   completed_at timestamptz
 );
 -- Keep history rows, but permit only one non-completed cleanup lifecycle per object path.
+alter table public.ils_storage_cleanup_queue
+  drop constraint if exists ils_storage_cleanup_queue_bucket_id_object_path_key;
 create unique index if not exists ils_storage_cleanup_queue_active_path_uidx
   on public.ils_storage_cleanup_queue(bucket_id, object_path)
   where status <> 'completed';
