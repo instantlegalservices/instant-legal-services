@@ -18,7 +18,7 @@ assert.ok(migration.includes("create unique index if not exists ils_storage_clea
 assert.ok(migration.includes("where status <> 'completed';"), "only active cleanup rows may hold a path");
 assert.ok(migration.includes("on conflict (bucket_id, object_path) where status <> 'completed' do update"),
   "completed history must not block a new cleanup lifecycle for a reused path");
-assert.ok(!/unique\\s*\\(bucket_id\\s*,\\s*object_path\\)/i.test(migration),
+assert.ok(!/unique\s*\(bucket_id\s*,\s*object_path\)/i.test(migration),
   "a table-level unique constraint would block completed-path reuse");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
 assert.ok(worker.includes("const allowedBuckets = new Set"));
