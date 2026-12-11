@@ -14,6 +14,7 @@ assert.ok(!migration.includes("or (v_user is not null and sr.user_id=v_user)"), 
 assert.ok(!migration.includes("delete from public.entitlements where user_id=v_user"), "must not delete user-wide entitlements");
 assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).length, 4,
   "all four admin deletion entity branches must enqueue before returning");
+assert.ok(migration.includes("drop constraint if exists ils_storage_cleanup_queue_bucket_id_object_path_key"));
 assert.ok(migration.includes("create unique index if not exists ils_storage_cleanup_queue_active_path_uidx"));
 assert.ok(migration.includes("where status <> 'completed';"), "only active cleanup rows may hold a path");
 assert.ok(migration.includes("on conflict (bucket_id, object_path) where status <> 'completed' do update"),
@@ -26,6 +27,9 @@ assert.ok(worker.includes('part === ".."'));
 assert.ok(migration.includes("claimed_at < now() - interval '10 minutes'"),
   "abandoned processing leases must be recoverable");
 assert.ok(worker.includes("ils_claim_storage_cleanup"));
+assert.ok(worker.includes("Worker configuration unavailable."));
+assert.ok(!worker.includes("claimError.message") && !worker.includes("error.message"),
+  "worker must not expose raw provider/database errors or object metadata");
 assert.ok(worker.includes('status: terminal ? "needs_review" : "pending"'));
 assert.ok(worker.includes("storage.from(item.bucket_id).remove([item.object_path])"));
 assert.ok(deletion.includes("storage cleanup has been queued"));
