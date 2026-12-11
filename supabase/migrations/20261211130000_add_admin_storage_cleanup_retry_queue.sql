@@ -81,10 +81,11 @@ end $$;
 revoke all on function public.ils_claim_storage_cleanup(integer) from public,anon,authenticated;
 grant execute on function public.ils_claim_storage_cleanup(integer) to service_role;
 
+-- Selected-matter-only deletion RPC with transactional Storage cleanup enqueue.
+-- Restrict client deletion to the selected matter and its explicitly linked service requests/orders.
+-- Preserve other matters and orders belonging to the same authenticated user.
 -- Harden admin deletion RPC for Edge Function service-role execution.
 -- The Edge Function authenticates the administrator and passes the actor UUID explicitly.
-drop function if exists public.ils_admin_delete_data(text,text);
-
 create or replace function public.ils_admin_delete_data(
   p_entity_type text,
   p_entity_id text,
@@ -162,9 +163,8 @@ begin
   v_id:=p_entity_id::bigint;
   select id into v_id from public.client_requirements where id=v_id for update;
   if not found then raise exception 'Client matter not found'; end if;
-  select user_id into v_user from public.customer_profiles where client_requirement_id=v_id limit 1;
-  select coalesce(array_agg(sr.id),'{}'::uuid[]) into v_req_ids from public.service_requests sr where sr.client_requirement_id=v_id or (v_user is not null and sr.user_id=v_user);
-  select coalesce(array_agg(o.id),'{}'::uuid[]) into v_order_ids from public.orders o where (v_user is not null and o.user_id=v_user) or o.service_request_id=any(v_req_ids);
+  select coalesce(array_agg(sr.id),'{}'::uuid[]) into v_req_ids from public.service_requests sr where sr.client_requirement_id=v_id;
+  select coalesce(array_agg(o.id),'{}'::uuid[]) into v_order_ids from public.orders o where o.service_request_id=any(v_req_ids);
 
   if coalesce(array_length(v_order_ids,1),0)>0 then
     select coalesce(jsonb_agg(jsonb_build_object('bucket','payment-proofs','path',screenshot_path)) filter (where screenshot_path is not null and btrim(screenshot_path)<>''),'[]'::jsonb)
@@ -177,11 +177,6 @@ begin
     delete from public.ils_action_assistance_queue where service_request_id=any(v_req_ids);
     delete from public.service_requests where id=any(v_req_ids);
   end if;
-  if v_user is not null then
-    delete from public.entitlements where user_id=v_user;
-    delete from public.ils_professional_tool_usage_events where user_id=v_user;
-    delete from public.ils_professional_tool_usage where user_id=v_user;
-  end if;
   select coalesce(jsonb_agg(jsonb_build_object('bucket','client-matter-documents','path',cmd.storage_path)) filter (where cmd.storage_path is not null and btrim(cmd.storage_path)<>''),'[]'::jsonb)
     into v_doc_storage from public.client_matter_documents cmd where cmd.lead_id=v_id;
   v_storage:=coalesce(v_payment_storage,'[]'::jsonb) || coalesce(v_doc_storage,'[]'::jsonb);
@@ -190,7 +185,7 @@ begin
   v_summary:=jsonb_build_object('client_matter_deleted',true,'service_requests_deleted',coalesce(array_length(v_req_ids,1),0),'orders_deleted',coalesce(array_length(v_order_ids,1),0));
   insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
   perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
-    return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',v_user,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
+  return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',null,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
 end;
 $function$;
 
