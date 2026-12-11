@@ -17,7 +17,13 @@ Deno.serve(async (req) => {
   if (claimError) return json({ ok: false, message: claimError.message }, 500);
 
   const results = [];
+  const allowedBuckets = new Set(["advocate-photo-pending", "payment-proofs", "client-matter-documents"]);
   for (const item of claimed || []) {
+    if (!allowedBuckets.has(item.bucket_id) || !item.object_path || item.object_path.startsWith("/") || item.object_path.endsWith("/") || item.object_path.split("/").some((part: string) => !part || part === "." || part === "..")) {
+      const update = await admin.from("ils_storage_cleanup_queue").update({ status: "needs_review", last_error: "Rejected unsafe bucket or object path.", updated_at: new Date().toISOString() }).eq("id", item.id);
+      results.push({ id: item.id, ok: false, status: "needs_review", error: update.error?.message || "Rejected unsafe bucket or object path." });
+      continue;
+    }
     const { error } = await admin.storage.from(item.bucket_id).remove([item.object_path]);
     if (!error) {
       const update = await admin.from("ils_storage_cleanup_queue").update({
