@@ -18,5 +18,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Verify storage cleanup retry contract
+        run: node scripts/test-admin-storage-cleanup-retry-contract.js
       - name: Verify document ownership contract
         run: node scripts/test-client-matter-document-ownership-contract.js
