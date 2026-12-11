@@ -87,9 +87,11 @@ Deno.serve(async (req) => {
     const storageFailed = storageResults.filter(x => x.status === "failed");
     return json({
       ok: true,
-      message: storageFailed.length || authDeleteError
+      message: storageResults.length
         ? "Database deletion completed; storage cleanup has been queued for background processing."
-        : "Permanent deletion completed successfully.",
+        : authDeleteError
+          ? "Database deletion completed; account cleanup requires review."
+          : "Permanent deletion completed successfully.",
       entity_type: entityType,
       entity_id: entityId,
       auth_deleted: authDeleted,
