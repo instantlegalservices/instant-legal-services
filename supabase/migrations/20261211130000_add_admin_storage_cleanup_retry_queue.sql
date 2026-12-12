@@ -38,7 +38,7 @@ create or replace function public.ils_enqueue_storage_cleanup(
 ) returns integer
 language plpgsql security definer set search_path=''
 as $$
-declare item jsonb; queued integer := 0; b text; p text;
+declare item jsonb; queued integer := 0; inserted integer := 0; b text; p text;
 begin
   if jsonb_typeof(coalesce(p_items,'[]'::jsonb)) <> 'array' then
     raise exception 'Storage cleanup payload must be an array';
@@ -54,12 +54,11 @@ begin
     end if;
     insert into public.ils_storage_cleanup_queue(bucket_id,object_path,entity_type,entity_id,actor_user_id)
     values(b,p,p_entity_type,p_entity_id,p_actor_user_id)
-    on conflict (bucket_id, object_path) where status <> 'completed' do update set
-      status='pending', attempts=0, next_attempt_at=now(), last_error=null,
-      entity_type=excluded.entity_type, entity_id=excluded.entity_id,
-      actor_user_id=excluded.actor_user_id, updated_at=now(), completed_at=null
-    where public.ils_storage_cleanup_queue.status <> 'completed';
-    queued := queued + 1;
+    on conflict (bucket_id, object_path) where status <> 'completed' do nothing;
+    -- Never auto-requeue a needs_review item or reset an in-flight lease.
+    -- A human must reconcile the object key before explicitly retrying it.
+    get diagnostics inserted = row_count;
+    queued := queued + inserted;
   end loop;
   return queued;
 end $$;
