@@ -16,6 +16,7 @@ const required = [
 const forbidden = [
   "https://echallan.parivahan.nic.in/login",
   "https://echallan.parivahan.gov.in/",
+  "https://echallan.parivahan.gov.in/index/accused-challan",
   "Pay challan directly through ILS",
   "guaranteed challan cancellation"
 ];
