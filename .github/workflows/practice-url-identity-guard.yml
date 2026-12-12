@@ -1,0 +1,30 @@
+name: Practice URL Identity Guard
+
+on:
+  pull_request:
+    paths:
+      - "practice/**/index.html"
+      - "sitemap.xml"
+      - "scripts/test-practice-url-identity.js"
+      - ".github/workflows/practice-url-identity-guard.yml"
+  push:
+    branches: [main]
+    paths:
+      - "practice/**/index.html"
+      - "sitemap.xml"
+      - "scripts/test-practice-url-identity.js"
+      - ".github/workflows/practice-url-identity-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify practice URL identity and sitemap
+        run: node scripts/test-practice-url-identity.js
