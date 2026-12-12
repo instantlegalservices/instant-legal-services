@@ -250,6 +250,63 @@ window.ILS_TOOLS = (() => {
     }
   }
 
+
+async function payExistingOrder(orderId,onPaid=null,options={}){
+  const sb=window.ILS?.ready?.();
+  if(!sb){status("Service connection unavailable.",false,options.paymentContainerId);return {ok:false};}
+  if(!orderId){status("Order reference is missing.",false,options.paymentContainerId);return {ok:false};}
+
+  const {data:userData,error:userError}=await sb.auth.getUser();
+  const user=userData?.user;
+  if(userError||!user){
+    status("Please sign in to pay this order.",false,options.paymentContainerId);
+    return {ok:false};
+  }
+
+  const {data:order,error}=await sb.from("orders")
+    .select("id,order_number,total,currency,status")
+    .eq("id",orderId)
+    .eq("user_id",user.id)
+    .maybeSingle();
+  if(error||!order){
+    status("This order could not be found for your signed-in account.",false,options.paymentContainerId);
+    return {ok:false};
+  }
+
+  if(order.currency!=="INR"||!Number.isFinite(Number(order.total))||Number(order.total)<=0){
+    status("This order has an invalid payment amount or currency.",false,options.paymentContainerId);
+    return {ok:false};
+  }
+
+  if(order.status==="paid"){
+    const {data:paymentState,error:paymentStateError}=await sb.rpc(
+      "ils_get_upi_proof_status",{p_order_id:order.id}
+    );
+    if(paymentStateError||paymentState?.order_status!=="paid"){
+      status("The server could not confirm this order as paid. Please contact ILS support.",false,options.paymentContainerId);
+      return {ok:false};
+    }
+    if(typeof onPaid==="function")onPaid({ok:true,order_id:order.id,order_number:paymentState.order_number||order.order_number||""});
+    return {ok:true,alreadyPaid:true,order_id:order.id};
+  }
+
+  if(order.status!=="pending"){
+    status("This order is not currently payable. Please contact ILS support.",false,options.paymentContainerId);
+    return {ok:false};
+  }
+
+  await startRazorpay({
+    ok:true,
+    order_id:order.id,
+    order_number:order.order_number,
+    amount:Number(order.total),
+    currency:order.currency,
+    service_name:"ILS Service",
+    status:order.status
+  },onPaid,true,options.paymentContainerId||"toolStatus");
+  return {ok:true,order_id:order.id};
+}
+
 // Temporary production payment mode: use the existing ILS UPI QR/proof flow for all paid tool orders.
 // Keep the Razorpay implementation intact so it can be re-enabled later by changing this flag.
 const QR_ONLY_PAYMENT_MODE = true;
@@ -2507,6 +2564,7 @@ Previous orders"></textarea>
   return {
     open,
     createOrder,
+    payExistingOrder,
     consumeProfessionalToolUse
   };
 })();

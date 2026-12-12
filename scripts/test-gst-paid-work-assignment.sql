@@ -35,6 +35,12 @@ $$;
 CREATE TABLE public.ils_admin_users(user_id uuid PRIMARY KEY REFERENCES auth.users(id));
 CREATE TABLE public.client_requirements(
   id bigint PRIMARY KEY,
+  client_name text,
+  mobile text,
+  state text,
+  district_city text,
+  legal_matter text,
+  brief_requirement text,
   status text DEFAULT 'New',
   payment_status text DEFAULT 'Pending'
 );
@@ -55,23 +61,31 @@ CREATE TABLE public.service_requests(
   service_id uuid NOT NULL,
   client_requirement_id bigint REFERENCES public.client_requirements(id),
   details jsonb NOT NULL DEFAULT '{}',
-  status text NOT NULL DEFAULT 'pending'
+  status text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.orders(
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id),
   service_request_id uuid NOT NULL REFERENCES public.service_requests(id),
+  order_number text NOT NULL UNIQUE DEFAULT ('TEST-'||replace(gen_random_uuid()::text,'-','')),
+  subtotal numeric NOT NULL DEFAULT 0,
+  discount numeric NOT NULL DEFAULT 0,
   total numeric NOT NULL,
   currency text NOT NULL DEFAULT 'INR',
-  status text NOT NULL DEFAULT 'pending'
+  status text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.order_items(
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL REFERENCES public.orders(id),
-  service_id uuid NOT NULL
+  service_id uuid NOT NULL,
+  quantity integer NOT NULL DEFAULT 1,
+  unit_price numeric NOT NULL DEFAULT 299,
+  line_total numeric NOT NULL DEFAULT 299
 );
 CREATE TABLE public.payments(
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL REFERENCES public.orders(id),
   gateway text NOT NULL,
   amount numeric NOT NULL,
@@ -79,7 +93,7 @@ CREATE TABLE public.payments(
   status text NOT NULL
 );
 CREATE TABLE public.payment_events(
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   payment_id uuid NOT NULL REFERENCES public.payments(id),
   event_type text NOT NULL
 );
@@ -90,6 +104,8 @@ GRANT SELECT ON public.service_requests TO authenticated;
 \i supabase/migrations/20261213011200_create_gst_paid_work_assignment_contract.sql
 \i supabase/migrations/20261213013000_fix_gst_work_started_event_type.sql
 \i supabase/migrations/20261213014500_isolate_gst_work_admin_notes.sql
+\i supabase/migrations/20261213030000_add_gst_work_queue_admin_candidates.sql
+\i supabase/migrations/20261213031500_enforce_gst_advance_balance_accounting.sql
 
 INSERT INTO auth.users(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
@@ -163,8 +179,8 @@ WHERE id IN (
 
 DO $crm_sync$
 BEGIN
-  IF (SELECT payment_status FROM public.client_requirements WHERE id=1001) <> 'Paid' THEN
-    RAISE EXCEPTION 'VERIFIED_PAYMENT_DID_NOT_SYNC_TO_CRM';
+  IF (SELECT payment_status FROM public.client_requirements WHERE id=1001) <> 'Partially Paid' THEN
+    RAISE EXCEPTION 'GST_ADVANCE_MUST_BE_PARTIALLY_PAID';
   END IF;
 END
 $crm_sync$;
@@ -210,6 +226,8 @@ BEGIN
   -- Admin cannot assign a pending/unverified GST Practitioner.
   PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   PERFORM set_config('test.is_admin','true',true);
+  SELECT count(*) INTO v_count FROM public.ils_admin_list_gst_work_candidates(20);
+  IF v_count<>2 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_CANDIDATE_LIST_INCOMPLETE'; END IF;
   BEGIN
     PERFORM public.ils_admin_assign_gst_work(
       '10000000-0000-4000-8000-000000000001',9002,NULL
@@ -240,6 +258,8 @@ BEGIN
   IF v_result->>'status'<>'assigned' OR v_assignment IS NULL THEN
     RAISE EXCEPTION 'VALID_GST_WORK_ASSIGNMENT_FAILED';
   END IF;
+  SELECT count(*) INTO v_count FROM public.ils_admin_list_gst_work_candidates(20);
+  IF v_count<>1 THEN RAISE EXCEPTION 'ASSIGNED_GST_WORK_STILL_LISTED_AS_CANDIDATE'; END IF;
 
   -- Duplicate assignment is blocked.
   BEGIN
@@ -288,22 +308,106 @@ BEGIN
   WHERE id='10000000-0000-4000-8000-000000000001';
   IF v_count<>0 THEN RAISE EXCEPTION 'OTHER_PROFESSIONAL_REQUEST_LEAKED'; END IF;
 
-  -- Only Admin can mark submitted work complete.
+  -- Admin reviews the submitted deliverable but holds final completion until balance is paid.
   PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   PERFORM set_config('test.is_admin','true',true);
-  v_result:=public.ils_admin_review_gst_work(v_assignment,'completed','Reviewed synthetic deliverable');
-  IF v_result->>'status'<>'completed' THEN RAISE EXCEPTION 'ADMIN_COMPLETION_FAILED'; END IF;
+  v_result:=public.ils_admin_review_gst_work(v_assignment,'approved_pending_balance','Reviewed; hold final delivery for balance payment');
+  IF v_result->>'status'<>'approved_pending_balance' THEN
+    RAISE EXCEPTION 'ADMIN_BALANCE_HOLD_FAILED';
+  END IF;
 
-  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_events
-  WHERE assignment_id=v_assignment;
-  IF v_count<>5 THEN RAISE EXCEPTION 'GST_WORK_EVENT_AUDIT_INCOMPLETE'; END IF;
-  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes
-  WHERE assignment_id=v_assignment;
-  IF v_count<>1 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_MISSING'; END IF;
+  BEGIN
+    PERFORM public.ils_admin_review_gst_work(v_assignment,'completed','Should be blocked until balance is paid');
+    RAISE EXCEPTION 'EXPECTED_BALANCE_PAYMENT_GATE';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+    IF v_error<>'GST_WORK_BALANCE_PAYMENT_REQUIRED' THEN RAISE; END IF;
+  END;
+
+  -- Balance order creation is Admin-only and idempotent.
+  v_result:=public.ils_admin_create_gst_balance_order(v_assignment);
+  IF (v_result->>'amount')::numeric<>700
+     OR v_result->>'status'<>'pending'
+     OR v_result->>'order_number' NOT LIKE 'ILS-GST-BAL-%'
+  THEN RAISE EXCEPTION 'GST_BALANCE_ORDER_CREATION_FAILED'; END IF;
+  v_result:=public.ils_admin_create_gst_balance_order(v_assignment);
+  IF (v_result->>'reused')::boolean IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'GST_BALANCE_ORDER_NOT_IDEMPOTENT';
+  END IF;
+
+  -- Admin can read the private note row; the professional RLS check above saw zero rows.
+  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes;
+  IF v_count<>1 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_ADMIN_READ_FAILED'; END IF;
+
 END
 $gst_queue$;
+
 RESET ROLE;
 
+-- Simulate the customer paying the generated ₹700 balance order through the
+-- existing UPI proof-verification ledger. The payment event recalculates CRM
+-- status and the assignment's outstanding balance.
+DO $balance_payment$
+DECLARE
+  v_order_id uuid;
+  v_payment_id uuid;
+  v_assignment_id uuid;
+BEGIN
+  SELECT id INTO v_order_id
+  FROM public.orders
+  WHERE order_number LIKE 'ILS-GST-BAL-%'
+    AND service_request_id='10000000-0000-4000-8000-000000000001'
+  LIMIT 1;
+  IF v_order_id IS NULL THEN RAISE EXCEPTION 'GST_BALANCE_ORDER_MISSING'; END IF;
+
+  SELECT id INTO v_assignment_id
+  FROM public.ils_gst_work_assignments
+  WHERE service_request_id='10000000-0000-4000-8000-000000000001';
+  IF v_assignment_id IS NULL THEN RAISE EXCEPTION 'GST_ASSIGNMENT_MISSING'; END IF;
+
+  UPDATE public.orders SET status='paid' WHERE id=v_order_id;
+  INSERT INTO public.payments(order_id,gateway,amount,currency,status)
+  VALUES(v_order_id,'upi_manual',700,'INR','paid')
+  RETURNING id INTO v_payment_id;
+  INSERT INTO public.payment_events(payment_id,event_type)
+  VALUES(v_payment_id,'upi_payment_verified');
+
+  IF (SELECT payment_status FROM public.client_requirements WHERE id=1001)<>'Paid' THEN
+    RAISE EXCEPTION 'FULL_GST_PAYMENT_DID_NOT_SYNC_TO_CRM';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_gst_work_assignments
+    WHERE id=v_assignment_id
+      AND balance_paid_amount=700
+      AND balance_payment_status='paid'
+  ) THEN RAISE EXCEPTION 'GST_BALANCE_NOT_RECONCILED_TO_ASSIGNMENT'; END IF;
+END
+$balance_payment$;
+
+SET LOCAL ROLE authenticated;
+DO $complete$
+DECLARE
+  v_assignment_id uuid;
+  v_result jsonb;
+  v_count integer;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  PERFORM set_config('test.is_admin','true',true);
+  SELECT id INTO v_assignment_id
+  FROM public.ils_gst_work_assignments
+  WHERE service_request_id='10000000-0000-4000-8000-000000000001';
+  v_result:=public.ils_admin_review_gst_work(v_assignment_id,'completed','Balance verified; final delivery released');
+  IF v_result->>'status'<>'completed' THEN RAISE EXCEPTION 'ADMIN_COMPLETION_AFTER_BALANCE_FAILED'; END IF;
+
+  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_events
+  WHERE assignment_id=v_assignment_id;
+  IF v_count<>6 THEN RAISE EXCEPTION 'GST_WORK_EVENT_AUDIT_INCOMPLETE'; END IF;
+  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes
+  WHERE assignment_id=v_assignment_id;
+  IF v_count<>1 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_MISSING'; END IF;
+END
+$complete$;
+RESET ROLE;
 DO $acl$
 BEGIN
   IF has_table_privilege('authenticated','public.ils_gst_work_assignments','INSERT')
@@ -312,6 +416,9 @@ BEGIN
   THEN RAISE EXCEPTION 'DIRECT_PROFESSIONAL_WRITE_GRANTS_PRESENT'; END IF;
   IF has_table_privilege('anon','public.ils_gst_work_assignments','SELECT') THEN
     RAISE EXCEPTION 'ANON_CAN_READ_GST_ASSIGNMENTS';
+  END IF;
+  IF has_function_privilege('anon','public.ils_admin_list_gst_work_candidates(integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'ANON_CAN_LIST_GST_WORK_CANDIDATES';
   END IF;
   IF has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','INSERT')
      OR has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','UPDATE')

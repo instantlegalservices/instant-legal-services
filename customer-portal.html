@@ -13,7 +13,7 @@ main{width:min(620px,100%);margin:30px auto}.brand{font-weight:800;letter-spacin
 .card{background:rgba(13,24,39,.94);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 25px 70px rgba(0,0,0,.25)}
 h1{margin:0 0 8px;font-size:30px}h2{font-size:19px;margin:0 0 12px}.sub{color:var(--muted);line-height:1.6;margin-bottom:22px}
 .tabs{display:flex;gap:8px;margin-bottom:18px}.tab{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:#fff;cursor:pointer}.tab.active{border-color:rgba(215,168,79,.6);color:#f1c56a}
-label{display:block;margin:12px 0 6px;font-size:13px;font-weight:700}input{width:100%;padding:13px;border-radius:9px;border:1px solid #39485e;background:#08111e;color:#fff;font-size:15px}button.primary{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1c56a,#d7a84f);color:#08111e;font-weight:800;cursor:pointer}.note{margin-top:12px;font-size:12px;color:#8796a8}.status{margin-top:16px;padding:12px;border-radius:10px;background:#111f31;border:1px solid var(--line);white-space:pre-wrap}.status.ok{border-color:#2e7d5b}.status.err{border-color:#934550}.hidden{display:none}.order-row{padding:13px 0;border-bottom:1px solid var(--line)}.order-row:last-child{border-bottom:0}.order-meta{color:var(--muted);font-size:12px;line-height:1.6}.payment-pill{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:99px;font-size:12px;margin-top:6px}.back{display:inline-block;margin-top:18px;color:#f1c56a;text-decoration:none;font-size:13px}
+label{display:block;margin:12px 0 6px;font-size:13px;font-weight:700}input{width:100%;padding:13px;border-radius:9px;border:1px solid #39485e;background:#08111e;color:#fff;font-size:15px}button.primary{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1c56a,#d7a84f);color:#08111e;font-weight:800;cursor:pointer}.note{margin-top:12px;font-size:12px;color:#8796a8}.status{margin-top:16px;padding:12px;border-radius:10px;background:#111f31;border:1px solid var(--line);white-space:pre-wrap}.status.ok{border-color:#2e7d5b}.status.err{border-color:#934550}.hidden{display:none}.order-row{padding:13px 0;border-bottom:1px solid var(--line)}.order-row:last-child{border-bottom:0}.order-meta{color:var(--muted);font-size:12px;line-height:1.6}.payment-pill{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:99px;font-size:12px;margin-top:6px}.btn{display:inline-block;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1c56a,#d7a84f);color:#08111e;font-weight:800;text-decoration:none;cursor:pointer}.btn:disabled{opacity:.55;cursor:not-allowed}.back{display:inline-block;margin-top:18px;color:#f1c56a;text-decoration:none;font-size:13px}
 
 .workspace-intro{padding:18px;border:1px solid rgba(215,168,79,.28);border-radius:15px;background:linear-gradient(135deg,rgba(215,168,79,.13),rgba(13,24,39,.72));margin:18px 0}
 .workspace-intro strong{display:block;font-size:19px}.workspace-intro p{margin:6px 0 0;color:var(--muted);line-height:1.55}
@@ -102,6 +102,8 @@ main{width:min(760px,100%);margin:20px auto}.card{border-color:rgba(134,164,198,
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/ils-i18n.js?v=20261130-client-portal1"></script>
+<script src="assets/ils-core.js?v=20261213-gst-balance1"></script>
+<script src="assets/ils-tools.js?v=20261213-gst-balance1"></script>
 <script>
 "use strict";
 const SUPABASE_URL=window.ILS_SUPABASE_URL || "https://odqebkdzkjfxzyzbrndt.supabase.co";
@@ -271,6 +273,7 @@ async function loadPaymentHistory(){
   $("clientPendingTotal").textContent=rupees(pendingTotal);
   const requestById=new Map(requests.map(x=>[x.id,x])),serviceById=new Map(services.map(x=>[x.id,x]));
   const intakeLabels={"legal-drafting":"Legal Drafting","money-recovery":"Money Recovery","gst-returns":"GST Assistance","consumer-banking-disputes":"Consumer & Banking Disputes","cyber-fraud-assistance":"Cyber Fraud Assistance","matrimonial-family":"Matrimonial & Family","property-documentation":"Property & Documentation","income-tax-itr":"Income Tax & ITR"};
+  const gstOfferLabels={"gst-registration-launch":"GST Registration","gst-return-filing-launch":"GST Return Filing","bookkeeping-launch":"Monthly Bookkeeping"};
   const proofByOrder=new Map(),gatewayByOrder=new Map();
   for(const p of proofResult.data||[])if(!proofByOrder.has(p.order_id))proofByOrder.set(p.order_id,p);
   for(const p of paymentResult.data||[])if(!gatewayByOrder.has(p.order_id))gatewayByOrder.set(p.order_id,p);
@@ -278,12 +281,30 @@ async function loadPaymentHistory(){
    const req=requestById.get(o.service_request_id),svc=serviceById.get(req?.service_id),proof=proofByOrder.get(o.id),gateway=gatewayByOrder.get(o.id);
    const intakeKey=req?.details?.intake_service;
    const trafficRoute=[req?.details?.route,req?.details?.problem,req?.details?.official_route].filter(Boolean).join(" ");
-   const serviceLabel=intakeLabels[intakeKey]||(req?.details?.mode==="guided"&&/traffic.*echallan|echallan.*traffic/i.test(trafficRoute)?"Traffic Challan Assistance":(svc?.name||svc?.slug||"ILS Service"));
+   const serviceLabel=gstOfferLabels[req?.details?.catalogue_offer_code]||intakeLabels[intakeKey]||(req?.details?.mode==="guided"&&/traffic.*echallan|echallan.*traffic/i.test(trafficRoute)?"Traffic Challan Assistance":(svc?.name||svc?.slug||"ILS Service"));
+   const isGstBalanceOrder=String(o.order_number||"").startsWith("ILS-GST-BAL-");
+   const displayServiceLabel=serviceLabel+(isGstBalanceOrder?" · Balance Payment":"");
    const state=paymentLabel(o.status,proof?.status,gateway?.status);
    const ref=proof?.transaction_ref?String(proof.transaction_ref).replace(/^(.{4}).*(.{4})$/,"$1••••$2"):"";
    const date=o.created_at?new Date(o.created_at).toLocaleString("en-IN"):"—";
-   return '<article class="order-row"><strong>'+esc(serviceLabel)+'</strong><div class="order-meta">Order: '+esc(o.order_number||o.id)+' · '+esc(date)+'</div><div style="font-weight:800;margin-top:5px">'+esc(o.currency||"INR")+' '+esc(Number(o.total||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</div><span class="payment-pill">'+esc(state)+'</span>'+(ref?'<div class="order-meta">UPI reference: '+esc(ref)+'</div>':"")+(proof?.submitted_at?'<div class="order-meta">Proof submitted: '+esc(new Date(proof.submitted_at).toLocaleString("en-IN"))+'</div>':"")+(proof?.verified_at?'<div class="order-meta">Verified: '+esc(new Date(proof.verified_at).toLocaleString("en-IN"))+'</div>':"")+(proof?.status==="rejected"&&proof?.verification_notes?'<div class="order-meta">Review note: '+esc(proof.verification_notes)+'</div>':"")+'</article>';
+   const canPay=String(o.status||"").toLowerCase()==="pending"&&proof?.status!=="pending"&&!isPaid(o);
+   const payButton=canPay?'<button type="button" class="tab" data-pay-existing-order="'+esc(o.id)+'" style="margin-top:10px;width:auto">Pay via UPI</button>':"";
+   return '<article class="order-row"><strong>'+esc(displayServiceLabel)+'</strong><div class="order-meta">Order: '+esc(o.order_number||o.id)+' · '+esc(date)+'</div><div style="font-weight:800;margin-top:5px">'+esc(o.currency||"INR")+' '+esc(Number(o.total||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</div><span class="payment-pill">'+esc(state)+'</span>'+(ref?'<div class="order-meta">UPI reference: '+esc(ref)+'</div>':"")+(proof?.submitted_at?'<div class="order-meta">Proof submitted: '+esc(new Date(proof.submitted_at).toLocaleString("en-IN"))+'</div>':"")+(proof?.verified_at?'<div class="order-meta">Verified: '+esc(new Date(proof.verified_at).toLocaleString("en-IN"))+'</div>':"")+(proof?.status==="rejected"&&proof?.verification_notes?'<div class="order-meta">Review note: '+esc(proof.verification_notes)+'</div>':"")+payButton+'</article>';
   }).join("");
+  target.querySelectorAll("[data-pay-existing-order]").forEach(button=>{
+   button.addEventListener("click",async()=>{
+    if(!window.ILS_TOOLS?.payExistingOrder){
+     status("UPI payment module is unavailable. Please refresh and try again.");return;
+    }
+    button.disabled=true;button.textContent="Opening UPI payment…";
+    const result=await window.ILS_TOOLS.payExistingOrder(button.dataset.payExistingOrder,async()=>{
+     status("Payment verified successfully. Your order balance has been updated.",true);
+     await loadPaymentHistory();
+    },{paymentContainerId:"status"});
+    if(!result?.ok){button.disabled=false;button.textContent="Pay via UPI";}
+    else button.textContent="UPI payment panel opened";
+   });
+  });
  }catch(e){target.textContent=e.message||"Unable to load payment history. Please refresh or sign in again.";}
 }
 $("refreshPayments").onclick=loadPaymentHistory;
