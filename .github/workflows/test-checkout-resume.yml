@@ -20,6 +20,8 @@ on:
       - "assets/ils-upi-qr.jpg"
       - ".github/workflows/test-checkout-resume.yml"
       - "supabase/migrations/20261209183100_atomic_checkout_intent_idempotency.sql"
+      - "supabase/migrations/20261212193000_harden_upi_payment_proof_production.sql"
+      - "scripts/test-upi-payment-proof-hardening.sql"
       - "scripts/test-production-checkout-idempotency.sh"
   push:
     paths:
