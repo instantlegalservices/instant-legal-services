@@ -1,0 +1,20 @@
+name: eChallan ₹220 Balance Checkout Contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261213120000_create_challan_balance_checkout.sql"
+      - "docs/echallan/CHALLAN-249-BALANCE-CHECKOUT.md"
+      - "scripts/test-challan-balance-checkout.js"
+      - ".github/workflows/test-challan-balance-checkout.yml"
+
+jobs:
+  balance-checkout-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate ₹249 less ₹29 equals ₹220 server-side contract
+        run: node scripts/test-challan-balance-checkout.js
