@@ -17,6 +17,9 @@ VALUES
  ('gst-return-filing-launch','GST Return Filing',399,299,'INR','per_return'),
  ('bookkeeping-launch','Monthly Bookkeeping',1499,299,'INR','monthly')
 ON CONFLICT (offer_code) DO NOTHING;
+UPDATE public.ils_gst_offer_catalogue
+SET billing_period='per_return'
+WHERE offer_code='gst-return-filing-launch';
 
 ALTER TABLE public.ils_gst_offer_catalogue
   DROP CONSTRAINT IF EXISTS ils_gst_offer_catalogue_billing_period_check;
