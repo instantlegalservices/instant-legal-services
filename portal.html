@@ -210,6 +210,127 @@ $("refreshProfessionalNotifications").onclick=async()=>{
  const {data:{user}}=await client.auth.getUser();
  if(user)await loadProfessionalNotifications(client,user.id,currentProfessionalRole);
 };
+
+function setGstWorkStatus(message,type){
+ const el=$("gstWorkStatus");if(!el)return;
+ el.textContent=message||"";
+ el.className="portal-status "+(type||"");
+ el.style.display=message?"block":"none";
+}
+const gstWorkOfferLabels={
+ "gst-registration-launch":"GST Registration",
+ "gst-return-filing-launch":"GST Return Filing",
+ "bookkeeping-launch":"Monthly Bookkeeping"
+};
+async function loadGstWorkAssignments(client){
+ const target=$("gstWorkList");if(!target)return;
+ target.textContent="Loading assigned GST work…";
+ setGstWorkStatus("","");
+ try{
+  const {data:assignments,error}=await client.from("ils_gst_work_assignments")
+   .select("id,service_request_id,offer_code,paid_amount,currency,status,assigned_at,submitted_at,submission_reference,professional_notes")
+   .order("assigned_at",{ascending:false}).limit(50);
+  if(error)throw error;
+  const rows=Array.isArray(assignments)?assignments:[];
+  const requestIds=[...new Set(rows.map(x=>x.service_request_id).filter(Boolean))];
+  let requests=[];
+  if(requestIds.length){
+   const result=await client.from("service_requests")
+    .select("id,details,created_at").in("id",requestIds);
+   if(result.error)throw result.error;
+   requests=result.data||[];
+  }
+  const requestMap=new Map(requests.map(x=>[String(x.id),x]));
+  target.replaceChildren();
+  if(!rows.length){
+   const empty=document.createElement("div");
+   empty.className="portal-note";
+   empty.textContent="No GST work is assigned to this account yet. New assignments will appear here after Admin verification.";
+   target.append(empty);return;
+  }
+  for(const assignment of rows){
+   const request=requestMap.get(String(assignment.service_request_id));
+   const details=request?.details||{};
+   const card=document.createElement("article");
+   card.className="matter-msg";
+   card.style.marginTop="10px";
+   const header=document.createElement("div");
+   header.style.display="flex";header.style.justifyContent="space-between";
+   header.style.gap="10px";header.style.flexWrap="wrap";
+   const title=document.createElement("strong");
+   title.textContent=gstWorkOfferLabels[assignment.offer_code]||assignment.offer_code||"GST Service";
+   const badge=document.createElement("span");
+   badge.className="verified";badge.textContent=String(assignment.status||"Assigned").replaceAll("_"," ");
+   header.append(title,badge);card.append(header);
+
+   const addLine=(label,value)=>{
+    if(value===null||value===undefined||String(value).trim()==="")return;
+    const line=document.createElement("div");
+    line.style.marginTop="6px";
+    const strong=document.createElement("strong");strong.textContent=label+": ";
+    const span=document.createElement("span");span.textContent=String(value);
+    line.append(strong,span);card.append(line);
+   };
+   addLine("Customer",details.name||"Assigned customer");
+   addLine("Mobile",details.mobile);
+   addLine("Business type",details.business_type);
+   addLine("Location",[details.city,details.state].filter(Boolean).join(", "));
+   addLine("Requirement",details.brief||details.brief_requirement);
+   addLine("Advance received","₹"+Number(assignment.paid_amount||0).toLocaleString("en-IN")+" "+(assignment.currency||"INR"));
+   addLine("Assigned",assignment.assigned_at?new Date(assignment.assigned_at).toLocaleString("en-IN"):"—");
+   if(assignment.submission_reference)addLine("Submitted reference",assignment.submission_reference);
+   if(assignment.professional_notes)addLine("Your note",assignment.professional_notes);
+
+   const actions=document.createElement("div");
+   actions.style.display="flex";actions.style.gap="8px";actions.style.flexWrap="wrap";actions.style.marginTop="12px";
+   const addAction=(label,action)=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="btn btn-primary btn-small";button.textContent=label;
+    button.onclick=async()=>{
+     let reference=null;
+     if(action==="submit"){
+      reference=window.prompt("Enter a non-sensitive secure deliverable reference (do not enter passwords, OTPs or client credentials):")||"";
+      if(!reference.trim())return;
+     }
+     button.disabled=true;button.textContent="Saving…";
+     const {data,error}=await client.rpc("ils_gst_professional_update_work",{
+      p_assignment_id:assignment.id,p_action:action,p_note:null,p_submission_reference:reference
+     });
+     if(error||!data?.ok){
+      setGstWorkStatus(error?.message||data?.message||"Unable to update this GST work item.","err");
+      button.disabled=false;button.textContent=label;return;
+     }
+     setGstWorkStatus("GST work updated: "+String(data.status||action).replaceAll("_"," "),"ok");
+     await loadGstWorkAssignments(client);
+    };
+    actions.append(button);
+   };
+   if(assignment.status==="assigned"){
+    addAction("Accept Work","accept");
+    addAction("Decline","decline");
+   }else if(assignment.status==="accepted"){
+    addAction("Start Work","start");
+   }else if(assignment.status==="in_progress"){
+    addAction("Submit Work","submit");
+   }else if(assignment.status==="submitted"){
+    addLine("Review status","Submitted · awaiting ILS Admin review");
+   }else if(assignment.status==="completed"){
+    addLine("Review status","Completed by ILS Admin");
+   }else if(assignment.status==="declined"||assignment.status==="cancelled"){
+    addLine("Review status","This assignment is closed.");
+   }
+   if(actions.childElementCount)card.append(actions);
+   target.append(card);
+  }
+ }catch(e){
+  target.textContent="GST work is temporarily unavailable. Your existing professional workspace is unaffected.";
+  setGstWorkStatus(e?.message||"Unable to load GST work.","err");
+ }
+}
+$("refreshGstWorkBtn")?.addEventListener("click",async()=>{
+ const client=await clientReady();if(client)await loadGstWorkAssignments(client);
+});
+
 async function loadPortal(){
   const client=await clientReady();
   if(!client)return;
