@@ -835,6 +835,148 @@ async function loadProfessionals(){
 }
 
 // GST paid-work assignments must use the Admin-only RPC; never write queue tables directly from this page.
+
+let gstWorkCandidates=[];
+const gstOfferLabels={
+  "gst-registration-launch":"GST Registration",
+  "gst-return-filing-launch":"GST Return Filing",
+  "bookkeeping-launch":"Monthly Bookkeeping"
+};
+function isVerifiedGstProfessional(p){
+  return p?.professional_type==="gst_practitioner"
+    && String(p.status||"").toLowerCase()==="approved"
+    && String(p.verification_status||"").toLowerCase()==="approved"
+    && Boolean(p.auth_user_id)
+    && Boolean(String(p.registration_verification_reference||"").trim())
+    && Boolean(String(p.registration_verification_notes||"").trim())
+    && Boolean(p.registration_verified_at)
+    && Boolean(p.registration_verified_by);
+}
+function renderGstWorkCandidates(){
+  const body=$("gstWorkCandidatesBody");if(!body)return;
+  const pros=allProfessionals.filter(isVerifiedGstProfessional);
+  if(!gstWorkCandidates.length){
+    body.innerHTML='<tr><td colspan="7" style="text-align:center">No paid GST request is currently eligible. A verified ₹299 UPI ledger and linked CRM lead are required.</td></tr>';
+    return;
+  }
+  body.innerHTML=gstWorkCandidates.map(c=>{
+    const options='<option value="">Select verified GST Practitioner</option>'+pros.map(p=>
+      '<option value="'+esc(p.id)+'">'+esc(p.full_name||"GST Practitioner")+' · '+esc([p.city,p.state].filter(Boolean).join(", ")||"India")+'</option>'
+    ).join("");
+    const date=c.created_at?new Date(c.created_at).toLocaleString("en-IN"):"—";
+    const location=[c.district_city,c.state].filter(Boolean).join(", ")||"—";
+    return '<tr>'+
+      '<td>'+esc(date)+'</td>'+
+      '<td><strong>'+esc(c.client_name||"Customer")+'</strong><br><small>CRM #'+esc(c.client_requirement_id)+'</small></td>'+
+      '<td>'+esc(c.mobile||"—")+'</td>'+
+      '<td>'+esc(gstOfferLabels[c.offer_code]||c.offer_code||"GST Service")+'</td>'+
+      '<td>'+esc(location)+'</td>'+
+      '<td><strong>₹'+esc(Number(c.paid_amount||0).toLocaleString("en-IN"))+'</strong><br><small>UPI verified</small></td>'+
+      '<td><select data-gst-professional-select="'+esc(c.service_request_id)+'" style="min-width:190px">'+options+'</select> '+
+      '<button class="btnx primary" type="button" data-gst-assign="'+esc(c.service_request_id)+'" '+(pros.length?"":"disabled")+'>Assign</button></td>'+
+      '</tr>';
+  }).join("");
+  body.querySelectorAll("[data-gst-assign]").forEach(button=>{
+    button.addEventListener("click",()=>assignGstWork(button.dataset.gstAssign,button));
+  });
+  if(!pros.length)msg("gstWorkQueueMsg","No GST Practitioner currently satisfies the independent verification and approval gate. Do not bypass it.","err");
+}
+async function assignGstWork(serviceRequestId,button){
+  const body=$("gstWorkCandidatesBody");
+  const select=[...(body?.querySelectorAll("[data-gst-professional-select]")||[])]
+    .find(x=>x.dataset.gstProfessionalSelect===serviceRequestId);
+  const professionalId=Number(select?.value||0);
+  if(!professionalId){msg("gstWorkQueueMsg","Select an independently verified and approved GST Practitioner first.","err");return;}
+  button.disabled=true;button.textContent="Assigning…";
+  try{
+    const {data,error}=await sb.rpc("ils_admin_assign_gst_work",{
+      p_service_request_id:serviceRequestId,
+      p_professional_application_id:professionalId,
+      p_admin_notes:null
+    });
+    if(error||!data?.ok)throw new Error(error?.message||data?.message||"GST work assignment was rejected.");
+    msg("gstWorkQueueMsg","GST work assigned securely. The professional can now see this job in their portal.","ok");
+    await loadGstWorkQueue();
+  }catch(e){
+    msg("gstWorkQueueMsg","Assignment blocked: "+(e?.message||"Unable to assign this work."),"err");
+    button.disabled=false;button.textContent="Assign";
+  }
+}
+async function reviewGstWork(assignmentId,decision,button){
+  if(!confirm(decision==="completed"?"Confirm that the submitted GST deliverable has been reviewed and accepted?":"Cancel this GST work assignment?"))return;
+  button.disabled=true;button.textContent="Saving…";
+  const {data,error}=await sb.rpc("ils_admin_review_gst_work",{
+    p_assignment_id:assignmentId,p_decision:decision,p_admin_notes:null
+  });
+  if(error||!data?.ok){
+    msg("gstWorkQueueMsg","Review failed: "+(error?.message||data?.message||"Unable to update assignment."),"err");
+    button.disabled=false;button.textContent=decision==="completed"?"Mark Complete":"Cancel";
+    return;
+  }
+  msg("gstWorkQueueMsg",decision==="completed"?"GST work marked complete after Admin review.":"GST work assignment cancelled.","ok");
+  await loadGstWorkQueue();
+}
+async function loadGstWorkQueue(){
+  const candidatesBody=$("gstWorkCandidatesBody"),assignmentsBody=$("gstWorkAssignmentsBody");
+  if(!candidatesBody||!assignmentsBody)return;
+  candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">Loading eligible GST requests…</td></tr>';
+  assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">Loading assignments…</td></tr>';
+  try{
+    if(!allProfessionals.length)await loadProfessionals();
+    const [candidateResult,assignmentResult]=await Promise.all([
+      sb.rpc("ils_admin_list_gst_work_candidates",{p_limit:50}),
+      sb.from("ils_gst_work_assignments")
+        .select("id,client_requirement_id,offer_code,professional_application_id,paid_amount,currency,status,assigned_at,submitted_at,submission_reference")
+        .order("assigned_at",{ascending:false}).limit(50)
+    ]);
+    if(candidateResult.error)throw candidateResult.error;
+    if(assignmentResult.error)throw assignmentResult.error;
+    gstWorkCandidates=Array.isArray(candidateResult.data)?candidateResult.data:[];
+    renderGstWorkCandidates();
+
+    const assignments=Array.isArray(assignmentResult.data)?assignmentResult.data:[];
+    if(!assignments.length){
+      assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">No GST work has been assigned yet.</td></tr>';
+      return;
+    }
+    const leadIds=[...new Set(assignments.map(a=>a.client_requirement_id).filter(Boolean))];
+    let leads=[];
+    if(leadIds.length){
+      const {data,error}=await sb.from("client_requirements")
+        .select("id,client_name,mobile,legal_matter,brief_requirement,district_city,state")
+        .in("id",leadIds);
+      if(error)throw error;
+      leads=data||[];
+    }
+    const leadMap=new Map(leads.map(x=>[String(x.id),x]));
+    const proMap=new Map(allProfessionals.map(x=>[String(x.id),x]));
+    assignmentsBody.innerHTML=assignments.map(a=>{
+      const lead=leadMap.get(String(a.client_requirement_id))||{};
+      const professional=proMap.get(String(a.professional_application_id))||{};
+      const active=["assigned","accepted","in_progress","submitted"].includes(a.status);
+      const actions=(a.status==="submitted"
+        ?'<button class="btnx primary" type="button" data-gst-review="completed" data-id="'+esc(a.id)+'">Mark Complete</button> '
+        :"")+(active
+        ?'<button class="btnx secondary" type="button" data-gst-review="cancelled" data-id="'+esc(a.id)+'">Cancel</button>'
+        :"—");
+      return '<tr>'+
+        '<td><strong>'+esc(lead.client_name||("CRM #"+a.client_requirement_id))+'</strong><br><small>'+esc(lead.mobile||"")+'</small></td>'+
+        '<td>'+esc(gstOfferLabels[a.offer_code]||a.offer_code)+'</td>'+
+        '<td>'+esc(professional.full_name||"GST Practitioner")+'</td>'+
+        '<td>'+esc(a.status)+'</td>'+
+        '<td>'+esc(a.submission_reference||"—")+'</td>'+
+        '<td>'+actions+'</td></tr>';
+    }).join("");
+    assignmentsBody.querySelectorAll("[data-gst-review]").forEach(button=>{
+      button.addEventListener("click",()=>reviewGstWork(button.dataset.id,button.dataset.gstReview,button));
+    });
+  }catch(e){
+    candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">GST queue could not be loaded.</td></tr>';
+    assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">Assignments could not be loaded.</td></tr>';
+    msg("gstWorkQueueMsg","GST queue error: "+(e?.message||"Unable to load the queue."),"err");
+  }
+}
+
 async function updateProfessional(id,status){
   const p=allProfessionals.find(x=>String(x.id)===String(id));if(!p)return;
   if(!confirm(status==="Approved"?"Approve this professional registration?":"Reject this professional registration?"))return;
