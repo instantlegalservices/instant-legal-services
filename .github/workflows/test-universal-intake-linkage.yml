@@ -7,12 +7,18 @@ on:
       - "supabase/migrations/20261124193000_link_universal_intake_to_existing_crm.sql"
       - "supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql"
       - "scripts/test-business-compliance-postgres.sql"
+      - "admin.html"
+      - "supabase/migrations/20261212203000_require_gst_practitioner_verification_evidence.sql"
+      - "scripts/test-gst-practitioner-approval-guard.sql"
       - ".github/workflows/test-universal-intake-linkage.yml"
   push:
     paths:
       - "assistance.html"
       - "supabase/migrations/20261124193000_link_universal_intake_to_existing_crm.sql"
       - "scripts/test-business-compliance-postgres.sql"
+      - "admin.html"
+      - "supabase/migrations/20261212203000_require_gst_practitioner_verification_evidence.sql"
+      - "scripts/test-gst-practitioner-approval-guard.sql"
       - ".github/workflows/test-universal-intake-linkage.yml"
 
 jobs:
@@ -43,3 +49,9 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-business-compliance-postgres.sql
+
+      - name: Verify GST Practitioner approval evidence guard on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-gst-practitioner-approval-guard.sql
