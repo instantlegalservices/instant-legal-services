@@ -13,7 +13,7 @@ const requiredSql = [
   "p.amount=29.00 AND p.currency='INR'",
   "traffic-challan-check-29",
   "client_requirement_id",
-  "'subtotal,discount,total,currency,status'",
+  "subtotal,discount,total,currency,status",
   "249.00,29.00,220.00,'INR','pending'",
   "status='redeemed',redeemed_at=now()",
   "CHALLAN_BALANCE_PAYMENT_ALREADY_IN_PROGRESS",
