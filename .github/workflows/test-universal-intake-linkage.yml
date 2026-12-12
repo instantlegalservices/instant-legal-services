@@ -5,6 +5,7 @@ on:
     paths:
       - "assistance.html"
       - "supabase/migrations/20261124193000_link_universal_intake_to_existing_crm.sql"
+      - "supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql"
       - "scripts/test-business-compliance-postgres.sql"
       - ".github/workflows/test-universal-intake-linkage.yml"
   push:

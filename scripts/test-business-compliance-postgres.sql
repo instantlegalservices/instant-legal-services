@@ -101,6 +101,7 @@ $$;
 \i supabase/migrations/20261117182000_harden_client_portal_advocate_disclosure.sql
 \i supabase/migrations/20261117182100_align_admin_crm_uuid_authorization.sql
 \i supabase/migrations/20261124193000_link_universal_intake_to_existing_crm.sql
+\i supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql
 
 DO $assert$
 DECLARE
@@ -254,3 +255,75 @@ END;
 $admin$;
 
 \echo PASS: CRM/portal migrations and universal intake CRM trigger execute on PostgreSQL 16; anon grants remain column-scoped; authenticated CRM access, portal disclosure and Admin RPC guards verified.
+
+
+-- Exercise the client portal catalogue route. It must create one pending CRM
+-- lead and link it to the request, while preserving exact intake attribution.
+DO $catalogue_intake$
+DECLARE
+  v_request_id uuid;
+  v_lead_id bigint;
+  v_lead_count integer;
+BEGIN
+  INSERT INTO public.service_requests(details)
+  VALUES (jsonb_build_object(
+    'intake_source', 'ils-client-portal-service-catalogue',
+    'intake_channel', 'client-portal',
+    'intake_service', 'business-compliance',
+    'service_option', 'GST Registration',
+    'business_type', 'Retail / Trading',
+    'name', 'Catalogue Intake Fixture',
+    'mobile', '9876501234',
+    'state', 'Uttar Pradesh',
+    'city', 'Bareilly',
+    'matter', 'Business Compliance',
+    'brief', 'Need GST registration assistance.'
+  ))
+  RETURNING id, client_requirement_id INTO v_request_id, v_lead_id;
+
+  IF v_lead_id IS NULL THEN
+    RAISE EXCEPTION 'catalogue service request did not link a CRM lead';
+  END IF;
+
+  SELECT count(*) INTO v_lead_count
+  FROM public.client_requirements
+  WHERE id = v_lead_id
+    AND client_name = 'Catalogue Intake Fixture'
+    AND mobile = '9876501234'
+    AND state = 'Uttar Pradesh'
+    AND district_city = 'Bareilly'
+    AND legal_matter LIKE '%Business Compliance%'
+    AND brief_requirement LIKE '%GST Registration%'
+    AND brief_requirement LIKE '%Retail / Trading%'
+    AND "Souce" = 'Website — Client Portal Catalogue'
+    AND payment_status = 'Pending';
+
+  IF v_lead_count <> 1 THEN
+    RAISE EXCEPTION 'catalogue intake did not create exactly one correctly attributed pending CRM lead';
+  END IF;
+END;
+$catalogue_intake$;
+
+-- Non-CRM tool routes must remain untouched by the new allowlist.
+DO $non_crm_route$
+DECLARE
+  v_request_id uuid;
+  v_lead_id bigint;
+  v_before bigint;
+  v_after bigint;
+BEGIN
+  SELECT count(*) INTO v_before FROM public.client_requirements;
+  INSERT INTO public.service_requests(details)
+  VALUES (jsonb_build_object(
+    'intake_source', 'ils-professional-tool',
+    'tool_slug', 'gst-calculator'
+  ))
+  RETURNING id, client_requirement_id INTO v_request_id, v_lead_id;
+
+  SELECT count(*) INTO v_after FROM public.client_requirements;
+  IF v_lead_id IS NOT NULL OR v_after <> v_before THEN
+    RAISE EXCEPTION 'non-CRM tool route unexpectedly created a CRM lead';
+  END IF;
+END;
+$non_crm_route$;
+
