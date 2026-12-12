@@ -103,7 +103,7 @@ function render(lang){
   document.getElementById("feeAdjustment").textContent=d.adjustment;
  document.getElementById("services").innerHTML=item.cards.map((c,i)=>'<article class="service"><h2>'+String(i+1).padStart(2,"0")+'. '+c[0]+'</h2><p>'+c[1]+'</p></article>').join("");
  const actions=document.getElementById("actions");
- actions.innerHTML='<a class="primary" href="'+item.cta+'">'+item.ctaText+'</a>'+(slug==="traffic-challan"?'<a class="secondary" href="https://echallan.parivahan.nic.in/challan" target="_blank" rel="noopener">'+d.official+'</a>':"")+'<a class="secondary" href="/">Home</a>';
+ actions.innerHTML='<a class="primary" href="'+item.cta+'">'+item.ctaText+'</a>'+(slug==="traffic-challan"?'<a class="secondary" href="https://echallan.parivahan.nic.in/challan/challan-services" target="_blank" rel="noopener">'+d.official+'</a>':"")+'<a class="secondary" href="/">Home</a>';
  try{localStorage.setItem("ils-home-lang",lang)}catch(e){}
 }
 const saved=localStorage.getItem("ils-home-lang")||"en-IN";
