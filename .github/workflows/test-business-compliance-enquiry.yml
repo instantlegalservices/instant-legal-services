@@ -12,6 +12,8 @@ on:
       - "scripts/test-admin-crm-security-migrations.js"
       - "scripts/test-client-portal-security-contract.js"
       - "scripts/test-private-client-portal-rpcs.sql"
+      - "scripts/test-business-compliance-postgres.sql"
+      - "supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql"
       - ".github/workflows/test-business-compliance-enquiry.yml"
       - "supabase/migrations/**"
   workflow_dispatch:
