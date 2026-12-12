@@ -9,7 +9,7 @@ export function createStorageCleanupHandler(admin, serviceRole, now = () => new 
   return async (req) => {
     if (req.method !== "POST") return json({ ok: false, message: "POST required" }, 405);
     if (!admin || !serviceRole) return json({ ok: false, message: "Worker configuration unavailable." }, 500);
-    const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!token || token !== serviceRole) return json({ ok: false, message: "Service role invocation required." }, 401);
 
     const { data: claimed, error: claimError } = await admin.rpc("ils_claim_storage_cleanup", { p_limit: 50 });
