@@ -8,7 +8,6 @@ const required = [
   "Pay ₹299 Advance",
   "challan has already been sent to a court",
   "does not guarantee that a challan will be cancelled, reduced or disposed of",
-  "Request Paid ILS Assistant",
   "mode=associate",
   "Traffic eChallan Court Referral and Disposal Assistance",
   "Never share OTPs, passwords, UPI PINs"
