@@ -1,0 +1,51 @@
+name: Admin Storage Cleanup Retry PostgreSQL E2E
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql"
+      - "scripts/test-admin-storage-cleanup-retry-contract.js"
+      - "scripts/test-admin-storage-cleanup-retry-postgres.sql"
+      - "scripts/test-storage-cleanup-worker-runtime.mjs"
+      - "supabase/functions/admin-delete-data/index.ts"
+      - "supabase/functions/storage-cleanup-worker/**"
+      - ".github/workflows/test-admin-storage-cleanup-retry-postgres.yml"
+  workflow_dispatch:
+
+jobs:
+  storage-cleanup-postgres-e2e:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_storage_cleanup_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_storage_cleanup_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Verify static storage cleanup contract
+        run: node scripts/test-admin-storage-cleanup-retry-contract.js
+      - name: Verify worker runtime behavior with isolated Storage adapter
+        run: node --test scripts/test-storage-cleanup-worker-runtime.mjs
+      - name: Execute migration and queue lifecycle tests on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_storage_cleanup_test -v ON_ERROR_STOP=1 -f scripts/test-admin-storage-cleanup-retry-postgres.sql

@@ -1,0 +1,96 @@
+name: Admin Storage Cleanup Supabase Storage Runtime E2E
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql"
+      - "supabase/functions/storage-cleanup-worker/**"
+      - "scripts/test-admin-storage-cleanup-retry-postgres.sql"
+      - "scripts/test-storage-cleanup-worker-supabase-runtime.mjs"
+      - ".github/workflows/test-storage-cleanup-worker-supabase-runtime.yml"
+  workflow_dispatch:
+
+jobs:
+  storage-worker-local-supabase:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install pinned Supabase CLI with checksum verification
+        run: |
+          version=2.122.1
+          archive="supabase_${version}_linux_amd64.tar.gz"
+          base="https://github.com/supabase/cli/releases/download/v${version}"
+          curl -fsSL "${base}/${archive}" -o "/tmp/${archive}"
+          curl -fsSL "${base}/checksums.txt" -o /tmp/supabase-checksums.txt
+          (cd /tmp && grep "  ${archive}$" supabase-checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${archive}" -C /tmp
+          sudo install -m 0755 /tmp/supabase /usr/local/bin/supabase
+          supabase --version
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Initialize isolated local Supabase project
+        run: supabase init
+      - name: Start disposable local Supabase stack
+        run: supabase start --exclude studio,mail,analytics
+      - name: Prepare local credentials and endpoints
+        shell: bash
+        run: |
+          supabase status --output-format json > /tmp/ils-supabase-status.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const status = JSON.parse(fs.readFileSync('/tmp/ils-supabase-status.json','utf8'));
+          const env = status.env || {};
+          const apiUrl = env.API_URL || status.API_URL;
+          const serviceRole = env.SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+          const dbUrl = env.DB_URL || status.endpoints?.database?.url;
+          if (!apiUrl || !serviceRole || !dbUrl) throw new Error('Local Supabase status did not expose required API, service-role, and database endpoints.');
+          const lines = [
+            `SUPABASE_URL=${apiUrl}`,
+            `SUPABASE_SERVICE_ROLE_KEY=${serviceRole}`,
+            `DATABASE_URL=${dbUrl}`,
+            `STORAGE_WORKER_URL=${apiUrl}/functions/v1/storage-cleanup-worker`
+          ];
+          fs.writeFileSync('/tmp/ils-storage-worker.env', lines.join('\n')+'\n', {mode:0o600});
+          NODE
+      - name: Apply migration and database lifecycle fixture to disposable local PostgreSQL
+        shell: bash
+        run: |
+          set -a
+          source /tmp/ils-storage-worker.env
+          set +a
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f scripts/test-admin-storage-cleanup-retry-postgres.sql
+      - name: Serve the real Edge Function against local Supabase
+        shell: bash
+        run: |
+          supabase functions serve storage-cleanup-worker --env-file /tmp/ils-storage-worker.env --no-verify-jwt > /tmp/ils-storage-worker.log 2>&1 &
+          echo $! > /tmp/ils-storage-worker.pid
+          for attempt in $(seq 1 40); do
+            if curl --silent --output /dev/null --write-out '%{http_code}' "$STORAGE_WORKER_URL" | grep -q '405'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/ils-storage-worker.log
+          exit 1
+        env:
+          STORAGE_WORKER_URL: http://127.0.0.1:54321/functions/v1/storage-cleanup-worker
+      - name: Verify real Supabase Storage deletion and retry behavior
+        shell: bash
+        run: |
+          set -a
+          source /tmp/ils-storage-worker.env
+          set +a
+          node scripts/test-storage-cleanup-worker-supabase-runtime.mjs
+      - name: Stop disposable local Supabase stack
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi
