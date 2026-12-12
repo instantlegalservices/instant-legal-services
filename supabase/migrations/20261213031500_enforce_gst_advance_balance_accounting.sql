@@ -503,6 +503,7 @@ AS $$
 DECLARE
   v_admin uuid := auth.uid();
   v_assignment public.ils_gst_work_assignments%ROWTYPE;
+  v_request_id uuid;
   v_decision text := lower(trim(coalesce(p_decision,'')));
 BEGIN
   IF v_admin IS NULL OR NOT public.ils_is_admin() THEN
@@ -514,6 +515,13 @@ BEGIN
   IF p_admin_notes IS NOT NULL AND char_length(p_admin_notes)>2000 THEN
     RAISE EXCEPTION 'GST_WORK_INVALID_ADMIN_NOTES';
   END IF;
+
+  SELECT service_request_id INTO v_request_id
+  FROM public.ils_gst_work_assignments
+  WHERE id=p_assignment_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'GST_WORK_ASSIGNMENT_NOT_FOUND'; END IF;
+
+  PERFORM public.ils_recalc_gst_crm_payment_status(v_request_id);
 
   SELECT * INTO v_assignment
   FROM public.ils_gst_work_assignments
