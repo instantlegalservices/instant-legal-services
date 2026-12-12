@@ -106,8 +106,6 @@ BEGIN
         AND pe.event_type='upi_payment_verified'
     );
 
-  IF FOUND THEN NULL; END IF;
-
   IF v_offer.offer_code IS NOT NULL THEN
     v_payment_status := CASE
       WHEN v_paid_total >= v_offer.offer_total_amount THEN 'Paid'
@@ -542,7 +540,7 @@ BEGIN
     RAISE EXCEPTION 'GST_WORK_BALANCE_PAYMENT_REQUIRED';
   END IF;
   IF v_decision='cancelled' AND v_assignment.status NOT IN (
-    'assigned','accepted','in_progress','submitted'
+    'assigned','accepted','in_progress','submitted','approved_pending_balance'
   ) THEN
     RAISE EXCEPTION 'GST_WORK_INVALID_TRANSITION';
   END IF;
@@ -586,3 +584,124 @@ COMMENT ON TABLE public.ils_gst_offer_catalogue IS
   'Server-side GST catalogue amounts; ₹299 is the initial advance, not full settlement. Bookkeeping amount is per month and does not imply automatic recurring debit.';
 COMMENT ON FUNCTION public.ils_admin_review_gst_work(uuid,text,text) IS
   'Admin review of GST work. Final completion is blocked until verified UPI payments cover the full server-side offer total.';
+
+CREATE OR REPLACE FUNCTION public.ils_admin_create_gst_balance_order(
+  p_assignment_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $$
+DECLARE
+  v_admin uuid := auth.uid();
+  v_assignment public.ils_gst_work_assignments%ROWTYPE;
+  v_request public.service_requests%ROWTYPE;
+  v_order_id uuid;
+  v_order_number text;
+  v_remaining numeric(12,2);
+  v_existing public.orders%ROWTYPE;
+BEGIN
+  IF v_admin IS NULL OR NOT public.ils_is_admin() THEN
+    RAISE EXCEPTION 'GST_WORK_ADMIN_REQUIRED';
+  END IF;
+  IF p_assignment_id IS NULL THEN
+    RAISE EXCEPTION 'GST_WORK_ASSIGNMENT_REQUIRED';
+  END IF;
+
+  SELECT service_request_id INTO v_request.id
+  FROM public.ils_gst_work_assignments
+  WHERE id=p_assignment_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'GST_WORK_ASSIGNMENT_NOT_FOUND'; END IF;
+
+  PERFORM public.ils_recalc_gst_crm_payment_status(v_request.id);
+
+  SELECT * INTO v_assignment
+  FROM public.ils_gst_work_assignments
+  WHERE id=p_assignment_id
+  FOR UPDATE;
+  IF v_assignment.status NOT IN ('submitted','approved_pending_balance') THEN
+    RAISE EXCEPTION 'GST_WORK_SUBMISSION_REVIEW_REQUIRED';
+  END IF;
+  IF v_assignment.balance_due_amount IS NULL THEN
+    RAISE EXCEPTION 'GST_WORK_OFFER_TOTAL_MISSING';
+  END IF;
+
+  v_remaining := round(v_assignment.balance_due_amount-v_assignment.balance_paid_amount,2);
+  IF v_remaining<=0 THEN
+    RAISE EXCEPTION 'GST_WORK_NO_BALANCE_DUE';
+  END IF;
+
+  SELECT * INTO v_request
+  FROM public.service_requests
+  WHERE id=v_assignment.service_request_id;
+  IF NOT FOUND OR v_request.user_id IS NULL THEN
+    RAISE EXCEPTION 'GST_WORK_REQUEST_OWNER_REQUIRED';
+  END IF;
+
+  SELECT * INTO v_existing
+  FROM public.orders o
+  WHERE o.service_request_id=v_request.id
+    AND o.user_id=v_request.user_id
+    AND o.status='pending'
+    AND o.order_number LIKE 'ILS-GST-BAL-%'
+    AND o.total=v_remaining
+    AND EXISTS (
+      SELECT 1 FROM public.order_items oi
+      WHERE oi.order_id=o.id AND oi.service_id=v_request.service_id
+    )
+  ORDER BY o.created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'ok',true,'order_id',v_existing.id,'order_number',v_existing.order_number,
+      'amount',v_existing.total,'currency',v_existing.currency,'status',v_existing.status,
+      'reused',true
+    );
+  END IF;
+
+  v_order_number := 'ILS-GST-BAL-' || to_char(now(),'YYYYMMDD') || '-' ||
+    upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
+
+  INSERT INTO public.orders(
+    user_id,service_request_id,order_number,subtotal,discount,total,currency,status
+  )
+  VALUES(
+    v_request.user_id,v_request.id,v_order_number,v_remaining,0,v_remaining,'INR','pending'
+  )
+  RETURNING id INTO v_order_id;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='order_items' AND column_name='total'
+  ) THEN
+    EXECUTE 'INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,total)
+             VALUES ($1,$2,1,$3,$3)'
+      USING v_order_id,v_request.service_id,v_remaining;
+  ELSIF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='order_items' AND column_name='line_total'
+  ) THEN
+    EXECUTE 'INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,line_total)
+             VALUES ($1,$2,1,$3,$3)'
+      USING v_order_id,v_request.service_id,v_remaining;
+  ELSE
+    RAISE EXCEPTION 'GST_WORK_ORDER_ITEM_SCHEMA_UNSUPPORTED';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok',true,'order_id',v_order_id,'order_number',v_order_number,
+    'amount',v_remaining,'currency','INR','status','pending','reused',false
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ils_admin_create_gst_balance_order(uuid)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.ils_admin_create_gst_balance_order(uuid)
+  TO authenticated;
+
+COMMENT ON FUNCTION public.ils_admin_create_gst_balance_order(uuid) IS
+  'Admin-only idempotent creation of a UPI balance order for an approved GST work assignment. Customer pays through the existing UPI proof flow in Client Portal.';
