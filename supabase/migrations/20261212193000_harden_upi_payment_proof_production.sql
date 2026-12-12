@@ -272,12 +272,16 @@ begin
     )
     returning id into v_payment_id;
 
-    -- Production uses payment_events.payload (not TEST's historical data column).
-    insert into public.payment_events(payment_id,event_type,payload)
-    values(
-      v_payment_id,
-      'upi_payment_verified',
-      jsonb_build_object(
+    -- Production uses payload; the isolated TEST project historically uses data.
+    -- Resolve the column dynamically so the same reviewed migration can be exercised in TEST.
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='payment_events' AND column_name='payload'
+    ) THEN
+      EXECUTE
+        'INSERT INTO public.payment_events(payment_id,event_type,payload)
+         VALUES ($1,$2,$3)'
+      USING v_payment_id,'upi_payment_verified',jsonb_build_object(
         'proof_id',p_proof_id,
         'order_id',v_order.id,
         'order_number',v_order.order_number,
@@ -285,8 +289,26 @@ begin
         'currency',v_proof.currency,
         'verified_by',v_user,
         'transaction_ref',v_proof.transaction_ref
-      )
-    );
+      );
+    ELSIF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='payment_events' AND column_name='data'
+    ) THEN
+      EXECUTE
+        'INSERT INTO public.payment_events(payment_id,event_type,data)
+         VALUES ($1,$2,$3)'
+      USING v_payment_id,'upi_payment_verified',jsonb_build_object(
+        'proof_id',p_proof_id,
+        'order_id',v_order.id,
+        'order_number',v_order.order_number,
+        'amount',v_proof.amount,
+        'currency',v_proof.currency,
+        'verified_by',v_user,
+        'transaction_ref',v_proof.transaction_ref
+      );
+    ELSE
+      RAISE EXCEPTION 'PAYMENT_EVENT_PAYLOAD_COLUMN_MISSING';
+    END IF;
 
     -- Unique partial index plus ON CONFLICT makes concurrent calls idempotent.
     insert into public.entitlements(user_id,service_id,order_id,status,starts_at)
