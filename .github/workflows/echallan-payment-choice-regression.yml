@@ -1,0 +1,25 @@
+name: eChallan Payment Choice Regression
+on:
+  pull_request:
+    paths:
+      - "government/echallan/index.html"
+      - "scripts/test-echallan-payment-choices.js"
+      - ".github/workflows/echallan-payment-choice-regression.yml"
+  push:
+    branches: [main]
+    paths:
+      - "government/echallan/index.html"
+      - "scripts/test-echallan-payment-choices.js"
+      - ".github/workflows/echallan-payment-choice-regression.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify official eChallan URL and two payment choices
+        run: node scripts/test-echallan-payment-choices.js
