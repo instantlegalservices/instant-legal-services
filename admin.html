@@ -809,6 +809,7 @@ async function loadProfessionals(){
   document.querySelectorAll(".profPublic").forEach(b=>b.addEventListener("click",()=>toggleProfessionalPublic(b.dataset.id)));
 }
 
+// GST paid-work assignments must use the Admin-only RPC; never write queue tables directly from this page.
 async function updateProfessional(id,status){
   const p=allProfessionals.find(x=>String(x.id)===String(id));if(!p)return;
   if(!confirm(status==="Approved"?"Approve this professional registration?":"Reject this professional registration?"))return;
