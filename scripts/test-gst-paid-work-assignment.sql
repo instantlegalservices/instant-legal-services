@@ -35,6 +35,12 @@ $$;
 CREATE TABLE public.ils_admin_users(user_id uuid PRIMARY KEY REFERENCES auth.users(id));
 CREATE TABLE public.client_requirements(
   id bigint PRIMARY KEY,
+  client_name text,
+  mobile text,
+  state text,
+  district_city text,
+  legal_matter text,
+  brief_requirement text,
   status text DEFAULT 'New',
   payment_status text DEFAULT 'Pending'
 );
