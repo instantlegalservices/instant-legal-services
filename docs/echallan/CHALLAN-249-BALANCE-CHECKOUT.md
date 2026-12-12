@@ -17,7 +17,7 @@
 - Stores acceptance, source credit, source request, and checkout intent on the new service request.
 - Idempotent retries reuse the existing pending order; a credit cannot be reserved against a second order.
 - Credit becomes redeemed only when the existing UPI verifier records the balance order as paid.
-- Admin release is permitted only while the balance order is pending and there is no paid payment or pending UPI proof.
+- Admin release is permitted only while the balance order is pending and there is no paid payment or pending UPI proof. The releasing admin, timestamp, and mandatory reason are stored on the private credit ledger.
 
 ## Not activated
 This migration is code-only. It does not update the public eChallan page, invoke the RPC from the frontend, apply a Production migration, or enable checkout. A separate E2E must test authenticated ownership, same-CRM-matter linking, parallel checkout, UPI verification, retry, and admin release before UI integration.
