@@ -92,6 +92,17 @@ BEGIN
     SET status='Pending',verification_status='Pending'
     WHERE id=900001;
 
+    -- Reclassifying a submitted GST Practitioner must not bypass the evidence gate.
+    BEGIN
+      UPDATE public.professional_join_requests
+      SET professional_type='ca'
+      WHERE id=900001;
+      RAISE EXCEPTION 'EXPECTED_GSTP_TYPE_RECLASSIFICATION_REJECTION';
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+      IF v_error <> 'GSTP_PROFESSIONAL_TYPE_IMMUTABLE' THEN RAISE; END IF;
+    END;
+
     PERFORM set_config('request.jwt.claim.sub',v_non_admin::text,true);
     PERFORM set_config('test.is_admin','false',true);
     BEGIN
@@ -124,7 +135,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.professional_join_requests WHERE id IN (900001,900002)) THEN
     RAISE EXCEPTION 'GSTP_TEST_FIXTURES_NOT_ROLLED_BACK';
   END IF;
-  RAISE NOTICE 'PASS: missing evidence rejected; status mismatch rejected; valid Admin evidence accepted; non-admin rejected; CA approval unchanged; fixtures rolled back.';
+  RAISE NOTICE 'PASS: missing evidence rejected; status mismatch rejected; valid Admin evidence accepted; non-admin rejected; GST Practitioner reclassification rejected; CA approval unchanged; fixtures rolled back.';
 END;
 $gstp_guard$;
 
