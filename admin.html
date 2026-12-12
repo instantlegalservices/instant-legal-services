@@ -939,7 +939,7 @@ async function loadGstWorkQueue(){
   const candidatesBody=$("gstWorkCandidatesBody"),assignmentsBody=$("gstWorkAssignmentsBody");
   if(!candidatesBody||!assignmentsBody)return;
   candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">Loading eligible GST requests…</td></tr>';
-  assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">Loading assignments…</td></tr>';
+  assignmentsBody.innerHTML='<tr><td colspan="7" style="text-align:center">Loading assignments…</td></tr>';
   try{
     if(!allProfessionals.length)await loadProfessionals();
     const [candidateResult,assignmentResult]=await Promise.all([
@@ -972,7 +972,7 @@ async function loadGstWorkQueue(){
     assignmentsBody.innerHTML=assignments.map(a=>{
       const lead=leadMap.get(String(a.client_requirement_id))||{};
       const professional=proMap.get(String(a.professional_application_id))||{};
-      const active=["assigned","accepted","in_progress","submitted"].includes(a.status);
+      const active=["assigned","accepted","in_progress","submitted","approved_pending_balance"].includes(a.status);
       const canComplete=["submitted","approved_pending_balance"].includes(a.status)&&a.balance_payment_status==="paid";
       const canCreateBalance=["submitted","approved_pending_balance"].includes(a.status)&&a.balance_payment_status!=="paid";
       const actions=(a.status==="submitted"
