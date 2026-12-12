@@ -1884,6 +1884,7 @@ async function openApp(){
   currentAdminUserId=check.session.user.id;
   $("adminUser").textContent="Signed in as "+(check.session.user.email||"administrator");
   await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
+  await loadGstWorkQueue();
 }
 
 $("loginForm").addEventListener("submit",async e=>{
@@ -1904,7 +1905,7 @@ $("logoutBtn").addEventListener("click",async()=>{
   await sb.auth.signOut();
   location.href="admin.html";
 });
-$("refreshBtn").addEventListener("click",async()=>{msg("appMsg","Refreshing…","");await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);msg("appMsg","Dashboard refreshed.","ok")});
+$("refreshBtn").addEventListener("click",async()=>{msg("appMsg","Refreshing…","");await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);await loadGstWorkQueue();msg("appMsg","Dashboard refreshed.","ok")});
 
 $("loadAdvocatesBtn").addEventListener("click",loadAdvocates);
 function positionSmartMenu(toggle,menu){
@@ -1958,7 +1959,8 @@ $("approveAdvocateBtn").addEventListener("click",()=>setAdvocateVerification("Ap
 $("rejectAdvocateBtn").addEventListener("click",()=>setAdvocateVerification("Rejected"));
 $("createAdvocateLoginBtn").addEventListener("click",createAdvocateLogin);
 
-$("loadProfessionalsBtn").addEventListener("click",loadProfessionals);
+$("loadProfessionalsBtn").addEventListener("click",async()=>{await loadProfessionals();await loadGstWorkQueue();});
+$("loadGstWorkQueueBtn").addEventListener("click",loadGstWorkQueue);
 $("adminProfessionalSearch").addEventListener("input",()=>loadProfessionals());
 $("adminProfessionalStatus").addEventListener("change",()=>loadProfessionals());
 $("loadLeadsBtn").addEventListener("click",loadLeads);
