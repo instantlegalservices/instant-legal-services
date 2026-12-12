@@ -1,0 +1,26 @@
+name: Smart Challan Resolution Engine
+on:
+  pull_request:
+    paths:
+      - "scripts/smart-challan-resolution-engine.js"
+      - "scripts/test-smart-challan-resolution-engine.js"
+      - "docs/echallan/SMART-CHALLAN-RESOLUTION-ENGINE-V1.md"
+      - ".github/workflows/smart-challan-resolution-engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/smart-challan-resolution-engine.js"
+      - "scripts/test-smart-challan-resolution-engine.js"
+      - ".github/workflows/smart-challan-resolution-engine.yml"
+permissions:
+  contents: read
+jobs:
+  pure-decision-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run fail-closed decision and pricing fixtures
+        run: node scripts/test-smart-challan-resolution-engine.js
