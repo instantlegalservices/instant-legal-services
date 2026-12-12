@@ -288,3 +288,60 @@ GRANT EXECUTE ON FUNCTION public.ils_admin_review_gst_work(uuid,text,text)
 
 COMMENT ON TABLE public.ils_gst_work_assignment_admin_notes IS
   'Admin-only internal notes for GST paid-work assignments. Never exposed to assigned professionals.';
+
+-- Keep one permissive SELECT policy per role/action while preserving the existing
+-- service-request owner access and adding only the assigned, verified GST professional.
+DROP POLICY IF EXISTS ils_gst_work_admin_select ON public.ils_gst_work_assignments;
+DROP POLICY IF EXISTS ils_gst_work_professional_select ON public.ils_gst_work_assignments;
+DROP POLICY IF EXISTS ils_gst_work_select ON public.ils_gst_work_assignments;
+CREATE POLICY ils_gst_work_select
+  ON public.ils_gst_work_assignments
+  FOR SELECT TO authenticated
+  USING (
+    public.ils_is_admin()
+    OR (
+      professional_user_id = (SELECT auth.uid())
+      AND ils_private.is_verified_gst_professional(
+        professional_application_id, professional_user_id
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS ils_gst_work_events_admin_select ON public.ils_gst_work_assignment_events;
+DROP POLICY IF EXISTS ils_gst_work_events_professional_select ON public.ils_gst_work_assignment_events;
+DROP POLICY IF EXISTS ils_gst_work_events_select ON public.ils_gst_work_assignment_events;
+CREATE POLICY ils_gst_work_events_select
+  ON public.ils_gst_work_assignment_events
+  FOR SELECT TO authenticated
+  USING (
+    public.ils_is_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM public.ils_gst_work_assignments a
+      WHERE a.id = assignment_id
+        AND a.professional_user_id = (SELECT auth.uid())
+        AND ils_private.is_verified_gst_professional(
+          a.professional_application_id, a.professional_user_id
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS service_requests_owner_select ON public.service_requests;
+DROP POLICY IF EXISTS ils_gst_assigned_service_request_select ON public.service_requests;
+DROP POLICY IF EXISTS service_requests_owner_or_gst_assigned_select ON public.service_requests;
+CREATE POLICY service_requests_owner_or_gst_assigned_select
+  ON public.service_requests
+  FOR SELECT TO authenticated
+  USING (
+    user_id = (SELECT auth.uid())
+    OR EXISTS (
+      SELECT 1
+      FROM public.ils_gst_work_assignments a
+      WHERE a.service_request_id = service_requests.id
+        AND a.professional_user_id = (SELECT auth.uid())
+        AND a.status IN ('assigned','accepted','in_progress','submitted','completed')
+        AND ils_private.is_verified_gst_professional(
+          a.professional_application_id, a.professional_user_id
+        )
+    )
+  );
