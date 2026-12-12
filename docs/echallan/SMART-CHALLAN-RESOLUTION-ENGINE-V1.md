@@ -42,7 +42,11 @@ Adapter records must also retain source URL/authority, request and response corr
 - Any source outage, CAPTCHA/OTP challenge, blocked request, ambiguity, conflicting source or unsupported authority yields Manual Review.
 - Never bypass CAPTCHA/OTP, automate access contrary to source terms, or collect customer passwords, OTPs, UPI PINs or authentication secrets.
 
-## 5. Option A payment and settlement boundary
+## 5. Checkout authorization is a separate gate
+
+The decision engine's `ELIGIBLE` result means only that the evidence fits the Option A or Option B classification. It is **not** permission to create a checkout, collect an ILS fee, or collect/remit government dues. The engine must return `ils_fee_checkout_authorized: false`, `government_dues_collection_authorized: false`, and `payment_allowed: false` for both paid classifications until a separate reviewed authorization layer is implemented. A downstream checkout must fail closed unless it independently verifies the relevant approval/configuration and records customer consent.
+
+## 6. Option A payment and settlement boundary
 
 Customer disclosure must say ILS will handle payment of the verified government dues on the customer's behalf, subject to a compliant, approved collection/remittance arrangement and customer authorization. The internal route label (Online / Virtual Court) is not shown as the customer-facing option name.
 
@@ -50,11 +54,11 @@ Total authorization = verified government amount + ₹299 ILS fee. Any governmen
 
 Do not activate Option A collection until legal/compliance review confirms that ILS's collection and remittance model is permitted for the relevant authority and payment channel. A normal ILS UPI QR must not be presumed sufficient for government collections.
 
-## 6. Option B boundary
+## 7. Option B boundary
 
 Show Option B only on confirmed Regular Court transfer and confirmed absence of an official payment route. Collect ₹299 only as an initial ILS professional-handling advance. Disclose that further advocate/professional charges and court-imposed fines are separate, quoted/confirmed before further work, and subject to court facts and schedule. A 10–30 day estimate, if later offered, is an ILS planning estimate only and not a court guarantee.
 
-## 7. Required state machine before live launch
+## 8. Required state machine before live launch
 
 `INPUT_RECEIVED → SOURCE_LOOKUP_PENDING → SOURCE_VERIFIED → ELIGIBILITY_CLASSIFIED → CUSTOMER_CONSENT_PENDING → ILS_CHECKOUT_PENDING → ILS_PAYMENT_CONFIRMED → GOVERNMENT_PAYMENT_PENDING → GOVERNMENT_PAYMENT_SETTLED → OFFICIAL_RECEIPT_RECORDED → DISPOSAL_STATUS_PENDING → DISPOSED_CONFIRMED`
 
@@ -62,7 +66,7 @@ Alternative safe terminal states: `MANUAL_REVIEW`, `SOURCE_UNAVAILABLE`, `CUSTOM
 
 Every transition needs an actor, timestamp, idempotency key, source/evidence reference and audit event. Do not skip or infer transitions.
 
-## 8. Release gates
+## 9. Release gates
 
 1. Confirm official data access and legal permission for each supported source/state.
 2. Confirm permitted payment collection/remittance arrangement with the relevant authority/channel and legal/compliance review.
