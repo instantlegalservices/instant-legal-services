@@ -10,7 +10,7 @@ const required = [
   "challan has already been sent to a court",
   "does not guarantee that a challan will be cancelled, reduced or disposed of",
   "mode=associate",
-  "Traffic eChallan Court Referral and Disposal Assistance",
+  "Traffic%20eChallan%20Court%20Referral%20and%20Disposal%20Assistance",
   "Never share OTPs, passwords, UPI PINs"
 ];
 const forbidden = [
