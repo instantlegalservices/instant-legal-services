@@ -6,8 +6,9 @@ on:
       - "supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql"
       - "scripts/test-admin-storage-cleanup-retry-contract.js"
       - "scripts/test-admin-storage-cleanup-retry-postgres.sql"
+      - "scripts/test-storage-cleanup-worker-runtime.mjs"
       - "supabase/functions/admin-delete-data/index.ts"
-      - "supabase/functions/storage-cleanup-worker/index.ts"
+      - "supabase/functions/storage-cleanup-worker/**"
       - ".github/workflows/test-admin-storage-cleanup-retry-postgres.yml"
   workflow_dispatch:
 
@@ -41,6 +42,8 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Verify static storage cleanup contract
         run: node scripts/test-admin-storage-cleanup-retry-contract.js
+      - name: Verify worker runtime behavior with isolated Storage adapter
+        run: node --test scripts/test-storage-cleanup-worker-runtime.mjs
       - name: Execute migration and queue lifecycle tests on disposable PostgreSQL 16
         env:
           PGPASSWORD: postgres
