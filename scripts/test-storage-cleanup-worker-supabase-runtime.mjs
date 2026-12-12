@@ -65,8 +65,13 @@ try {
   await enqueue("payment-proofs", objectPath);
   await invokeWorker("completed");
 
-  const download = await api(`/storage/v1/object/authenticated/payment-proofs/${objectPath}`);
-  assert.equal(download.status, 404, "success path must delete the real Storage object through Storage API");
+  const listing = await api("/storage/v1/object/list/payment-proofs", {
+    method:"POST",
+    body:JSON.stringify({ prefix:"synthetic/runtime-worker", limit:100, offset:0, sortBy:{ column:"name", order:"asc" } })
+  });
+  assert.ok(listing.ok, `list Storage objects failed: ${listing.status} ${await listing.text()}`);
+  const remainingObjects = await listing.json();
+  assert.ok(!remainingObjects.some(item => item.name === "success.txt"), "success path must delete the real Storage object through Storage API");
 
   const retryPath = "synthetic/runtime-worker/forced-storage-failure.txt";
   await enqueue("client-matter-documents", retryPath);
