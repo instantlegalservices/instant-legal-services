@@ -394,7 +394,7 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div>
             <h3 style="margin:0">GST Paid-work Queue</h3>
-            <p style="opacity:.72;margin:6px 0 0">Only CRM-linked GST offers with a verified ₹299 UPI ledger appear here. Assign only to independently verified, approved GST Practitioners.</p>
+            <p style="opacity:.72;margin:6px 0 0">Only CRM-linked GST offers with a verified ₹299 UPI advance appear here. Final completion stays blocked until the remaining balance is verified through UPI.</p>
           </div>
           <button id="loadGstWorkQueueBtn" class="btnx primary" type="button">↻ Refresh GST Queue</button>
         </div>
@@ -402,15 +402,15 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
         <h4 style="margin:18px 0 8px">Eligible paid requests</h4>
         <div class="table-wrap">
           <table class="adv-table">
-            <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>GST Service</th><th>Location</th><th>Verified Advance</th><th>Assign GST Practitioner</th></tr></thead>
+            <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>GST Service</th><th>Location</th><th>Advance / Total / Balance</th><th>Assign GST Practitioner</th></tr></thead>
             <tbody id="gstWorkCandidatesBody"><tr><td colspan="7" style="text-align:center">Loading eligible GST requests…</td></tr></tbody>
           </table>
         </div>
         <h4 style="margin:22px 0 8px">Assigned GST work</h4>
         <div class="table-wrap">
           <table class="adv-table">
-            <thead><tr><th>Customer</th><th>GST Service</th><th>Professional</th><th>Status</th><th>Submission reference</th><th>Admin action</th></tr></thead>
-            <tbody id="gstWorkAssignmentsBody"><tr><td colspan="6" style="text-align:center">Loading assignments…</td></tr></tbody>
+            <thead><tr><th>Customer</th><th>GST Service</th><th>Professional</th><th>Total / Balance</th><th>Status</th><th>Submission reference</th><th>Admin action</th></tr></thead>
+            <tbody id="gstWorkAssignmentsBody"><tr><td colspan="7" style="text-align:center">Loading assignments…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -871,7 +871,7 @@ function renderGstWorkCandidates(){
       '<td>'+esc(c.mobile||"—")+'</td>'+
       '<td>'+esc(gstOfferLabels[c.offer_code]||c.offer_code||"GST Service")+'</td>'+
       '<td>'+esc(location)+'</td>'+
-      '<td><strong>₹'+esc(Number(c.paid_amount||0).toLocaleString("en-IN"))+'</strong><br><small>UPI verified</small></td>'+
+      '<td><strong>Advance ₹'+esc(Number(c.paid_amount||0).toLocaleString("en-IN"))+'</strong><br><small>Total ₹'+esc(Number(c.offer_total_amount||0).toLocaleString("en-IN"))+' · Balance ₹'+esc(Number(c.balance_due_amount||0).toLocaleString("en-IN"))+'</small></td>'+
       '<td><select data-gst-professional-select="'+esc(c.service_request_id)+'" style="min-width:190px">'+options+'</select> '+
       '<button class="btnx primary" type="button" data-gst-assign="'+esc(c.service_request_id)+'" '+(pros.length?"":"disabled")+'>Assign</button></td>'+
       '</tr>';
@@ -902,15 +902,31 @@ async function assignGstWork(serviceRequestId,button){
     button.disabled=false;button.textContent="Assign";
   }
 }
+async function createGstBalanceOrder(assignmentId,button){
+  if(!confirm("Create a UPI balance order for the customer's outstanding GST fee? The customer will see it in Client Portal."))return;
+  button.disabled=true;button.textContent="Creating…";
+  const {data,error}=await sb.rpc("ils_admin_create_gst_balance_order",{p_assignment_id:assignmentId});
+  if(error||!data?.ok){
+    msg("gstWorkQueueMsg","Balance order failed: "+(error?.message||data?.message||"Unable to create order."),"err");
+    button.disabled=false;button.textContent="Create Balance Order";return;
+  }
+  msg("gstWorkQueueMsg","Balance order "+data.order_number+" created for ₹"+Number(data.amount||0).toLocaleString("en-IN")+". Customer can pay it from Client Portal using UPI.","ok");
+  await loadGstWorkQueue();
+}
 async function reviewGstWork(assignmentId,decision,button){
-  if(!confirm(decision==="completed"?"Confirm that the submitted GST deliverable has been reviewed and accepted?":"Cancel this GST work assignment?"))return;
+  const promptText=decision==="completed"
+    ?"Confirm the remaining GST balance is verified and the final deliverable may be released?"
+    :decision==="approved_pending_balance"
+      ?"Approve the submitted work but hold final completion until the balance is paid?"
+      :"Cancel this GST work assignment?";
+  if(!confirm(promptText))return;
   button.disabled=true;button.textContent="Saving…";
   const {data,error}=await sb.rpc("ils_admin_review_gst_work",{
     p_assignment_id:assignmentId,p_decision:decision,p_admin_notes:null
   });
   if(error||!data?.ok){
     msg("gstWorkQueueMsg","Review failed: "+(error?.message||data?.message||"Unable to update assignment."),"err");
-    button.disabled=false;button.textContent=decision==="completed"?"Mark Complete":"Cancel";
+    button.disabled=false;button.textContent=decision==="completed"?"Mark Complete":decision==="approved_pending_balance"?"Approve · Hold for Balance":"Cancel";
     return;
   }
   msg("gstWorkQueueMsg",decision==="completed"?"GST work marked complete after Admin review.":"GST work assignment cancelled.","ok");
@@ -926,7 +942,7 @@ async function loadGstWorkQueue(){
     const [candidateResult,assignmentResult]=await Promise.all([
       sb.rpc("ils_admin_list_gst_work_candidates",{p_limit:50}),
       sb.from("ils_gst_work_assignments")
-        .select("id,client_requirement_id,offer_code,professional_application_id,paid_amount,currency,status,assigned_at,submitted_at,submission_reference")
+        .select("id,client_requirement_id,offer_code,professional_application_id,paid_amount,offer_total_amount,balance_due_amount,balance_paid_amount,balance_payment_status,currency,status,assigned_at,submitted_at,submission_reference")
         .order("assigned_at",{ascending:false}).limit(50)
     ]);
     if(candidateResult.error)throw candidateResult.error;
@@ -936,7 +952,7 @@ async function loadGstWorkQueue(){
 
     const assignments=Array.isArray(assignmentResult.data)?assignmentResult.data:[];
     if(!assignments.length){
-      assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">No GST work has been assigned yet.</td></tr>';
+      assignmentsBody.innerHTML='<tr><td colspan="7" style="text-align:center">No GST work has been assigned yet.</td></tr>';
       return;
     }
     const leadIds=[...new Set(assignments.map(a=>a.client_requirement_id).filter(Boolean))];
@@ -954,7 +970,13 @@ async function loadGstWorkQueue(){
       const lead=leadMap.get(String(a.client_requirement_id))||{};
       const professional=proMap.get(String(a.professional_application_id))||{};
       const active=["assigned","accepted","in_progress","submitted"].includes(a.status);
+      const canComplete=["submitted","approved_pending_balance"].includes(a.status)&&a.balance_payment_status==="paid";
+      const canCreateBalance=["submitted","approved_pending_balance"].includes(a.status)&&a.balance_payment_status!=="paid";
       const actions=(a.status==="submitted"
+        ?'<button class="btnx secondary" type="button" data-gst-review="approved_pending_balance" data-id="'+esc(a.id)+'">Approve · Hold for Balance</button> '
+        :"")+(canCreateBalance
+        ?'<button class="btnx primary" type="button" data-gst-balance="'+esc(a.id)+'">Create Balance Order</button> '
+        :"")+(canComplete
         ?'<button class="btnx primary" type="button" data-gst-review="completed" data-id="'+esc(a.id)+'">Mark Complete</button> '
         :"")+(active
         ?'<button class="btnx secondary" type="button" data-gst-review="cancelled" data-id="'+esc(a.id)+'">Cancel</button>'
@@ -963,6 +985,7 @@ async function loadGstWorkQueue(){
         '<td><strong>'+esc(lead.client_name||("CRM #"+a.client_requirement_id))+'</strong><br><small>'+esc(lead.mobile||"")+'</small></td>'+
         '<td>'+esc(gstOfferLabels[a.offer_code]||a.offer_code)+'</td>'+
         '<td>'+esc(professional.full_name||"GST Practitioner")+'</td>'+
+        '<td><strong>₹'+esc(Number(a.offer_total_amount||0).toLocaleString("en-IN"))+'</strong><br><small>Balance ₹'+esc(Number(Math.max(0,(a.balance_due_amount||0)-(a.balance_paid_amount||0))).toLocaleString("en-IN"))+' · '+esc(a.balance_payment_status||"pending")+'</small></td>'+
         '<td>'+esc(a.status)+'</td>'+
         '<td>'+esc(a.submission_reference||"—")+'</td>'+
         '<td>'+actions+'</td></tr>';
@@ -970,9 +993,12 @@ async function loadGstWorkQueue(){
     assignmentsBody.querySelectorAll("[data-gst-review]").forEach(button=>{
       button.addEventListener("click",()=>reviewGstWork(button.dataset.id,button.dataset.gstReview,button));
     });
+    assignmentsBody.querySelectorAll("[data-gst-balance]").forEach(button=>{
+      button.addEventListener("click",()=>createGstBalanceOrder(button.dataset.gstBalance,button));
+    });
   }catch(e){
     candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">GST queue could not be loaded.</td></tr>';
-    assignmentsBody.innerHTML='<tr><td colspan="6" style="text-align:center">Assignments could not be loaded.</td></tr>';
+    assignmentsBody.innerHTML='<tr><td colspan="7" style="text-align:center">Assignments could not be loaded.</td></tr>';
     msg("gstWorkQueueMsg","GST queue error: "+(e?.message||"Unable to load the queue."),"err");
   }
 }
