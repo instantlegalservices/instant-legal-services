@@ -228,7 +228,7 @@ async function loadGstWorkAssignments(client){
  setGstWorkStatus("","");
  try{
   const {data:assignments,error}=await client.from("ils_gst_work_assignments")
-   .select("id,service_request_id,offer_code,paid_amount,currency,status,assigned_at,submitted_at,submission_reference,professional_notes")
+   .select("id,service_request_id,offer_code,paid_amount,offer_total_amount,balance_due_amount,balance_paid_amount,balance_payment_status,currency,status,assigned_at,submitted_at,submission_reference,professional_notes")
    .order("assigned_at",{ascending:false}).limit(50);
   if(error)throw error;
   const rows=Array.isArray(assignments)?assignments:[];
@@ -276,7 +276,9 @@ async function loadGstWorkAssignments(client){
    addLine("Business type",details.business_type);
    addLine("Location",[details.city,details.state].filter(Boolean).join(", "));
    addLine("Requirement",details.brief||details.brief_requirement);
+   addLine("Total service fee","₹"+Number(assignment.offer_total_amount||0).toLocaleString("en-IN")+" "+(assignment.currency||"INR"));
    addLine("Advance received","₹"+Number(assignment.paid_amount||0).toLocaleString("en-IN")+" "+(assignment.currency||"INR"));
+   addLine("Balance due","₹"+Number(Math.max(0,(assignment.balance_due_amount||0)-(assignment.balance_paid_amount||0))).toLocaleString("en-IN")+" · "+(assignment.balance_payment_status||"pending"));
    addLine("Assigned",assignment.assigned_at?new Date(assignment.assigned_at).toLocaleString("en-IN"):"—");
    if(assignment.submission_reference)addLine("Submitted reference",assignment.submission_reference);
    if(assignment.professional_notes)addLine("Your note",assignment.professional_notes);
@@ -314,6 +316,8 @@ async function loadGstWorkAssignments(client){
     addAction("Submit Work","submit");
    }else if(assignment.status==="submitted"){
     addLine("Review status","Submitted · awaiting ILS Admin review");
+   }else if(assignment.status==="approved_pending_balance"){
+    addLine("Review status","Work approved by ILS Admin. Final completion is held until the customer's remaining balance is verified.");
    }else if(assignment.status==="completed"){
     addLine("Review status","Completed by ILS Admin");
    }else if(assignment.status==="declined"||assignment.status==="cancelled"){
