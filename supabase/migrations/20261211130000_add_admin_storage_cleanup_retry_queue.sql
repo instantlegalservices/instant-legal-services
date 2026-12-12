@@ -99,7 +99,7 @@ create or replace function public.ils_admin_delete_data(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $function$
 declare
   v_actor uuid := p_actor_user_id;
