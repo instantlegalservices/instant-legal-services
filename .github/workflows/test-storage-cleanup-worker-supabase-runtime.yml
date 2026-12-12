@@ -46,7 +46,7 @@ jobs:
             `DATABASE_URL=${dbUrl}`,
             `STORAGE_WORKER_URL=${apiUrl}/functions/v1/storage-cleanup-worker`
           ];
-          fs.writeFileSync('/tmp/ils-storage-worker.env', lines.join('\\n')+'\\n', {mode:0o600});
+          fs.writeFileSync('/tmp/ils-storage-worker.env', lines.join('\n')+'\n', {mode:0o600});
           NODE
       - name: Apply migration and database lifecycle fixture to disposable local PostgreSQL
         shell: bash
