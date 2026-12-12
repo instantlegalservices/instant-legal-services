@@ -11,6 +11,13 @@ CREATE TABLE IF NOT EXISTS public.ils_gst_offer_catalogue (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.ils_gst_offer_catalogue
+  DROP CONSTRAINT IF EXISTS ils_gst_offer_catalogue_billing_period_check;
+ALTER TABLE public.ils_gst_offer_catalogue
+  ADD CONSTRAINT ils_gst_offer_catalogue_billing_period_check
+  CHECK (billing_period IN ('one_time','per_return','monthly'));
+
 INSERT INTO public.ils_gst_offer_catalogue(offer_code,display_name,offer_total_amount,advance_amount,currency,billing_period)
 VALUES
  ('gst-registration-launch','GST Registration',999,299,'INR','one_time'),
@@ -20,12 +27,6 @@ ON CONFLICT (offer_code) DO NOTHING;
 UPDATE public.ils_gst_offer_catalogue
 SET billing_period='per_return'
 WHERE offer_code='gst-return-filing-launch';
-
-ALTER TABLE public.ils_gst_offer_catalogue
-  DROP CONSTRAINT IF EXISTS ils_gst_offer_catalogue_billing_period_check;
-ALTER TABLE public.ils_gst_offer_catalogue
-  ADD CONSTRAINT ils_gst_offer_catalogue_billing_period_check
-  CHECK (billing_period IN ('one_time','per_return','monthly'));
 
 ALTER TABLE public.ils_gst_offer_catalogue ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.ils_gst_offer_catalogue FROM anon,authenticated;
