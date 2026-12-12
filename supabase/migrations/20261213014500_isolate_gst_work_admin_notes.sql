@@ -170,12 +170,12 @@ BEGIN
   INSERT INTO public.ils_gst_work_assignments(
     service_request_id,order_id,client_requirement_id,payment_id,offer_code,
     professional_application_id,professional_user_id,paid_amount,currency,
-    status,assigned_by,admin_notes
+    status,assigned_by
   )
   VALUES(
     v_request.id,v_order.id,v_request.client_requirement_id,v_payment.id,v_offer_code,
     v_professional.id,v_professional.auth_user_id,v_payment.amount,v_payment.currency,
-    'assigned',v_admin,nullif(trim(p_admin_notes),'')
+    'assigned',v_admin
   )
   RETURNING id INTO v_assignment_id;
 
