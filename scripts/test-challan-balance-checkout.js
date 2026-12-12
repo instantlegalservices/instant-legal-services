@@ -17,6 +17,10 @@ const requiredSql = [
   "249.00,29.00,220.00,'INR','pending'",
   "status='redeemed',redeemed_at=now()",
   "CHALLAN_BALANCE_PAYMENT_ALREADY_IN_PROGRESS",
+  "reservation_released_at timestamptz",
+  "reservation_released_by uuid REFERENCES auth.users(id)",
+  "reservation_release_reason text",
+  "reservation_release_reason=left(BTRIM(p_reason),1000)",
   "GRANT EXECUTE ON FUNCTION public.ils_create_challan_assistance_balance_order"
 ];
 const requiredDoc = [
