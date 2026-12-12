@@ -17,8 +17,10 @@ assert.equal((migration.match(/ils_enqueue_storage_cleanup\(v_storage/g) || []).
 assert.ok(migration.includes("drop constraint if exists ils_storage_cleanup_queue_bucket_id_object_path_key"));
 assert.ok(migration.includes("create unique index if not exists ils_storage_cleanup_queue_active_path_uidx"));
 assert.ok(migration.includes("where status <> 'completed';"), "only active cleanup rows may hold a path");
-assert.ok(migration.includes("on conflict (bucket_id, object_path) where status <> 'completed' do update"),
-  "completed history must not block a new cleanup lifecycle for a reused path");
+assert.ok(migration.includes("on conflict (bucket_id, object_path) where status <> 'completed' do nothing"),
+  "duplicate active or needs_review paths must not be silently reset or requeued");
+assert.ok(migration.includes("get diagnostics inserted = row_count"),
+  "enqueue count must reflect only newly inserted cleanup lifecycles");
 assert.ok(!/unique\s*\(bucket_id\s*,\s*object_path\)/i.test(migration),
   "a table-level unique constraint would block completed-path reuse");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
