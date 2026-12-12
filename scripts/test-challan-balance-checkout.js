@@ -9,7 +9,7 @@ const requiredSql = [
   "p_accepted_total IS DISTINCT FROM 249.00",
   "p_accepted_balance IS DISTINCT FROM 220.00",
   "FOR UPDATE",
-  "source_order.status <> 'paid'",
+  "v_source_order.status <> 'paid'",
   "p.amount=29.00 AND p.currency='INR'",
   "traffic-challan-check-29",
   "client_requirement_id",
