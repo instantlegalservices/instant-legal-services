@@ -974,7 +974,7 @@ function enrichGovernmentRoute(route){
  const code=governmentCodeByTitle[route.title];
  const row=governmentCatalog.find(x=>x.service_code===code);
  if(!row) return route;
- return {...route,url:code==="cyber-financial-fraud"?"https://cybercrime.gov.in/":row.official_url,official:row.title,desc:row.description||route.desc,authority:row.authority||"",verification_status:row.verification_status,source_checked_at:row.source_checked_at,first_action:row.first_action,tracking_supported:row.tracking_supported};
+ return {...route,url:code==="cyber-financial-fraud"?"https://cybercrime.gov.in/":code==="traffic-echallan"?"https://echallan.parivahan.nic.in/challan/challan-services":row.official_url,official:row.title,desc:row.description||route.desc,authority:row.authority||"",verification_status:row.verification_status,source_checked_at:row.source_checked_at,first_action:row.first_action,tracking_supported:row.tracking_supported};
 }
 // Normalize common typing errors without changing the user's displayed query.
 function normalizeSearchQuery(q){
