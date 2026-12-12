@@ -109,6 +109,7 @@ main{width:min(760px,100%);margin:20px auto}.card{border-color:rgba(134,164,198,
 const SUPABASE_URL=window.ILS_SUPABASE_URL || "https://odqebkdzkjfxzyzbrndt.supabase.co";
 const SUPABASE_KEY=window.ILS_SUPABASE_KEY || "sb_publishable_D5eFcgWFELtnym0K74inYg_BGn7rRUi";
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+window.ILS?.useClient?.(sb);
 const $=id=>document.getElementById(id);
 function esc(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function setWorkspaceView(view){const allowed=new Set(["overview","matters","services","account","orders","notifications"]);const next=allowed.has(view)?view:"overview";document.querySelectorAll("[data-workspace-panel]").forEach(panel=>{panel.hidden=panel.dataset.workspacePanel!==next;});if($("workspaceNav"))$("workspaceNav").value=next;}
