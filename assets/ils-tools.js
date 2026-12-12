@@ -2442,7 +2442,14 @@ Previous orders"></textarea>
     document.querySelectorAll('.tool-category-card[data-profession]').forEach(b=>b.addEventListener('click',()=>{profession=b.dataset.profession||'all';document.querySelectorAll('.tool-category-card[data-profession]').forEach(x=>x.classList.toggle('active',x===b));apply();const grid=document.getElementById('toolCatalogGrid');if(grid)requestAnimationFrame(()=>grid.scrollIntoView({behavior:'smooth',block:'start'}));}));
     document.querySelectorAll('[data-sort]').forEach(b=>b.addEventListener('click',()=>{sort=b.dataset.sort||'smart';document.querySelectorAll('[data-sort]').forEach(x=>x.classList.toggle('active',x===b));apply();}));
     document.querySelectorAll('.tool-open').forEach(b=>b.addEventListener('click',()=>open(b.dataset.tool)));
+    const requestedToolSlug=params.get('tool');
+    const requestedTool=Array.isArray(window.ILS_TOOL_CATALOG)?window.ILS_TOOL_CATALOG.find(tool=>tool.slug===requestedToolSlug):null;
+    if(requestedTool){
+      profession=requestedTool.category;
+      document.querySelectorAll('.tool-category-card').forEach(button=>button.classList.toggle('active',button.dataset.profession===profession));
+    }
     apply();
+    if(requestedTool)requestAnimationFrame(()=>open(requestedTool.slug));
     if(requestedProfession!=='all'||requestedSearch){
       requestAnimationFrame(()=>document.getElementById('toolCatalogGrid')?.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
     }
