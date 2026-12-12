@@ -101,7 +101,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Verify Admin and professional portal GST UI syntax contract
+      - name: Verify Admin, professional and customer portal GST payment UI syntax contract
         run: |
           node scripts/test-gst-work-ui-contract.js admin.html portal.html customer-portal.html assets/ils-tools.js assets/ils-core.js
       - name: Install PostgreSQL client
