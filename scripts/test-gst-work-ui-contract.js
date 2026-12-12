@@ -29,6 +29,7 @@ try {
   const portal = fs.readFileSync("portal.html", "utf8");
   const customerPortal = fs.readFileSync("customer-portal.html", "utf8");
   const tools = fs.readFileSync("assets/ils-tools.js", "utf8");
+  const core = fs.readFileSync("assets/ils-core.js", "utf8");
   const requiredAdmin = [
     "ils_admin_list_gst_work_candidates",
     "ils_admin_assign_gst_work",
@@ -49,18 +50,21 @@ try {
   const requiredCustomerPortal = [
     "data-pay-existing-order",
     "payExistingOrder",
-    "Balance Payment"
+    "Balance Payment",
+    "window.ILS?.useClient?.(sb)"
   ];
   const requiredTools = [
     "async function payExistingOrder",
     '.eq("user_id",user.id)',
     "startRazorpay"
   ];
+  const requiredCore = ["function useClient", "    useClient,"];
 
   for (const token of requiredAdmin) if (!admin.includes(token)) throw new Error(`Admin GST queue contract missing: ${token}`);
   for (const token of requiredPortal) if (!portal.includes(token)) throw new Error(`Professional GST work contract missing: ${token}`);
   for (const token of requiredCustomerPortal) if (!customerPortal.includes(token)) throw new Error(`Customer balance payment UI missing: ${token}`);
   for (const token of requiredTools) if (!tools.includes(token)) throw new Error(`Existing-order UPI payment contract missing: ${token}`);
+  for (const token of requiredCore) if (!core.includes(token)) throw new Error(`Shared Supabase client contract missing: ${token}`);
 
   process.stdout.write("PASS: Admin, professional and customer portal JavaScript syntax + GST advance/balance payment UI contract.\n");
 } finally {
