@@ -2,7 +2,7 @@
 const fs = require("fs");
 const html = fs.readFileSync("government/echallan/index.html", "utf8");
 const required = [
-  'href="https://echallan.parivahan.nic.in/challan"',
+  'href="https://echallan.parivahan.nic.in/challan/challan-services"',
   "Option 1: Pay the challan yourself",
   "ILS convenience fee: ₹29",
   "not part of the government challan amount",
