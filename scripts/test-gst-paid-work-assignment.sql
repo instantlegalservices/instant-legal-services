@@ -88,6 +88,7 @@ ALTER TABLE public.service_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.service_requests TO authenticated;
 
 \i supabase/migrations/20261213011200_create_gst_paid_work_assignment_contract.sql
+\i supabase/migrations/20261213013000_fix_gst_work_started_event_type.sql
 
 INSERT INTO auth.users(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
