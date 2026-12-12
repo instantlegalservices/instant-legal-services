@@ -4,9 +4,13 @@ const html = fs.readFileSync("government/echallan/index.html", "utf8");
 const required = [
   'href="https://echallan.parivahan.nic.in/challan"',
   "Pay challan yourself",
-  "Pay challan with an ILS assistant (Paid)",
+  "Get ILS help for a court-referred or difficult challan",
+  "Pay ₹299 Advance",
+  "challan has already been sent to a court",
+  "does not guarantee that a challan will be cancelled, reduced or disposed of",
   "Request Paid ILS Assistant",
   "mode=associate",
+  "Traffic eChallan Court Referral and Disposal Assistance",
   "Never share OTPs, passwords, UPI PINs"
 ];
 const forbidden = [
