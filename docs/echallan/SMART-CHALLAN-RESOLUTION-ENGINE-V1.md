@@ -6,7 +6,7 @@ Status: implementation foundation / fixture-tested only. Not connected to a live
 
 The existing `ils-government-route-verifier` is an availability/URL verifier. It verifies HTTPS, host allowlisting, redirects and HTTP response status for a catalogued official route. It does **not** verify a specific challan, current payment availability, the payable amount, or court-transfer status. Never use its PASS result as challan eligibility evidence.
 
-The V1 decision module is deliberately pure: it accepts a normalized evidence object and returns a decision. It performs no network requests, writes, payments, customer tracking, or secret collection.
+The V1 decision module is deliberately pure: it accepts a normalized evidence object and returns a classification. It performs no network requests, writes, payments, customer tracking, or secret collection.
 
 ## 2. Customer journey and decision table
 
@@ -50,13 +50,13 @@ The decision engine's `ELIGIBLE` result means only that the evidence fits the Op
 
 Customer disclosure must say ILS will handle payment of the verified government dues on the customer's behalf, subject to a compliant, approved collection/remittance arrangement and customer authorization. The internal route label (Online / Virtual Court) is not shown as the customer-facing option name.
 
-Total authorization = verified government amount + ₹299 ILS fee. Any government-side change or additional amount requires fresh customer consent. Government payment initiation, payment settlement, official receipt, and final challan disposal are separate states. Payment success must never be presented as disposal confirmation.
+Proposed customer total = verified government amount + ₹299 ILS fee. This is a displayed-price calculation only; the engine does not authorize collection. Any government-side change or additional amount requires fresh customer consent. Government payment initiation, payment settlement, official receipt, and final challan disposal are separate states. Payment success must never be presented as disposal confirmation.
 
 Do not activate Option A collection until legal/compliance review confirms that ILS's collection and remittance model is permitted for the relevant authority and payment channel. A normal ILS UPI QR must not be presumed sufficient for government collections.
 
 ## 7. Option B boundary
 
-Show Option B only on confirmed Regular Court transfer and confirmed absence of an official payment route. Collect ₹299 only as an initial ILS professional-handling advance. Disclose that further advocate/professional charges and court-imposed fines are separate, quoted/confirmed before further work, and subject to court facts and schedule. A 10–30 day estimate, if later offered, is an ILS planning estimate only and not a court guarantee.
+Show Option B only on confirmed Regular Court transfer and confirmed absence of an official payment route. The proposed ₹299 initial ILS professional-handling advance may be offered for checkout only after the separate ILS fee-collection approval gate is implemented and passed. Disclose that further advocate/professional charges and court-imposed fines are separate, quoted/confirmed before further work, and subject to court facts and schedule. A 10–30 day estimate, if later offered, is an ILS planning estimate only and not a court guarantee.
 
 ## 8. Required state machine before live launch
 
