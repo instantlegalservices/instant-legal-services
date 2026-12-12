@@ -396,7 +396,7 @@ const GOVERNMENT_SERVICES = [
     description:
       "Official eChallan route for traffic and transport enforcement services.",
     officialUrl:
-      "https://echallan.parivahan.nic.in/login"
+      "https://echallan.parivahan.nic.in/challan"
   },
   {
     slug: "cpgrams-grievance",
