@@ -25,6 +25,7 @@ assert.ok(migration.includes("get diagnostics inserted = row_count"),
 assert.ok(!/unique\s*\(bucket_id\s*,\s*object_path\)/i.test(migration),
   "a table-level unique constraint would block completed-path reuse");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
+assert.ok(worker.includes("./handler.mjs"), "Edge Function must serve the tested handler");
 assert.ok(workerHandler.includes("const allowedBuckets = new Set"));
 assert.ok(workerHandler.includes('part === ".."'));
 assert.ok(migration.includes("claimed_at < now() - interval '10 minutes'"),
@@ -38,7 +39,7 @@ assert.ok(workerHandler.includes("Number(item.attempts) >= 8"),
   "the eighth failed attempt must enter manual review");
 assert.ok(workerHandler.includes("Math.min(86400, 60 * (2 ** Math.min(Number(item.attempts), 10)))"),
   "retry delay must use capped exponential backoff");
-assert.ok(workerHandler.includes("next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString()"),
+assert.ok(workerHandler.includes("next_attempt_at: new Date(now().getTime() + delaySeconds * 1000).toISOString()"),
   "retry must not be immediately re-claimed");
 assert.ok(workerHandler.includes("storage.from(item.bucket_id).remove([item.object_path])"));
 assert.ok(deletion.includes("storage cleanup has been queued"));
