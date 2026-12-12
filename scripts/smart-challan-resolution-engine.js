@@ -58,7 +58,7 @@ function classifyChallan(evidence, now = Date.now()) {
       customer_message_code: "ILS_PAYMENT_ASSISTANCE",
       government_amount_paise: governmentPaise,
       ils_handling_fee_paise: feePaise,
-      total_customer_authorization_paise: governmentPaise + feePaise,
+      proposed_customer_total_paise: governmentPaise + feePaise,
       currency: "INR",
       // Classification is not checkout or collection authorization.
       ils_fee_checkout_authorized: false,
