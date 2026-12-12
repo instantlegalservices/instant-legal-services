@@ -13,6 +13,7 @@ on:
       - ".github/workflows/test-universal-intake-linkage.yml"
       - "supabase/migrations/20261213011200_create_gst_paid_work_assignment_contract.sql"
       - "supabase/migrations/20261213013000_fix_gst_work_started_event_type.sql"
+      - "supabase/migrations/20261213014500_isolate_gst_work_admin_notes.sql"
       - "scripts/test-gst-paid-work-assignment.sql"
   push:
     paths:
