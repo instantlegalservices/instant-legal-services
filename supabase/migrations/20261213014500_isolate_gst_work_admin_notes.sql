@@ -1,4 +1,5 @@
 -- Keep internal Admin notes outside the professional-readable assignment row.
+-- Consolidate SELECT policies to preserve owner access and avoid extra permissive-policy scans.
 -- The queue table remains safe for professional SELECT under its existing RLS policy.
 
 ALTER TABLE public.ils_gst_work_assignments
