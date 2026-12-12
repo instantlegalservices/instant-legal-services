@@ -90,6 +90,7 @@ GRANT SELECT ON public.service_requests TO authenticated;
 \i supabase/migrations/20261213011200_create_gst_paid_work_assignment_contract.sql
 \i supabase/migrations/20261213013000_fix_gst_work_started_event_type.sql
 \i supabase/migrations/20261213014500_isolate_gst_work_admin_notes.sql
+\i supabase/migrations/20261213030000_add_gst_work_queue_admin_candidates.sql
 
 INSERT INTO auth.users(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
@@ -210,6 +211,8 @@ BEGIN
   -- Admin cannot assign a pending/unverified GST Practitioner.
   PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   PERFORM set_config('test.is_admin','true',true);
+  SELECT count(*) INTO v_count FROM public.ils_admin_list_gst_work_candidates(20);
+  IF v_count<>2 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_CANDIDATE_LIST_INCOMPLETE'; END IF;
   BEGIN
     PERFORM public.ils_admin_assign_gst_work(
       '10000000-0000-4000-8000-000000000001',9002,NULL
@@ -240,6 +243,8 @@ BEGIN
   IF v_result->>'status'<>'assigned' OR v_assignment IS NULL THEN
     RAISE EXCEPTION 'VALID_GST_WORK_ASSIGNMENT_FAILED';
   END IF;
+  SELECT count(*) INTO v_count FROM public.ils_admin_list_gst_work_candidates(20);
+  IF v_count<>1 THEN RAISE EXCEPTION 'ASSIGNED_GST_WORK_STILL_LISTED_AS_CANDIDATE'; END IF;
 
   -- Duplicate assignment is blocked.
   BEGIN
@@ -312,6 +317,9 @@ BEGIN
   THEN RAISE EXCEPTION 'DIRECT_PROFESSIONAL_WRITE_GRANTS_PRESENT'; END IF;
   IF has_table_privilege('anon','public.ils_gst_work_assignments','SELECT') THEN
     RAISE EXCEPTION 'ANON_CAN_READ_GST_ASSIGNMENTS';
+  END IF;
+  IF has_function_privilege('anon','public.ils_admin_list_gst_work_candidates(integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'ANON_CAN_LIST_GST_WORK_CANDIDATES';
   END IF;
   IF has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','INSERT')
      OR has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','UPDATE')
