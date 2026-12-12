@@ -7,16 +7,22 @@ CREATE TABLE IF NOT EXISTS public.ils_gst_offer_catalogue (
   offer_total_amount numeric(12,2) NOT NULL CHECK (offer_total_amount > 299),
   advance_amount numeric(12,2) NOT NULL DEFAULT 299 CHECK (advance_amount=299),
   currency text NOT NULL DEFAULT 'INR' CHECK (currency='INR'),
-  billing_period text NOT NULL DEFAULT 'one_time' CHECK (billing_period IN ('one_time','monthly')),
+  billing_period text NOT NULL DEFAULT 'one_time' CHECK (billing_period IN ('one_time','per_return','monthly')),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO public.ils_gst_offer_catalogue(offer_code,display_name,offer_total_amount,advance_amount,currency,billing_period)
 VALUES
  ('gst-registration-launch','GST Registration',999,299,'INR','one_time'),
- ('gst-return-filing-launch','GST Return Filing',399,299,'INR','one_time'),
+ ('gst-return-filing-launch','GST Return Filing',399,299,'INR','per_return'),
  ('bookkeeping-launch','Monthly Bookkeeping',1499,299,'INR','monthly')
 ON CONFLICT (offer_code) DO NOTHING;
+
+ALTER TABLE public.ils_gst_offer_catalogue
+  DROP CONSTRAINT IF EXISTS ils_gst_offer_catalogue_billing_period_check;
+ALTER TABLE public.ils_gst_offer_catalogue
+  ADD CONSTRAINT ils_gst_offer_catalogue_billing_period_check
+  CHECK (billing_period IN ('one_time','per_return','monthly'));
 
 ALTER TABLE public.ils_gst_offer_catalogue ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.ils_gst_offer_catalogue FROM anon,authenticated;
@@ -589,7 +595,7 @@ GRANT EXECUTE ON FUNCTION public.ils_admin_review_gst_work(uuid,text,text)
   TO authenticated;
 
 COMMENT ON TABLE public.ils_gst_offer_catalogue IS
-  'Server-side GST catalogue amounts; ₹299 is the initial advance, not full settlement. Bookkeeping amount is per month and does not imply automatic recurring debit.';
+  'Server-side GST catalogue amounts; ₹299 is the initial advance, not full settlement. GST Return Filing amount is per return; Bookkeeping amount is per month and does not imply automatic recurring debit.';
 COMMENT ON FUNCTION public.ils_admin_review_gst_work(uuid,text,text) IS
   'Admin review of GST work. Final completion is blocked until verified UPI payments cover the full server-side offer total.';
 
