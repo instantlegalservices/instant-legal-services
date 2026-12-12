@@ -25,7 +25,7 @@ assert.equal(optionA.payment_allowed, false);
 assert.equal(optionA.requires_compliance_approval_before_checkout, true);
 assert.equal(optionA.government_amount_paise, 75000);
 assert.equal(optionA.ils_handling_fee_paise, 29900);
-assert.equal(optionA.total_customer_authorization_paise, 104900);
+assert.equal(optionA.proposed_customer_total_paise, 104900);
 assert.equal(optionA.requires_fresh_revalidation_before_checkout, true);
 assert.equal(optionA.government_payment_and_final_disposal_are_separate, true);
 
@@ -61,4 +61,4 @@ const many = classifyMany([
 assert.deepEqual(many.map(x => x.customer_option || null), ["A", "B", null]);
 
 console.log("SMART_CHALLAN_RESOLUTION_ENGINE=PASS");
-console.log("CASES=23");
+console.log("AUTHORIZATION_GATES=PASS");
