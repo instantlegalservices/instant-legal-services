@@ -4,6 +4,11 @@
 
 BEGIN;
 
+ALTER TABLE public.ils_challan_fee_credits
+  ADD COLUMN IF NOT EXISTS reservation_released_at timestamptz,
+  ADD COLUMN IF NOT EXISTS reservation_released_by uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS reservation_release_reason text;
+
 DO $catalogue$
 DECLARE
   v_service_id uuid;
@@ -254,7 +259,8 @@ BEGIN
   END IF;
 
   UPDATE public.ils_challan_fee_credits
-  SET status='reserved',applied_to_order_id=v_order_id
+  SET status='reserved',applied_to_order_id=v_order_id,
+      reservation_released_at=NULL,reservation_released_by=NULL,reservation_release_reason=NULL
   WHERE id=p_credit_id AND status='available';
   IF NOT FOUND THEN RAISE EXCEPTION 'CHALLAN_CREDIT_RESERVATION_RACE'; END IF;
 
@@ -323,10 +329,12 @@ BEGIN
   UPDATE public.orders SET status='cancelled' WHERE id=v_order.id AND status='pending';
   UPDATE public.service_requests SET status='cancelled' WHERE id=v_order.service_request_id AND status='pending';
   UPDATE public.ils_challan_fee_credits
-  SET status='available',applied_to_order_id=NULL,redeemed_at=NULL
+  SET status='available',applied_to_order_id=NULL,redeemed_at=NULL,
+      reservation_released_at=now(),reservation_released_by=v_admin,
+      reservation_release_reason=left(BTRIM(p_reason),1000)
   WHERE id=p_credit_id AND status='reserved';
 
-  RETURN jsonb_build_object('ok',true,'credit_id',p_credit_id,'released',true,'reason',left(p_reason,1000));
+  RETURN jsonb_build_object('ok',true,'credit_id',p_credit_id,'released',true,'reason_recorded',true);
 END;
 $function$;
 
