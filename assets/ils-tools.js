@@ -251,6 +251,7 @@ window.ILS_TOOLS = (() => {
   }
 
 
+// Client Portal balance orders reuse the same owner-checked, QR-only UPI proof path.
 async function payExistingOrder(orderId,onPaid=null,options={}){
   const sb=window.ILS?.ready?.();
   if(!sb){status("Service connection unavailable.",false,options.paymentContainerId);return {ok:false};}
