@@ -1,0 +1,20 @@
+name: Traffic Challan ₹29 Catalogue Contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261213000100_add_traffic_challan_check_29_service.sql"
+      - "docs/echallan/TRAFFIC-CHALLAN-CHECK-29-CATALOGUE.md"
+      - "scripts/test-traffic-challan-check-catalogue.js"
+      - ".github/workflows/test-traffic-challan-check-catalogue.yml"
+
+jobs:
+  catalogue-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate isolated catalogue migration contract
+        run: node scripts/test-traffic-challan-check-catalogue.js
