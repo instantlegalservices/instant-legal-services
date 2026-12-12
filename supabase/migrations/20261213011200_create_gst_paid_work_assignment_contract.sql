@@ -190,6 +190,21 @@ BEGIN
        OLD.status IS DISTINCT FROM NEW.status
        OR OLD.client_requirement_id IS DISTINCT FROM NEW.client_requirement_id
      )
+     AND EXISTS (
+       SELECT 1
+       FROM public.orders o
+       JOIN public.payments p
+         ON p.order_id = o.id
+        AND p.status = 'paid'
+        AND p.gateway = 'upi_manual'
+        AND p.amount = o.total
+        AND p.currency = o.currency
+       JOIN public.payment_events pe
+         ON pe.payment_id = p.id
+        AND pe.event_type = 'upi_payment_verified'
+       WHERE o.service_request_id = NEW.id
+         AND o.status = 'paid'
+     )
   THEN
     UPDATE public.client_requirements
        SET payment_status = 'Paid'
@@ -266,7 +281,8 @@ BEGIN
 
   v_offer_code := nullif(trim(v_request.details->>'catalogue_offer_code'),'');
   v_intake_source := nullif(trim(v_request.details->>'intake_source'),'');
-  IF v_intake_source <> 'ils-universal-service-form'
+  IF v_intake_source IS DISTINCT FROM 'ils-universal-service-form'
+     OR v_offer_code IS NULL
      OR v_offer_code NOT IN (
        'gst-registration-launch',
        'gst-return-filing-launch',
