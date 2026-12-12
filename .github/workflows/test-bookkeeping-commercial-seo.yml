@@ -1,0 +1,22 @@
+name: Bookkeeping Commercial SEO Regression
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "services/accounting-bookkeeping/index.html"
+      - "scripts/test-bookkeeping-commercial-seo.js"
+      - ".github/workflows/test-bookkeeping-commercial-seo.yml"
+  push:
+    paths:
+      - "services/accounting-bookkeeping/index.html"
+      - "scripts/test-bookkeeping-commercial-seo.js"
+      - ".github/workflows/test-bookkeeping-commercial-seo.yml"
+jobs:
+  bookkeeping-seo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/test-bookkeeping-commercial-seo.js
