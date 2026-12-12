@@ -335,9 +335,9 @@ BEGIN
     RAISE EXCEPTION 'GST_BALANCE_ORDER_NOT_IDEMPOTENT';
   END IF;
 
-  -- Internal Admin notes remain hidden from the professional.
+  -- Admin can read the private note row; the professional RLS check above saw zero rows.
   SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes;
-  IF v_count<>0 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_LEAKED'; END IF;
+  IF v_count<>1 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_ADMIN_READ_FAILED'; END IF;
 
 END
 $gst_queue$;
