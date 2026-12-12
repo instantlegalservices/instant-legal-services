@@ -208,16 +208,16 @@ function showMode(){
  document.getElementById("routeName").textContent=rd?.title||route||"Official route";
  document.getElementById("problemText").textContent=problem||"Problem details were not carried forward. You can return to the problem search.";
  const guided=mode==="guided";
- const paidMarketplaceTraffic=guided&&/traffic.*echallan|echallan.*traffic/i.test([problem,route,rd?.title||""].join(" "));
+ const paidMarketplaceTraffic=/traffic.*echallan|echallan.*traffic|challan.*court|court.*challan/i.test([problem,route,rd?.title||""].join(" "));
  const configuredServiceSlug=paidMarketplaceTraffic?"ils-enquiry-fee-199":(guided?"official-route-guidance":"digital-form-assistance");
  const configuredFallback=paidMarketplaceTraffic?299:(guided?19:160);
- document.getElementById("modePill").textContent=guided?"PAID GUIDED SELF-SERVICE":"PAID ASSOCIATE ASSISTANCE";
+ document.getElementById("modePill").textContent=paidMarketplaceTraffic?"TRAFFIC CHALLAN INITIAL REVIEW":"PAID ASSOCIATE ASSISTANCE";
  document.getElementById("modeTitle").textContent=guided?"Fill the official form yourself — with a concise guidance pack.":"Have an ILS associate assist with the digital/form-filling task.";
  document.getElementById("modeLead").textContent=guided?"You remain in control of the official filing. ILS provides a summarized, non-legal checklist and field guidance.":"This is non-legal digital/administrative assistance. The associate does not provide legal advice or replace an independent professional.";
- document.getElementById("payTitle").textContent=paidMarketplaceTraffic?"Traffic Challan Assistance — initial enquiry":(guided?"Guided self-service":"Associate assistance — basic");
+ document.getElementById("payTitle").textContent=paidMarketplaceTraffic?"Traffic Challan Review — ₹299 advance":(guided?"Guided self-service":"Associate assistance — basic");
  document.getElementById("payPrice").textContent=paidMarketplaceTraffic?"₹299":(guided?"₹19":"₹160");
- document.getElementById("payDesc").textContent=paidMarketplaceTraffic?"One-time ILS initial enquiry and coordination fee. Any government challan amount is separate and must be paid only through the official portal.":(guided?"One-time guidance pack. Government fee, if any, is separate and paid to the official authority.":"Basic digital/form-filling assistance. Scope is confirmed before work; professional legal fees, if needed, are separate.");
- document.getElementById("payBtn").textContent=paidMarketplaceTraffic?"Pay ₹299 & continue":(guided?"Pay ₹19 & unlock guidance":"Pay ₹160 & request assistance");
+ document.getElementById("payDesc").textContent=paidMarketplaceTraffic?"₹299 initial enquiry / coordination advance, credited against eligible ILS service charges for this matter. This does not pay the challan or court dues and does not guarantee disposal. Any advocate fee or official charge is separate and will be confirmed before proceeding.":(guided?"One-time guidance pack. Government fee, if any, is separate and paid to the official authority.":"Basic digital/form-filling assistance. Scope is confirmed before work; professional legal fees, if needed, are separate.");
+ document.getElementById("payBtn").textContent=paidMarketplaceTraffic?"Pay ₹299 Advance & Submit for Review":(guided?"Pay ₹19 & unlock guidance":"Pay ₹160 & request assistance");
  if(guided)document.getElementById("associateFields").classList.add("hide");
  else {document.getElementById("associateFields").classList.remove("hide");document.getElementById("consentWrap").classList.remove("hide");}
  const btn=document.getElementById("officialBtn");
@@ -260,7 +260,7 @@ async function pay(guided,rd,resumeIntent=null){
    if(!/^[0-9]{10}$/.test(mobile))throw new Error("Enter a valid 10-digit mobile number.");
    if(!document.getElementById("assistConsent").checked)throw new Error("Please confirm the non-legal assistance scope.");
   }
-  const isPaidMarketplaceTraffic=guided&&/traffic.*echallan|echallan.*traffic/i.test([problem,route,rd?.title||""].join(" "));
+  const isPaidMarketplaceTraffic=/traffic.*echallan|echallan.*traffic|challan.*court|court.*challan/i.test([problem,route,rd?.title||""].join(" "));
   const serviceSlug=isPaidMarketplaceTraffic?"ils-enquiry-fee-199":(guided?"official-route-guidance":"digital-form-assistance");
   const details={
    checkout_intent_id:resumeIntent?.checkoutIntentId||getOrCreateCheckoutIntentId(serviceSlug),
@@ -269,7 +269,7 @@ async function pay(guided,rd,resumeIntent=null){
    route:route.slice(0,200),
    official_route:rd?.title||route||"",
    official_url:rd?.url||"",
-   assistance_type:guided?"summarized_guidance":"digital_form_assistance",
+   assistance_type:isPaidMarketplaceTraffic?"traffic_challan_initial_review_and_coordination":(guided?"summarized_guidance":"digital_form_assistance"),
    name:guided?"":document.getElementById("assistName").value.trim(),
    mobile:guided?"":document.getElementById("assistMobile").value.trim(),
    state:guided?"":document.getElementById("assistState").value.trim(),
