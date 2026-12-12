@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const migration = fs.readFileSync("supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql", "utf8");
 const worker = fs.readFileSync("supabase/functions/storage-cleanup-worker/index.ts", "utf8");
+const workerHandler = fs.readFileSync("supabase/functions/storage-cleanup-worker/handler.mjs", "utf8");
 const deletion = fs.readFileSync("supabase/functions/admin-delete-data/index.ts", "utf8");
 
 assert.ok(migration.includes("create table if not exists public.ils_storage_cleanup_queue"));
@@ -24,22 +25,22 @@ assert.ok(migration.includes("get diagnostics inserted = row_count"),
 assert.ok(!/unique\s*\(bucket_id\s*,\s*object_path\)/i.test(migration),
   "a table-level unique constraint would block completed-path reuse");
 assert.ok(migration.includes("'advocate-photo-pending','payment-proofs','client-matter-documents'"));
-assert.ok(worker.includes("const allowedBuckets = new Set"));
-assert.ok(worker.includes('part === ".."'));
+assert.ok(workerHandler.includes("const allowedBuckets = new Set"));
+assert.ok(workerHandler.includes('part === ".."'));
 assert.ok(migration.includes("claimed_at < now() - interval '10 minutes'"),
   "abandoned processing leases must be recoverable");
-assert.ok(worker.includes("ils_claim_storage_cleanup"));
-assert.ok(worker.includes("Worker configuration unavailable."));
-assert.ok(!worker.includes("claimError.message") && !worker.includes("error.message"),
+assert.ok(workerHandler.includes("ils_claim_storage_cleanup"));
+assert.ok(workerHandler.includes("Worker configuration unavailable."));
+assert.ok(!workerHandler.includes("claimError.message") && !workerHandler.includes("error.message"),
   "worker must not expose raw provider/database errors or object metadata");
-assert.ok(worker.includes('status: terminal ? "needs_review" : "pending"'));
-assert.ok(worker.includes("Number(item.attempts) >= 8"),
+assert.ok(workerHandler.includes('status: terminal ? "needs_review" : "pending"'));
+assert.ok(workerHandler.includes("Number(item.attempts) >= 8"),
   "the eighth failed attempt must enter manual review");
-assert.ok(worker.includes("Math.min(86400, 60 * (2 ** Math.min(Number(item.attempts), 10)))"),
+assert.ok(workerHandler.includes("Math.min(86400, 60 * (2 ** Math.min(Number(item.attempts), 10)))"),
   "retry delay must use capped exponential backoff");
-assert.ok(worker.includes("next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString()"),
+assert.ok(workerHandler.includes("next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString()"),
   "retry must not be immediately re-claimed");
-assert.ok(worker.includes("storage.from(item.bucket_id).remove([item.object_path])"));
+assert.ok(workerHandler.includes("storage.from(item.bucket_id).remove([item.object_path])"));
 assert.ok(deletion.includes("storage cleanup has been queued"));
 assert.ok(!deletion.includes("storage.from(bucket).remove"),
   "deletion handler must not perform a second non-durable cleanup attempt");
