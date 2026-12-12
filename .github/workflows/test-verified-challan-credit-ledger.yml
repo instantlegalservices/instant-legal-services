@@ -1,0 +1,20 @@
+name: Verified Challan Credit Ledger Contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261213100000_record_verified_challan_fee_credit.sql"
+      - "docs/echallan/VERIFIED-29-CREDIT-LEDGER.md"
+      - "scripts/test-verified-challan-credit-ledger.js"
+      - ".github/workflows/test-verified-challan-credit-ledger.yml"
+
+jobs:
+  ledger-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate verified-payment-only credit ledger contract
+        run: node scripts/test-verified-challan-credit-ledger.js
