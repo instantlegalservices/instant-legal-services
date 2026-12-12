@@ -389,6 +389,31 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
         </table>
       </div>
       <div id="professionalAdminMsg" class="msg" style="margin-top:10px"></div>
+
+      <div class="panel" id="gstPaidWorkPanel" style="margin-top:22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <h3 style="margin:0">GST Paid-work Queue</h3>
+            <p style="opacity:.72;margin:6px 0 0">Only CRM-linked GST offers with a verified ₹299 UPI ledger appear here. Assign only to independently verified, approved GST Practitioners.</p>
+          </div>
+          <button id="loadGstWorkQueueBtn" class="btnx primary" type="button">↻ Refresh GST Queue</button>
+        </div>
+        <div id="gstWorkQueueMsg" class="msg" style="margin-top:10px"></div>
+        <h4 style="margin:18px 0 8px">Eligible paid requests</h4>
+        <div class="table-wrap">
+          <table class="adv-table">
+            <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>GST Service</th><th>Location</th><th>Verified Advance</th><th>Assign GST Practitioner</th></tr></thead>
+            <tbody id="gstWorkCandidatesBody"><tr><td colspan="7" style="text-align:center">Loading eligible GST requests…</td></tr></tbody>
+          </table>
+        </div>
+        <h4 style="margin:22px 0 8px">Assigned GST work</h4>
+        <div class="table-wrap">
+          <table class="adv-table">
+            <thead><tr><th>Customer</th><th>GST Service</th><th>Professional</th><th>Status</th><th>Submission reference</th><th>Admin action</th></tr></thead>
+            <tbody id="gstWorkAssignmentsBody"><tr><td colspan="6" style="text-align:center">Loading assignments…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <div class="modal" id="advocateModal" aria-hidden="true">
