@@ -1,4 +1,5 @@
 name: Universal Intake CRM Linkage Migration Test
+# Also runs the GST paid-work assignment contract in an isolated PostgreSQL service.
 
 on:
   pull_request:
