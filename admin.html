@@ -929,7 +929,10 @@ async function reviewGstWork(assignmentId,decision,button){
     button.disabled=false;button.textContent=decision==="completed"?"Mark Complete":decision==="approved_pending_balance"?"Approve · Hold for Balance":"Cancel";
     return;
   }
-  msg("gstWorkQueueMsg",decision==="completed"?"GST work marked complete after Admin review.":"GST work assignment cancelled.","ok");
+  msg("gstWorkQueueMsg",
+    decision==="completed"?"GST work marked complete after full balance verification.":
+    decision==="approved_pending_balance"?"Work approved. Final completion is held until the balance is verified.":
+    "GST work assignment cancelled.","ok");
   await loadGstWorkQueue();
 }
 async function loadGstWorkQueue(){
