@@ -10,6 +10,9 @@ function manualReview(reason) {
     decision: "MANUAL_REVIEW",
     customer_option: null,
     reason,
+    classification_eligible: false,
+    ils_fee_checkout_authorized: false,
+    government_dues_collection_authorized: false,
     payment_allowed: false
   };
 }
@@ -50,13 +53,18 @@ function classifyChallan(evidence, now = Date.now()) {
     const feePaise = ILS_HANDLING_FEE * 100;
     return {
       decision: "ELIGIBLE",
+      classification_eligible: true,
       customer_option: "A",
       customer_message_code: "ILS_PAYMENT_ASSISTANCE",
       government_amount_paise: governmentPaise,
       ils_handling_fee_paise: feePaise,
-      total_customer_authorization_paise: governmentPaise + feePaise,
+      proposed_customer_total_paise: governmentPaise + feePaise,
       currency: "INR",
-      payment_allowed: true,
+      // Classification is not checkout or collection authorization.
+      ils_fee_checkout_authorized: false,
+      government_dues_collection_authorized: false,
+      payment_allowed: false,
+      requires_compliance_approval_before_checkout: true,
       requires_fresh_revalidation_before_checkout: true,
       requires_customer_authorization: true,
       requires_customer_side_official_authentication: true,
@@ -67,11 +75,16 @@ function classifyChallan(evidence, now = Date.now()) {
   if (court_transfer === "REGULAR_COURT") {
     return {
       decision: "ELIGIBLE",
+      classification_eligible: true,
       customer_option: "B",
       customer_message_code: "ILS_REGULAR_COURT_ASSISTANCE",
       initial_ils_advance_paise: ILS_HANDLING_FEE * 100,
       currency: "INR",
-      payment_allowed: true,
+      // The ₹299 advance is a classified service price, not permission to charge.
+      ils_fee_checkout_authorized: false,
+      government_dues_collection_authorized: false,
+      payment_allowed: false,
+      requires_compliance_approval_before_checkout: true,
       further_professional_fee_requires_separate_quote: true,
       court_fine_is_separate: true,
       court_timeline_is_not_guaranteed: true
