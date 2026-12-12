@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="assets/ils.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
+<style>[hidden]{display:none!important}
 body{background:#07101c;color:#eef2f7}
 .admin-wrap{max-width:1250px;margin:auto;padding:30px 18px 60px}
 .admin-top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:25px}
@@ -389,6 +389,17 @@ select,input{width:100%;background:#08111d;color:#fff;border:1px solid #34455d;b
         </table>
       </div>
       <div id="professionalAdminMsg" class="msg" style="margin-top:10px"></div>
+      <section class="panel" id="professionalFinanceAdmin" hidden style="margin-top:18px">
+        <div class="adv-toolbar" style="justify-content:space-between">
+          <div><h3 style="margin:0">Professional Finance &amp; Support</h3><p class="muted" style="margin:5px 0 0">Bank verification, ILS payout requests, profile changes and support tickets. Bank numbers remain masked.</p></div>
+          <button id="refreshProfessionalFinanceAdmin" class="btnx primary" type="button">↻ Refresh Finance &amp; Support</button>
+        </div>
+        <div id="professionalFinanceAdminStatus" class="msg" style="margin-top:10px" aria-live="polite"></div>
+        <h4>Bank Account Verification</h4><div class="table-wrap"><table class="adv-table"><thead><tr><th>Professional</th><th>Bank</th><th>Masked account</th><th>IFSC</th><th>Status</th><th>Action</th></tr></thead><tbody id="professionalBankAdminRows"><tr><td colspan="6">Load finance data to view requests.</td></tr></tbody></table></div>
+        <h4 style="margin-top:18px">Withdrawal Requests</h4><div class="table-wrap"><table class="adv-table"><thead><tr><th>Professional</th><th>Amount</th><th>Request date</th><th>Status</th><th>Note</th><th>Action</th></tr></thead><tbody id="professionalWithdrawalAdminRows"><tr><td colspan="6">Load finance data to view requests.</td></tr></tbody></table></div>
+        <h4 style="margin-top:18px">Support Tickets</h4><div class="table-wrap"><table class="adv-table"><thead><tr><th>Professional</th><th>Category / Subject</th><th>Priority</th><th>Status</th><th>Created</th><th>Action</th></tr></thead><tbody id="professionalSupportAdminRows"><tr><td colspan="6">Load finance data to view tickets.</td></tr></tbody></table></div>
+        <h4 style="margin-top:18px">Profile Change Requests</h4><div class="table-wrap"><table class="adv-table"><thead><tr><th>Professional</th><th>Requested Changes</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody id="professionalProfileChangeAdminRows"><tr><td colspan="5">Load finance data to view requests.</td></tr></tbody></table></div>
+      </section>
     </section>
 
     <div class="modal" id="advocateModal" aria-hidden="true">
@@ -770,6 +781,58 @@ function renderAdvocateRows(){
 let allProfessionals=[];
 
 const professionalLabels={ca:"CA",cs:"CS",hr:"HR",gst_practitioner:"GST Practitioner",assistant_associate:"Assistant / Associate"};
+
+
+let professionalFinanceAdminData=null;
+function adminDate(v){return v?new Date(v).toLocaleString("en-IN"):"—";}
+function adminMoney(v){return "₹"+Number(v||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function adminProfessionalName(uid){
+ const p=allProfessionals.find(x=>String(x.auth_user_id||"")===String(uid)||String(x.user_id||"")===String(uid));
+ if(p)return p.full_name||p.email||String(uid);
+ const a=allAdvocates.find(x=>String(x.auth_user_id||"")===String(uid));
+ return a?(a.advocate_name||a.full_name||a.name||a.email||String(uid)):String(uid||"Unknown");
+}
+async function loadProfessionalFinanceAdmin(){
+ const box=$("professionalFinanceAdminStatus");if(!box)return;
+ box.textContent="Checking administrator access and loading finance queues…";
+ try{
+  const gate=await sb.rpc("ils_is_admin");
+  if(gate.error||gate.data!==true)throw new Error("Administrator allow-list verification failed.");
+  const {data,error}=await sb.rpc("ils_admin_list_professional_finance_support");
+  if(error)throw error;
+  professionalFinanceAdminData=data||{};
+  $("professionalFinanceAdmin").hidden=false;
+  const banks=professionalFinanceAdminData.bank_accounts||[];
+  $("professionalBankAdminRows").innerHTML=banks.length?banks.map(b=>'<tr><td>'+esc(adminProfessionalName(b.user_id))+'</td><td>'+esc(b.bank_name)+'<br>'+esc(b.account_holder_name)+'</td><td>'+esc(b.masked_account)+'</td><td>'+esc(b.ifsc_code)+'</td><td>'+esc(b.verification_status)+'</td><td>'+(b.verification_status==="PENDING"?'<button class="btnx primary" type="button" data-prof-bank-review="'+esc(b.id)+'" data-decision="VERIFIED">Verify</button> <button class="btnx secondary" type="button" data-prof-bank-review="'+esc(b.id)+'" data-decision="REJECTED">Reject</button>':"—")+'</td></tr>').join(""):'<tr><td colspan="6">No bank accounts submitted.</td></tr>';
+  const withdrawals=professionalFinanceAdminData.withdrawals||[];
+  $("professionalWithdrawalAdminRows").innerHTML=withdrawals.length?withdrawals.map(w=>'<tr><td>'+esc(adminProfessionalName(w.user_id))+'</td><td>'+adminMoney(w.amount)+'</td><td>'+esc(adminDate(w.created_at))+'</td><td>'+esc(w.status)+'</td><td>'+esc(w.admin_note||w.professional_note||"—")+'</td><td><select aria-label="Withdrawal action" data-prof-withdrawal-status="'+esc(w.id)+'"><option value="">Choose action</option><option value="UNDER_REVIEW">Under review</option><option value="APPROVED">Approve</option><option value="REJECTED">Reject</option><option value="PAID">Mark paid (ledger must already be PAID)</option></select><button class="btnx primary" type="button" data-prof-withdrawal-save="'+esc(w.id)+'">Save</button></td></tr>').join(""):'<tr><td colspan="6">No withdrawal requests.</td></tr>';
+  const tickets=professionalFinanceAdminData.tickets||[];
+  $("professionalSupportAdminRows").innerHTML=tickets.length?tickets.map(t=>'<tr><td>'+esc(adminProfessionalName(t.user_id))+'</td><td>'+esc(t.category)+'<br><strong>'+esc(t.subject)+'</strong><br><small>'+esc(t.description)+'</small></td><td>'+esc(t.priority)+'</td><td>'+esc(t.status)+'</td><td>'+esc(adminDate(t.created_at))+'</td><td><select aria-label="Ticket status" data-prof-ticket-status="'+esc(t.id)+'"><option value="">Choose status</option><option value="IN_PROGRESS">In progress</option><option value="WAITING_FOR_USER">Waiting for user</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option><option value="OPEN">Reopen</option></select><input data-prof-ticket-note="'+esc(t.id)+'" maxlength="2000" placeholder="Admin response / resolution"><button class="btnx primary" type="button" data-prof-ticket-save="'+esc(t.id)+'">Update</button></td></tr>').join(""):'<tr><td colspan="6">No support tickets.</td></tr>';
+  const changes=professionalFinanceAdminData.profile_changes||[];
+  $("professionalProfileChangeAdminRows").innerHTML=changes.length?changes.map(c=>'<tr><td>'+esc(adminProfessionalName(c.user_id))+'</td><td><pre style="white-space:pre-wrap;max-width:360px">'+esc(JSON.stringify(c.requested_changes,null,2))+'</pre></td><td>'+esc(adminDate(c.created_at))+'</td><td>'+esc(c.status)+'</td><td>'+(c.status==="PENDING_REVIEW"?'<button class="btnx primary" type="button" data-prof-profile-review="'+esc(c.id)+'" data-decision="APPROVED">Approve</button> <button class="btnx secondary" type="button" data-prof-profile-review="'+esc(c.id)+'" data-decision="REJECTED">Reject</button>':"—")+'</td></tr>').join(""):'<tr><td colspan="5">No profile change requests.</td></tr>';
+  box.textContent="Loaded securely: "+banks.length+" bank accounts · "+withdrawals.length+" withdrawals · "+tickets.length+" tickets · "+changes.length+" profile changes.";
+ }catch(e){const message=String(e?.message||"");if(/ils_admin_list_professional_finance_support.*(not found|schema cache)|could not find the function/i.test(message)){ $("professionalFinanceAdmin").hidden=true;return;}box.textContent="Finance & support queue unavailable: "+(message||"Administrator verification failed.");box.className="msg err";}
+}
+async function professionalAdminAction(rpc,args,success){
+ const box=$("professionalFinanceAdminStatus");
+ try{
+  const gate=await sb.rpc("ils_is_admin");if(gate.error||gate.data!==true)throw new Error("Administrator allow-list verification failed.");
+  const {data,error}=await sb.rpc(rpc,args);if(error)throw error;
+  if(data&&data.ok===false)throw new Error("Action was not accepted.");
+  box.className="msg ok";box.textContent=success;await loadProfessionalFinanceAdmin();
+ }catch(e){box.className="msg err";box.textContent=(e.message||"Action failed. No change confirmed.");}
+}
+$("refreshProfessionalFinanceAdmin")?.addEventListener("click",loadProfessionalFinanceAdmin);
+$("professionalFinanceAdmin")?.addEventListener("click",async e=>{
+ const bank=e.target.closest("[data-prof-bank-review]");
+ if(bank){if(!confirm("Confirm bank account "+bank.dataset.decision+"?"))return;await professionalAdminAction("ils_admin_review_professional_bank_account",{p_bank_account_id:bank.dataset.profBankReview,p_decision:bank.dataset.decision,p_note:null},"Bank verification decision saved.");return;}
+ const profile=e.target.closest("[data-prof-profile-review]");
+ if(profile){if(!confirm("Confirm profile change "+profile.dataset.decision+"?"))return;await professionalAdminAction("ils_admin_review_professional_profile_change",{p_request_id:profile.dataset.profProfileReview,p_decision:profile.dataset.decision,p_note:null},"Profile change review saved.");return;}
+ const withdrawal=e.target.closest("[data-prof-withdrawal-save]");
+ if(withdrawal){const select=$("professionalFinanceAdmin").querySelector('[data-prof-withdrawal-status="'+CSS.escape(withdrawal.dataset.profWithdrawalSave)+'"]');const status=select?.value;if(!status){$("professionalFinanceAdminStatus").textContent="Choose a withdrawal status first.";return;}if(!confirm("Save withdrawal status "+status+"?"))return;await professionalAdminAction("ils_admin_update_professional_withdrawal",{p_request_id:withdrawal.dataset.profWithdrawalSave,p_status:status,p_note:null},"Withdrawal review saved.");return;}
+ const ticket=e.target.closest("[data-prof-ticket-save]");
+ if(ticket){const id=ticket.dataset.profTicketSave;const select=$("professionalFinanceAdmin").querySelector('[data-prof-ticket-status="'+CSS.escape(id)+'"]');const status=select?.value;if(!status){$("professionalFinanceAdminStatus").textContent="Choose a ticket status first.";return;}const note=$("professionalFinanceAdmin").querySelector('[data-prof-ticket-note="'+CSS.escape(id)+'"]')?.value||null;await professionalAdminAction("ils_admin_update_professional_support_ticket",{p_ticket_id:id,p_status:status,p_note:note},"Support ticket updated.");}
+});
 
 async function loadProfessionals(){
   const body=$("professionalTableBody");
@@ -1697,6 +1760,7 @@ async function openApp(){
   currentAdminUserId=check.session.user.id;
   $("adminUser").textContent="Signed in as "+(check.session.user.email||"administrator");
   await Promise.all([loadStats(),loadLeads(),loadClientAccounts(),loadAdvocates(),loadProfessionals(),loadRevenue(),loadClientDeletionRows(),loadPricingControls(),loadUpiProofs(),loadActionAssistanceQueue(),loadGovRouteVerification()]);
+  await loadProfessionalFinanceAdmin();
 }
 
 $("loginForm").addEventListener("submit",async e=>{
@@ -1772,6 +1836,7 @@ $("rejectAdvocateBtn").addEventListener("click",()=>setAdvocateVerification("Rej
 $("createAdvocateLoginBtn").addEventListener("click",createAdvocateLogin);
 
 $("loadProfessionalsBtn").addEventListener("click",loadProfessionals);
+
 $("adminProfessionalSearch").addEventListener("input",()=>loadProfessionals());
 $("adminProfessionalStatus").addEventListener("change",()=>loadProfessionals());
 $("loadLeadsBtn").addEventListener("click",loadLeads);

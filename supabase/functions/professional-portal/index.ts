@@ -236,6 +236,48 @@ Deno.serve(async(req)=>{
       });
     }
 
+    // TEST synthetic Professional identities are represented by the Trust Profile.
+    // Keep this role separate from Advocate, CA/CS/GST and Assistant registrations.
+    const {data:trustProfessional,error:trustProfessionalError}=await admin
+      .from("ils_associate_trust_profiles")
+      .select("id,role_type,display_name,city,state,public_role_label,profile_status,identity_verified,qualification_verified,professional_registration_verified,capability_verified,public_profile_enabled")
+      .eq("user_id",uid)
+      .eq("role_type","PROFESSIONAL")
+      .order("created_at",{ascending:false})
+      .limit(1);
+
+    if(trustProfessionalError) return json({ok:false,message:"Unable to verify your professional profile.",code:"PROFESSIONAL_PROFILE_LOOKUP_FAILED"},503);
+
+    if(trustProfessional?.[0]){
+      const p=trustProfessional[0];
+      const verified=p.identity_verified===true
+        && p.qualification_verified===true
+        && p.professional_registration_verified===true
+        && p.capability_verified===true;
+      const active=String(p.profile_status||"").toUpperCase()==="VERIFIED";
+      return json({
+        ok:true,
+        role:"professional",
+        profile:{
+          id:p.id,
+          name:p.display_name,
+          email:user.email,
+          mobile:null,
+          state:p.state,
+          city:p.city,
+          specialization:p.public_role_label||"TEST Synthetic Professional",
+          experience:null,
+          firm_or_organization:null
+        },
+        status:active?"Approved":String(p.profile_status||"Pending"),
+        verification_status:verified?"Approved":"Pending",
+        public_profile:p.public_profile_enabled===true,
+        approved_at:null,
+        undertaking_accepted:false,
+        capabilities:{professional_tools:active&&verified,research_ai:false}
+      });
+    }
+
     return json({ok:false,message:"This login is not linked to an ILS professional registration.",code:"PROFILE_NOT_FOUND"},403);
   }catch(error){
     console.error("professional-portal:",error);

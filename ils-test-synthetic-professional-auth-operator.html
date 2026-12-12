@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>ILS TEST — Synthetic Professional Operator</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:20px;background:#08101b;color:#edf3fb;font:16px system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:680px;margin:auto}.panel{background:#121d2c;border:1px solid #304158;border-radius:16px;padding:18px;margin:14px 0}h1{font-size:25px}.muted{color:#aebed0;line-height:1.5}.warn{color:#ffd37c;background:#332814;padding:12px;border-radius:10px}label{display:block;margin:12px 0 6px}input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #465a72;background:#0b1420;color:#fff;font-size:16px}button{margin-top:10px;background:#d9a441;color:#151515;font-weight:700}button:disabled{opacity:.4}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080e16;padding:12px;border-radius:10px;min-height:50px}small{color:#afbdce}
+</style>
+</head>
+<body><main class="wrap">
+<h1>ILS TEST — Synthetic Professional Auth</h1>
+<p class="warn">TEST ONLY. Creates one synthetic Professional identity. Never enter a Production account. No customer data is used.</p>
+<section class="panel"><h2>1. Operator sign-in</h2><label for="email">TEST operator email</label><input id="email" type="email" autocomplete="username"><label for="password">TEST operator password</label><input id="password" type="password" autocomplete="current-password"><button id="login">Sign in to TEST</button><p class="muted" id="auth">Credentials are used only in this page session and are not stored by this page.</p></section>
+<section class="panel"><h2>2. Prepare</h2><p class="muted">Creates a pending TEST request and approval binding only. No Auth user is created yet.</p><button id="prepare" disabled>Prepare synthetic identity</button></section>
+<section class="panel"><h2>3. Explicit approval</h2><p class="muted">Review the TEST-only scope before authorizing account creation.</p><button id="approve" disabled>Approve TEST-only identity creation</button></section>
+<section class="panel"><h2>4. Provision</h2><p class="muted">The server generates the password. It is never returned or displayed.</p><button id="provision" disabled>Create synthetic Auth identity</button></section>
+<section class="panel"><h2>Result</h2><pre id="out">Loading TEST configuration…</pre></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const CONFIG="https://bgsbuepolooybdqrzmoa.supabase.co/functions/v1/ils-test-operator-bootstrap-public-config";
+const ENDPOINT="https://bgsbuepolooybdqrzmoa.supabase.co/functions/v1/ils-test-synthetic-professional-auth-provision-v1";
+let client=null,token=null,prepared=null;
+const $=id=>document.getElementById(id),show=x=>$("out").textContent=JSON.stringify(x,null,2);
+async function init(){try{const r=await fetch(CONFIG,{cache:"no-store",headers:{Accept:"application/json"}});const c=await r.json();if(!r.ok||!c.ok||!c.supabaseUrl||!c.publishableKey)throw Error(c.error||"TEST_CONFIG_UNAVAILABLE");if(!c.supabaseUrl.startsWith("https://bgsbuepolooybdqrzmoa.supabase.co"))throw Error("TEST_PROJECT_MISMATCH");client=supabase.createClient(c.supabaseUrl,c.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});$("out").textContent="Ready. TEST configuration verified."; }catch(e){show({ok:false,error:String(e.message||e)});}}
+async function call(action,extra={}){const r=await fetch(ENDPOINT,{method:"POST",cache:"no-store",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({action,...extra})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"REQUEST_FAILED");return d;}
+$("login").onclick=async()=>{try{const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error||!data.session)throw error||Error("AUTH_SESSION_NOT_CREATED");token=data.session.access_token;$("auth").textContent="Signed in. TEST operator authorization will be checked server-side.";$("prepare").disabled=false;show({ok:true,authenticated:true,project:"TEST"});}catch(e){show({ok:false,error:String(e.message||e)});}};
+$("prepare").onclick=async()=>{try{prepared=await call("PREPARE");$("approve").disabled=false;show({ok:true,gate:prepared.gate,request_id:prepared.request_id,status:prepared.status,approval_material_held_in_memory:true});}catch(e){show({ok:false,error:String(e.message||e)});}};
+$("approve").onclick=async()=>{try{if(!prepared)throw Error("PREPARE_REQUIRED");const d=await call("APPROVE",{binding_id:prepared.binding_id,approval_nonce:prepared.approval_nonce,request_snapshot_hash:prepared.request_snapshot_hash});$("provision").disabled=false;show(d);}catch(e){show({ok:false,error:String(e.message||e)});}};
+$("provision").onclick=async()=>{try{if(!prepared)throw Error("PREPARE_REQUIRED");const d=await call("PROVISION",{binding_id:prepared.binding_id});$("provision").disabled=true;show(d);}catch(e){show({ok:false,error:String(e.message||e)});}};
+window.addEventListener("pagehide",()=>{token=null;prepared=null;try{client?.auth.signOut();}catch{}});
+init();
+</script></body></html>
