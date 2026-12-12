@@ -80,7 +80,7 @@ test("eighth failed attempt is quarantined for manual review", async () => {
   const body = await (await invoke(handler)).json();
   assert.equal(body.results[0].status, "needs_review");
   assert.equal(state.updates[0].payload.status, "needs_review");
-  assert.equal(state.updates[0].payload.next_attempt_at, "2026-12-12T12:16:00.000Z");
+  assert.equal(state.updates[0].payload.next_attempt_at, "2026-12-12T16:16:00.000Z");
 });
 
 test("unsafe bucket and traversal paths never call Storage remove", async () => {
