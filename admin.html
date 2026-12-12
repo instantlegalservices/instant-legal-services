@@ -814,9 +814,28 @@ async function updateProfessional(id,status){
   if(!confirm(status==="Approved"?"Approve this professional registration?":"Reject this professional registration?"))return;
   const canPublic=p.professional_type==="ca"||p.professional_type==="cs";
   const update={status,verification_status:status,public_profile:status==="Approved"&&canPublic};
+
+  // GST Practitioner approval requires an explicit independent verification record.
+  // Do not store credentials, OTPs, or sensitive portal data in this evidence field.
+  if(p.professional_type==="gst_practitioner"&&status==="Approved"){
+    if(!confirm("Have you independently checked this GST Practitioner enrolment against an authoritative GST portal/official record and matched the applicant details? Approval must not be based only on the submitted number or certificate claim."))return;
+    const reference=prompt("Enter the non-sensitive official verification reference / result identifier (no password or OTP):")||"";
+    if(!reference.trim()){msg("professionalAdminMsg","GST Practitioner approval blocked: verification reference is required.","err");return;}
+    const notes=prompt("Record what official source and applicant details you matched:")||"";
+    if(!notes.trim()){msg("professionalAdminMsg","GST Practitioner approval blocked: verification notes are required.","err");return;}
+    const {data:userData,error:userError}=await sb.auth.getUser();
+    if(userError||!userData?.user?.id){msg("professionalAdminMsg","Unable to identify the authenticated Admin; approval was not submitted.","err");return;}
+    Object.assign(update,{
+      registration_verification_reference:reference.trim().slice(0,500),
+      registration_verification_notes:notes.trim().slice(0,2000),
+      registration_verified_at:new Date().toISOString(),
+      registration_verified_by:userData.user.id
+    });
+  }
+
   const {error}=await sb.from("professional_join_requests").update(update).eq("id",id);
   if(error){msg("professionalAdminMsg","Update failed: "+error.message,"err");return;}
-  msg("professionalAdminMsg",status==="Approved"?(canPublic?"Approved and public profile enabled for CA/CS.":"Approved; internal-only profile retained."):"Professional registration rejected.","ok");
+  msg("professionalAdminMsg",status==="Approved"?(p.professional_type==="gst_practitioner"?"GST Practitioner approved with Admin-recorded registration verification; internal-only profile retained.":(canPublic?"Approved and public profile enabled for CA/CS.":"Approved; internal-only profile retained.")):"Professional registration rejected.","ok");
   await loadProfessionals();
 }
 
