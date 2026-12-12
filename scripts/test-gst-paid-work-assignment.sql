@@ -313,6 +313,16 @@ BEGIN
   IF has_table_privilege('anon','public.ils_gst_work_assignments','SELECT') THEN
     RAISE EXCEPTION 'ANON_CAN_READ_GST_ASSIGNMENTS';
   END IF;
+  IF has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','INSERT')
+     OR has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','UPDATE')
+     OR has_table_privilege('authenticated','public.ils_gst_work_assignment_admin_notes','DELETE')
+     OR has_table_privilege('anon','public.ils_gst_work_assignment_admin_notes','SELECT')
+  THEN RAISE EXCEPTION 'GST_ADMIN_NOTES_GRANTS_TOO_BROAD'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='ils_gst_work_assignments'
+      AND column_name IN ('admin_notes','admin_review_notes')
+  ) THEN RAISE EXCEPTION 'INTERNAL_ADMIN_NOTES_REMAIN_ON_PROFESSIONAL_ROW'; END IF;
 END
 $acl$;
 
