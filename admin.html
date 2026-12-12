@@ -1000,9 +1000,14 @@ async function loadGstWorkQueue(){
       button.addEventListener("click",()=>createGstBalanceOrder(button.dataset.gstBalance,button));
     });
   }catch(e){
-    candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">GST queue could not be loaded.</td></tr>';
-    assignmentsBody.innerHTML='<tr><td colspan="7" style="text-align:center">Assignments could not be loaded.</td></tr>';
-    msg("gstWorkQueueMsg","GST queue error: "+(e?.message||"Unable to load the queue."),"err");
+    candidatesBody.innerHTML='<tr><td colspan="7" style="text-align:center">GST queue is not available in this environment.</td></tr>';
+    assignmentsBody.innerHTML='<tr><td colspan="7" style="text-align:center">Assignments are not available in this environment.</td></tr>';
+    const errorText=String(e?.message||"Unable to load the queue.");
+    if(/ils_admin_list_gst_work_candidates|ils_gst_work_assignments|schema cache|does not exist|could not find the function/i.test(errorText)){
+      msg("gstWorkQueueMsg","GST paid-work queue backend is not yet deployed in this environment. Existing Admin and CRM workflows are unaffected.","");
+    }else{
+      msg("gstWorkQueueMsg","GST queue error: "+errorText,"err");
+    }
   }
 }
 
