@@ -139,7 +139,7 @@ const { chromium } = require("playwright");
         }
       }
       if (item.officialEchallan) {
-        const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.nic.in/challan\"]");
+        const officialLink = page.locator("#result a[href=\"https://echallan.parivahan.nic.in/challan/challan-services\"]");
         if (await officialLink.count() < 1) {
           throw new Error('Official eChallan link missing for query "' + item.query + '"');
         }
