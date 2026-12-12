@@ -57,6 +57,23 @@ BEGIN
     RAISE EXCEPTION 'duplicate active path created more than one row';
   END IF;
 
+  -- A needs_review path must never be silently reset to pending by a duplicate enqueue.
+  UPDATE public.ils_storage_cleanup_queue
+    SET status='needs_review', attempts=8
+    WHERE object_path='synthetic/order-1/proof.png';
+  v_count := public.ils_enqueue_storage_cleanup(
+    '[{"bucket":"payment-proofs","path":"synthetic/order-1/proof.png"}]'::jsonb,
+    'order','synthetic-order-retry',NULL
+  );
+  IF v_count <> 0
+     OR (SELECT status FROM public.ils_storage_cleanup_queue WHERE object_path='synthetic/order-1/proof.png') <> 'needs_review'
+     OR (SELECT attempts FROM public.ils_storage_cleanup_queue WHERE object_path='synthetic/order-1/proof.png') <> 8 THEN
+    RAISE EXCEPTION 'needs_review path was automatically requeued or reset';
+  END IF;
+  UPDATE public.ils_storage_cleanup_queue
+    SET status='pending', attempts=0
+    WHERE object_path='synthetic/order-1/proof.png';
+
   -- Claim increments attempts; stale processing lease can be reclaimed.
   SELECT id,attempts INTO v_id,v_attempts
   FROM public.ils_claim_storage_cleanup(1);
