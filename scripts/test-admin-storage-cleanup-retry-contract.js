@@ -6,6 +6,8 @@ const workerHandler = fs.readFileSync("supabase/functions/storage-cleanup-worker
 const deletion = fs.readFileSync("supabase/functions/admin-delete-data/index.ts", "utf8");
 
 assert.ok(migration.includes("create table if not exists public.ils_storage_cleanup_queue"));
+assert.ok(migration.includes("security definer\nset search_path = ''\nas $function$"),
+  "admin deletion SECURITY DEFINER function must use an empty search_path");
 assert.ok(migration.includes("alter table public.ils_storage_cleanup_queue enable row level security"));
 assert.ok(migration.includes("for update skip locked"));
 assert.ok(migration.includes("ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor)"));
