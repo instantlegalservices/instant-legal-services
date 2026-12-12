@@ -353,6 +353,10 @@ async function loadPortal(){
   $("roleBadge").textContent="✓ "+roleName(p.role);
   const status=(p.status||"Pending"), verification=(p.verification_status||"Pending");
   const approved=String(status).toLowerCase()==="approved"&&String(verification).toLowerCase()==="approved";
+  const isGstPractitioner=p.role==="gst_practitioner";
+  $("assignmentsCard").classList.toggle("portal-hidden",isGstPractitioner);
+  $("gstWorkCard").classList.toggle("portal-hidden",!(isGstPractitioner&&approved));
+  if(isGstPractitioner&&approved)await loadGstWorkAssignments(client);
   $("statusBox").className="portal-status "+(approved?"ok":"");
   $("statusBox").innerHTML="<strong>Status:</strong> "+esc(status)+" · <strong>Verification:</strong> "+esc(verification)+(p.public_profile?" · <strong>Public profile:</strong> Enabled":" · <strong>Public profile:</strong> Private");
   const usage=await client.rpc("ils_get_professional_tool_usage");
