@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "government/echallan/index.html"
+      - "assistance.html"
       - "scripts/test-echallan-payment-choices.js"
       - ".github/workflows/echallan-payment-choice-regression.yml"
   push:
