@@ -14,6 +14,14 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
+  -- A submitted GST Practitioner identity must not be reclassified to bypass this gate.
+  IF TG_OP = 'UPDATE'
+     AND OLD.professional_type = 'gst_practitioner'
+     AND NEW.professional_type IS DISTINCT FROM OLD.professional_type
+  THEN
+    RAISE EXCEPTION 'GSTP_PROFESSIONAL_TYPE_IMMUTABLE';
+  END IF;
+
   IF NEW.professional_type = 'gst_practitioner'
      AND (
        lower(coalesce(NEW.status, 'pending')) = 'approved'
