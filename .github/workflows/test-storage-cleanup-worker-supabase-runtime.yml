@@ -20,10 +20,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 2.119.0
+      - name: Install pinned Supabase CLI with checksum verification
+        run: |
+          version=2.122.1
+          archive="supabase_${version}_linux_amd64.tar.gz"
+          base="https://github.com/supabase/cli/releases/download/v${version}"
+          curl -fsSL "${base}/${archive}" -o "/tmp/${archive}"
+          curl -fsSL "${base}/checksums.txt" -o /tmp/supabase-checksums.txt
+          (cd /tmp && grep "  ${archive}$" supabase-checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${archive}" -C /tmp
+          sudo install -m 0755 /tmp/supabase /usr/local/bin/supabase
+          supabase --version
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -83,4 +90,7 @@ jobs:
           node scripts/test-storage-cleanup-worker-supabase-runtime.mjs
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi
