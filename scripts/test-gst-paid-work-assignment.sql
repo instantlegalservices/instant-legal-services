@@ -89,6 +89,7 @@ GRANT SELECT ON public.service_requests TO authenticated;
 
 \i supabase/migrations/20261213011200_create_gst_paid_work_assignment_contract.sql
 \i supabase/migrations/20261213013000_fix_gst_work_started_event_type.sql
+\i supabase/migrations/20261213014500_isolate_gst_work_admin_notes.sql
 
 INSERT INTO auth.users(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
@@ -275,6 +276,10 @@ BEGIN
     IF v_error<>'GST_WORK_INVALID_TRANSITION' THEN RAISE; END IF;
   END;
 
+  -- The assigned professional must not see internal Admin notes.
+  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes;
+  IF v_count<>0 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_LEAKED'; END IF;
+
   -- A different authenticated user cannot see the assignment or its service request.
   PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
   SELECT count(*) INTO v_count FROM public.ils_gst_work_assignments;
@@ -292,6 +297,9 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_events
   WHERE assignment_id=v_assignment;
   IF v_count<>5 THEN RAISE EXCEPTION 'GST_WORK_EVENT_AUDIT_INCOMPLETE'; END IF;
+  SELECT count(*) INTO v_count FROM public.ils_gst_work_assignment_admin_notes
+  WHERE assignment_id=v_assignment;
+  IF v_count<>1 THEN RAISE EXCEPTION 'GST_WORK_ADMIN_NOTES_MISSING'; END IF;
 END
 $gst_queue$;
 RESET ROLE;
