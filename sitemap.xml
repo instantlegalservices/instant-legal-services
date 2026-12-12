@@ -262,6 +262,9 @@
     <loc>https://instantlegalservices.in/government/up-property-registration/</loc>
   </url>
   <url>
+    <loc>https://instantlegalservices.in/gst-tools/</loc>
+  </url>
+  <url>
     <loc>https://instantlegalservices.in/judgment.html</loc>
   </url>
   <url>
@@ -527,8 +530,5 @@
   </url>
   <url>
     <loc>https://instantlegalservices.in/tools.html</loc>
-  </url>
-  <url>
-    <loc>https://instantlegalservices.in/gst-tools/</loc>
   </url>
 </urlset>
