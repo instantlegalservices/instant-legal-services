@@ -111,6 +111,14 @@ window.ILS = (() => {
     return client;
   }
 
+  // Allow pages that already created the authenticated Supabase client to share
+  // it with ILS tools instead of creating a second refresh/session manager.
+  function useClient(clientInstance) {
+    if (!clientInstance) throw new Error("A Supabase client instance is required.");
+    client = clientInstance;
+    return client;
+  }
+
   function goSearch(q) {
     const el = document.querySelector("#globalSearch");
 
@@ -940,6 +948,7 @@ window.ILS = (() => {
     formatDate,
     init,
     ready,
+    useClient,
     advocates,
     judgments,
     submitRequirement,
