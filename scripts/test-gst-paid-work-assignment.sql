@@ -107,6 +107,26 @@ GRANT SELECT ON public.service_requests TO authenticated;
 \i supabase/migrations/20261213030000_add_gst_work_queue_admin_candidates.sql
 \i supabase/migrations/20261213031500_enforce_gst_advance_balance_accounting.sql
 
+DO $gst_catalogue$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_gst_offer_catalogue
+    WHERE offer_code='gst-registration-launch'
+      AND offer_total_amount=999 AND advance_amount=299 AND billing_period='one_time'
+  ) THEN RAISE EXCEPTION 'GST_REGISTRATION_PRICE_CONTRACT_INVALID'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_gst_offer_catalogue
+    WHERE offer_code='gst-return-filing-launch'
+      AND offer_total_amount=399 AND advance_amount=299 AND billing_period='per_return'
+  ) THEN RAISE EXCEPTION 'GST_RETURN_PER_RETURN_PRICE_CONTRACT_INVALID'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_gst_offer_catalogue
+    WHERE offer_code='bookkeeping-launch'
+      AND offer_total_amount=1499 AND advance_amount=299 AND billing_period='monthly'
+  ) THEN RAISE EXCEPTION 'BOOKKEEPING_MONTHLY_PRICE_CONTRACT_INVALID'; END IF;
+END
+$gst_catalogue$;
+
 INSERT INTO auth.users(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
  ('00000000-0000-4000-8000-000000000002'),
