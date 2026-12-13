@@ -89,7 +89,7 @@ try {
   for (const option of requiredGstOptions) {
     if (!gstCtas.some(href => href.includes("option=" + option))) throw new Error("Dedicated GST landing page is missing its universal-form route for " + option);
   }
-  if (gstCtas.length !== requiredGstOptions.length) throw new Error("Dedicated GST landing page must expose exactly four task-specific universal-form CTAs.");
+  if (gstCtas.length < requiredGstOptions.length) throw new Error("Dedicated GST landing page must expose all four task-specific universal-form CTAs; additional general quote CTAs are allowed.");
 
   await page.goto(new URL("business-compliance.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
