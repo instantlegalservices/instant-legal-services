@@ -57,7 +57,7 @@ jobs:
           const env = status.env || {};
           const apiUrl = env.API_URL || status.API_URL;
           const serviceRole = env.SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
-          const dbUrl = env.DB_URL || status.endpoints?.database?.url;
+          const dbUrl = env.DB_URL || status.DB_URL || status.endpoints?.database?.url;
           if (!apiUrl || !serviceRole || !dbUrl) throw new Error('Local Supabase status did not expose required API, service-role, and database endpoints.');
           const lines = [
             `SUPABASE_URL=${apiUrl}`,
