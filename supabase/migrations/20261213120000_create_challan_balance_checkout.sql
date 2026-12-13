@@ -32,6 +32,14 @@ BEGIN
       VALUES('traffic-challan-online-assistance-249','Traffic Challan Online / Virtual Court Assistance','active')
       RETURNING id INTO v_service_id;
     END IF;
+  ELSE
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='is_active') THEN
+      UPDATE public.services SET is_active=true WHERE id=v_service_id;
+    ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='status') THEN
+      UPDATE public.services SET status='active' WHERE id=v_service_id;
+    ELSE
+      RAISE EXCEPTION 'SERVICE_ACTIVE_SCHEMA_UNSUPPORTED';
+    END IF;
   END IF;
 
   SELECT column_name INTO v_price_column
@@ -61,14 +69,6 @@ BEGIN
     ELSE
       EXECUTE format('INSERT INTO public.service_prices(service_id,%I,currency,is_active) VALUES($1,249.00,''INR'',true)',v_price_column)
         USING v_service_id;
-    END IF;
-  ELSE
-    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='is_active') THEN
-      UPDATE public.services SET is_active=true WHERE id=v_service_id;
-    ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='status') THEN
-      UPDATE public.services SET status='active' WHERE id=v_service_id;
-    ELSE
-      RAISE EXCEPTION 'SERVICE_ACTIVE_SCHEMA_UNSUPPORTED';
     END IF;
   END IF;
 END;
