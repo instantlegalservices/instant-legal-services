@@ -19,5 +19,12 @@
 - Credit becomes redeemed only when the existing UPI verifier records the balance order as paid.
 - Admin release is permitted only while the balance order is pending and there is no paid payment or pending UPI proof. The releasing admin, timestamp, and mandatory reason are stored on the private credit ledger.
 
+## Schema compatibility
+The migration detects the active schema shape rather than assuming identical Production and isolated TEST columns:
+- Service active marker: `is_active=true` or `status='active'`.
+- Service price amount: `price` or `amount`; `billing_type` is inserted only when the column exists.
+- Order breakdown: Production `subtotal/discount/total` or TEST `total` only.
+- Order item amount: `total` or `line_total`; `service_price_id` is included when available.
+
 ## Not activated
 This migration is code-only. It does not update the public eChallan page, invoke the RPC from the frontend, apply a Production migration, or enable checkout. A separate E2E must test authenticated ownership, same-CRM-matter linking, parallel checkout, UPI verification, retry, and admin release before UI integration.

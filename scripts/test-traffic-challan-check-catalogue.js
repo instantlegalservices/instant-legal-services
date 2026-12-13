@@ -8,7 +8,14 @@ const required = [
   "'INR'",
   "'one_time'",
   "TRAFFIC_CHALLAN_CHECK_ACTIVE_PRICE_CONFLICT",
-  "SERVICE_PRICE_COLUMN_NOT_FOUND"
+  "SERVICE_PRICE_COLUMN_NOT_FOUND",
+  "v_has_active",
+  "v_has_status",
+  "v_has_description",
+  "v_has_category",
+  "v_has_billing_type",
+  "UPDATE public.services SET status='active'",
+  "INSERT INTO public.service_prices(service_id,%I,currency,is_active)"
 ];
 const errors = [];
 for (const token of required) if (!migration.includes(token)) errors.push("Missing migration contract: " + token);
