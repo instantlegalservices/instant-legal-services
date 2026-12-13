@@ -15,24 +15,29 @@ DECLARE
   v_price_column text;
   v_active_price numeric;
 BEGIN
-  SELECT id INTO v_service_id
-  FROM public.services
-  WHERE slug = 'traffic-challan-online-assistance-249'
-  ORDER BY created_at ASC
-  LIMIT 1;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='is_active') THEN
+    SELECT id INTO v_service_id FROM public.services
+    WHERE slug='traffic-challan-online-assistance-249' AND is_active=true
+    ORDER BY created_at ASC LIMIT 1;
+  ELSE
+    SELECT id INTO v_service_id FROM public.services
+    WHERE slug='traffic-challan-online-assistance-249' AND status='active'
+    ORDER BY created_at ASC LIMIT 1;
+  END IF;
 
   IF v_service_id IS NULL THEN
-    INSERT INTO public.services (slug, name, description, category, is_active)
-    VALUES (
-      'traffic-challan-online-assistance-249',
-      'Traffic Challan Online / Virtual Court Assistance',
-      'ILS professional coordination and guidance for an eligible online or Virtual Court challan payment route. Government dues are paid by the customer directly on official channels.',
-      'assistance',
-      true
-    )
-    RETURNING id INTO v_service_id;
-  ELSE
-    UPDATE public.services SET is_active = true WHERE id = v_service_id;
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='is_active')
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='description')
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='category') THEN
+      INSERT INTO public.services(slug,name,description,category,is_active)
+      VALUES('traffic-challan-online-assistance-249','Traffic Challan Online / Virtual Court Assistance',
+        'ILS professional coordination and guidance for an eligible online or Virtual Court challan payment route. Government dues are paid by the customer directly on official channels.',
+        'assistance',true) RETURNING id INTO v_service_id;
+    ELSE
+      INSERT INTO public.services(slug,name,status)
+      VALUES('traffic-challan-online-assistance-249','Traffic Challan Online / Virtual Court Assistance','active')
+      RETURNING id INTO v_service_id;
+    END IF;
   END IF;
 
   SELECT column_name INTO v_price_column
@@ -56,10 +61,13 @@ BEGIN
   END IF;
 
   IF v_active_price IS NULL THEN
-    EXECUTE format(
-      'INSERT INTO public.service_prices(service_id,%I,currency,billing_type,is_active) VALUES($1,249.00,''INR'',''one_time'',true)',
-      v_price_column
-    ) USING v_service_id;
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='service_prices' AND column_name='billing_type') THEN
+      EXECUTE format('INSERT INTO public.service_prices(service_id,%I,currency,billing_type,is_active) VALUES($1,249.00,''INR'',''one_time'',true)',v_price_column)
+        USING v_service_id;
+    ELSE
+      EXECUTE format('INSERT INTO public.service_prices(service_id,%I,currency,is_active) VALUES($1,249.00,''INR'',true)',v_price_column)
+        USING v_service_id;
+    END IF;
   END IF;
 END;
 $catalogue$;
@@ -82,6 +90,11 @@ DECLARE
   v_source_order public.orders%ROWTYPE;
   v_source_request public.service_requests%ROWTYPE;
   v_service public.services%ROWTYPE;
+  v_service_price_id uuid;
+  v_has_order_breakdown boolean;
+  v_has_item_total boolean;
+  v_has_item_line_total boolean;
+  v_has_item_price_id boolean;
   v_existing public.orders%ROWTYPE;
   v_existing_request public.service_requests%ROWTYPE;
   v_request_id uuid;
@@ -171,13 +184,19 @@ BEGIN
     RAISE EXCEPTION 'SOURCE_CHALLAN_SERVICE_MISMATCH';
   END IF;
 
-  SELECT * INTO v_service
-  FROM public.services
-  WHERE slug='traffic-challan-online-assistance-249'
-    AND is_active=true
-  LIMIT 1;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='services' AND column_name='is_active') THEN
+    SELECT * INTO v_service FROM public.services
+    WHERE slug='traffic-challan-online-assistance-249' AND is_active=true LIMIT 1;
+  ELSE
+    SELECT * INTO v_service FROM public.services
+    WHERE slug='traffic-challan-online-assistance-249' AND status='active' LIMIT 1;
+  END IF;
   IF NOT FOUND THEN RAISE EXCEPTION 'CHALLAN_ASSISTANCE_SERVICE_NOT_CONFIGURED'; END IF;
   v_service_id := v_service.id;
+
+  SELECT id INTO v_service_price_id FROM public.service_prices
+  WHERE service_id=v_service_id AND is_active=true ORDER BY created_at DESC LIMIT 1;
+  IF v_service_price_id IS NULL THEN RAISE EXCEPTION 'CHALLAN_ASSISTANCE_PRICE_NOT_CONFIGURED'; END IF;
 
   -- A retry with the same intent returns its original order; it never creates a second order.
   SELECT * INTO v_existing_request
@@ -234,26 +253,39 @@ BEGIN
   v_order_number := 'ILS-CHALLAN-BAL-' || to_char(now(),'YYYYMMDD') || '-' ||
     upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
 
-  INSERT INTO public.orders(
-    user_id,service_request_id,order_number,subtotal,discount,total,currency,status
-  )
-  VALUES(v_user,v_request_id,v_order_number,249.00,29.00,220.00,'INR','pending')
-  RETURNING id INTO v_order_id;
+  SELECT EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='orders' AND column_name='subtotal')
+  INTO v_has_order_breakdown;
 
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='order_items' AND column_name='total'
-  ) THEN
-    EXECUTE 'INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,total)
-             VALUES($1,$2,1,249.00,249.00)'
-      USING v_order_id,v_service_id;
-  ELSIF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='order_items' AND column_name='line_total'
-  ) THEN
-    EXECUTE 'INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,line_total)
-             VALUES($1,$2,1,249.00,249.00)'
-      USING v_order_id,v_service_id;
+  IF v_has_order_breakdown THEN
+    INSERT INTO public.orders(user_id,service_request_id,order_number,subtotal,discount,total,currency,status)
+    VALUES(v_user,v_request_id,v_order_number,249.00,29.00,220.00,'INR','pending')
+    RETURNING id INTO v_order_id;
+  ELSE
+    INSERT INTO public.orders(user_id,service_request_id,order_number,total,currency,status)
+    VALUES(v_user,v_request_id,v_order_number,220.00,'INR','pending')
+    RETURNING id INTO v_order_id;
+  END IF;
+
+  SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='order_items' AND column_name='total')
+    INTO v_has_item_total;
+  SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='order_items' AND column_name='line_total')
+    INTO v_has_item_line_total;
+  SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='order_items' AND column_name='service_price_id')
+    INTO v_has_item_price_id;
+
+  IF v_has_item_total AND v_has_item_price_id THEN
+    INSERT INTO public.order_items(order_id,service_id,service_price_id,quantity,unit_price,total)
+    VALUES(v_order_id,v_service_id,v_service_price_id,1,249.00,249.00);
+  ELSIF v_has_item_total THEN
+    INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,total)
+    VALUES(v_order_id,v_service_id,1,249.00,249.00);
+  ELSIF v_has_item_line_total AND v_has_item_price_id THEN
+    INSERT INTO public.order_items(order_id,service_id,service_price_id,quantity,unit_price,line_total)
+    VALUES(v_order_id,v_service_id,v_service_price_id,1,249.00,249.00);
+  ELSIF v_has_item_line_total THEN
+    INSERT INTO public.order_items(order_id,service_id,quantity,unit_price,line_total)
+    VALUES(v_order_id,v_service_id,1,249.00,249.00);
   ELSE
     RAISE EXCEPTION 'CHALLAN_ASSISTANCE_ORDER_ITEM_SCHEMA_UNSUPPORTED';
   END IF;
