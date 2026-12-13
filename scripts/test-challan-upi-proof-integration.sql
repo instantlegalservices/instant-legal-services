@@ -37,7 +37,8 @@ DECLARE
   v_payment_29 uuid;
   v_payment_220 uuid;
   v_crm_status text;
-  v_error text;
+  v_utr_29 text := 'ILS-CHALLAN-SYNTHETIC-UTR-29-'||replace(gen_random_uuid()::text,'-','');
+  v_utr_220 text := 'ILS-CHALLAN-SYNTHETIC-UTR-220-'||replace(gen_random_uuid()::text,'-','');
 BEGIN
   BEGIN
     SELECT user_id INTO v_admin
@@ -126,7 +127,7 @@ BEGIN
     -- Real website submission RPC: a pending proof must not create a credit.
     v_submit:=public.ils_submit_upi_payment_proof(
       v_order_29,29.00,'8445609837@axl',
-      'ILS-CHALLAN-SYNTHETIC-UTR-29',NULL,
+      v_utr_29,NULL,
       v_path_29,repeat('b',64),'image/png',1024
     );
     v_proof_29:=(v_submit->>'proof_id')::uuid;
@@ -215,7 +216,7 @@ BEGIN
 
     v_submit:=public.ils_submit_upi_payment_proof(
       v_order_220,220.00,'8445609837@axl',
-      'ILS-CHALLAN-SYNTHETIC-UTR-220',NULL,
+      v_utr_220,NULL,
       v_path_220,repeat('c',64),'image/png',2048
     );
     v_proof_220:=(v_submit->>'proof_id')::uuid;
