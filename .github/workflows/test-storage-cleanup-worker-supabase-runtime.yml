@@ -50,23 +50,20 @@ jobs:
         shell: bash
         working-directory: /tmp/ils-supabase-runtime
         run: |
-          supabase status --output-format json > /tmp/ils-supabase-status.json
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const status = JSON.parse(fs.readFileSync('/tmp/ils-supabase-status.json','utf8'));
-          const env = status.env || {};
-          const apiUrl = env.API_URL || status.API_URL;
-          const serviceRole = env.SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY || status.SERVICE_ROLE_KEY || status.SUPABASE_SERVICE_ROLE_KEY;
-          const dbUrl = env.DB_URL || status.DB_URL || status.endpoints?.database?.url;
-          if (!apiUrl || !serviceRole || !dbUrl) throw new Error('Local Supabase status did not expose required API, service-role, and database endpoints.');
-          const lines = [
-            `SUPABASE_URL=${apiUrl}`,
-            `SUPABASE_SERVICE_ROLE_KEY=${serviceRole}`,
-            `DATABASE_URL=${dbUrl}`,
-            `STORAGE_WORKER_URL=${apiUrl}/functions/v1/storage-cleanup-worker`
-          ];
-          fs.writeFileSync('/tmp/ils-storage-worker.env', lines.join('\n')+'\n', {mode:0o600});
-          NODE
+          supabase status --output-format env > /tmp/ils-supabase-status.env
+          set -a
+          source /tmp/ils-supabase-status.env
+          set +a
+          : "${API_URL:?Supabase CLI did not return API_URL}"
+          : "${SERVICE_ROLE_KEY:?Supabase CLI did not return SERVICE_ROLE_KEY}"
+          : "${DB_URL:?Supabase CLI did not return DB_URL}"
+          {
+            printf 'SUPABASE_URL=%s\\n' "$API_URL"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\\n' "$SERVICE_ROLE_KEY"
+            printf 'DATABASE_URL=%s\\n' "$DB_URL"
+            printf 'STORAGE_WORKER_URL=%s/functions/v1/storage-cleanup-worker\\n' "$API_URL"
+          } > /tmp/ils-storage-worker.env
+          chmod 600 /tmp/ils-storage-worker.env
       - name: Apply migration and database lifecycle fixture to disposable local PostgreSQL
         shell: bash
         run: |
@@ -78,18 +75,20 @@ jobs:
         shell: bash
         working-directory: /tmp/ils-supabase-runtime
         run: |
+          set -a
+          source /tmp/ils-storage-worker.env
+          set +a
           supabase functions serve storage-cleanup-worker --env-file /tmp/ils-storage-worker.env --no-verify-jwt > /tmp/ils-storage-worker.log 2>&1 &
           echo $! > /tmp/ils-storage-worker.pid
           for attempt in $(seq 1 40); do
-            if curl --silent --output /dev/null --write-out '%{http_code}' "$STORAGE_WORKER_URL" | grep -q '405'; then
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$STORAGE_WORKER_URL" || true)
+            if [ "$status" = "405" ]; then
               exit 0
             fi
             sleep 2
           done
           cat /tmp/ils-storage-worker.log
           exit 1
-        env:
-          STORAGE_WORKER_URL: http://127.0.0.1:54321/functions/v1/storage-cleanup-worker
       - name: Verify real Supabase Storage deletion and retry behavior
         shell: bash
         run: |
