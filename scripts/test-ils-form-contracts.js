@@ -44,7 +44,7 @@ console.log("PASS assistance.html — existing free/traffic/business intake pres
 for(const marker of [
   '"Court / Virtual Court referral, payment blocked or unable to pay"',
   '"Vehicle / RC / driving licence detained or blocked"',
-  'I need assistance because my traffic challan may have been forwarded to Virtual Court or a regular court',
+  'I need assistance because my traffic eChallan may have been forwarded to Virtual Court or a regular court',
   'ILS cannot cancel or waive a government challan'
 ])if(!assistance.includes(marker))fail("traffic challan intake option missing: "+marker);
 const trafficService=read("services/traffic-challan/index.html");
