@@ -50,20 +50,28 @@ jobs:
         shell: bash
         working-directory: /tmp/ils-supabase-runtime
         run: |
-          supabase status --output-format env > /tmp/ils-supabase-status.env
-          set -a
-          source /tmp/ils-supabase-status.env
-          set +a
-          : "${API_URL:?Supabase CLI did not return API_URL}"
-          : "${SERVICE_ROLE_KEY:?Supabase CLI did not return SERVICE_ROLE_KEY}"
-          : "${DB_URL:?Supabase CLI did not return DB_URL}"
-          {
-            printf 'SUPABASE_URL=%s\\n' "$API_URL"
-            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\\n' "$SERVICE_ROLE_KEY"
-            printf 'DATABASE_URL=%s\\n' "$DB_URL"
-            printf 'STORAGE_WORKER_URL=%s/functions/v1/storage-cleanup-worker\\n' "$API_URL"
-          } > /tmp/ils-storage-worker.env
-          chmod 600 /tmp/ils-storage-worker.env
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const config = fs.readFileSync('supabase/config.toml', 'utf8');
+          const match = config.match(/^jwt_secret\\s*=\\s*"([^"]+)"/m);
+          if (!match) throw new Error('Local Supabase jwt_secret is missing from generated config.');
+          const secret = match[1];
+          const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000);
+          const unsigned = b64({alg:'HS256',typ:'JWT'}) + '.' + b64({iss:'supabase',role:'service_role',iat:now,exp:now+3600});
+          const signature = crypto.createHmac('sha256', secret).update(unsigned).digest('base64url');
+          const serviceRole = unsigned + '.' + signature;
+          const apiUrl = 'http://127.0.0.1:54321';
+          const dbUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+          const lines = [
+            `SUPABASE_URL=${apiUrl}`,
+            `SUPABASE_SERVICE_ROLE_KEY=${serviceRole}`,
+            `DATABASE_URL=${dbUrl}`,
+            `STORAGE_WORKER_URL=${apiUrl}/functions/v1/storage-cleanup-worker`
+          ];
+          fs.writeFileSync('/tmp/ils-storage-worker.env', lines.join('\\n')+'\\n', {mode:0o600});
+          NODE
       - name: Apply migration and database lifecycle fixture to disposable local PostgreSQL
         shell: bash
         run: |
