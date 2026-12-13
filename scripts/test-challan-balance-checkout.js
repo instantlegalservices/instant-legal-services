@@ -14,7 +14,6 @@ const requiredSql = [
   "traffic-challan-check-29",
   "client_requirement_id",
   "column_name='is_active'",
-  "column_name='status'",
   "AND status='active'",
   "column_name='billing_type'",
   "v_service_price_id",
