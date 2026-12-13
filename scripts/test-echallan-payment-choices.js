@@ -6,7 +6,7 @@ const required = [
   'href="https://echallan.parivahan.nic.in/challan/challan-services"',
   "Option 1: Pay the challan yourself",
   "Option 2: Get ILS assistance for court / unpaid challans",
-  "forwarded to Virtual Court or a regular court",
+  "has reached Virtual Court or a regular court",
   "payment failed or is blocked",
   "you cannot pay",
   "vehicle, RC or driving licence is detained or blocked",
