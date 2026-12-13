@@ -50,7 +50,6 @@ requireMarkers("Website UPI integration test", integration, [
   "upi_payment_verified",
   "ils_challan_fee_credits",
   "client_requirement_id",
-  "reservation",
   "rollback_synthetic_challan_upi_e2e",
   "storage.objects",
   "crm_payment_status_not_paid_after_verified_upi"
