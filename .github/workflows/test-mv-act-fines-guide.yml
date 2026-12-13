@@ -1,0 +1,31 @@
+name: MV Act Fine Guide Legal Content Regression
+
+on:
+  pull_request:
+    paths:
+      - "government/echallan/mv-act-fines/index.html"
+      - "scripts/test-mv-act-fines-guide.js"
+      - ".github/workflows/test-mv-act-fines-guide.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "government/echallan/mv-act-fines/index.html"
+      - "scripts/test-mv-act-fines-guide.js"
+      - ".github/workflows/test-mv-act-fines-guide.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-mv-act-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify statutory coverage and legal-update contracts
+        run: node scripts/test-mv-act-fines-guide.js
