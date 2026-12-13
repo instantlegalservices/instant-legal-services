@@ -72,12 +72,24 @@ try {
   }
   console.log("PASS: all ten homepage assistance cards reach their landing page and universal enquiry form.");
 
-  // Both the multilingual service router and the dedicated GST page must
-  // point straight to the single universal form with the GST option preselected.
+  // The multilingual router retains its generic GST option. The dedicated
+  // GST landing page offers four task-specific options; all must route directly
+  // to the one universal business form, not to a duplicate enquiry form.
   const routerSource = await (await page.request.get(baseUrl + "/popular-assistance.html")).text();
   const gstLandingSource = await (await page.request.get(baseUrl + "/services/gst-assistance/")).text();
   if ((routerSource.match(/assistance\.html\?service=business-compliance&option=GST%20return%20%2F%20notice%20%2F%20portal%20issue/g) || []).length !== 5) throw new Error("All multilingual GST router CTAs must open the universal form directly.");
-  if (!gstLandingSource.includes("/assistance.html?service=business-compliance&amp;option=GST%20return%20%2F%20notice%20%2F%20portal%20issue")) throw new Error("Dedicated GST landing page must open the universal form directly.");
+  const gstCtas = [...gstLandingSource.matchAll(/href="([^"]*assistance\.html\?service=business-compliance&amp;option=[^"]+)"/g)]
+    .map(match => match[1]);
+  const requiredGstOptions = [
+    "GST%20registration%20%2F%20amendment",
+    "GST%20return%20preparation%20%2F%20filing",
+    "GST%20notice%20%2F%20reply%20assistance",
+    "GST%20reconciliation%20%2F%20portal%20support"
+  ];
+  for (const option of requiredGstOptions) {
+    if (!gstCtas.some(href => href.includes("option=" + option))) throw new Error("Dedicated GST landing page is missing its universal-form route for " + option);
+  }
+  if (gstCtas.length !== requiredGstOptions.length) throw new Error("Dedicated GST landing page must expose exactly four task-specific universal-form CTAs.");
 
   await page.goto(new URL("business-compliance.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
