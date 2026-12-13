@@ -35,12 +35,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Initialize isolated local Supabase project
-        run: supabase init
+      - name: Initialize isolated local Supabase project without repository migrations
+        shell: bash
+        run: |
+          mkdir -p /tmp/ils-supabase-runtime
+          cd /tmp/ils-supabase-runtime
+          supabase init
+          mkdir -p supabase/functions
+          cp -R "$GITHUB_WORKSPACE/supabase/functions/storage-cleanup-worker" supabase/functions/
       - name: Start disposable local Supabase stack
+        working-directory: /tmp/ils-supabase-runtime
         run: supabase start --exclude studio,mail,analytics
       - name: Prepare local credentials and endpoints
         shell: bash
+        working-directory: /tmp/ils-supabase-runtime
         run: |
           supabase status --output-format json > /tmp/ils-supabase-status.json
           node --input-type=module <<'NODE'
@@ -68,6 +76,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f scripts/test-admin-storage-cleanup-retry-postgres.sql
       - name: Serve the real Edge Function against local Supabase
         shell: bash
+        working-directory: /tmp/ils-supabase-runtime
         run: |
           supabase functions serve storage-cleanup-worker --env-file /tmp/ils-storage-worker.env --no-verify-jwt > /tmp/ils-storage-worker.log 2>&1 &
           echo $! > /tmp/ils-storage-worker.pid
@@ -90,6 +99,7 @@ jobs:
           node scripts/test-storage-cleanup-worker-supabase-runtime.mjs
       - name: Stop disposable local Supabase stack
         if: always()
+        working-directory: /tmp/ils-supabase-runtime
         run: |
           if command -v supabase >/dev/null 2>&1; then
             supabase stop --no-backup
