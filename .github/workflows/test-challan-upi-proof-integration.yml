@@ -1,0 +1,23 @@
+name: Challan UPI Proof Integration Contract
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261212193000_harden_upi_payment_proof_production.sql"
+      - "supabase/migrations/20261213000100_add_traffic_challan_check_29_service.sql"
+      - "supabase/migrations/20261213100000_record_verified_challan_fee_credit.sql"
+      - "supabase/migrations/20261213120000_create_challan_balance_checkout.sql"
+      - "scripts/test-challan-upi-proof-integration.sql"
+      - "scripts/test-challan-upi-proof-integration.js"
+      - "assets/ils-tools.js"
+      - ".github/workflows/test-challan-upi-proof-integration.yml"
+  workflow_dispatch:
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify challan credit uses the real manual-UPI proof verifier
+        run: node scripts/test-challan-upi-proof-integration.js
