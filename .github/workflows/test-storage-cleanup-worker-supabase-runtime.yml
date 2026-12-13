@@ -53,10 +53,20 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import crypto from 'node:crypto';
-          const config = fs.readFileSync('supabase/config.toml', 'utf8');
-          const match = config.match(/^jwt_secret\s*=\s*"([^"]+)"/m);
-          if (!match) throw new Error('Local Supabase jwt_secret is missing from generated config.');
-          const secret = match[1];
+          import { execFileSync } from 'node:child_process';
+          // Supabase CLI v2.122.1 generates modern sb_secret keys and does not
+          // expose the legacy JWT secret in config.toml. Read it privately from
+          // the disposable local GoTrue container; never print or persist it.
+          const ids = execFileSync('docker', ['ps', '-q'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
+          let secret = '';
+          for (const id of ids) {
+            const raw = execFileSync('docker', ['inspect', id], { encoding: 'utf8' });
+            const container = JSON.parse(raw)[0];
+            const env = container?.Config?.Env || [];
+            const entry = env.find((value) => value.startsWith('GOTRUE_JWT_SECRET='));
+            if (entry) { secret = entry.slice('GOTRUE_JWT_SECRET='.length); break; }
+          }
+          if (!secret) throw new Error('Disposable local GoTrue container did not expose GOTRUE_JWT_SECRET.');
           const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
           const now = Math.floor(Date.now() / 1000);
           const unsigned = b64({alg:'HS256',typ:'JWT'}) + '.' + b64({iss:'supabase',role:'service_role',iat:now,exp:now+3600});
