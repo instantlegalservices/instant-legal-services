@@ -5,6 +5,12 @@ on:
       - "supabase/migrations/20261213000100_add_traffic_challan_check_29_service.sql"
       - "supabase/migrations/20261213100000_record_verified_challan_fee_credit.sql"
       - "supabase/migrations/20261213120000_create_challan_balance_checkout.sql"
+      - "supabase/migrations/20261212193000_harden_upi_payment_proof_production.sql"
+      - "scripts/test-challan-upi-proof-integration.sql"
+      - "scripts/test-challan-upi-proof-integration.js"
+      - "assets/ils-tools.js"
+      - "docs/echallan/CHALLAN-UPI-PROOF-INTEGRATION-GATE.md"
+      - ".github/workflows/test-challan-upi-proof-integration.yml"
       - "scripts/test-challan-credit-runtime.js"
       - ".github/workflows/test-challan-credit-runtime.yml"
   workflow_dispatch:
@@ -36,3 +42,5 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/ils_challan_e2e
         run: node scripts/test-challan-credit-runtime.js
+      - name: Verify website manual-UPI challan proof integration contract
+        run: node scripts/test-challan-upi-proof-integration.js
