@@ -24,7 +24,7 @@ for (const section of [
 
 mustContain('30 days after its expiry under Section 14(2)');
 mustContain('penalty ₹500–₹2,000');
-mustContain('₹20,000 and an <strong>additional penalty</strong> of ₹2,000 per tonne');
+mustContain('Penalty ₹20,000 + additional penalty ₹2,000 per tonne of excess load');
 mustContain('₹40,000');
 mustContain('CMVR Rule 93');
 mustContain('Rule 167(13)');
