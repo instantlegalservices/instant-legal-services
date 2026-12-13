@@ -41,6 +41,28 @@ console.log("PASS professional photo validation — invalid type/size clears sel
 const assistance=read("assistance.html");
 for(const marker of ['if(needsPaymentModal){','await ILS.submitRequirement(inquiryPayload)','businessType','intake_source:"ils-universal-service-form"','"traffic-challan":{title:"Traffic Challan Paid Assistance"','"marriage-services":{title:"Marriage Services — Court Marriage & Registration"','initial_enquiry_fee_inr:(isPaidEnquiry||isMarriagePaid)?299:null','const paymentContainerId="marriagePaymentStatus"','marriagePaymentModal','checkoutStarted'])if(!assistance.includes(marker))fail("universal intake routing contract missing: "+marker);
 console.log("PASS assistance.html — existing free/traffic/business intake preserved; marriage service links to single ₹299 UPI checkout modal");
+for(const marker of [
+  '"Court / Virtual Court referral, payment blocked or unable to pay"',
+  '"Vehicle / RC / driving licence detained or blocked"',
+  'I need assistance because my traffic challan may have been forwarded to Virtual Court or a regular court',
+  'ILS cannot cancel or waive a government challan'
+])if(!assistance.includes(marker))fail("traffic challan intake option missing: "+marker);
+const trafficService=read("services/traffic-challan/index.html");
+for(const marker of [
+  'Two clear routes for a traffic challan',
+  'Option 1 — Challan is visible and you want to check or pay',
+  'Option 2 — Court-referred, payment blocked, unable to pay or dispute',
+  'https://echallan.parivahan.nic.in/challan/challan-services',
+  'https://vcourts.gov.in/virtualcourt/',
+  'https://services.ecourts.gov.in/ecourtindia_v6/',
+  'https://pay.ecourts.gov.in/epay/',
+  'service=traffic-challan&amp;option=',
+  '₹299 initial enquiry and coordination fee',
+  'do not pay the same challan again on Virtual Courts',
+  'What if my challan has been forwarded to Virtual Court?',
+  'What if my challan has reached a regular court?'
+])if(!trafficService.includes(marker))fail("traffic challan two-route service contract missing: "+marker);
+console.log("PASS traffic challan funnel — official self-service separated from court/payment-blocked paid legal enquiry; UPI/CRM intake route retained");
 const bootstrap=read("ils-test-operator-bootstrap.html");
 if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");
 console.log("PASS TEST operator bootstrap — isolated and Auth-gated");
