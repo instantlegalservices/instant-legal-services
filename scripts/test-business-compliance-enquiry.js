@@ -14,7 +14,7 @@ await page.route("**/assets/ils-core.js*", route =>
   route.fulfill({
     status: 200,
     contentType: "application/javascript",
-    body: "window.__submittedLead=null;window.ILS={};"
+    body: "window.__submittedLead=null;window.ILS={judgments:()=>Promise.resolve([]),advocates:()=>Promise.resolve([]),esc:v=>String(v??''),formatDate:()=>'',parseDistrictCourt:()=>({district:'',court:''})};"
   })
 );
 await page.route("**/assets/ils-payments.js*", route =>
