@@ -70,6 +70,7 @@ for (const token of [
 for (const token of [
   'CREATE TABLE IF NOT EXISTS public.gov_verifier_assignment_audit',
   'SECURITY DEFINER',
+  "SET search_path = ''",
   'public.ils_admin_users',
   'REVOKE ALL ON FUNCTION public.ils_admin_set_gov_verifier_status',
   'GRANT EXECUTE ON FUNCTION public.ils_admin_set_gov_verifier_status(uuid,uuid,text) TO service_role',
