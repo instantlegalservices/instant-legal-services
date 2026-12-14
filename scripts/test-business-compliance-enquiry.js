@@ -7,8 +7,8 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 
-await page.route("https://unpkg.com/@supabase/supabase-js@2", route =>
-  route.fulfill({ status: 200, contentType: "application/javascript", body: "window.supabase={};" })
+await page.route(/https:\/\/(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2|unpkg\.com\/@supabase\/supabase-js@2)/, route =>
+  route.fulfill({ status: 200, contentType: "application/javascript", body: "window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};" })
 );
 await page.route("**/assets/ils-core.js*", route =>
   route.fulfill({
