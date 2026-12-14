@@ -1855,7 +1855,7 @@ async function loadGovRouteVerification(){
    const service=one(r.service),state=one(r.state),district=one(r.district),authority=one(r.authority);
    const geography=[state.state_name,district.district_name,authority.authority_name].filter(Boolean).join(" / ");
    const snap=r.latest_check||{};
-   const gap=snap.failure_reason||(!geography?"Geography / authority metadata missing":"—");
+   const gap=snap.failure_reason||(snap.result?((r.route_level!=="NATIONAL"&&!geography)?"Geography metadata missing":"—"):"No verification evidence yet");
    return '<tr><td>'+esc(r.route_code||"—")+'</td><td>'+esc(service.service_name||service.service_code||"—")+'</td><td style="max-width:240px;word-break:break-all"><a href="'+esc(r.official_service_url||"")+'" target="_blank" rel="noopener">'+esc(r.official_domain||"Open official route")+'</a></td><td>'+esc(r.route_status||"—")+'</td><td>'+esc(snap.result||"NOT CHECKED")+'</td><td>'+esc(snap.http_status??"—")+'</td><td>'+esc(gap)+'</td></tr>';
   }).join("")||'<tr><td colspan="7" style="text-align:center">No government routes configured.</td></tr>';
  }catch(e){body.innerHTML='<tr><td colspan="7" style="text-align:center">Unable to load route state: '+esc(e?.message||"Unknown error")+'</td></tr>';}
@@ -2091,7 +2091,7 @@ $("refreshGovRoutesBtn").addEventListener("click",loadGovRouteVerification);
 $("searchGovVerifierUserBtn").addEventListener("click",searchGovVerifierUsers);
 $("saveGovVerifierAssignmentBtn").addEventListener("click",saveGovVerifierAssignment);
 $("refreshGovVerifierAssignmentsBtn").addEventListener("click",loadGovVerifierAssignments);
-$("refreshGovRoutesBtn").addEventListener("click",loadGovRouteVerification);
+
 $("actionQueueSearch").addEventListener("input",renderActionAssistanceQueue);
 $("actionQueueStatusFilter").addEventListener("change",renderActionAssistanceQueue);
 $("refreshUpiProofsBtn").addEventListener("click",loadUpiProofs);
