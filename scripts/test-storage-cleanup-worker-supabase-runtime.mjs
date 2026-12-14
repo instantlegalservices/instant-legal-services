@@ -3,9 +3,10 @@ import { spawnSync } from "node:child_process";
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const invocationToken = process.env.ILS_STORAGE_CLEANUP_WORKER_TOKEN;
 const workerUrl = process.env.STORAGE_WORKER_URL;
 const databaseUrl = process.env.DATABASE_URL;
-for (const [name, value] of Object.entries({ SUPABASE_URL:url, SUPABASE_SERVICE_ROLE_KEY:key, STORAGE_WORKER_URL:workerUrl, DATABASE_URL:databaseUrl })) {
+for (const [name, value] of Object.entries({ SUPABASE_URL:url, SUPABASE_SERVICE_ROLE_KEY:key, ILS_STORAGE_CLEANUP_WORKER_TOKEN:invocationToken, STORAGE_WORKER_URL:workerUrl, DATABASE_URL:databaseUrl })) {
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
 }
 
@@ -34,7 +35,7 @@ async function enqueue(bucket, path, attempts = 0) {
 async function invokeWorker(expectedStatus) {
   const response = await fetch(workerUrl, {
     method:"POST",
-    headers:{ authorization:`Bearer ${key}`, apikey:key, "content-type":"application/json" },
+    headers:{ authorization:`Bearer ${invocationToken}`, apikey:key, "content-type":"application/json" },
     body:"{}"
   });
   const body = await response.json();
