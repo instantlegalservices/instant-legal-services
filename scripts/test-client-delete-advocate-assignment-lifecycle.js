@@ -12,7 +12,7 @@ assert.match(migration, /where lead_id = v_id[\s\S]*?status in \(''Assigned'', '
 assert.match(migration, /delete from public\.client_requirements where id=v_id/);
 assert.match(migration, /position\('status = ''Cancelled''' in v_definition\) > position\('delete from public\.client_requirements where id=v_id;' in v_definition\)/);
 assert.match(migration, /verified_client_deletions/);
-assert.match(migration, /d\.entity_id ~ '\^\[0-9\]\+\$'/);
+assert.match(migration, /entity_id ~ '\^\[0-9\]\+\$'/);
 assert.match(migration, /NOT EXISTS \([\s\S]*?public\.client_requirements AS cr[\s\S]*?cr\.id = aa\.lead_id/);
 assert.match(migration, /status IN \('Assigned', 'Active'\)/);
 assert.match(migration, /status = 'Cancelled'[\s\S]*?client_can_see_contact = false[\s\S]*?ended_at = coalesce\(aa\.ended_at, d\.deleted_at\)/);
