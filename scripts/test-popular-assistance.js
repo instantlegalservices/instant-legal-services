@@ -65,7 +65,7 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
       if(!(await page.locator("main h1").innerText()).trim())throw new Error(key+" destination page heading missing.");
       if(!(await page.locator('meta[name="description"]').getAttribute("content")))throw new Error(key+" destination meta description missing.");
       if((await page.locator('link[rel="canonical"]').getAttribute("href"))!=="https://instantlegalservices.in/"+href)throw new Error(key+" canonical URL mismatch.");
-      if(await page.locator("main .service").count()!==4)throw new Error(key+" SEO service page must show four service options.");
+      const expectedServiceCount=key==="gst"?5:4;if(await page.locator("main .service").count()!==expectedServiceCount)throw new Error(key+" SEO service page must show "+expectedServiceCount+" service options.");
       const schema=await page.locator('script[type="application/ld+json"]').innerText();
       if(!schema.includes('"Service"')||!schema.includes('"BreadcrumbList"'))throw new Error(key+" Service/Breadcrumb structured data missing.");
       if(!(await page.locator("main a.cta").count()))throw new Error(key+" service enquiry action missing.");
