@@ -33,12 +33,16 @@ async function enqueue(bucket, path, attempts = 0) {
   return id;
 }
 async function invokeWorker(expectedStatus) {
+  console.log(`WORKER_INVOKE_START expected=${expectedStatus}`);
   const response = await fetch(workerUrl, {
     method:"POST",
     headers:{ authorization:`Bearer ${invocationToken}`, apikey:key, "content-type":"application/json" },
     body:"{}"
   });
-  const body = await response.json();
+  const rawBody = await response.text();
+  let body;
+  try { body = JSON.parse(rawBody); } catch { throw new Error(`worker returned non-JSON HTTP ${response.status}: ${rawBody.slice(0,2000)}`); }
+  console.log(`WORKER_INVOKE_RESPONSE status=${response.status} body=${JSON.stringify(body)}`);
   assert.equal(response.status, 200, "worker invocation must return HTTP 200");
   assert.ok(body.results.some(item => item.status === expectedStatus), `worker result must include ${expectedStatus}: ${JSON.stringify(body)}`);
   return body;
@@ -47,14 +51,17 @@ async function invokeWorker(expectedStatus) {
 try {
   // The SQL fixture file has already exercised migration and queue lifecycle semantics.
   // Clear only synthetic rows in this disposable local database before API-level tests.
+  console.log("RUNTIME_STAGE=clear_fixture_queue");
   sql("delete from public.ils_storage_cleanup_queue;");
 
+  console.log("RUNTIME_STAGE=create_private_bucket");
   const bucketCreate = await api("/storage/v1/bucket", {
     method:"POST",
     body:JSON.stringify({ id:"payment-proofs", name:"payment-proofs", public:false })
   });
   assert.ok(bucketCreate.ok, `create synthetic private bucket failed: ${bucketCreate.status} ${await bucketCreate.text()}`);
 
+  console.log("RUNTIME_STAGE=upload_synthetic_object");
   const objectPath = "synthetic/runtime-worker/success.txt";
   const upload = await api(`/storage/v1/object/payment-proofs/${objectPath}`, {
     method:"POST",
@@ -63,9 +70,11 @@ try {
   });
   assert.ok(upload.ok, `upload synthetic object failed: ${upload.status} ${await upload.text()}`);
 
+  console.log("RUNTIME_STAGE=enqueue_success_cleanup");
   await enqueue("payment-proofs", objectPath);
   await invokeWorker("completed");
 
+  console.log("RUNTIME_STAGE=verify_object_removed");
   const listing = await api("/storage/v1/object/list/payment-proofs", {
     method:"POST",
     body:JSON.stringify({ prefix:"synthetic/runtime-worker", limit:100, offset:0, sortBy:{ column:"name", order:"asc" } })
@@ -74,6 +83,7 @@ try {
   const remainingObjects = await listing.json();
   assert.ok(!remainingObjects.some(item => item.name === "success.txt"), "success path must delete the real Storage object through Storage API");
 
+  console.log("RUNTIME_STAGE=verify_retry_backoff");
   const retryPath = "synthetic/runtime-worker/forced-storage-failure.txt";
   await enqueue("client-matter-documents", retryPath);
   await invokeWorker("retry_scheduled");
@@ -82,6 +92,7 @@ try {
   assert.equal(retryRow.attempts, 1);
   assert.ok(new Date(retryRow.next_attempt_at).getTime() > Date.now(), "retry must be scheduled in the future");
 
+  console.log("RUNTIME_STAGE=verify_eighth_attempt_quarantine");
   // Force the same synthetic missing-bucket failure at attempt eight.
   sql(`update public.ils_storage_cleanup_queue set attempts=7,next_attempt_at=now() where object_path='${retryPath}';`);
   await invokeWorker("needs_review");
