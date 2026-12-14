@@ -43,4 +43,20 @@ for(const slug of oldRoutes){
  if(!fs.existsSync(path.join(root,"services",slug,"index.html")))throw new Error("Legacy service route removed: "+route);
  if(!sitemap.includes("https://instantlegalservices.in"+route))throw new Error("Legacy canonical missing from sitemap: "+route);
 }
+const recovery=fs.readFileSync(path.join(root,"services","money-recovery","index.html"),"utf8");
+const recoveryContracts=[
+ ['id="recovery-route-heading"',"recovery route selector"],
+ ['id="recovery-docs-heading"',"recovery document checklist"],
+ ['id="recovery-law-heading"',"recovery legal routes"],
+ ["Sections 138–142","Negotiable Instruments Act route"],
+ ["Sections 15–18","MSMED delayed-payment route"],
+ ["Limitation Act, 1963","limitation qualification"],
+ ["does not, by itself, stop or extend limitation","limitation warning"],
+ ["/assistance.html?service=money-recovery&amp;option=Business%20invoice","business dues enquiry routing"],
+ ["/assistance.html?service=money-recovery&amp;option=MSME%20delayed%20payment%20claim","MSME enquiry routing"],
+ ["₹299 initial enquiry fee","existing enquiry fee disclosure"]
+];
+for(const [token,label] of recoveryContracts)if(!recovery.includes(token))throw new Error("Money recovery page missing "+label);
+if(!/No recovery outcome is guaranteed/.test(recovery))throw new Error("Money recovery page must retain no-guarantee disclosure.");
+if(!/Do not send OTPs, passwords, PINs, CVV/.test(recovery))throw new Error("Money recovery page must retain privacy/security warning.");
 console.log("SERVICE_SEO_PAGES_AND_SITEMAP=PASS ("+routes.length+" new detailed routes + service directory; "+oldRoutes.length+" legacy routes preserved)");
