@@ -156,8 +156,8 @@ const { chromium } = require("playwright");
     if (await page.locator("#toolCount").innerText() !== "1 tools") {
       throw new Error("GST HSN/SAC deep link did not filter to the intended tool.");
     }
-    if (!(await page.locator(".tool-card:not([hidden])").first().innerText()).includes("GST HSN/SAC Finder")) {
-      throw new Error("GST HSN/SAC Finder was not the visible deep-linked tool.");
+    if (!(await page.locator(".tool-card:not([hidden])").first().innerText()).includes("GST HSN/SAC Verification Prep")) {
+      throw new Error("Legacy GST HSN/SAC Finder link did not resolve to the renamed GST HSN/SAC Verification Prep tool.");
     }
     if (failures.length) throw new Error("Browser errors: " + failures.join(" | "));
     console.log("HOME_SEARCH_ROUTING_E2E=PASS (" + cases.length + " cases; AI gated; ethical routes; GST tool deep-link)");
