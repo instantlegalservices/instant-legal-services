@@ -86,3 +86,7 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-business-compliance-enquiry.js
+      - name: Run first-touch attribution browser regression
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/test-first-touch-attribution.js
