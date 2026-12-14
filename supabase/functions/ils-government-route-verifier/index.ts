@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import jurisdiction from "./jurisdiction.cjs";
-const { evaluateGeography, hasAuthorityEvidence } = jurisdiction;
+const { evaluateGeography, hasAuthorityEvidence, hostMatchesDomain } = jurisdiction;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -23,8 +23,8 @@ function parseOfficialUrl(value: string, expectedDomain?: string): URL | null {
     const u = new URL(value);
     if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return null;
     const host = u.hostname.toLowerCase();
-    if (!ALLOWED_HOSTS.has(host)) return null;
-    if (expectedDomain && host !== expectedDomain.toLowerCase()) return null;
+    if (![...ALLOWED_HOSTS].some(allowed => hostMatchesDomain(host, allowed))) return null;
+    if (expectedDomain && !hostMatchesDomain(host, expectedDomain)) return null;
     return u;
   } catch { return null; }
 }
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
       const content = pageText(page.html);
       const title = pageTitle(page.html);
       const httpOk = page.status >= 200 && page.status < 300;
-      const domainOk = new URL(page.finalUrl).hostname === route.official_domain.toLowerCase();
+      const domainOk = hostMatchesDomain(new URL(page.finalUrl).hostname, route.official_domain);
       const httpsOk = new URL(page.finalUrl).protocol === "https:";
       const serviceIdentity = hasServiceIdentity(route.route_code, (title + " " + content).toLowerCase());
       const sourceContent = pageText(source.html);
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
       const stateName = stateMeta?.state_name || serviceState?.state_name || "";
       const districtName = districtMeta?.district_name || serviceDistrict?.district_name || "";
       const tehsilName = serviceTehsil?.tehsil_name || "";
-      const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent);
+      const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent, authorityName);
       const geographyMatch = geography.match;
       const authorityName = authorityMeta?.authority_name || relationOne(serviceMeta?.authority)?.authority_name || "";
       const authorityMatch = hasAuthorityEvidence(authorityName, content, sourceContent);
