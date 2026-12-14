@@ -76,4 +76,21 @@ const recoveryContracts=[
 for(const [token,label] of recoveryContracts)if(!recovery.includes(token))throw new Error("Money recovery page missing "+label);
 if(!/No recovery outcome is guaranteed/.test(recovery))throw new Error("Money recovery page must retain no-guarantee disclosure.");
 if(!/Do not send OTPs, passwords, PINs, CVV/.test(recovery))throw new Error("Money recovery page must retain privacy/security warning.");
+
+const gstIntakeContracts=[
+ ['id="gstNoticeFields"',"conditional GST notice fields"],
+ ['id="gstNoticeGstin"',"GSTIN field"],
+ ['id="gstNoticeReference"',"notice reference field"],
+ ['id="gstNoticeDate"',"notice date field"],
+ ['id="gstNoticeDeadline"',"reply deadline field"],
+ ['id="gstNoticePeriod"',"tax period field"],
+ ['id="gstNoticeAmount"',"notice amount field"],
+ ['gstNoticeOptionLabels.has(selected)',"notice-specific field visibility"],
+ ['GST notice details: ',"CRM brief enrichment"],
+ ['Do not share GST portal password, OTP',"GST credential safety"]
+];
+for(const [token,label] of gstIntakeContracts)if(!assistance.includes(token))throw new Error("GST smart intake missing "+label);
+if(!/createOrder\(["']ils-enquiry-fee-199["'],details/.test(assistance))throw new Error("GST smart intake must preserve existing order/checkout path.");
+if(!/await ILS\.submitRequirement\(inquiryPayload\)/.test(assistance))throw new Error("GST smart intake must preserve existing free enquiry path.");
+
 console.log("SERVICE_SEO_PAGES_AND_SITEMAP=PASS ("+routes.length+" new detailed routes + service directory; "+oldRoutes.length+" legacy routes preserved)");
