@@ -1,4 +1,4 @@
-export function createStorageCleanupHandler(admin, serviceRole, now = () => new Date()) {
+export function createStorageCleanupHandler(admin, invocationToken, now = () => new Date()) {
   function json(body, status = 200) {
     return new Response(JSON.stringify(body), {
       status,
@@ -8,9 +8,9 @@ export function createStorageCleanupHandler(admin, serviceRole, now = () => new 
 
   return async (req) => {
     if (req.method !== "POST") return json({ ok: false, message: "POST required" }, 405);
-    if (!admin || !serviceRole) return json({ ok: false, message: "Worker configuration unavailable." }, 500);
+    if (!admin || !invocationToken) return json({ ok: false, message: "Worker configuration unavailable." }, 500);
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (!token || token !== serviceRole) return json({ ok: false, message: "Service role invocation required." }, 401);
+    if (!token || token !== invocationToken) return json({ ok: false, message: "Worker invocation token required." }, 401);
 
     const { data: claimed, error: claimError } = await admin.rpc("ils_claim_storage_cleanup", { p_limit: 50 });
     if (claimError) return json({ ok: false, error: "QUEUE_CLAIM_FAILED" }, 500);
