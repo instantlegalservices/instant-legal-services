@@ -4,7 +4,6 @@
 (() => {
   "use strict";
   const KEY = "ils_acq_first_touch_v1";
-  const KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
   const clean = value => String(value || "").trim().replace(/[^a-zA-Z0-9 _.-]/g, "").slice(0, 80);
   const classify = host => {
     if (!host) return "direct";
@@ -18,7 +17,6 @@
     if (raw) stored = JSON.parse(raw);
   } catch (_) {}
   const params = new URLSearchParams(location.search);
-  const hasCampaign = KEYS.some(key => clean(params.get(key)));
   if (!stored || typeof stored !== "object") {
     let host = "";
     try {
@@ -35,8 +33,6 @@
       landing: clean(location.pathname) || "/"
     };
     try { sessionStorage.setItem(KEY, JSON.stringify(stored)); } catch (_) {}
-  } else if (!hasCampaign && stored.landing) {
-    // First touch remains authoritative across internal navigation.
   }
   const attribution = {
     utm_source: clean(stored.source) || "direct",
