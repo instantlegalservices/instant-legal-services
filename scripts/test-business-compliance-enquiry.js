@@ -127,7 +127,7 @@ try {
     options.map(option => ({ value: option.value, label: option.textContent.trim() }))
       .filter(option => option.value)
   );
-  assert.equal(serviceChoices.length, 24, "the current business catalogue must expose all 24 selectable services");
+  assert.equal(serviceChoices.length, 28, "the current business catalogue must expose all 28 selectable services");
   assert.equal(new Set(serviceChoices.map(option => option.value)).size, 24, "business service values must be unique");
   assert.ok(serviceChoices.some(option => option.value === "Business registration"), "business registration option must remain available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
