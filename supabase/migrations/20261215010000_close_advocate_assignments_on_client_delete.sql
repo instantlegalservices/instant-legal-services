@@ -25,7 +25,7 @@ BEGIN
   IF position('status = ''Cancelled''' in v_definition) = 0
      OR position('client_can_see_contact = false' in v_definition) = 0
      OR position('delete from public.client_requirements where id=v_id;' in v_definition) = 0
-     OR position('status = ''Cancelled''' in v_definition) > position('delete from public.client_requirements where id=v_id;') THEN
+     OR position('status = ''Cancelled''' in v_definition) > position('delete from public.client_requirements where id=v_id;' in v_definition) THEN
     RAISE EXCEPTION 'Client deletion assignment lifecycle postcondition failed';
   END IF;
 
