@@ -24,7 +24,7 @@ CREATE OR REPLACE FUNCTION public.ils_admin_set_gov_verifier_status(
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
   v_existing public.gov_verifiers%ROWTYPE;
