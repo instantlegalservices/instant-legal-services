@@ -44,6 +44,23 @@ for(const slug of oldRoutes){
  if(!sitemap.includes("https://instantlegalservices.in"+route))throw new Error("Legacy canonical missing from sitemap: "+route);
 }
 const recovery=fs.readFileSync(path.join(root,"services","money-recovery","index.html"),"utf8");
+const gst=fs.readFileSync(path.join(root,"services","gst-assistance","index.html"),"utf8");
+const gstNoticeContracts=[
+ ['id="gst-notice-response-heading"',"GST notice response section"],
+ ["ASMT-10","GST scrutiny route"],
+ ["DRC-01A may be a pre-notice communication","GST show-cause route"],
+ ["DRC-07","GST demand order route"],
+ ["REG-17","GST registration cancellation route"],
+ ["DRC-01C","GST ITC mismatch route"],
+ ["Rule 88D specifies a seven-day response period","Rule 88D response timing"],
+ ["/assistance.html?service=business-compliance&amp;option=GST%20scrutiny%20notice","ASMT-10 enquiry routing"],
+ ["/assistance.html?service=business-compliance&amp;option=GST%20ITC%20mismatch","DRC-01C enquiry routing"],
+ ["Do not share GST portal passwords, OTPs","GST credential safety warning"]
+];
+for(const [token,label] of gstNoticeContracts)if(!gst.includes(token))throw new Error("GST assistance page missing "+label);
+const assistance=fs.readFileSync(path.join(root,"assistance.html"),"utf8");
+for(const option of ["GST scrutiny notice (ASMT-10)","GST show cause / demand notice (DRC-01 / DRC-01A)","GST demand order (DRC-07) / recovery","GST registration cancellation notice (REG-17)","GST ITC mismatch / DRC-01C","GST audit / summons / investigation"])if(!assistance.includes('"'+option+'"'))throw new Error("Universal enquiry is missing GST notice choice: "+option);
+
 const recoveryContracts=[
  ['id="recovery-route-heading"',"recovery route selector"],
  ['id="recovery-docs-heading"',"recovery document checklist"],
