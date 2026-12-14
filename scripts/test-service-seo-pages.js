@@ -48,7 +48,7 @@ const gst=fs.readFileSync(path.join(root,"services","gst-assistance","index.html
 const gstNoticeContracts=[
  ['id="gst-notice-response-heading"',"GST notice response section"],
  ["ASMT-10","GST scrutiny route"],
- ["DRC-01 / DRC-01A","GST show-cause route"],
+ ["DRC-01A may be a pre-notice communication","GST show-cause route"],
  ["DRC-07","GST demand order route"],
  ["REG-17","GST registration cancellation route"],
  ["DRC-01C","GST ITC mismatch route"],
