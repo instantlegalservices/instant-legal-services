@@ -9,6 +9,11 @@ const required = [
   '<section class="ils-cta" aria-label="Location and practice area assistance">',
   '<h2>Find the right legal or business service</h2>',
   'href="/services/"',
+  '"criminal law": "criminal-bail-ndps"',
+  '"cheque bounce / ni act": "money-recovery"',
+  '"family / matrimonial law": "matrimonial-family"',
+  '"taxation & gst": "gst-assistance"',
+  'const serviceDiscoveryHref = matchedPracticeService',
   'href="/#contact-ils"',
   'Availability, scope and applicable charges are confirmed before work begins.'
 ];
