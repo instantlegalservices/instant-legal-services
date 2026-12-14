@@ -11,9 +11,9 @@ try {
   assert.equal(new URL(page.url()).search, "", "same-page anchor links must not trigger attribution query reloads");
   await page.goto(baseUrl + "?utm_source=instagram&utm_medium=social&utm_campaign=ils_reels_dec2026&utm_content=profile_link");
   await page.locator('a.popular-card[aria-label="GST and Compliance"]').click();
-  await page.waitForURL(/services\\/gst-assistance\\//);
+  await page.waitForURL(/services\/gst-assistance\//);
   await page.locator('a[href*="assistance.html?service=business-compliance"]').first().click();
-  await page.waitForURL(/assistance\\.html\\?service=business-compliance/);
+  await page.waitForURL(/assistance\.html\\?service=business-compliance/);
   const query = new URL(page.url()).searchParams;
   assert.equal(query.get("utm_source"), "instagram");
   assert.equal(query.get("utm_medium"), "social");
