@@ -1,0 +1,22 @@
+name: Client Deletion Advocate Assignment Lifecycle
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261215010000_close_advocate_assignments_on_client_delete.sql"
+      - "scripts/test-client-delete-advocate-assignment-lifecycle.js"
+      - ".github/workflows/test-client-delete-advocate-assignment-lifecycle.yml"
+  workflow_dispatch:
+
+jobs:
+  client-delete-advocate-assignment-lifecycle:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify assignment lifecycle migration and regression model
+        run: node scripts/test-client-delete-advocate-assignment-lifecycle.js
