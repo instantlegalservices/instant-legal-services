@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   }
   if(body.action==="dashboard"){
     const {data:routes,error:routeError}=await db.from("gov_service_routes")
-      .select("id,route_code,official_domain,official_service_url,route_status,priority,service:gov_service_passports!inner(service_code,service_name),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
+      .select("id,route_code,route_level,official_domain,official_service_url,route_status,priority,service:gov_service_passports!inner(service_code,service_name),state:gov_states(state_name),district:gov_districts(district_name),authority:gov_authorities(authority_name)")
       .order("priority",{ascending:true});
     if(routeError) return json({ok:false,code:"ROUTE_LIST_FAILED"},503);
     const routeIds=(routes||[]).map((r:any)=>r.id);
