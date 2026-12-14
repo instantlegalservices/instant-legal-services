@@ -29,6 +29,20 @@ await page.route("**/assets/ils-tools.js*", route =>
 );
 
 try {
+  // First-touch acquisition must survive the homepage -> service page -> enquiry journey.
+  await page.goto(baseUrl + "?utm_source=instagram&utm_medium=social&utm_campaign=ils_reels_dec2026&utm_content=profile_link");
+  await page.locator('a.popular-card[aria-label="GST and Compliance"]').click();
+  await page.waitForURL(/services\/gst-assistance\//);
+  await page.locator('a[href*="assistance.html?service=business-compliance"]').first().click();
+  await page.waitForURL(/assistance\.html\?service=business-compliance/);
+  const firstTouchQuery = new URL(page.url()).searchParams;
+  assert.equal(firstTouchQuery.get("utm_source"), "instagram", "first-touch source must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_medium"), "social", "first-touch medium must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_campaign"), "ils_reels_dec2026", "first-touch campaign must survive internal navigation");
+  const firstTouch = await page.evaluate(() => JSON.parse(sessionStorage.getItem("ils_acq_first_touch_v1") || "{}"));
+  assert.equal(firstTouch.landing, "/", "CRM attribution must retain the original landing page");
+  assert.equal(firstTouch.referrer, "none", "campaign attribution must not invent an external referrer");
+
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
@@ -95,7 +109,14 @@ try {
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
   const universalLink = page.locator("#universalBusinessEnquiry");
   assert.equal(await universalLink.getAttribute("href"), "assistance.html?service=business-compliance");
-  await universalLink.evaluate(a => { a.href += "&utm_source=whatsapp&utm_medium=offline&utm_campaign=bareilly_gst_dec2026&utm_content=qr_poster"; });
+  await universalLink.evaluate(a => {
+    const url = new URL(a.href);
+    url.searchParams.set("utm_source", "whatsapp");
+    url.searchParams.set("utm_medium", "offline");
+    url.searchParams.set("utm_campaign", "bareilly_gst_dec2026");
+    url.searchParams.set("utm_content", "qr_poster");
+    a.href = url.toString();
+  });
 
   await universalLink.click();
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
