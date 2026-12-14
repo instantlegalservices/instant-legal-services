@@ -44,33 +44,26 @@
     utm_campaign: clean(stored.campaign) || "none",
     utm_content: clean(stored.content) || "none"
   };
-  const decorate = root => {
-    (root || document).querySelectorAll("a[href]").forEach(anchor => {
-      try {
-        const url = new URL(anchor.getAttribute("href"), location.href);
-        if (url.origin !== location.origin || url.protocol !== "http:" && url.protocol !== "https:") return;
-        for (const [key, value] of Object.entries(attribution)) {
-          if (value && !url.searchParams.has(key)) url.searchParams.set(key, value);
-        }
-        anchor.href = url.toString();
-      } catch (_) {}
-    });
+  const decorateUrl = value => {
+    try {
+      const url = new URL(value, location.href);
+      if (url.origin !== location.origin || (url.protocol !== "http:" && url.protocol !== "https:")) return null;
+      for (const [key, tag] of Object.entries(attribution)) {
+        if (tag) url.searchParams.set(key, tag);
+      }
+      return url;
+    } catch (_) { return null; }
   };
-  const start = () => {
-    decorate(document);
-    if (typeof MutationObserver !== "undefined" && document.body) {
-      const observer = new MutationObserver(records => {
-        for (const record of records) for (const node of record.addedNodes) {
-          if (node && node.nodeType === 1) {
-            if (node.matches && node.matches("a[href]")) decorate({ querySelectorAll: () => [node] });
-            decorate(node);
-          }
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-  };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
-  else start();
+  // Add tags only at navigation time. Do not rewrite anchor href attributes:
+  // static SEO links and accessibility/test contracts remain stable.
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
+    const url = decorateUrl(anchor.href);
+    if (!url || url.href === anchor.href) return;
+    event.preventDefault();
+    location.assign(url.toString());
+  });
   window.ILS_ACQUISITION = Object.freeze({ ...attribution, landing: clean(stored.landing), referrer: clean(stored.referrer) });
 })();
