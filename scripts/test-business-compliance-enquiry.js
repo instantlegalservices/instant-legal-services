@@ -29,6 +29,20 @@ await page.route("**/assets/ils-tools.js*", route =>
 );
 
 try {
+  // First-touch acquisition must survive homepage -> GST landing -> universal enquiry.
+  await page.goto(baseUrl + "?utm_source=instagram&utm_medium=social&utm_campaign=ils_reels_dec2026&utm_content=profile_link");
+  await page.locator('a.popular-card[aria-label="GST and Compliance"]').click();
+  await page.waitForURL(/services\\/gst-assistance\\//);
+  await page.locator('a[href*="assistance.html?service=business-compliance"]').first().click();
+  await page.waitForURL(/assistance\\.html\\?service=business-compliance/);
+  const firstTouchQuery = new URL(page.url()).searchParams;
+  assert.equal(firstTouchQuery.get("utm_source"), "instagram", "first-touch source must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_medium"), "social", "first-touch medium must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_campaign"), "ils_reels_dec2026", "first-touch campaign must survive internal navigation");
+  const firstTouch = await page.evaluate(() => JSON.parse(sessionStorage.getItem("ils_acq_first_touch_v1") || "{}"));
+  assert.equal(firstTouch.landing, "/", "original landing path must retain its slash");
+  assert.equal(firstTouch.referrer, "none", "campaign source must not invent an external referrer");
+
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
