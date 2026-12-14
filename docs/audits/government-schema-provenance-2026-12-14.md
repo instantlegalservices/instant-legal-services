@@ -57,3 +57,19 @@ A live catalog snapshot is evidence of the resulting state, not proof of the ori
 - No Edge Function was deployed.
 - No government route was verified or activated.
 - PR #380 remains Draft until foundational provenance is recovered and reviewed.
+
+## Backup availability check — 2026-12-14
+
+- Supabase organization `equoncwgvhbivaboxcgi` reports plan `free`.
+- Supabase's current backup documentation states that automatic daily database backups are provided for Pro, Team, and Enterprise projects; Free projects are advised to maintain their own exports with the Supabase CLI `db dump` command.
+- Therefore, an automatic daily backup archive is **not an available assumed recovery source** for these projects. No restore operation was attempted.
+- The Supabase integration available in this workspace exposes project restore but does not expose a read-only list/download of backup artifacts. The Dashboard's Backups page or any user-retained exports must be checked by the project owner.
+- A new `supabase db dump` now would capture the current resulting schema; it would **not** reconstruct the original September migration files or their historical order. It may be useful as a preservation snapshot, but it is not proof of original provenance.
+- GitHub branch inventory was extended across the repository's available branch pages (400 branches returned). The only older government route migration located remains `20260927094500_government_route_catalog.sql`, a legacy catalogue migration; no branch contained the missing current navigator core migration.
+
+### Revised recovery path
+
+1. Check whether any previously downloaded `.backup`, `.sql`, or project export exists in the owner's local files, archived project workspace, or external backup storage.
+2. If a historical export exists, inspect it offline for the original DDL and migration metadata before treating it as provenance.
+3. Separately preserve a current schema-only dump using the Supabase CLI if desired; label it as a current-state snapshot, not as the missing historical migration chain.
+4. If no historical export exists, document the provenance gap as unresolved and plan a separately reviewed reconstruction from catalog evidence. Do not restore or overwrite either live project to perform this investigation.
