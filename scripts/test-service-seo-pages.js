@@ -45,11 +45,11 @@ for(const slug of oldRoutes){
 }
 const recovery=fs.readFileSync(path.join(root,"services","money-recovery","index.html"),"utf8");
 const recoveryContracts=[
- ["id="recovery-route-heading"","recovery route selector"],
- ["id="recovery-docs-heading"","recovery document checklist"],
- ["id="recovery-law-heading"","recovery legal routes"],
- ["sections 138–142","Negotiable Instruments Act route"],
- ["sections 15–18","MSMED delayed-payment route"],
+ ['id="recovery-route-heading"',"recovery route selector"],
+ ['id="recovery-docs-heading"',"recovery document checklist"],
+ ['id="recovery-law-heading"',"recovery legal routes"],
+ ["Sections 138–142","Negotiable Instruments Act route"],
+ ["Sections 15–18","MSMED delayed-payment route"],
  ["Limitation Act, 1963","limitation qualification"],
  ["does not, by itself, stop or extend limitation","limitation warning"],
  ["/assistance.html?service=money-recovery&amp;option=Business%20invoice","business dues enquiry routing"],
