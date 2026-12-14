@@ -10,11 +10,7 @@ assert.match(migration, /Expected exactly one reviewed client deletion block/);
 assert.match(migration, /update public\.advocate_assignments[\s\S]*?status = ''Cancelled''[\s\S]*?client_can_see_contact = false[\s\S]*?ended_at = coalesce\(ended_at, now\(\)\)/);
 assert.match(migration, /where lead_id = v_id[\s\S]*?status in \(''Assigned'', ''Active''\)/);
 assert.match(migration, /delete from public\.client_requirements where id=v_id/);
-assert.ok(
-  migration.indexOf("update public.advocate_assignments") <
-  migration.indexOf("delete from public.client_requirements where id=v_id"),
-  "active assignments must be closed before deleting the client matter"
-);
+assert.match(migration, /position\('status = ''Cancelled''' in v_definition\) > position\('delete from public\.client_requirements where id=v_id;' in v_definition\)/);
 assert.match(migration, /verified_client_deletions/);
 assert.match(migration, /d\.entity_id ~ '\^\[0-9\]\+\$'/);
 assert.match(migration, /NOT EXISTS \([\s\S]*?public\.client_requirements AS cr[\s\S]*?cr\.id = aa\.lead_id/);
