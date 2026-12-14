@@ -64,6 +64,8 @@
     if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
     const url = decorateUrl(anchor.href);
     if (!url || url.href === anchor.href) return;
+    // Preserve same-document anchor navigation; adding attribution query parameters would reload the page.
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
     event.preventDefault();
     location.assign(url.toString());
   });
