@@ -13,7 +13,7 @@
 The pull request runs `.github/workflows/test-admin-storage-cleanup-retry-postgres.yml` against a fresh PostgreSQL 16 service container. It is discarded with the GitHub Actions job and uses synthetic records only; it does not connect to either Supabase project.
 
 The job executes the actual migration and verifies all four Admin deletion branches, transactional queue insertion/rollback, active-path idempotency, completed-path reuse, stale lease recovery, allowlisted buckets, and service-role-only RPC grants. This is database integration evidence, not proof that the deployed Supabase Storage API or Edge Function can remove a real object. Keep the TEST Storage/worker exercise below as a separate deployment gate.
-- Use the Supabase Dashboard migration SQL editor or the approved migration pipeline. Do not expose service-role credentials in browser code, logs, screenshots, or CI output.
+- Use the Supabase Dashboard migration SQL editor or the approved migration pipeline. Configure `ILS_STORAGE_CLEANUP_WORKER_TOKEN` as a high-entropy Edge Function secret, separate from `SUPABASE_SERVICE_ROLE_KEY`; keep both server-side and never expose either in browser code, logs, screenshots, or CI output.
 
 ## Preflight (read-only)
 
