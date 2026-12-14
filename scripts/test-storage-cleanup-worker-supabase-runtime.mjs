@@ -70,7 +70,7 @@ try {
     method:"POST",
     body:JSON.stringify({ prefix:"synthetic/runtime-worker", limit:100, offset:0, sortBy:{ column:"name", order:"asc" } })
   });
-  assert.ok(listing.ok, `list Storage objects failed: ${listing.status} ${await listing.text()}`);
+  if (!listing.ok) throw new Error(`list Storage objects failed: ${listing.status} ${await listing.text()}`);
   const remainingObjects = await listing.json();
   assert.ok(!remainingObjects.some(item => item.name === "success.txt"), "success path must delete the real Storage object through Storage API");
 
