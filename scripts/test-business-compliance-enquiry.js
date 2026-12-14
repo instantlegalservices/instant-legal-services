@@ -114,8 +114,8 @@ try {
     options.map(option => ({ value: option.value, label: option.textContent.trim() }))
       .filter(option => option.value)
   );
-  assert.equal(serviceChoices.length, 24, "the current business catalogue must expose all 24 selectable services");
-  assert.equal(new Set(serviceChoices.map(option => option.value)).size, 24, "business service values must be unique");
+  assert.equal(serviceChoices.length, 35, "the current business catalogue must expose all 35 selectable services");
+  assert.equal(new Set(serviceChoices.map(option => option.value)).size, 35, "business service values must be unique");
   assert.ok(serviceChoices.some(option => option.value === "Business registration"), "business registration option must remain available");
   assert.equal(await page.locator("#matter").inputValue(), "Commercial / Corporate");
 
@@ -211,6 +211,10 @@ try {
     assert.equal(call[1].intake_source, "ils-universal-service-form");
     assert.equal(call[4].forceQr, true, "launch offer must retain UPI QR checkout");
     assert.equal(call[4].autoPay, true, "launch offer must hand off to the existing payment flow");
+    const checkoutDisclosure = await page.locator("#marriagePaymentModal p").textContent();
+    assert.ok(checkoutDisclosure.includes("Published offer: ₹" + offer.price.toLocaleString("en-IN")), "checkout must repeat the full published offer price");
+    assert.ok(checkoutDisclosure.includes("Pay now: ₹299 advance"), "checkout must distinguish the advance due now from the full offer price");
+    assert.ok(checkoutDisclosure.includes("Remaining balance after this credit: ₹" + (offer.price - 299).toLocaleString("en-IN")), "checkout must repeat the exact remaining balance");
   }
   console.log("PASS: all five homepage launch offers preserve selection, displayed fee and billing period through the ₹299 UPI enquiry handoff.");
 
