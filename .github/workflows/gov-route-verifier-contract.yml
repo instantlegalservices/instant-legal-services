@@ -6,6 +6,7 @@ on:
       - 'scripts/test-gov-route-verifier-contract.js'
       - 'supabase/functions/ils-admin-gov-verifier-assignments/**'
       - 'supabase/functions/ils-government-route-verifier/**'
+      - 'supabase/migrations/20261209150000_add_gov_verifier_assignment_audit.sql'
       - '.github/workflows/gov-route-verifier-contract.yml'
   push:
     branches: [main]
