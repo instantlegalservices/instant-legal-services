@@ -105,19 +105,11 @@ try {
   }
   if (gstCtas.length < requiredGstOptions.length) throw new Error("Dedicated GST landing page must expose all four task-specific universal-form CTAs; additional general quote CTAs are allowed.");
 
-  await page.goto(new URL("business-compliance.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(new URL("business-compliance.html?utm_source=whatsapp&utm_medium=offline&utm_campaign=bareilly_gst_dec2026&utm_content=qr_poster", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
   const universalLink = page.locator("#universalBusinessEnquiry");
   assert.equal(await universalLink.getAttribute("href"), "assistance.html?service=business-compliance");
-  await universalLink.evaluate(a => {
-    const url = new URL(a.href);
-    url.searchParams.set("utm_source", "whatsapp");
-    url.searchParams.set("utm_medium", "offline");
-    url.searchParams.set("utm_campaign", "bareilly_gst_dec2026");
-    url.searchParams.set("utm_content", "qr_poster");
-    a.href = url.toString();
-  });
-
   await universalLink.click();
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
