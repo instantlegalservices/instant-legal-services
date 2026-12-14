@@ -195,7 +195,8 @@ Deno.serve(async (req) => {
       const authorityName = authorityMeta?.authority_name || relationOne(serviceMeta?.authority)?.authority_name || "";
       const geography = evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent, authorityName);
       const geographyMatch = geography.match;
-      const authorityMatch = hasAuthorityEvidence(authorityName, content, sourceContent);
+      const authorityRequired = route.route_level === "AUTHORITY" || Boolean(authorityName);
+      const authorityMatch = authorityRequired ? hasAuthorityEvidence(authorityName, content, sourceContent) : true;
       const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch;
       const result = pass ? "PASS" : (httpOk ? "UNCERTAIN" : "FAIL");
       const sourceSnapshot = {
