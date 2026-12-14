@@ -1,0 +1,39 @@
+name: Client Deletion Assignment PostgreSQL Integration
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261215010000_close_advocate_assignments_on_client_delete.sql"
+      - "scripts/test-client-delete-advocate-assignment-postgres.sh"
+      - ".github/workflows/test-client-delete-advocate-assignment-postgres.yml"
+  workflow_dispatch:
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify static contract and regression model
+        run: node scripts/test-client-delete-advocate-assignment-lifecycle.js
+      - name: Execute migration and lifecycle assertions on PostgreSQL 16
+        run: bash scripts/test-client-delete-advocate-assignment-postgres.sh
