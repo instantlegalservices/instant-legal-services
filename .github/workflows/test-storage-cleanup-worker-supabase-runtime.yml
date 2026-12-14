@@ -77,6 +77,7 @@ jobs:
           const lines = [
             `SUPABASE_URL=${apiUrl}`,
             `SUPABASE_SERVICE_ROLE_KEY=${serviceRole}`,
+            `ILS_STORAGE_CLEANUP_WORKER_TOKEN=${serviceRole}`,
             `DATABASE_URL=${dbUrl}`,
             `STORAGE_WORKER_URL=${apiUrl}/functions/v1/storage-cleanup-worker`
           ];
