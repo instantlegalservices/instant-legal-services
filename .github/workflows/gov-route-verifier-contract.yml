@@ -1,0 +1,37 @@
+name: Government Route Verifier Contract
+on:
+  pull_request:
+    paths:
+      - 'admin.html'
+      - 'scripts/test-gov-route-verifier-contract.js'
+      - 'supabase/functions/ils-admin-gov-verifier-assignments/**'
+      - 'supabase/functions/ils-government-route-verifier/**'
+      - '.github/workflows/gov-route-verifier-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'admin.html'
+      - 'scripts/test-gov-route-verifier-contract.js'
+      - 'supabase/functions/ils-admin-gov-verifier-assignments/**'
+      - 'supabase/functions/ils-government-route-verifier/**'
+      - '.github/workflows/gov-route-verifier-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run current-schema and fail-closed contract tests
+        run: node scripts/test-gov-route-verifier-contract.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check government route verifier
+        run: deno check --no-lock supabase/functions/ils-government-route-verifier/index.ts
+      - name: Type-check admin verifier assignment endpoint
+        run: deno check --no-lock supabase/functions/ils-admin-gov-verifier-assignments/index.ts
