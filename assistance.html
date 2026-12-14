@@ -503,16 +503,14 @@ document.addEventListener("DOMContentLoaded",()=>{
    const offerBalance=catalogueOffer?Math.max(0,catalogueOffer.displayedPrice-299):null;
    const offerSummary=catalogueOffer?"Catalogue offer: "+catalogueOffer.code+" | Published ILS service fee: INR "+catalogueOffer.displayedPrice+(catalogueOffer.period==="monthly"?" / month":catalogueOffer.period==="per_return"?" / return":"")+" | INR 299 advance is included in the published fee, not additional | first applicable balance after advance: INR "+offerBalance+" | ":"";
    // Keep acquisition attribution in the existing CRM brief field; store campaign tags and referrer host only, never full referrer URLs or user query strings.
-   const sourceParams=new URLSearchParams(location.search);
-   const cleanSourceTag=value=>String(value||"").trim().replace(/[^a-zA-Z0-9 _.-]/g,"").slice(0,80);
-   let referrerHost="";try{referrerHost=document.referrer?new URL(document.referrer).hostname.replace(/^www\\./,""):"";}catch(_){}
-   let firstTouch={};try{firstTouch=JSON.parse(sessionStorage.getItem("ils_acq_first_touch_v1")||"{}")||{};}catch(_){}
-   const source=cleanSourceTag(firstTouch.source)||cleanSourceTag(sourceParams.get("utm_source"))||(referrerHost?cleanSourceTag(referrerHost):"direct");
-   const medium=cleanSourceTag(firstTouch.medium)||cleanSourceTag(sourceParams.get("utm_medium"))||(referrerHost?(/google|bing|yahoo|duckduckgo|ecosia/i.test(referrerHost)?"organic":/instagram|facebook|linkedin|youtube|tiktok|threads|x\\.com|twitter/i.test(referrerHost)?"social":"referral"):"direct");
-   const campaign=cleanSourceTag(firstTouch.campaign)||cleanSourceTag(sourceParams.get("utm_campaign"))||"none";
-   const content=cleanSourceTag(firstTouch.content)||cleanSourceTag(sourceParams.get("utm_content"))||"none";
-   const attributionReferrer=cleanSourceTag(firstTouch.referrer)||referrerHost||"none";
-   const attributionLanding=String(firstTouch.landing||location.pathname).replace(/[^a-zA-Z0-9/_.-]/g,"").slice(0,180)||"/";
+   const cleanAttributionTag=value=>String(value||"").trim().replace(/[^a-zA-Z0-9 _.-]/g,"").slice(0,80);
+   const acquisition=window.ILS_ACQUISITION||{};
+   const source=cleanAttributionTag(acquisition.utm_source)||"direct";
+   const medium=cleanAttributionTag(acquisition.utm_medium)||"direct";
+   const campaign=cleanAttributionTag(acquisition.utm_campaign)||"none";
+   const content=cleanAttributionTag(acquisition.utm_content)||"none";
+   const attributionReferrer=cleanAttributionTag(acquisition.referrer)||"none";
+   const attributionLanding=String(acquisition.landing||location.pathname).replace(/[^a-zA-Z0-9/_.-]/g,"").slice(0,180)||"/";
    const sourceAttribution="ILS_SOURCE: source="+source+"; medium="+medium+"; campaign="+campaign+"; content="+content+"; referrer="+attributionReferrer+"; landing="+attributionLanding;
    const gstNoticeDetails=(!document.getElementById("gstNoticeFields")?.classList.contains("hide"))?[
      ["GSTIN",document.getElementById("gstNoticeGstin").value.trim().toUpperCase()],
