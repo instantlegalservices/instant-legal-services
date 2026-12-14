@@ -1,0 +1,31 @@
+name: Test Location Page Service Discovery CTA
+
+on:
+  pull_request:
+    paths:
+      - "scripts/generate-seo-pages.js"
+      - "scripts/test-location-page-conversion.js"
+      - ".github/workflows/test-location-page-conversion.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/generate-seo-pages.js"
+      - "scripts/test-location-page-conversion.js"
+      - ".github/workflows/test-location-page-conversion.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  location-page-service-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify location page service discovery CTA
+        run: node scripts/test-location-page-conversion.js

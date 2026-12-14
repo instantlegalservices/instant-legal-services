@@ -1043,6 +1043,34 @@ function buildLocationContent({
       })
       .join("");
 
+  const practiceServiceRoutes = {
+    "criminal law": "criminal-bail-ndps",
+    "bail & anticipatory bail": "criminal-bail-ndps",
+    "ndps law": "criminal-bail-ndps",
+    "cyber crime": "cyber-fraud-assistance",
+    "cyber crime law": "cyber-fraud-assistance",
+    "family / matrimonial law": "matrimonial-family",
+    "matrimonial / family law": "matrimonial-family",
+    "cheque bounce / ni act": "money-recovery",
+    "ni act / cheque bounce": "money-recovery",
+    "consumer law": "consumer-banking-disputes",
+    "civil / property law": "property-documentation",
+    "real estate": "property-documentation",
+    "legal drafting & documentation": "legal-drafting",
+    "legal drafting": "legal-drafting",
+    "labour & employment law": "labour-hr-compliance",
+    "taxation & gst": "gst-assistance"
+  };
+  const matchedPracticeService = type === "practice"
+    ? practiceServiceRoutes[String(name || "").trim().toLowerCase()]
+    : "";
+  const serviceDiscoveryHref = matchedPracticeService
+    ? `/services/${matchedPracticeService}/`
+    : "/services/";
+  const serviceDiscoveryLabel = matchedPracticeService
+    ? "View matching professional service"
+    : "Explore professional services";
+
   const introByType = {
     state:
       `Explore approved public advocate profiles, represented courts and legal practice areas in ${name}.`,
@@ -1148,6 +1176,27 @@ ${
   </p>
 
 </div>
+
+<section class="ils-cta" aria-label="Location and practice area assistance">
+  <span class="eyebrow">Need help with a legal or business matter in ${escapeHtml(name)}?</span>
+  <h2>Find the right legal or business service</h2>
+  <p>
+    Explore the relevant ILS service, or contact the team to describe your requirement.
+    ILS helps visitors identify the appropriate service and connect with an eligible independent professional.
+    Availability, scope and applicable charges are confirmed before work begins.
+  </p>
+  <div class="ils-help-grid">
+    <a href="${escapeHtml(serviceDiscoveryHref)}">
+      ${escapeHtml(serviceDiscoveryLabel)}
+      <small>Legal assistance, GST, tax and business compliance.</small>
+    </a>
+    <a href="/#contact-ils">
+      Send an enquiry
+      <small>Tell ILS what help you are looking for.</small>
+    </a>
+  </div>
+  <small class="ils-cta-note">No outcome is guaranteed. Government, court and statutory charges are separate unless expressly included in a written quote.</small>
+</section>
 
 <p>
   <a href="/advocates.html">
