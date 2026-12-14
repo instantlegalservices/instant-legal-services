@@ -1043,6 +1043,34 @@ function buildLocationContent({
       })
       .join("");
 
+  const practiceServiceRoutes = {
+    "criminal law": "criminal-bail-ndps",
+    "bail & anticipatory bail": "criminal-bail-ndps",
+    "ndps law": "criminal-bail-ndps",
+    "cyber crime": "cyber-fraud-assistance",
+    "cyber crime law": "cyber-fraud-assistance",
+    "family / matrimonial law": "matrimonial-family",
+    "matrimonial / family law": "matrimonial-family",
+    "cheque bounce / ni act": "money-recovery",
+    "ni act / cheque bounce": "money-recovery",
+    "consumer law": "consumer-banking-disputes",
+    "civil / property law": "property-documentation",
+    "real estate": "property-documentation",
+    "legal drafting & documentation": "legal-drafting",
+    "legal drafting": "legal-drafting",
+    "labour & employment law": "labour-hr-compliance",
+    "taxation & gst": "gst-assistance"
+  };
+  const matchedPracticeService = type === "practice"
+    ? practiceServiceRoutes[String(name || "").trim().toLowerCase()]
+    : "";
+  const serviceDiscoveryHref = matchedPracticeService
+    ? `/services/${matchedPracticeService}/`
+    : "/services/";
+  const serviceDiscoveryLabel = matchedPracticeService
+    ? "View matching professional service"
+    : "Explore professional services";
+
   const introByType = {
     state:
       `Explore approved public advocate profiles, represented courts and legal practice areas in ${name}.`,
@@ -1158,8 +1186,8 @@ ${
     Availability, scope and applicable charges are confirmed before work begins.
   </p>
   <div class="ils-help-grid">
-    <a href="/services/">
-      Explore professional services
+    <a href="${escapeHtml(serviceDiscoveryHref)}">
+      ${escapeHtml(serviceDiscoveryLabel)}
       <small>Legal assistance, GST, tax and business compliance.</small>
     </a>
     <a href="/#contact-ils">
