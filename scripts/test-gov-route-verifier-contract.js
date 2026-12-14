@@ -3,7 +3,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const fn = fs.readFileSync(path.join(root, "supabase/functions/ils-government-route-verifier/index.ts"), "utf8");
 const admin = fs.readFileSync(path.join(root, "admin.html"), "utf8");
-const { evaluateGeography, hasAuthorityEvidence } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.cjs");
+const { evaluateGeography, hasAuthorityEvidence, hostMatchesDomain } = require("../supabase/functions/ils-government-route-verifier/jurisdiction.cjs");
 function must(condition, message) { if (!condition) throw new Error(message); }
 for (const token of [
   'from("gov_service_routes")',
@@ -13,7 +13,8 @@ for (const token of [
   'p_result: result',
   'official_source_identity_match',
   'const pass = httpOk && domainOk && httpsOk && serviceIdentity && sourceOk && geographyMatch && authorityMatch',
-  'evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent)',
+  'evaluateGeography(route.route_level, stateName, districtName, tehsilName, content + " " + sourceContent, authorityName)',
+  'hostMatchesDomain(new URL(page.finalUrl).hostname, route.official_domain)',
   'hasAuthorityEvidence(authorityName, content, sourceContent)',
   'cross_host_redirect_blocked',
   'AbortSignal.timeout(9000)',
@@ -30,7 +31,14 @@ must(evaluateGeography("DISTRICT", "Uttar Pradesh", "Bareilly", "", "Uttar Prade
 must(evaluateGeography("DISTRICT", "Uttar Pradesh", "", "", "Uttar Pradesh").match === false, "District route must fail closed when district metadata is missing");
 must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "Aonla", "Uttar Pradesh Bareilly Aonla").match === true, "Tehsil route should require state, district and tehsil evidence");
 must(evaluateGeography("TEHSIL", "Uttar Pradesh", "Bareilly", "", "Uttar Pradesh Bareilly").match === false, "Tehsil route must fail closed when tehsil metadata is missing");
+must(evaluateGeography("AUTHORITY", "", "", "", "Ministry of Road Transport portal", "Ministry of Road Transport").match === true, "Authority route should require authority metadata and evidence");
+must(evaluateGeography("AUTHORITY", "", "", "", "Government portal", "Ministry of Road Transport").match === false, "Authority route must fail closed without authority evidence");
+must(evaluateGeography("AUTHORITY", "Uttar Pradesh", "", "", "Ministry of Road Transport portal", "Ministry of Road Transport").match === false, "Authority route with state metadata must also require state evidence");
 must(evaluateGeography("UNKNOWN", "", "", "", "anything").match === false, "Unknown route levels must fail closed");
+must(hostMatchesDomain("www.gst.gov.in", "gst.gov.in"), "Official www subdomains must match their registered root domain");
+must(hostMatchesDomain("gst.gov.in", "gst.gov.in"), "Official root domains must match themselves");
+must(!hostMatchesDomain("evil-gst.gov.in", "gst.gov.in"), "Lookalike suffix domains must not match");
+must(!hostMatchesDomain("gst.gov.in.attacker.example", "gst.gov.in"), "Nested attacker domains must not match");
 must(hasAuthorityEvidence("Ministry of Road Transport", "portal home", "Ministry of Road Transport and Highways"), "Authority evidence may be established by the official source page");
 must(hasAuthorityEvidence("GST Council", "GST portal", "GST Council guidance"), "Authority evidence should match case-insensitively across evidence pages");
 must(hasAuthorityEvidence("", "any source") === false, "Missing authority metadata must fail closed");
