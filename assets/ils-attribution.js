@@ -26,7 +26,7 @@
     const source = clean(params.get("utm_source")) || clean(host) || "direct";
     stored = {
       source,
-      medium: clean(params.get("utm_medium")) || classify(host),
+      medium: clean(params.get("utm_medium")) || classify(source),
       campaign: clean(params.get("utm_campaign")) || "none",
       content: clean(params.get("utm_content")) || "none",
       referrer: clean(host) || "none",
