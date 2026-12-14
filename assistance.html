@@ -24,6 +24,7 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 @media(max-width:800px){.route-grid{grid-template-columns:1fr}.field-grid{grid-template-columns:1fr}.field-grid .full{grid-column:auto}.route-mini{grid-template-columns:1fr}}
 .fee-adjustment-note{margin:16px 0;padding:15px 17px;border:1px solid rgba(242,189,85,.38);border-left:4px solid #f2bd55;border-radius:13px;background:rgba(242,189,85,.07);color:#dce6ef;font-size:13px;line-height:1.6}.fee-adjustment-note strong{color:#ffe39a}.fee-adjustment-note p{margin:5px 0 0;color:#c4d0dc}
 .marriage-payment-modal[hidden]{display:none!important}.marriage-payment-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:16px;background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}.marriage-payment-dialog{position:relative;flex:0 1 auto;margin:auto;width:min(560px,100%);min-height:0;max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:24px;border:1px solid rgba(242,189,85,.5);border-radius:20px;background:#0b1a2b;box-shadow:0 24px 90px rgba(0,0,0,.55)}.marriage-payment-dialog h2{margin:0 34px 8px 0;color:#ffe39a;font-size:22px}.marriage-payment-dialog>p{color:#b9c6d4;font-size:13px}.marriage-payment-close{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#fff;font-size:30px;cursor:pointer;line-height:1}.marriage-payment-dialog #marriagePaymentStatus{display:block!important;margin-top:14px}.marriage-payment-dialog #marriagePaymentStatus img{height:auto}@media(max-width:520px){.marriage-payment-modal{align-items:center;padding:12px}.marriage-payment-dialog{padding:18px;max-height:calc(100dvh - 24px);border-radius:18px}.marriage-payment-dialog h2{font-size:19px}}</style>
+<script src="/assets/ils-attribution.js?v=20261214-1" defer></script>
 </head>
 <body>
 <header class="site-header"><div class="wrap navbar">
@@ -476,11 +477,14 @@ document.addEventListener("DOMContentLoaded",()=>{
    const sourceParams=new URLSearchParams(location.search);
    const cleanSourceTag=value=>String(value||"").trim().replace(/[^a-zA-Z0-9 _.-]/g,"").slice(0,80);
    let referrerHost="";try{referrerHost=document.referrer?new URL(document.referrer).hostname.replace(/^www\./,""):"";}catch(_){}
-   const source=cleanSourceTag(sourceParams.get("utm_source"))||(referrerHost?cleanSourceTag(referrerHost):"direct");
-   const medium=cleanSourceTag(sourceParams.get("utm_medium"))||(referrerHost?( /google|bing|yahoo|duckduckgo/i.test(referrerHost)?"organic":/instagram|facebook|linkedin|youtube|tiktok/i.test(referrerHost)?"social":"referral"):"direct");
-   const campaign=cleanSourceTag(sourceParams.get("utm_campaign"))||"none";
-   const content=cleanSourceTag(sourceParams.get("utm_content"))||"none";
-   const sourceAttribution="ILS_SOURCE: source="+source+"; medium="+medium+"; campaign="+campaign+"; content="+content+"; referrer="+(referrerHost||"none")+"; landing="+cleanSourceTag(location.pathname);
+   let firstTouch={};try{firstTouch=JSON.parse(sessionStorage.getItem("ils_acq_first_touch_v1")||"{}")||{};}catch(_){}
+   const source=cleanSourceTag(sourceParams.get("utm_source"))||cleanSourceTag(firstTouch.source)||(referrerHost?cleanSourceTag(referrerHost):"direct");
+   const medium=cleanSourceTag(sourceParams.get("utm_medium"))||cleanSourceTag(firstTouch.medium)||(referrerHost?( /google|bing|yahoo|duckduckgo|ecosia/i.test(referrerHost)?"organic":/instagram|facebook|linkedin|youtube|tiktok|threads|x\.com|twitter/i.test(referrerHost)?"social":"referral"):"direct");
+   const campaign=cleanSourceTag(sourceParams.get("utm_campaign"))||cleanSourceTag(firstTouch.campaign)||"none";
+   const content=cleanSourceTag(sourceParams.get("utm_content"))||cleanSourceTag(firstTouch.content)||"none";
+   const attributionReferrer=cleanSourceTag(firstTouch.referrer)||referrerHost||"none";
+   const attributionLanding=cleanSourceTag(firstTouch.landing)||cleanSourceTag(location.pathname);
+   const sourceAttribution="ILS_SOURCE: source="+source+"; medium="+medium+"; campaign="+campaign+"; content="+content+"; referrer="+attributionReferrer+"; landing="+attributionLanding;
    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
