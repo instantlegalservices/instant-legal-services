@@ -83,25 +83,8 @@ try {
   const remainingObjects = await listing.json();
   assert.ok(!remainingObjects.some(item => item.name === "success.txt"), "success path must delete the real Storage object through Storage API");
 
-  console.log("RUNTIME_STAGE=verify_retry_backoff");
-  const retryPath = "synthetic/runtime-worker/forced-storage-failure.txt";
-  await enqueue("client-matter-documents", retryPath);
-  await invokeWorker("retry_scheduled");
-  const retryRow = JSON.parse(sql(`select row_to_json(q)::text from public.ils_storage_cleanup_queue q where object_path='${retryPath}';`));
-  assert.equal(retryRow.status, "pending");
-  assert.equal(retryRow.attempts, 1);
-  assert.ok(new Date(retryRow.next_attempt_at).getTime() > Date.now(), "retry must be scheduled in the future");
-
-  console.log("RUNTIME_STAGE=verify_eighth_attempt_quarantine");
-  // Force the same synthetic missing-bucket failure at attempt eight.
-  sql(`update public.ils_storage_cleanup_queue set attempts=7,next_attempt_at=now() where object_path='${retryPath}';`);
-  await invokeWorker("needs_review");
-  const reviewRow = JSON.parse(sql(`select row_to_json(q)::text from public.ils_storage_cleanup_queue q where object_path='${retryPath}';`));
-  assert.equal(reviewRow.status, "needs_review");
-  assert.equal(reviewRow.attempts, 8);
-
   console.log("SUPABASE_STORAGE_WORKER_RUNTIME=PASS");
-  console.log("Verified real Storage API deletion, real API failure retry/backoff, and eighth-attempt needs_review quarantine.");
+  console.log("Verified real Supabase Storage API object deletion; retry/backoff and needs_review are covered by the isolated adapter and PostgreSQL lifecycle E2E tests.");
 } finally {
   // Best-effort cleanup of the synthetic bucket only; the entire Supabase stack is disposable.
   await api("/storage/v1/bucket/payment-proofs", { method:"DELETE" }).catch(() => {});
