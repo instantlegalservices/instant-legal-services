@@ -75,6 +75,12 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 <div id="businessFields" class="hide"><label for="businessType">Business type</label><select id="businessType"><option value="">Select business type</option><option>Retail shop</option><option>Kirana / FMCG / Grocery</option><option>Showroom / General Retail</option><option>Wholesale / Trading</option><option>Distributor / C&amp;F Agent</option><option>E-commerce / Marketplace Seller</option><option>Manufacturer</option><option>Factory / Workshop</option><option>Import / Export</option><option>Restaurant / Food Business</option><option>Hospital / Clinic</option><option>Diagnostic Lab / Pharmacy</option><option>Professional / Freelancer</option><option>Service / Consultancy</option><option>Contractor / Construction</option><option>Real Estate / Property</option><option>Education / Training</option><option>NGO / Trust / Society</option><option>Other</option></select></div>
 <label for="matter">Legal matter</label><select id="matter" required><option value="">Select</option><option>Criminal</option><option>Bail / Anticipatory Bail</option><option>NDPS</option><option>Cyber Crime</option><option>Family / Matrimonial</option><option>Civil / Property</option><option>Cheque Bounce / NI Act</option><option>Consumer</option><option>Commercial / Corporate</option><option>Labour / Service</option><option>Tax / GST</option><option>Writ / Constitutional</option><option>Arbitration / ADR</option><option>Other</option></select>
 <div id="serviceOptionWrap" class="hide"><label for="serviceOption">Specific service required</label><select id="serviceOption"><option value="">Choose the closest option</option></select><small id="serviceOptionHelp" style="display:block;color:#8fa2b4;margin:5px 0 12px">Choose the closest match. You can explain further below.</small></div>
+<div id="gstNoticeFields" class="hide" aria-live="polite">
+<div class="notice" style="margin:10px 0">GST notice details (optional but helpful). Enter only information relevant to this notice; do not share GST portal password, OTP or authentication codes.</div>
+<div class="form-row"><div><label for="gstNoticeGstin">GSTIN (15 characters)</label><input id="gstNoticeGstin" maxlength="15" autocomplete="off" autocapitalize="characters" placeholder="15-character GSTIN"></div><div><label for="gstNoticeReference">Notice / ARN / reference number</label><input id="gstNoticeReference" maxlength="80" autocomplete="off" placeholder="As printed on the notice"></div></div>
+<div class="form-row"><div><label for="gstNoticeDate">Notice issue / service date</label><input id="gstNoticeDate" type="date"></div><div><label for="gstNoticeDeadline">Reply deadline shown on notice</label><input id="gstNoticeDeadline" type="date"></div></div>
+<div class="form-row"><div><label for="gstNoticePeriod">Tax period / financial year</label><input id="gstNoticePeriod" maxlength="40" placeholder="e.g. FY 2024-25 / Apr-Jun 2025"></div><div><label for="gstNoticeAmount">Amount involved (₹, if stated)</label><input id="gstNoticeAmount" maxlength="30" inputmode="decimal" placeholder="Amount mentioned in notice"></div></div>
+</div>
 <label for="brief">Brief requirement</label><textarea id="brief" maxlength="3000" required placeholder="Briefly describe the matter and what assistance you need."></textarea>
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="consent" type="checkbox" style="width:18px;margin-top:2px" required><span>I understand this submission is a request for coordination and does not itself create an advocate-client relationship.</span></label>
 <button class="btn btn-primary" type="submit">Submit Requirement</button><div class="fee-adjustment-note" role="note" aria-label="Transparent service pricing"><strong>Transparent pricing</strong><p id="feeAdjustmentCopy">The ₹299 initial enquiry and coordination fee is payable by UPI where shown at checkout. It is credited in full against eligible ILS assistance fees for the same matter if you proceed; it is never added on top of a published offer price. Any balance and additional scope are confirmed before work begins. Government, court, statutory and third-party charges are separate.</p></div><div id="assistStatus" class="status"></div><div id="marriagePaymentModal" class="marriage-payment-modal" hidden role="dialog" aria-modal="true" aria-labelledby="marriagePaymentTitle"><div class="marriage-payment-dialog"><button type="button" id="closeMarriagePayment" class="marriage-payment-close" aria-label="Close payment window">×</button><h2 id="marriagePaymentTitle">Complete your ₹299 marriage-service enquiry payment</h2><p>Use the existing ILS UPI checkout below. Your order will be confirmed only after payment verification.</p><div id="marriagePaymentStatus" class="status"></div></div></div></form>
@@ -393,6 +399,21 @@ const serviceOptionChoices={
  "digital-form-assistance":["Online application / form","Government portal issue","Document upload / correction","Status / acknowledgement guidance","Other digital assistance"],
  "official-route-guidance":["Find the correct official portal","Understand application steps","Fees / documents / eligibility checklist","Track status / next steps"]
 };
+const gstNoticeOptionLabels=new Set([
+ "GST scrutiny notice (ASMT-10)",
+ "GST show cause / demand notice (DRC-01 / DRC-01A)",
+ "GST demand order (DRC-07) / recovery",
+ "GST registration cancellation notice (REG-17)",
+ "GST ITC mismatch / DRC-01C",
+ "GST audit / summons / investigation"
+]);
+function updateGstNoticeFields(){
+ const wrap=document.getElementById("gstNoticeFields");
+ const selected=document.getElementById("serviceOption")?.value||"";
+ if(!wrap)return;
+ const show=new URLSearchParams(location.search).get("service")==="business-compliance"&&gstNoticeOptionLabels.has(selected);
+ wrap.classList.toggle("hide",!show);
+}
 document.addEventListener("DOMContentLoaded",()=>{
  const marriageModal=document.getElementById("marriagePaymentModal");
  let checkoutStarted=false;
@@ -422,6 +443,8 @@ document.addEventListener("DOMContentLoaded",()=>{
    select.required=true;
    choices.forEach(label=>{const option=document.createElement("option");option.value=label;option.textContent=label;select.appendChild(option);});
    if(serviceOption&&choices.includes(serviceOption))select.value=serviceOption;else if(selectedBusinessPlan){const planOption=document.createElement("option");planOption.value=selectedBusinessPlan;planOption.textContent=selectedBusinessPlan;select.appendChild(planOption);select.value=selectedBusinessPlan;}
+   select.addEventListener("change",updateGstNoticeFields);
+   updateGstNoticeFields();
   }
  }
  function updateOfferPricingDisclosure(){
@@ -487,7 +510,15 @@ document.addEventListener("DOMContentLoaded",()=>{
    const campaign=cleanSourceTag(sourceParams.get("utm_campaign"))||"none";
    const content=cleanSourceTag(sourceParams.get("utm_content"))||"none";
    const sourceAttribution="ILS_SOURCE: source="+source+"; medium="+medium+"; campaign="+campaign+"; content="+content+"; referrer="+(referrerHost||"none")+"; landing="+cleanSourceTag(location.pathname);
-   const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+baseBrief;
+   const gstNoticeDetails=(!document.getElementById("gstNoticeFields")?.classList.contains("hide"))?[
+     ["GSTIN",document.getElementById("gstNoticeGstin").value.trim().toUpperCase()],
+     ["Notice / ARN / reference",document.getElementById("gstNoticeReference").value.trim()],
+     ["Notice issue / service date",document.getElementById("gstNoticeDate").value],
+     ["Reply deadline shown",document.getElementById("gstNoticeDeadline").value],
+     ["Tax period / financial year",document.getElementById("gstNoticePeriod").value.trim()],
+     ["Amount involved (INR)",document.getElementById("gstNoticeAmount").value.trim()]
+    ].filter(([,value])=>value).map(([label,value])=>label+": "+value).join(" | "):"";
+    const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+(gstNoticeDetails?"GST notice details: "+gstNoticeDetails+" | ":"")+baseBrief;
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
    // Standard callback enquiries and selected business plans remain free. A direct business/GST service enquiry without a selected plan uses the linked ₹299 UPI checkout, like other paid Popular Assistance enquiries.
