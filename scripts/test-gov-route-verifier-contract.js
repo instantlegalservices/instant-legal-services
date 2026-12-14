@@ -46,7 +46,7 @@ must(hasAuthorityEvidence("", "any source") === false, "Missing authority metada
 
 must(!fn.includes("ils_government_route_catalog"), "Obsolete government route catalog must not be referenced");
 must(!fn.includes(".from(\"gov_route_verification_snapshots\").insert"), "Snapshot writes must go through the authenticated RPC");
-must(admin.includes('from("gov_service_routes")'), "Admin route view must use current route registry");
+must(admin.includes('action:"dashboard"'), "Admin route view must use the admin-only dashboard endpoint");
 must(admin.includes('action:"dashboard"'), "Admin route view must use the admin-only dashboard endpoint");
 must(!admin.includes('from("gov_route_verification_snapshots")'), "Admin browser client must not directly query private verification snapshots");
 must(!admin.includes('from("gov_service_routes")'), "Admin browser client must not directly query government route registry");
