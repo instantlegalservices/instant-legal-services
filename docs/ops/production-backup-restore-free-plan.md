@@ -1,0 +1,127 @@
+# Production Backup and Restore Runbook (Supabase Free Plan)
+
+**Status:** proposed operational runbook; not yet executed against Production.  
+**Project:** `odqebkdzkjfxzyzbrndt`  
+**Database:** PostgreSQL 17  
+**Purpose:** establish a recoverable, low-cost backup before applying Production migrations.
+
+## Safety rules
+
+- Never put a database password, Supabase access token, service-role key, Storage S3 secret, or decrypted dump in Git, issues, chat, workflow logs, or public artifacts.
+- Use a dedicated operator workstation or a private CI runner. Prefer a private, encrypted off-site destination controlled by ILS.
+- Do not upload plaintext dumps to GitHub Actions artifacts or repository releases.
+- Do not run restore commands against Production as a test. Restore into a disposable isolated PostgreSQL 17 environment first.
+- A database dump is not a complete project backup: Supabase Storage object bytes must be exported separately. Database backups contain Storage metadata, not the underlying file contents.
+- Record the backup timestamp, source project ref, CLI version, PostgreSQL version, object counts, checksums, encryption status, and restore-test result. Do not record secrets.
+
+## 1. Operator prerequisites
+
+On a trusted workstation/private runner:
+
+- Supabase CLI compatible with the current project.
+- Docker available (the CLI uses the Supabase Postgres image for `db dump`).
+- `psql` / PostgreSQL 17 client tools for restore validation.
+- `age` (or an approved equivalent) for client-side encryption.
+- An off-site private destination with restricted write/read permissions and lifecycle retention.
+- A separately stored decryption key. Do not store the decryption key beside the encrypted backups.
+
+Obtain the database connection string from the Supabase Dashboard **Connect** panel. Keep it in a local environment variable or secret manager. Never paste it into chat or commit it.
+
+## 2. Create logical database exports
+
+Run from a protected shell. Use a timestamped directory on an encrypted local disk with restrictive permissions.
+
+```bash
+set -euo pipefail
+umask 077
+export BACKUP_DIR="${BACKUP_DIR:-./ils-production-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
+mkdir -p "$BACKUP_DIR"
+: "${SUPABASE_DB_URL:?Set SUPABASE_DB_URL in your secure shell/secret manager}"
+
+supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_DIR/roles.sql" --role-only
+supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_DIR/schema.sql"
+supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_DIR/data.sql" --use-copy --data-only
+
+test -s "$BACKUP_DIR/roles.sql"
+test -s "$BACKUP_DIR/schema.sql"
+test -s "$BACKUP_DIR/data.sql"
+sha256sum "$BACKUP_DIR"/*.sql > "$BACKUP_DIR/SHA256SUMS"
+```
+
+The Supabase CLI applies Supabase-specific filtering; do not substitute a raw full-cluster `pg_dump` without validating compatibility. Custom role passwords are not included and must be reset securely if required after restore.
+
+## 3. Encrypt before off-site transfer
+
+Use an approved public-key encryption workflow (for example, `age`) with the recipient public key stored as a non-secret configuration value and the private identity stored separately in a password manager/secret manager.
+
+Example:
+
+```bash
+age -r "$BACKUP_AGE_RECIPIENT" -o "$BACKUP_DIR/database-backup.tar.gz.age" < <(
+  tar -C "$BACKUP_DIR" -czf - roles.sql schema.sql data.sql SHA256SUMS
+)
+```
+
+Verify the encrypted file exists and is non-empty. Upload only the encrypted archive to the private off-site destination (S3-compatible storage, encrypted cloud drive, or another approved store). Configure object versioning and lifecycle retention there. Keep a second copy in a separate failure domain where practical.
+
+Do not use a public bucket. Do not put the encryption private key in the same bucket as the backup.
+
+## 4. Back up Supabase Storage object bytes separately
+
+Supabase database dumps include Storage metadata but **not the actual file bytes**.
+
+Inventory all buckets, especially private buckets containing payment proofs, advocate documents/photos, client matter documents, and other business records. Export every required object through the Supabase Storage API/CLI or the project's S3-compatible Storage endpoint. Preserve bucket name and object path.
+
+- Store object exports in a separate encrypted archive.
+- Generate a manifest containing bucket, object path, byte size, MIME type where available, and SHA-256 checksum.
+- Confirm object counts and total bytes against the source inventory.
+- Keep private object backups private; do not make payment proofs or client documents public.
+- Do not assume a database-only backup can restore deleted files.
+
+## 5. Off-site retention and evidence
+
+Suggested starting policy (confirm available storage and cost before enabling): keep 14 daily encrypted database backups and 4 weekly copies; apply an independently chosen retention policy to Storage objects based on legal/business retention obligations. Retention is a proposal, not an existing configured policy.
+
+For each backup, retain a small non-secret manifest:
+
+- UTC creation time and project ref.
+- Supabase CLI and PostgreSQL versions.
+- Dump filenames, sizes, SHA-256 checksums.
+- Storage bucket/object counts, bytes and manifest checksum.
+- Encryption method/key identifier (never the private key).
+- Off-site object IDs/paths and upload verification.
+- Restore drill date, target environment/version, and result.
+
+## 6. Restore drill (isolated environment only)
+
+1. Provision or start a disposable isolated PostgreSQL 17 restore target. Do not use Production.
+2. Download the encrypted archive and verify its checksum before decryption.
+3. Decrypt using the separately protected private identity.
+4. Restore roles, schema, and data in the documented sequence, using the Supabase migration guide's restore procedure and a single transaction where compatible.
+5. Reset passwords for custom login roles as required; configure Supabase-specific Auth, JWT, SMTP, Edge Functions, and external integrations separately.
+6. Restore Storage object bytes separately and verify object manifest checksums and private bucket access boundaries.
+7. Verify key tables, row counts, functions, triggers, RLS policies, extensions, Storage metadata/object counts, and application-critical invariants.
+8. Record failures and resolve them before calling the backup recoverable.
+
+A successful dump or upload alone is **not** a successful restore test.
+
+## 7. Production migration release gate
+
+Do not apply a Production schema/data migration until all of the following are recorded:
+
+- Fresh database export completed and encrypted.
+- Off-site upload completed and independently checksum-verified.
+- Required Storage objects backed up and manifest verified.
+- A restore drill has succeeded on an isolated target, or a documented equivalent recovery proof has been accepted.
+- Migration has passed CI/PostgreSQL integration and read-only Production preflight.
+- A rollback/recovery owner and maintenance window are identified.
+
+If any gate is missing, hold the Production migration. Do not enable paid PITR or upgrade the Supabase plan without explicit cost approval.
+
+## Official references
+
+- [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
+- [Supabase CLI db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+- [Supabase Storage: Download Objects](https://supabase.com/docs/guides/storage/management/download-objects)
+
