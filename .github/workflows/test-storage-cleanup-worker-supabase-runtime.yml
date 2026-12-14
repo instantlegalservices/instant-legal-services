@@ -108,7 +108,7 @@ jobs:
           done
           cat /tmp/ils-storage-worker.log
           exit 1
-      - name: Verify real Supabase Storage deletion and retry behavior
+      - name: Verify real Supabase Storage object deletion
         shell: bash
         run: |
           set -a
