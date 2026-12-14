@@ -87,7 +87,7 @@ const gstIntakeContracts=[
  ['id="gstNoticeAmount"',"notice amount field"],
  ['gstNoticeOptionLabels.has(selected)',"notice-specific field visibility"],
  ['GST notice details: ',"CRM brief enrichment"],
- ['Do not share GST portal password, OTP',"GST credential safety"]
+ ['do not share GST portal password, OTP',"GST credential safety"]
 ];
 for(const [token,label] of gstIntakeContracts)if(!assistance.includes(token))throw new Error("GST smart intake missing "+label);
 if(!/createOrder\(["']ils-enquiry-fee-199["'],details/.test(assistance))throw new Error("GST smart intake must preserve existing order/checkout path.");
