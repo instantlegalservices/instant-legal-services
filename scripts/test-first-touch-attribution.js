@@ -13,7 +13,7 @@ try {
   await page.locator('a.popular-card[aria-label="GST and Compliance"]').click();
   await page.waitForURL(/services\/gst-assistance\//);
   await page.locator('a[href*="assistance.html?service=business-compliance"]').first().click();
-  await page.waitForURL(/assistance\.html\\?service=business-compliance/);
+  await page.waitForURL(/assistance\.html\?service=business-compliance/);
   const query = new URL(page.url()).searchParams;
   assert.equal(query.get("utm_source"), "instagram");
   assert.equal(query.get("utm_medium"), "social");
