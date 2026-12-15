@@ -6,25 +6,19 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { createClient } = require("@supabase/supabase-js");
 
-const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const root = path.resolve(process.env.BACKUP_STORAGE_DIR || "./backup/storage");
 
-if (!/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
-  throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
-}
-
-const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
-
-async function api(url) {
-  const response = await fetch(url, { headers });
-  if (!response.ok) throw new Error("Supabase Storage API failed with HTTP " + response.status + ".");
-  return response;
-}
-
 function safeFilePath(bucket, objectPath) {
-  const target = path.resolve(root, bucket, ...objectPath.split("/"));
-  if (!target.startsWith(root + path.sep)) throw new Error("Unsafe Storage object path.");
+  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\\\")) {
+    throw new Error("Unsafe Storage bucket name.");
+  }
+  if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\\\") ||
+      objectPath.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Unsafe Storage object path.");
+  }
+  const bucketRoot = path.resolve(root, bucket);
+  const target = path.resolve(bucketRoot, ...objectPath.split("/"));
+  if (!target.startsWith(bucketRoot + path.sep)) throw new Error("Unsafe Storage object path.");
   return target;
 }
 
@@ -72,6 +66,11 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
 }
 
 async function main() {
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!/^https:\\/\\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
+    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+  }
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
   const storageClient = createClient(baseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
