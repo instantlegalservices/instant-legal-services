@@ -34,6 +34,19 @@ async function getClientById(clientId: number) {
     .select("id, client_name, assigned_advocate_id").eq("id", clientId).maybeSingle();
   return error || !data ? null : data;
 }
+async function isClientOwner(userId: string, clientId: number) {
+  if (!userId || !Number.isSafeInteger(clientId) || clientId < 1) return false;
+  const profile = await supabaseAdmin.from("customer_profiles")
+    .select("id").eq("user_id", userId).eq("client_requirement_id", clientId)
+    .eq("status", "active").limit(1);
+  if (profile.error) return false;
+  if (profile.data?.length) return true;
+  const request = await supabaseAdmin.from("service_requests")
+    .select("id").eq("user_id", userId).eq("client_requirement_id", clientId).limit(1);
+  if (request.error) return false;
+  return !!request.data?.length;
+}
+
 async function isAdmin(user: any) {
   if (!user?.id) return false;
   const { data, error } = await supabaseAdmin.from("ils_admin_users")
@@ -128,14 +141,15 @@ Deno.serve(async (req) => {
     const assignedAdvocate = await getAssignedAdvocate(user, targetClient.id);
     const advocateAccess = !!assignedAdvocate;
     const clientAccess = !!(accessToken && mobile);
-    if (!adminAccess && !advocateAccess && !clientAccess) return json({ ok: false, message: "You are not authorized for this matter." }, 403);
+    const authenticatedClientAccess = !!(user?.id && await isClientOwner(user.id, targetClient.id));
+    if (!adminAccess && !advocateAccess && !clientAccess && !authenticatedClientAccess) return json({ ok: false, message: "You are not authorized for this matter." }, 403);
 
     if (action === "list") {
       const { data, error } = await supabaseAdmin.from("client_matter_documents")
         .select("id, lead_id, file_name, storage_path, uploaded_by_role, uploaded_by_name, mime_type, file_size, client_visible, created_at")
         .eq("lead_id", targetClient.id).order("created_at", { ascending: false });
       if (error) return json({ ok: false, message: error.message }, 500);
-      const visibleDocuments = clientAccess ? (data || []).filter((d) => d.client_visible === true) : (data || []);
+      const visibleDocuments = (clientAccess || authenticatedClientAccess) ? (data || []).filter((d) => d.client_visible === true) : (data || []);
       const documents = await Promise.all(visibleDocuments.map(async (doc) => {
         const { data: signed, error: signedError } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(doc.storage_path, 300);
         return { id: doc.id, lead_id: doc.lead_id, file_name: doc.file_name, uploaded_by_role: doc.uploaded_by_role, uploaded_by_name: doc.uploaded_by_name, mime_type: doc.mime_type, file_size: doc.file_size, client_visible: doc.client_visible, created_at: doc.created_at, signed_url: signedError ? null : signed?.signedUrl || null };
@@ -167,7 +181,7 @@ Deno.serve(async (req) => {
       const { data: document, error } = await supabaseAdmin.from("client_matter_documents")
         .select("id, lead_id, file_name, storage_path, client_visible").eq("id", documentId).maybeSingle();
       if (error || !document) return json({ ok: false, message: "Document not found." }, 404);
-      if (clientAccess && document.client_visible !== true) return json({ ok: false, message: "This document is not available to the client." }, 403);
+      if ((clientAccess || authenticatedClientAccess) && document.client_visible !== true) return json({ ok: false, message: "This document is not available to the client." }, 403);
       if (document.lead_id !== targetClient.id) return json({ ok: false, message: "Document does not belong to this matter." }, 403);
       const { data: signed, error: signedError } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(document.storage_path, 300);
       if (signedError || !signed?.signedUrl) return json({ ok: false, message: "Unable to create secure document link." }, 500);

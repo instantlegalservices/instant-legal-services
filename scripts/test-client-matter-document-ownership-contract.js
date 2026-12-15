@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("supabase/functions/client-matter-documents/index.ts", "utf8");
+const customerPortal = fs.readFileSync("customer-portal.html", "utf8");
 
 assert.match(source, /async function isAdmin\(user: any\)[\s\S]*?if \(!user\?\.id\) return false[\s\S]*?from\("ils_admin_users"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?return !error && !!data/,
   "admin document access must be bound to an explicitly configured auth user ID");
@@ -31,5 +32,21 @@ const escapeLikePattern = value => value.replace(/[\\%_]/g, "\\$&");
 assert.equal(escapeLikePattern("user_name@example.com"), "user\\_name@example.com");
 assert.equal(escapeLikePattern("user%name@example.com"), "user\\%name@example.com");
 assert.equal(escapeLikePattern("user\\\\name@example.com"), "user\\\\\\\\name@example.com");
+
+assert.match(source, /async function isClientOwner\(userId: string, clientId: number\)[\s\S]*?customer_profiles[\s\S]*?\.eq\("user_id", userId\)[\s\S]*?\.eq\("client_requirement_id", clientId\)[\s\S]*?\.eq\("status", "active"\)[\s\S]*?service_requests[\s\S]*?\.eq\("user_id", userId\)[\s\S]*?\.eq\("client_requirement_id", clientId\)/,
+  "authenticated customer document access must be bound to an active owned profile or service request");
+assert.match(source, /authenticatedClientAccess = !!\(user\?\.id && await isClientOwner\(user\.id, targetClient\.id\)\)/,
+  "authenticated customer identity must be checked against the target matter");
+assert.match(source, /clientAccess \|\| authenticatedClientAccess[\s\S]*?client_visible === true/,
+  "customer list access must return only client-visible documents");
+assert.match(source, /clientAccess \|\| authenticatedClientAccess\) && document\.client_visible !== true/,
+  "customer download must reject documents not marked client-visible");
+assert.match(source, /document\.lead_id !== targetClient\.id/,
+  "download must reject cross-matter document IDs");
+
+assert.match(customerPortal, /sb\.functions\.invoke\("client-matter-documents",\{body:\{action:"download",client_id:Number\(d\.requirement_id\),document_id:Number\(d\.id\)\}\}\)/,
+  "customer portal must request downloads through the authenticated document Edge Function using the RPC-provided matter ID");
+assert.match(customerPortal, /popup\.location\.href=data\.signed_url/,
+  "customer portal must open only the short-lived signed URL returned by the authorized Edge Function");
 
 console.log("CLIENT_MATTER_DOCUMENT_OWNERSHIP_CONTRACT=PASS");
