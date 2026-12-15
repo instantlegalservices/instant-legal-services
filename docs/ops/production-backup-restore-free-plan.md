@@ -184,3 +184,12 @@ A restore drill is accepted only when the isolated target demonstrates:
 - Required project-level settings and secrets are configured separately, without exposing their values in logs or artifacts.
 
 A successful encrypted artifact upload alone is not a complete Supabase project recovery test.
+
+
+### Object versioning limitation and fail-closed behavior
+
+Supabase Storage object versioning is a newer public-alpha capability. A normal current-object listing excludes noncurrent versions and delete markers unless the version-aware listing options are explicitly requested. The current ILS backup script downloads current object bytes only; it does not yet export archived versions or delete-marker history.
+
+The Storage manifest records each bucket's `versioning_status`. The backup script deliberately aborts if the status is `ENABLED`, `SUSPENDED`, or unknown. This fail-closed behavior prevents an apparently successful backup from silently omitting version history. Do not change this guard or call the backup complete until a separately tested version-aware export is implemented using the supported Storage API/client behavior, including archived versions and delete markers, and its restore is proven in an isolated target.
+
+Version history is distinct from bucket configuration and current-object backup. A restore drill must compare all exported versions and delete markers, not only current file paths, before claiming version-history recovery.
