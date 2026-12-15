@@ -206,7 +206,7 @@ window.ILS_TOOLS = (() => {
             return;
           }
           if(typeof onPaid==='function'){
-            onPaid({ok:true,order_id:existingOrder.id,order_number:existingOrder.order_number||''});
+            onPaid({ok:true,order_id:existingOrder.id,order_number:existingOrder.order_number||'',amount:Number(existingOrder.total||0),currency:existingOrder.currency||'INR'});
           }
           return;
         }
@@ -490,7 +490,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
             '</strong> is paid. Your requested access/report is now unlocked.',
             'ok'
           );
-          if (typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:result.order_number||data.order_number||''});
+          if (typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:result.order_number||data.order_number||'',amount:Number(data.amount||0),currency:data.currency||'INR'});
           return;
         }
 
@@ -717,7 +717,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
             )}</strong> is now paid.`;
         }
 
-        if(typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:verified.order_number||data.order_number||''});
+        if(typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:verified.order_number||data.order_number||'',amount:Number(data.amount||0),currency:data.currency||'INR'});
       },
 
       modal: {
@@ -2715,25 +2715,54 @@ Previous orders"></textarea>
   document.addEventListener(
     'click',
     async e=>{
+      const close=e.target.closest('.tool-export-close');
+      if(close){
+        const modal=document.getElementById(close.dataset.exportModal);
+        if(modal)modal.hidden=true;
+        return;
+      }
       const eb=e.target.closest('.tool-export-buy');
       if(eb){
         const job=exportJobs.get(eb.dataset.exportJob);
-        if(!job)return;
-
+        if(!job||eb.disabled)return;
+        const slug=eb.dataset.exportService;
         eb.disabled=true;
         try{
+          if(!Number.isFinite(configuredExportPrices[slug])){
+            await hydrateConfiguredExportPrices();
+          }
+          const selectedPrice=configuredExportPrices[slug];
+          if(!Number.isFinite(selectedPrice)||selectedPrice<=0){
+            status("The current ILS price could not be verified. No payment order was started.",false);
+            return;
+          }
+          const modal=document.getElementById(eb.dataset.exportJob+"-payment-modal");
+          const paymentStatus=document.getElementById(eb.dataset.exportJob+"-payment-status");
+          if(modal)modal.hidden=false;
+          if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Creating your order at the verified ILS price of ₹"+selectedPrice.toLocaleString("en-IN")+"…";}
+          job.selectedPrice=selectedPrice;
+          job.checkoutIntents[slug]=job.checkoutIntents[slug]||(
+            window.crypto?.randomUUID?window.crypto.randomUUID():
+            "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,ch=>{const r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);})
+          );
           await createOrder(
-            eb.dataset.exportService,
+            slug,
             {
+              checkout_intent_id:job.checkoutIntents[slug],
               tool_slug:job.toolSlug,
-              report_format:eb.dataset.exportService,
+              report_format:slug,
+              selected_display_price_inr:selectedPrice,
               inputs:job.input,
               results:job.orderResult??job.result
             },
             null,
-            ()=>unlockExport(eb.dataset.exportJob),
-            {forceQr:true}
+            orderInfo=>unlockExport(eb.dataset.exportJob,orderInfo),
+            {forceQr:true,autoPay:true,resumeCheckout:true,paymentContainerId:eb.dataset.exportJob+"-payment-status"}
           );
+        }catch(error){
+          console.error("ILS PDF checkout failed.",error);
+          const paymentStatus=document.getElementById(eb.dataset.exportJob+"-payment-status");
+          if(paymentStatus){paymentStatus.className="status err";paymentStatus.textContent=error?.message||"Unable to start UPI checkout. Please try again.";}
         }finally{
           eb.disabled=false;
         }
