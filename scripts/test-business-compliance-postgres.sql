@@ -189,7 +189,7 @@ BEGIN
     'state', 'Uttar Pradesh',
     'city', 'Bareilly',
     'matter', 'Commercial / Corporate',
-    'brief', 'Need monthly GST return assistance.'
+    'brief', 'ILS_SOURCE: source=whatsapp; medium=offline; campaign=bareilly_gst_dec2026; content=qr_poster; referrer=none; landing=/business-compliance.html | Need monthly GST return assistance.'
   ))
   RETURNING id, client_requirement_id INTO v_request_id, v_lead_id;
 
@@ -204,7 +204,8 @@ BEGIN
     AND status = 'New'
     AND payment_status = 'Pending'
     AND brief_requirement LIKE '%Wholesale / Trading%'
-    AND brief_requirement LIKE '%GST return / notice / portal issue%';
+    AND brief_requirement LIKE '%GST return / notice / portal issue%'
+    AND brief_requirement LIKE '%ILS_SOURCE: source=whatsapp; medium=offline; campaign=bareilly_gst_dec2026; content=qr_poster%';
   IF v_lead_count <> 1 THEN
     RAISE EXCEPTION 'universal intake did not create exactly one correctly populated CRM lead';
   END IF;
