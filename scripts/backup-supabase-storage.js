@@ -100,6 +100,24 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
   } while (cursor);
 }
 
+function normalizeBucket(bucket) {
+  if (!bucket || typeof bucket.name !== "string" || !bucket.name ||
+      bucket.name === "." || bucket.name === ".." || bucket.name.includes("/") || bucket.name.includes("\\")) {
+    throw new Error("Invalid Storage bucket entry.");
+  }
+  const versioningStatus = bucket.versioning_status || "UNKNOWN";
+  if (!["DISABLED", "ENABLED", "SUSPENDED"].includes(versioningStatus)) {
+    throw new Error("Unsupported or unknown Storage versioning state for bucket " + bucket.name + ".");
+  }
+  return {
+    id: bucket.id || null, name: bucket.name, public: Boolean(bucket.public),
+    versioning_status: versioningStatus,
+    file_size_limit: bucket.file_size_limit ?? null,
+    allowed_mime_types: Array.isArray(bucket.allowed_mime_types) ? bucket.allowed_mime_types : null,
+    created_at: bucket.created_at || null, updated_at: bucket.updated_at || null,
+  };
+}
+
 async function main() {
   const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -114,20 +132,7 @@ async function main() {
   if (bucketError) throw new Error("Storage bucket inventory failed: " + bucketError.message);
   if (!Array.isArray(buckets)) throw new Error("Unexpected Storage bucket listing response.");
 
-  const bucketInventory = buckets.map((bucket) => {
-    if (!bucket || typeof bucket.name !== "string" || !bucket.name) throw new Error("Invalid Storage bucket entry.");
-    const versioningStatus = bucket.versioning_status || "UNKNOWN";
-    if (!["DISABLED", "ENABLED", "SUSPENDED"].includes(versioningStatus)) {
-      throw new Error("Unsupported or unknown Storage versioning state for bucket " + bucket.name + ".");
-    }
-    return {
-      id: bucket.id || null, name: bucket.name, public: Boolean(bucket.public),
-      versioning_status: versioningStatus,
-      file_size_limit: bucket.file_size_limit ?? null,
-      allowed_mime_types: Array.isArray(bucket.allowed_mime_types) ? bucket.allowed_mime_types : null,
-      created_at: bucket.created_at || null, updated_at: bucket.updated_at || null,
-    };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  const bucketInventory = buckets.map(normalizeBucket).sort((a, b) => a.name.localeCompare(b.name));
 
   const manifest = [];
   for (const bucket of bucketInventory) await walkPrefix(storageClient.storage, bucket.name, "", manifest);
@@ -159,4 +164,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, safeFilePath, normalizeVersion, backupPathFor, downloadObject, recordDeleteMarker, walkPrefix };
+module.exports = { main, safeFilePath, normalizeVersion, normalizeBucket, backupPathFor, downloadObject, recordDeleteMarker, walkPrefix };
