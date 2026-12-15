@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
     .select("user_id").eq("user_id", uid).maybeSingle();
   if (adminError || !adminRow) return json({ ok: false, code: "ADMIN_REQUIRED" }, 403);
 
-  // Do not bypass the verifier role or write snapshots with the service role.
+  // The Edge Function authenticates the verifier; the service-role RPC is the trusted, server-only snapshot write boundary.
   const { data: verifier, error: verifierError } = await admin.from("gov_verifiers")
     .select("status").eq("user_id", uid).maybeSingle();
   if (verifierError) return json({ ok: false, code: "VERIFIER_LOOKUP_FAILED" }, 503);
