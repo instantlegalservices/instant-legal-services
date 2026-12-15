@@ -6,6 +6,7 @@ on:
       - "supabase/functions/razorpay-webhook/index.ts"
       - "supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql"
       - "supabase/test-only/20261215150000_atomic_razorpay_payment_finalization_test_only.sql"
+      - "supabase/test-only/tests/razorpay-atomic-finalization.test.sql"
       - "scripts/test-razorpay-captured-payment-verification.js"
       - ".github/workflows/test-razorpay-captured-payment-verification.yml"
   workflow_dispatch:
