@@ -1,0 +1,23 @@
+name: Admin Dashboard Stats Isolation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "admin.html"
+      - "scripts/test-admin-stats-isolated-diagnostics.js"
+      - ".github/workflows/test-admin-stats-isolated-diagnostics.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate independent Admin stats failure handling
+        run: node scripts/test-admin-stats-isolated-diagnostics.js
