@@ -75,9 +75,9 @@ console.log('PASS: RFC4180 CSV parsing, supplier-aware matching, duplicate detec
 assert.ok(toolSource.includes('api.reconcile(books,gst,mode)'), 'GST reconciliation UI must use the validated engine');
 assert.ok(!toolSource.includes('function gstCsvRows('), 'obsolete invoice-only CSV parser must be removed');
 assert.ok(toolSource.includes("exportCTA(reportSlug,r,details,title+' Report',{orderResult:r})"), 'Paid reconciliation reports must separate local detail rows from order metadata');
-assert.ok(toolsSource.includes('results:job.orderResult??job.result'), 'Only the aggregate order result may be persisted for private reconciliation reports');
-assert.ok(toolsSource.includes('detailed rows remain in this browser session'), 'Privacy notice must explain local-only detailed report output');
-assert.ok(toolsSource.includes('Array.isArray(obj)'), 'Printable report export must render detail-row arrays');
+assert.ok(toolSource.includes('results:job.orderResult??job.result'), 'Only the aggregate order result may be persisted for private reconciliation reports');
+assert.ok(toolSource.includes('detailed rows remain in this browser session'), 'Privacy notice must explain local-only detailed report output');
+assert.ok(toolSource.includes('Array.isArray(obj)'), 'Printable report export must render detail-row arrays');
 assert.ok(toolsHtml.indexOf('ils-gst-reconciliation.js') < toolsHtml.indexOf('ils-tools.js'), 'Reconciliation engine must load before tool UI');
 assert.ok(toolsHtml.indexOf('ils-gst-dates.js') < toolsHtml.indexOf('ils-tools.js'), 'GST date helper must load before tool UI');
-assert.ok(toolsSource.includes('window.ILS_GST_DATES.getPlanningDueDate'), 'Due-date planner must use validated State/UT-aware date helper');
+assert.ok(toolSource.includes('window.ILS_GST_DATES.getPlanningDueDate'), 'Due-date planner must use validated State/UT-aware date helper');
