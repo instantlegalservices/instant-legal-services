@@ -760,10 +760,19 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     micro19: { slug:'tool-output-micro-19', name:'Guided Output', desc:'Result + guided explanation + PDF' },
     micro29: { slug:'tool-output-micro-29', name:'Detailed Output', desc:'Detailed result + assumptions + PDF' },
     micro39: { slug:'tool-output-micro-39', name:'Professional Output', desc:'Professional result pack + PDF' },
-    basic: { slug:'accounting-print-basic', name:'Basic Report', desc:'Calculation summary + PDF' },
-    guided: { slug:'professional-report-guided', name:'Guided Report', desc:'Summary + step-by-step explanation + assumptions' },
-    professional: { slug:'professional-report-professional', name:'Professional Report', desc:'Detailed inputs + formulas + guidance + PDF' }
+    basic: { standardSlug:'professional-report-basic', accountingSlug:'accounting-print-basic', name:'Basic Report', desc:'Calculation summary + PDF' },
+    guided: { standardSlug:'professional-report-guided', accountingSlug:'accounting-print-guided', name:'Guided Report', desc:'Summary + step-by-step explanation + assumptions' },
+    professional: { standardSlug:'professional-report-professional', accountingSlug:'accounting-print-professional', name:'Professional Report', desc:'Detailed inputs + formulas + guidance + PDF' }
   };
+  function exportServicesFor(toolSlug){
+    const category=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug)?.category;
+    const accounting=category==="accounting";
+    return Object.entries(exportServices).map(([key,service])=>({
+      key,
+      ...service,
+      slug:service.slug||(accounting?service.accountingSlug:service.standardSlug)
+    }));
+  }
   const exportJobs = new Map();
   let configuredExportPrices = {};
   let exportPriceLoadState = 'loading';
@@ -803,7 +812,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     exportPriceHydrationPromise=(async()=>{
       const sb=window.ILS?.ready?.() || await window.ILS?.init?.();
       if(!sb)throw new Error("ILS pricing connection unavailable.");
-      const slugs=[...new Set(Object.values(exportServices).map(x=>x.slug))];
+      const slugs=[...new Set(Object.values(exportServices).flatMap(x=>[x.slug,x.standardSlug,x.accountingSlug].filter(Boolean)))];
       const {data:services,error:serviceError}=await sb.from("services").select("id,slug").in("slug",slugs).eq("is_active",true);
       if(serviceError)throw serviceError;
       const slugById=Object.fromEntries((services||[]).map(x=>[x.id,x.slug]));
@@ -861,7 +870,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     const jobId=`ils-tool-export-${++exportJobSeq}`;
     exportJobs.set(jobId,{toolSlug,input,result,title,orderResult:options.orderResult??result,checkoutIntents:{}});
     void hydrateConfiguredExportPrices();
-    const cards=Object.entries(exportServices).map(([key,p])=>`<div class="card" style="padding:14px;flex:1;min-width:190px"><strong>${esc(p.name)}</strong><div class="tool-export-price" style="font-size:1.25rem;font-weight:800;margin:6px 0">Checking live price…</div><small>${esc(p.desc)}</small><button type="button" class="btn btn-primary tool-export-buy" data-export-job="${jobId}" data-export-service="${esc(p.slug)}" disabled style="width:100%;margin-top:10px">Checking live price…</button></div>`).join("");
+    const cards=exportServicesFor(toolSlug).map(p=>`<div class="card" style="padding:14px;flex:1;min-width:190px"><strong>${esc(p.name)}</strong><div class="tool-export-price" style="font-size:1.25rem;font-weight:800;margin:6px 0">Checking live price…</div><small>${esc(p.desc)}</small><button type="button" class="btn btn-primary tool-export-buy" data-export-job="${jobId}" data-export-service="${esc(p.slug)}" disabled style="width:100%;margin-top:10px">Checking live price…</button></div>`).join("");
     return `<div class="notice" style="margin-top:16px"><strong>Download PDF — Paid</strong><p style="margin:6px 0">Your calculation is free. Choose the report format you want; the current ILS price is loaded from the active service-pricing record before checkout.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${cards}</div><small data-export-price-state style="display:block;margin-top:10px">Checking current ILS prices…</small><div id="${jobId}-ready" style="margin-top:10px"></div><div id="${jobId}-payment-modal" hidden role="dialog" aria-modal="true" aria-label="ILS UPI payment" style="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px"><div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#101a29;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:18px;box-shadow:0 20px 70px rgba(0,0,0,.45)"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong>Complete payment via UPI</strong><button type="button" class="btn btn-ghost tool-export-close" data-export-modal="${jobId}-payment-modal" aria-label="Close payment window">Close</button></div><p style="margin:8px 0 12px">Your selected ILS PDF report will unlock after payment verification.</p><div id="${jobId}-payment-status" class="status">Preparing secure UPI checkout…</div></div></div></div>`;
   }
 
