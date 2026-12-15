@@ -5,7 +5,9 @@ const fs = require("node:fs");
 (async()=>{
   const browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+  page.on("download",()=>{downloadCount++;});
   const errors=[];
+  let downloadCount=0;
   const accountingTiers=[
     ["tool-output-micro-9",9],["tool-output-micro-19",19],["tool-output-micro-29",29],["tool-output-micro-39",39],
     ["accounting-print-basic",45],["accounting-print-guided",85],["accounting-print-professional",125]
@@ -117,18 +119,19 @@ const fs = require("node:fs");
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             mode:window.__ilsToolExportE2E.proofMode
           }),jobId);
-          if(lockedWhilePending.unlocked)throw new Error("Pending UPI proof incorrectly unlocked a PDF.");
+          if(lockedWhilePending.unlocked||downloadCount!==0)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
           await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Payment proof was not verified"),{timeout:15000});
           const lockedAfterRejection=await page.evaluate(id=>({
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             buttonDisabled:document.querySelector("#upiPaidBtn")?.disabled
           }),jobId);
-          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled)throw new Error("Rejected proof must remain locked and allow a corrected resubmission.");
+          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled||downloadCount!==0)throw new Error("Rejected proof must remain locked, allow a corrected resubmission, and never download a PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
           await proofButton.click();
           const download=await downloadPromise;
+          if(downloadCount!==1)throw new Error("Exactly one PDF download must occur after server-confirmed payment.");
           if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
           const filePath=await download.path();
           const bytes=fs.readFileSync(filePath);
