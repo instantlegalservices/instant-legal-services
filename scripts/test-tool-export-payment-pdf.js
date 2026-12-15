@@ -83,8 +83,6 @@ const fs = require("node:fs");
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
-    await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
-
     await page.locator('.tool-card .tool-open[data-tool="profit-loss-tool"]').click();
     await page.locator("#plAccountingMode").click();
     await page.locator("#toolWorkspace #acRevenue").fill("100000");
@@ -93,6 +91,7 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acOtherIncome").fill("5000");
     await page.locator("#toolWorkspace #acOtherExpense").fill("3000");
     await page.locator("#toolWorkspace #acMake").click();
+    await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
 
     const workspace=page.locator("#toolWorkspace");
     await workspace.locator(".tool-export-buy").first().waitFor({state:"visible"});
