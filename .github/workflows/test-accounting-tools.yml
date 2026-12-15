@@ -566,6 +566,12 @@ jobs:
           BASE_URL: http://127.0.0.1:4173/tools.html
         run: node scripts/test-tool-export-payment-pdf.js
 
+
+      - name: Verify Hindi and English bilingual PDF font rendering
+        env:
+          BASE_URL: http://127.0.0.1:4173/tools.html
+        run: node scripts/test-bilingual-pdf-render.js
+
       - name: Stop local site
         if: always()
         run: |
