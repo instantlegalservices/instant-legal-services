@@ -43,7 +43,7 @@ for (const migration of [prodMigration, testMigration]) {
   assert.match(migration, /ORDER_SERVICE_MAPPING_INVALID/);
   assert.match(migration, /ON CONFLICT \(user_id, service_id, order_id\)/);
   assert.match(migration, /REVOKE ALL ON FUNCTION/);
-  assert.match(migration, /GRANT EXECUTE .*service_role/);
+  assert.match(migration, /GRANT EXECUTE[\\s\\S]*TO service_role/);
 }
 assert.match(prodMigration, /payment_events\(payment_id, event_type, payload\)/);
 assert.match(testMigration, /payment_events\(payment_id, event_type, data\)/);
