@@ -71,6 +71,9 @@ BEGIN
     IF coalesce(p_source_snapshot,'{}'::jsonb) = '{}'::jsonb THEN
       RAISE EXCEPTION 'PASS_REQUIRES_SOURCE_SNAPSHOT';
     END IF;
+    IF coalesce(p_source_snapshot #>> '{evidence_flags,official_source_identity_match}','false') <> 'true' THEN
+      RAISE EXCEPTION 'PASS_REQUIRES_OFFICIAL_SOURCE_IDENTITY';
+    END IF;
   END IF;
   INSERT INTO public.gov_route_verification_snapshots(
     route_id,checked_by,http_status,final_url,redirect_chain,page_title,
@@ -127,6 +130,7 @@ BEGIN
      OR v_snap.checked_by IS NULL
      OR v_snap.checked_by = p_actor_user_id
      OR coalesce(v_snap.source_snapshot,'{}'::jsonb)='{}'::jsonb
+     OR coalesce(v_snap.source_snapshot #>> '{evidence_flags,official_source_identity_match}','false') <> 'true'
      OR jsonb_typeof(v_snap.redirect_chain)<>'array' THEN
     RAISE EXCEPTION 'VERIFICATION_GATE_FAILED_OR_SEPARATION_OF_DUTIES_REQUIRED';
   END IF;
