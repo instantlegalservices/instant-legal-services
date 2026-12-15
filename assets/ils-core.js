@@ -496,7 +496,7 @@ window.ILS = (() => {
         payload.matter,
 
       brief_requirement:
-        String(payload.brief || "").trim()
+        String(payload.brief || "").trim().slice(0, 3000)
     };
 
     const checkoutIntentId = String(payload.checkout_intent_id || "").trim();
