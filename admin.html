@@ -496,7 +496,10 @@ async function loadStats(){
   try{
     const [leads,adv,jud,newLeads]=await Promise.all([
       countTable("client_requirements"),
-      countTable("advocate_registrations"),
+      sb.rpc("ils_admin_count_advocate_registrations").then(({data,error})=>{
+        if(error)throw error;
+        return Number(data||0);
+      }),
       countTable("judgments",q=>q.eq("is_verified",true)),
       countTable("client_requirements",q=>q.eq("status","New"))
     ]);
