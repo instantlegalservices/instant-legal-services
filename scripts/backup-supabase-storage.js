@@ -8,7 +8,7 @@ const { createClient } = require("@supabase/supabase-js");
 const root = path.resolve(process.env.BACKUP_STORAGE_DIR || "./backup/storage");
 
 function safeFilePath(bucket, objectPath) {
-  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\")) {
+  if (typeof bucket !== "string" || !bucket || bucket === "." || bucket === ".." || bucket.includes("/") || bucket.includes("\\")) {
     throw new Error("Unsafe Storage bucket name.");
   }
   if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\") ||
@@ -84,7 +84,7 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
       throw new Error("Unexpected Storage listV2 response shape.");
     }
     for (const folder of data.folders) {
-      if (!folder || typeof folder.name !== "string" || folder.name.includes("\\") || folder.name === "." || folder.name === "..") {
+      if (!folder || typeof folder.name !== "string" || folder.name.includes("/") || folder.name.includes("\\") || folder.name === "." || folder.name === "..") {
         throw new Error("Invalid Storage folder entry.");
       }
       await walkPrefix(storage, bucket, prefix ? prefix + "/" + folder.name : folder.name, manifest);
