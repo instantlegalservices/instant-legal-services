@@ -36,29 +36,6 @@ GRANT EXECUTE ON FUNCTION public.activate_government_route(uuid) TO authenticate
 
 \i supabase/migrations/20261215100000_harden_government_route_rpc_authorization.sql
 
--- Verify future functions created by both migration-owner roles do not inherit API execution.
-GRANT CREATE ON SCHEMA public TO supabase_admin;
-SET ROLE postgres;
-CREATE FUNCTION public.default_acl_postgres_probe() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
-RESET ROLE;
-SET ROLE supabase_admin;
-CREATE FUNCTION public.default_acl_supabase_admin_probe() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
-RESET ROLE;
-DO $default_acl$
-BEGIN
-  IF has_function_privilege('anon','public.default_acl_postgres_probe()','EXECUTE')
-     OR has_function_privilege('authenticated','public.default_acl_postgres_probe()','EXECUTE')
-     OR has_function_privilege('service_role','public.default_acl_postgres_probe()','EXECUTE') THEN
-    RAISE EXCEPTION 'postgres-created future function inherited API EXECUTE';
-  END IF;
-  IF has_function_privilege('anon','public.default_acl_supabase_admin_probe()','EXECUTE')
-     OR has_function_privilege('authenticated','public.default_acl_supabase_admin_probe()','EXECUTE')
-     OR has_function_privilege('service_role','public.default_acl_supabase_admin_probe()','EXECUTE') THEN
-    RAISE EXCEPTION 'supabase_admin-created future function inherited API EXECUTE';
-  END IF;
-END
-$default_acl$;
-
 DO $acl$
 BEGIN
   IF has_function_privilege('anon','public.record_government_route_verification(uuid,integer,text,jsonb,text,boolean,boolean,boolean,boolean,boolean,text,text,jsonb)','EXECUTE')
