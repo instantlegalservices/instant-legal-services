@@ -62,6 +62,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate Storage backup script syntax
+        run: node --check scripts/backup-supabase-storage.js
+
       - name: Create database and Storage exports
         shell: bash
         run: |
