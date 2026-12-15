@@ -31,7 +31,7 @@ test("listV2 exports current objects, archived versions, delete markers and curs
         hasNext: false,
       } },
     ],
-    nested: [
+    "nested/": [
       { data: { folders: [], objects: [
         { name: "inside.txt", version: "nested-version-1", archived_at: null, is_versioned: true, metadata: { mimetype: "text/plain" } },
       ], hasNext: false } },
