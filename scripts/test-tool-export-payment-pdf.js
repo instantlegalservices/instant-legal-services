@@ -128,7 +128,7 @@ const fs = require("node:fs");
             }
             return chunks.join(" ");
           },Array.from(bytes));
-          for(const expected of ["Profit & Loss Calculator","Basic Report","ILS-E2E-45","INR 45","revenue","cost"]){
+          for(const expected of ["Profit & Loss Report","Basic Report","ILS-E2E-45","INR 45","revenue","cogs","gross"]){
             if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content: "+expected);
           }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
