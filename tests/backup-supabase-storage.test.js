@@ -9,7 +9,7 @@ const crypto = require("node:crypto");
 
 const tempRoot = path.join(os.tmpdir(), "ils-storage-backup-fixture-" + process.pid);
 process.env.BACKUP_STORAGE_DIR = tempRoot;
-const { walkPrefix, safeFilePath, normalizeVersion, backupPathFor } = require("../scripts/backup-supabase-storage");
+const { walkPrefix, safeFilePath, normalizeVersion, backupPathFor, recordDeleteMarker } = require("../scripts/backup-supabase-storage");
 
 test("listV2 exports current objects, archived versions, delete markers and cursor pages", async () => {
   const listingCalls = [];
@@ -93,7 +93,7 @@ test("listV2 fails closed on invalid pagination metadata", async () => {
 test("version metadata rejects unsafe names and malformed version identifiers", () => {
   assert.throws(() => normalizeVersion({ name: "../escape.txt" }), /Invalid Storage object entry/);
   assert.throws(() => normalizeVersion({ name: "file.txt", version: "../bad" }), /Invalid Storage version identifier/);
-  assert.throws(() => normalizeVersion({ name: "deleted.txt", is_delete_marker: true }), /nothing/);
+  assert.throws(() => recordDeleteMarker("documents", "deleted.txt", { versionId: null }, []), /missing its version identifier/);
 });
 
 test("version backup paths are deterministic, unique per version and traversal-safe", () => {
