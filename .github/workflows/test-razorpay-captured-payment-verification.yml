@@ -1,0 +1,19 @@
+name: Razorpay Captured Payment Verification Contract
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/razorpay-payments/index.ts"
+      - "supabase/functions/razorpay-webhook/index.ts"
+      - "scripts/test-razorpay-captured-payment-verification.js"
+      - ".github/workflows/test-razorpay-captured-payment-verification.yml"
+  workflow_dispatch:
+jobs:
+  captured-payment-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Razorpay captured-payment contract
+        run: node scripts/test-razorpay-captured-payment-verification.js
