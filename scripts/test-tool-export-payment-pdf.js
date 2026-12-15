@@ -79,7 +79,8 @@ const fs = require("node:fs");
       status:200,contentType:"application/javascript",body:"window.supabase={createClient:()=>window.__ilsToolExportFakeSupabase};"
     }));
 
-    const base=(process.env.BASE_URL||"http://127.0.0.1:4173/tools.html").replace(/\\/$/,"");
+    const rawBase=process.env.BASE_URL||"http://127.0.0.1:4173/tools.html";
+    const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
