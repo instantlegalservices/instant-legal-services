@@ -940,10 +940,9 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
       rows.forEach(([label,value])=>{
         const labelLines=wrap(label,bold,9,width-margin*2);
         const valueLines=wrap(value,regular,9,width-margin*2-12);
-        ensureSpace((labelLines.length+valueLines.length)*12+6);
-        labelLines.forEach(line=>{page.drawText(line,{x:margin,y,font:bold,size:9});y-=12;});
-        valueLines.forEach(line=>{page.drawText(line,{x:margin+12,y,font:regular,size:9});y-=12;});
-        y-=5;
+        labelLines.forEach(line=>{ensureSpace(12);page.drawText(line,{x:margin,y,font:bold,size:9});y-=12;});
+        valueLines.forEach(line=>{ensureSpace(12);page.drawText(line,{x:margin+12,y,font:regular,size:9});y-=12;});
+        ensureSpace(5);y-=5;
       });
     };
     drawSection("Inputs",job.input);
