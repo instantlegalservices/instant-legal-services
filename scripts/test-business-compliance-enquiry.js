@@ -14,7 +14,7 @@ await page.route("**/assets/ils-core.js*", route =>
   route.fulfill({
     status: 200,
     contentType: "application/javascript",
-    body: "window.__submittedLead=null;window.ILS={judgments:()=>Promise.resolve([]),advocates:()=>Promise.resolve([]),esc:v=>String(v??''),formatDate:()=>'',parseDistrictCourt:()=>({district:'',court:''})};"
+    body: "window.__submittedLead=null;window.__conversionEvents=[];window.ILS={judgments:()=>Promise.resolve([]),advocates:()=>Promise.resolve([]),esc:v=>String(v??''),formatDate:()=>'',parseDistrictCourt:()=>({district:'',court:''}),submitRequirement:async payload=>{window.__submittedLead=payload;window.__conversionEvents.push('lead');}};"
   })
 );
 await page.route("**/assets/ils-payments.js*", route =>
@@ -142,7 +142,7 @@ try {
   await page.locator("#serviceOption").selectOption({ label: "Business registration" });
   await page.locator("#brief").fill("Need Udyam and shop registration guidance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; }; });
+  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
   await page.locator("#assistForm button[type=submit]").click();
   await page.waitForFunction(() => Array.isArray(window.__orderCall));
   const businessOrder = await page.evaluate(() => window.__orderCall);
@@ -158,6 +158,14 @@ try {
   assert.equal(businessOrder[1].intake_fee_type, "initial_enquiry_and_coordination");
   assert.equal(businessOrder[4].forceQr, true, "business enquiry must use UPI QR checkout");
   assert.equal(businessOrder[4].autoPay, true, "business enquiry must hand off to existing payment flow");
+  const businessLead = await page.evaluate(() => window.__submittedLead);
+  const businessConversionEvents = await page.evaluate(() => window.__conversionEvents);
+  assert.equal(businessLead.name, "Test Business Owner");
+  assert.equal(businessLead.mobile, "9876543210");
+  assert.equal(businessLead.checkout_intent_id, businessOrder[1].checkout_intent_id,
+    "pre-auth CRM lead and authenticated order must share one checkout intent");
+  assert.deepEqual(businessConversionEvents, ["lead", "order"],
+    "CRM lead must be saved before the order/authentication gate");
   assert.equal(await page.locator("#marriagePaymentModal").isVisible(), true, "payment instructions must be shown after enquiry submission");
   // GST enquiries follow the same ₹299 UPI checkout and retain the selected GST service.
   await page.goto(new URL("business-compliance.html?service=gst-returns", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -180,6 +188,14 @@ try {
   assert.equal(gstOrder[1].initial_enquiry_fee_inr, 299);
   assert.equal(gstOrder[4].forceQr, true, "GST enquiry must use UPI QR checkout");
   assert.equal(gstOrder[4].autoPay, true);
+  const gstLead = await page.evaluate(() => window.__submittedLead);
+  const gstConversionEvents = await page.evaluate(() => window.__conversionEvents);
+  assert.equal(gstLead.name, "Test GST Business Owner");
+  assert.equal(gstLead.mobile, "9876543210");
+  assert.equal(gstLead.checkout_intent_id, gstOrder[1].checkout_intent_id,
+    "GST pre-auth lead and order must share one checkout intent");
+  assert.deepEqual(gstConversionEvents, ["lead", "order"],
+    "GST CRM lead must be captured before sign-in/payment handoff");
   // Homepage launch offers: verify every CTA preserves its product selection
   // through the universal business form and the existing ₹299 UPI enquiry checkout.
   const homepageOffers = [
