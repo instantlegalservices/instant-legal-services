@@ -37,10 +37,10 @@ for (const protectedColumn of [
 }
 
 
-const checkoutNormalized = checkoutSql.replace(/--[^\\n]*/g, " ").replace(/\\s+/g, " ").toLowerCase();
+const checkoutNormalized = checkoutSql.replace(/--[^\n]*/g, " ").replace(/\s+/g, " ").toLowerCase();
 assert.match(checkoutNormalized, /add column if not exists checkout_intent_id uuid/);
 assert.match(checkoutNormalized, /create unique index if not exists client_requirements_checkout_intent_id_uidx/);
-const checkoutGrant = checkoutNormalized.match(/grant insert \\(([^)]*)\\) on table public\\.client_requirements to anon/);
+const checkoutGrant = checkoutNormalized.match(/grant insert \(([^)]*)\) on table public\.client_requirements to anon/);
 assert.ok(checkoutGrant, "anonymous checkout intent grant must be column-scoped");
 assert.deepEqual(checkoutGrant[1].split(",").map(x => x.trim()), ["checkout_intent_id"]);
 assert.match(checkoutNormalized, /ils_crm_checkout_intent_mismatch/);
