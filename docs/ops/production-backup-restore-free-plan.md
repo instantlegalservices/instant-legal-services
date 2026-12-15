@@ -73,7 +73,7 @@ Supabase database dumps include Storage metadata but **not the actual file bytes
 Inventory all buckets, especially private buckets containing payment proofs, advocate documents/photos, client matter documents, and other business records. Export every required object through the Supabase Storage API/CLI or the project's S3-compatible Storage endpoint. Preserve bucket name and object path.
 
 - Store object exports in a separate encrypted archive.
-- Generate a manifest containing bucket, object path, byte size, MIME type where available, and SHA-256 checksum.
+- Generate a manifest containing bucket, original object path, version ID, archive timestamp, delete-marker flag, backup path, byte size, MIME type where available, and SHA-256 checksum for every downloaded object version.
 - Confirm object counts and total bytes against the source inventory.
 - Keep private object backups private; do not make payment proofs or client documents public.
 - Do not assume a database-only backup can restore deleted files.
@@ -130,13 +130,13 @@ Create a GitHub Actions environment named `production-backup` and add these valu
 - Environment secret `SUPABASE_SERVICE_ROLE_KEY`: Production service-role key. Keep it only in the protected environment secret store.
 - Environment variable `BACKUP_AGE_RECIPIENT`: age public recipient (starts with `age1`). The matching private identity must remain offline/in a separate password manager; never add it to GitHub.
 
-Then manually run **Actions → Encrypted Production Backup → Run workflow**. The workflow exports database roles/schema/data and all Storage buckets, builds per-object SHA-256 entries, encrypts the combined archive before artifact upload, and uploads only the encrypted archive plus its checksum. Plaintext export files are removed from the runner before upload.
+Then manually run **Actions → Encrypted Production Backup → Run workflow**. The workflow exports database roles/schema/data and all Storage buckets, builds per-version SHA-256 entries plus delete-marker metadata, encrypts the combined archive before artifact upload, and uploads only the encrypted archive plus its checksum. Plaintext export files are removed from the runner before upload.
 
 **Important limitations:**
 
 - GitHub Actions artifact retention is configured to 30 days. This is an interim encrypted recovery copy, not a permanent backup archive or a substitute for independent long-term off-site retention.
 - Download the encrypted artifact to a separately controlled location before its expiry. Verify its checksum and keep the decryption private key separately.
-- Do not call the backup successful until the workflow completes and the Storage object count/bytes in its manifest reconcile with the source inventory.
+- Do not call the backup successful until the workflow completes and its bucket count, object-version count, delete-marker count and byte totals reconcile with the source inventory.
 - A successful workflow is still not a restore drill. The restore must be tested in an isolated PostgreSQL 17 environment and Storage objects verified separately.
 - Do not schedule recurring runs until the first manual backup, artifact download, checksum verification and restore drill have passed.
 - The GitHub Actions environment and secrets must be configured by an authorized repository administrator; this workflow does not create or read secrets.
@@ -186,8 +186,10 @@ A restore drill is accepted only when the isolated target demonstrates:
 A successful encrypted artifact upload alone is not a complete Supabase project recovery test.
 
 
-### Object versioning limitation and fail-closed behavior
+### Object versioning and lifecycle recovery
 
-Supabase Storage object versioning is a public-alpha capability. The current public JavaScript `listV2` reference documents a response containing separate `objects` and `folders` arrays plus cursor-based pagination (`hasNext` / `nextCursor`). It does not currently document a stable contract for including noncurrent versions and delete markers or for downloading a specific archived version.
+Supabase Storage object versioning is currently a public-alpha capability. The exporter uses the documented `listV2` options `noncurrentVersions: "include"` and `deleteMarkers: "include"`, follows cursor pagination, and downloads each non-delete-marker version using its `versionId`. Each version's bytes are stored under a deterministic, collision-resistant backup path; the manifest retains the original bucket/path/version ID, archived timestamp, version flags, byte count, MIME type and SHA-256. Delete markers are recorded as metadata entries and do not have object bytes to download. Bucket versioning status is recorded for every bucket.
 
-The ILS exporter therefore uses only the documented `listV2` response shape and cursor pagination for non-versioned buckets. It deliberately aborts when a bucket's versioning status is `ENABLED`, `SUSPENDED`, or unknown. This fail-closed behavior prevents an apparently successful backup from silently omitting version history. Do not remove this guard or claim version-history recovery until Supabase publishes a stable supported API contract and an implementation is tested against current versions, archived versions, and delete markers.
+The exporter accepts only the documented `DISABLED`, `ENABLED`, or `SUSPENDED` bucket states. An absent or unknown state fails closed. Fixture tests cover current objects, multiple versions at the same path, archived versions, delete markers, version-specific downloads, pagination, checksums and unsafe paths.
+
+**Recovery limitations remain:** object versioning only protects writes/deletes made after it was enabled; it cannot recreate history that Supabase never retained. Lifecycle policies may have already expired older versions. The current exporter records bucket versioning status but does not yet export/recreate lifecycle policy rules. A restore must recreate bucket settings and restore object bytes plus version/delete-marker metadata using a separately tested, supported procedure; simply copying the exported bytes to current paths does not recreate original Storage version history. Treat version-history recovery as incomplete until an isolated restore drill proves the required behavior against a versioned test bucket.

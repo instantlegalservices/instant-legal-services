@@ -26,7 +26,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install pinned Storage SDK for fixture tests
         shell: bash
         run: |
@@ -89,9 +89,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Install pinned Storage SDK for version-aware export
+      - name: Install pinned Storage SDK for version-aware Storage listing and downloads
         shell: bash
         run: |
           set -euo pipefail
