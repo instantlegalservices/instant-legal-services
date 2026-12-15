@@ -142,7 +142,7 @@ try {
   await page.locator("#serviceOption").selectOption({ label: "Business registration" });
   await page.locator("#brief").fill("Need Udyam and shop registration guidance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
+  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS.submitRequirement = async payload => { window.__submittedLead = payload; window.__conversionEvents.push("lead"); }; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
   await page.locator("#assistForm button[type=submit]").click();
   await page.waitForFunction(() => Array.isArray(window.__orderCall) || (document.getElementById("assistStatus")?.textContent || "").startsWith("Unable to submit"), null, { timeout: 10000 }).catch(async () => {
     const diagnostic = await page.evaluate(() => ({
@@ -196,7 +196,7 @@ try {
   await page.locator("#businessType").selectOption({ label: "Wholesale / Trading" });
   await page.locator("#brief").fill("Need monthly GST return assistance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
+  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS.submitRequirement = async payload => { window.__submittedLead = payload; window.__conversionEvents.push("lead"); }; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
   await page.locator("#assistForm button[type=submit]").click();
   await page.waitForFunction(() => Array.isArray(window.__orderCall));
   const gstOrder = await page.evaluate(() => window.__orderCall);
