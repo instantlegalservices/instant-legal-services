@@ -7,6 +7,13 @@ on:
       - "supabase/functions/ils-government-route-verifier/index.ts"
       - "scripts/test-government-route-rpc-security-postgres.sql"
       - ".github/workflows/gov-route-rpc-security-postgres.yml"
+  push:
+    branches: ["security/gov-route-rpc-boundary-20261215"]
+    paths:
+      - "supabase/migrations/20261215100000_harden_government_route_rpc_authorization.sql"
+      - "supabase/functions/ils-government-route-verifier/index.ts"
+      - "scripts/test-government-route-rpc-security-postgres.sql"
+      - ".github/workflows/gov-route-rpc-security-postgres.yml"
   workflow_dispatch:
 
 permissions:
