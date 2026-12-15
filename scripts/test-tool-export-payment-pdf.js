@@ -119,6 +119,7 @@ const fs = require("node:fs");
           if(bytes.subarray(0,5).toString()!=="%PDF-")throw new Error("Downloaded report is not a valid PDF file.");
           if(bytes.length<1000)throw new Error("Downloaded PDF is unexpectedly small.");
           const pdfText=await page.evaluate(async raw=>{
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
             const task=window.pdfjsLib.getDocument({data:new Uint8Array(raw),disableWorker:true});
             const document=await task.promise;
             const chunks=[];
