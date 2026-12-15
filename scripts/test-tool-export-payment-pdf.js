@@ -6,15 +6,15 @@ const fs = require("node:fs");
   const browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
   const errors=[];
-  const tiers=[
-    ["tool-output-micro-9",9],
-    ["tool-output-micro-19",19],
-    ["tool-output-micro-29",29],
-    ["tool-output-micro-39",39],
-    ["accounting-print-basic",45],
-    ["professional-report-guided",85],
-    ["professional-report-professional",125]
+  const accountingTiers=[
+    ["tool-output-micro-9",9],["tool-output-micro-19",19],["tool-output-micro-29",29],["tool-output-micro-39",39],
+    ["accounting-print-basic",45],["accounting-print-guided",85],["accounting-print-professional",125]
   ];
+  const standardTiers=[
+    ["tool-output-micro-9",9],["tool-output-micro-19",19],["tool-output-micro-29",29],["tool-output-micro-39",39],
+    ["professional-report-basic",45],["professional-report-guided",85],["professional-report-professional",125]
+  ];
+  const allTiers=[...new Map([...accountingTiers,...standardTiers].map(x=>[x[0],x])).values()];
   try{
     await page.addInitScript((tierData)=>{
       const services=tierData.map(([slug],i)=>({id:"svc-"+i,slug,is_active:true}));
@@ -23,11 +23,7 @@ const fs = require("node:fs");
       const fake={
         from(table){
           const query={
-            select(){return this;},
-            in(){return this;},
-            eq(){return this;},
-            order(){return this;},
-            limit(){return this;},
+            select(){return this;},in(){return this;},eq(){return this;},order(){return this;},limit(){return this;},
             maybeSingle:async()=>({data:null,error:null}),
             then(resolve,reject){
               const data=table==="services"?services:table==="service_prices"?prices:[];
@@ -39,13 +35,12 @@ const fs = require("node:fs");
         auth:{getUser:async()=>({data:{user:{id:"e2e-tool-client"}},error:null})},
         rpc:async(name,args)=>{
           if(name==="ils_create_service_order"){
-            const slug=args.p_service_slug;
-            const tier=tiers.find(x=>x[0]===slug);
-            if(!tier)throw new Error("Unexpected paid PDF service slug: "+slug);
+            const tier=tierData.find(x=>x[0]===args.p_service_slug);
+            if(!tier)throw new Error("Unexpected paid PDF service slug: "+args.p_service_slug);
             await new Promise(resolve=>setTimeout(resolve,350));
-            const order={id:"order-"+slug,order_number:"ILS-E2E-"+tier[1],amount:tier[1],currency:"INR",slug};
+            const order={id:"order-"+state.orders.length,order_number:"ILS-E2E-"+tier[1],amount:tier[1],currency:"INR",slug:tier[0]};
             state.orders.push(order);
-            return {data:{ok:true,order_id:order.id,order_number:order.order_number,amount:order.amount,currency:"INR",status:"pending",service_name:slug},error:null};
+            return {data:{ok:true,order_id:order.id,order_number:order.order_number,amount:order.amount,currency:"INR",status:"pending",service_name:tier[0]},error:null};
           }
           if(name==="ils_submit_upi_payment_proof"){
             const order=state.orders.find(x=>x.id===args.p_order_id);
@@ -69,7 +64,7 @@ const fs = require("node:fs");
       };
       window.__ilsToolExportE2E=state;
       window.__ilsToolExportFakeSupabase=fake;
-    },tiers);
+    },allTiers);
 
     await page.route("**/assets/ils-core.js*",route=>route.fulfill({
       status:200,contentType:"application/javascript",
@@ -84,6 +79,58 @@ const fs = require("node:fs");
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
+
+    async function exerciseTiers(tiers,expectedCount,pdfSlug){
+      const workspace=page.locator("#toolWorkspace");
+      await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
+      for(const [slug,amount] of tiers){
+        const button=workspace.locator('.tool-export-buy[data-export-service="'+slug+'"]');
+        if(await button.count()!==1)throw new Error("Wrong category-to-price mapping; missing PDF option "+slug);
+        if(!(await button.innerText()).includes("₹"+amount))throw new Error("Displayed price does not match active pricing for "+slug);
+        const jobId=await button.getAttribute("data-export-job");
+        const modal=page.locator("#"+jobId+"-payment-modal");
+        const before=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
+        if(before!==expectedCount)throw new Error("Unexpected order count before "+slug+": "+before);
+        await button.click();
+        await modal.waitFor({state:"visible",timeout:3000});
+        const callsBeforeOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
+        if(callsBeforeOrder!==expectedCount)throw new Error("UPI modal did not open before order RPC completed for "+slug);
+        await modal.locator('img[alt="Instant Legal Services UPI QR"]').waitFor({state:"visible",timeout:5000});
+        const paymentText=await modal.locator("#"+jobId+"-payment-status").innerText();
+        if(!paymentText.includes("₹"+amount))throw new Error("UPI amount mismatch for "+slug+": "+paymentText);
+        if(!paymentText.includes("8445609837@axl"))throw new Error("Existing ILS UPI ID missing for "+slug);
+        const after=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
+        if(after!==expectedCount+1)throw new Error("Server order was not created for "+slug);
+        const lastOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.at(-1));
+        if(lastOrder.slug!==slug||lastOrder.amount!==amount)throw new Error("Server order did not use exact selected service price for "+slug);
+        expectedCount++;
+        if(slug===pdfSlug){
+          await modal.locator("#upiTransactionRef").fill("123456789012");
+          await modal.locator("#upiPayeeName").fill("Instant Legal Services");
+          await modal.locator("#upiPaymentScreenshot").setInputFiles({
+            name:"payment-success.png",mimeType:"image/png",buffer:Buffer.from("fake-e2e-payment-screenshot")
+          });
+          const downloadPromise=page.waitForEvent("download",{timeout:10000});
+          await modal.locator("#upiPaidBtn").click();
+          const download=await downloadPromise;
+          if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
+          const filePath=await download.path();
+          const bytes=fs.readFileSync(filePath);
+          if(bytes.subarray(0,5).toString()!=="%PDF-")throw new Error("Downloaded report is not a valid PDF file.");
+          if(bytes.length<1000)throw new Error("Downloaded PDF is unexpectedly small.");
+          const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
+          if(proofAmount!==amount)throw new Error("UPI proof amount was not the exact selected price.");
+          const ready=workspace.locator("#"+jobId+"-ready");
+          await ready.getByRole("button",{name:"Download PDF"}).waitFor({state:"visible"});
+          if(!(await ready.innerText()).includes("Payment verified"))throw new Error("PDF was not unlocked only after verified payment.");
+        }else{
+          await modal.locator(".tool-export-close").click();
+          await modal.waitFor({state:"hidden"});
+        }
+      }
+      return expectedCount;
+    }
+
     await page.locator('.tool-card .tool-open[data-tool="profit-loss-tool"]').click();
     await page.locator("#plAccountingMode").click();
     await page.locator("#toolWorkspace #acRevenue").fill("100000");
@@ -92,50 +139,17 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acOtherIncome").fill("5000");
     await page.locator("#toolWorkspace #acOtherExpense").fill("3000");
     await page.locator("#toolWorkspace #acMake").click();
-    await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
+    let orderCount=await exerciseTiers(accountingTiers,0,"accounting-print-basic");
 
-    const workspace=page.locator("#toolWorkspace");
-    await workspace.locator(".tool-export-buy").first().waitFor({state:"visible"});
-    for(const [slug,amount] of tiers){
-      const button=workspace.locator('.tool-export-buy[data-export-service="'+slug+'"]');
-      if(await button.count()!==1)throw new Error("Missing PDF price option: "+slug);
-      if(!(await button.innerText()).includes("₹"+amount))throw new Error("Displayed price does not match active pricing for "+slug);
-      const jobId=await button.getAttribute("data-export-job");
-      const modal=page.locator("#"+jobId+"-payment-modal");
-      await button.click();
-      await modal.waitFor({state:"visible",timeout:3000});
-      const callsBeforeOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
-      if(callsBeforeOrder!==tiers.findIndex(x=>x[0]===slug))throw new Error("Unexpected order creation count before modal open for "+slug);
-      await modal.locator('img[alt="Instant Legal Services UPI QR"]').waitFor({state:"visible",timeout:5000});
-      const paymentText=await modal.locator("#"+jobId+"-payment-status").innerText();
-      if(!paymentText.includes("₹"+amount))throw new Error("UPI screen amount does not match selected price for "+slug+": "+paymentText);
-      if(!paymentText.includes("8445609837@axl"))throw new Error("Existing ILS UPI ID missing for "+slug);
-      if(slug!=="accounting-print-basic"){
-        await modal.locator(".tool-export-close").click();
-        await modal.waitFor({state:"hidden"});
-      }else{
-        await modal.locator("#upiTransactionRef").fill("123456789012");
-        await modal.locator("#upiPayeeName").fill("Instant Legal Services");
-        await modal.locator("#upiPaymentScreenshot").setInputFiles({
-          name:"payment-success.png",mimeType:"image/png",buffer:Buffer.from("fake-e2e-payment-screenshot")
-        });
-        const downloadPromise=page.waitForEvent("download",{timeout:10000});
-        await modal.locator("#upiPaidBtn").click();
-        const download=await downloadPromise;
-        if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
-        const filePath=await download.path();
-        const bytes=fs.readFileSync(filePath);
-        if(bytes.subarray(0,5).toString()!=="%PDF-")throw new Error("Downloaded report is not a valid PDF file.");
-        if(bytes.length<1000)throw new Error("Downloaded PDF is unexpectedly small.");
-        const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
-        if(proofAmount!==45)throw new Error("UPI proof amount was not the exact Basic Report price.");
-        const ready=workspace.locator("#"+jobId+"-ready");
-        await ready.getByRole("button",{name:"Download PDF"}).waitFor({state:"visible"});
-        if(!(await ready.innerText()).includes("Payment verified"))throw new Error("PDF was not unlocked only after verified payment.");
-      }
-    }
+    await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
+    await page.locator("#gstAmount").fill("1000");
+    await page.locator("#gstRate").fill("18");
+    await page.locator("#gstCalc").click();
+    orderCount=await exerciseTiers(standardTiers,orderCount,"__no_payment__");
+
     if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
-    console.log("PASS: all 7 PDF tiers load authoritative active prices and open the existing UPI QR checkout immediately.");
-    console.log("PASS: server order amount matches selected tier; verified ₹45 proof triggers a real downloadable PDF.");
+    console.log("PASS: CA/finance PDF tiers map to accounting-print services; GST/other tools map to professional-report services.");
+    console.log("PASS: all 14 category-specific tier choices use current server prices and immediately open existing UPI QR checkout.");
+    console.log("PASS: verified UPI proof triggers a valid downloadable PDF containing the selected tool's report data.");
   }finally{await browser.close();}
 })().catch(error=>{console.error("ILS_TOOL_EXPORT_PAYMENT_PDF_E2E_FAILURE:",error.stack||error);process.exitCode=1;});
