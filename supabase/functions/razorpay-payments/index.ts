@@ -174,7 +174,8 @@ Deno.serve(async (req) => {
     const orderId = String(body.order_id || "");
     const paymentId = String(body.razorpay_payment_id || "");
     const signature = String(body.razorpay_signature || "");
-    if (!orderId || !paymentId || !signature) {
+    const submittedGatewayOrderId = String(body.razorpay_order_id || "");
+    if (!orderId || !paymentId || !signature || !submittedGatewayOrderId) {
       return json({ ok: false, error: "PAYMENT_FIELDS_REQUIRED" }, 400);
     }
 
@@ -191,6 +192,7 @@ Deno.serve(async (req) => {
       .select("id,gateway_order_id,gateway_payment_id,status,amount,currency")
       .eq("order_id", orderId)
       .eq("gateway", "razorpay")
+      .eq("gateway_order_id", submittedGatewayOrderId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
