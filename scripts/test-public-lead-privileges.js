@@ -12,6 +12,7 @@ const submitEnd = core.indexOf("/* =============================================
 assert.ok(submitStart >= 0 && submitEnd > submitStart, "canonical submitRequirement implementation must exist");
 const submitBody = core.slice(submitStart, submitEnd);
 assert.match(submitBody, /checkout_intent_id/);
+assert.match(submitBody, /slice\(0, 3000\)/, "public lead brief must satisfy the 3000-character CRM insert guard");
 assert.match(submitBody, /error\.code === "23505"/);
 assert.ok(submitBody.includes("client_requirements_checkout_intent_id_uidx"), "duplicate checkout intent must be idempotent only for its own unique index");
 for (const protectedField of ["status:", "payment_status:", "priority:"]) {
