@@ -29,10 +29,14 @@ const { chromium } = require("playwright");
    await page.locator("#consent").check();
    await page.evaluate(()=>{
     window.__ilsPaidEnquiry={order:null,lead:null};
-    window.ILS={...(window.ILS||{}),submitRequirement:async payload=>{window.__ilsPaidEnquiry.lead=payload;return {success:true};}};
+    window.ILS={...(window.ILS||{}),submitRequirement:payload=>{window.__ilsPaidEnquiry.lead=payload;return new Promise(resolve=>{window.__resolvePaidEnquiryLead=()=>resolve({success:true});});}};
     window.ILS_TOOLS={createOrder:async(slug,details,a,b,options)=>{window.__ilsPaidEnquiry.order={slug,details,options};return {ok:true};}};
    });
    await page.locator("#assistForm button[type=submit]").click();
+   await page.waitForFunction(()=>{const modal=document.getElementById("marriagePaymentModal");return modal&&!modal.hidden;},{timeout:2000});
+   const earlyState=await page.evaluate(()=>({order:window.__ilsPaidEnquiry.order,lead:window.__ilsPaidEnquiry.lead,visible:!document.getElementById("marriagePaymentModal").hidden}));
+   if(!earlyState.visible||earlyState.order!==null)throw new Error(service+": payment modal must open before CRM/network completion");
+   await page.evaluate(()=>window.__resolvePaidEnquiryLead?.());
    await page.waitForFunction(()=>window.__ilsPaidEnquiry?.order!==null,{timeout:8000});
    const result=await page.evaluate(()=>window.__ilsPaidEnquiry);
    if(!result.lead)throw new Error(service+": pre-auth CRM lead was not captured before checkout");
