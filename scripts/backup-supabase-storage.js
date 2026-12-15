@@ -50,7 +50,7 @@ async function listPage(bucket, prefix, offset) {
   return response.json();
 }
 
-async function downloadObject(bucket, objectPath) {
+async function downloadObject(bucket, objectPath, mimeType) {
   const response = await api(
     baseUrl + "/storage/v1/object/authenticated/" +
     encodeURIComponent(bucket) + "/" + encodedObjectPath(objectPath)
@@ -62,6 +62,7 @@ async function downloadObject(bucket, objectPath) {
   return {
     bucket,
     path: objectPath,
+    mime_type: mimeType || null,
     size_bytes: bytes.length,
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
   };
@@ -77,11 +78,11 @@ async function walkPrefix(bucket, prefix, manifest) {
         throw new Error("Invalid Storage listing entry.");
       }
       const fullPath = prefix ? prefix + "/" + item.name : item.name;
-      const isFolder = item.id === null || item.metadata === null;
+      const isFolder = item.id === null;
       if (isFolder) {
         await walkPrefix(bucket, fullPath, manifest);
       } else {
-        manifest.push(await downloadObject(bucket, fullPath));
+        manifest.push(await downloadObject(bucket, fullPath, item.metadata && item.metadata.mimetype));
       }
     }
     if (items.length < 100) break;
