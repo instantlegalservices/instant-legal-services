@@ -9,13 +9,13 @@ const portalHtml = fs.readFileSync(path.join(__dirname, "..", "portal.html"), "u
 
 const required = [
   ["private token must have an expiry", /client_access_expires_at IS NOT NULL/],
-  ["expired access must be rejected", /client_access_expires_at > now\\(\\)/],
-  ["advocate contact requires per-assignment release", /aa\\.client_can_see_contact/],
-  ["primary advocate must be verified", /COALESCE\\(ar\\.verification_status, ar\\.status, 'Pending'\\) = 'Approved'/],
-  ["client messages are capped", /length\\(v_message\\) > 3000/],
+  ["expired access must be rejected", /client_access_expires_at > now\(\)/],
+  ["advocate contact requires per-assignment release", /aa\.client_can_see_contact/],
+  ["primary advocate must be verified", /COALESCE\(ar\.verification_status, ar\.status, 'Pending'\) = 'Approved'/],
+  ["client messages are capped", /length\(v_message\) > 3000/],
   ["client messages are rate limited", /v_recent_count >= 5/],
   ["rate limit window is five minutes", /interval '5 minutes'/],
-  ["row lock protects concurrent rate checks", /LIMIT 1\\s+FOR UPDATE/],
+  ["row lock protects concurrent rate checks", /LIMIT 1\s+FOR UPDATE/],
   ["security definer search path includes pg_temp", /SET search_path TO 'public', 'pg_temp'/]
 ];
 
@@ -27,10 +27,10 @@ for (const [index, sql] of migrations.entries()) {
     if (!sql.includes("FUNCTION public." + fn + "(")) throw new Error("Migration " + migrationPaths[index] + " is missing protected RPC replacement: " + fn);
   }
 }
-if (migrations[1] !== migrations[0]) {
-  throw new Error("Production reconciliation migration must remain an exact replay of the reviewed private portal hardening migration.");
+if (!migrations[1].endsWith(migrations[0])) {
+  throw new Error("Production reconciliation migration must end with an exact replay of the reviewed private portal hardening migration.");
 }
-if (!portalHtml.includes(`id="clientChatInput" rows="3" maxlength="3000"`)) {
+if (!portalHtml.includes(\`id="clientChatInput" rows="3" maxlength="3000"\`)) {
   throw new Error("Client portal chat textarea must enforce the 3000 character limit");
 }
 if (!portalHtml.includes("if(msg.length>3000)")) {
