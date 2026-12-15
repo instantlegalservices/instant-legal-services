@@ -82,7 +82,7 @@ const fs = require("node:fs");
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
 
-    async function exerciseTiers(tiers,expectedCount,pdfSlug){
+    async function exerciseTiers(tiers,expectedCount,pdfSlugs){
       const workspace=page.locator("#toolWorkspace");
       await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
       for(const [slug,amount] of tiers){
@@ -106,7 +106,8 @@ const fs = require("node:fs");
         const lastOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.at(-1));
         if(lastOrder.slug!==slug||lastOrder.amount!==amount)throw new Error("Server order did not use exact selected service price for "+slug);
         expectedCount++;
-        if(slug===pdfSlug){
+        if(pdfSlugs.includes(slug)){
+          const downloadsBefore=downloadCount;
           await modal.locator("#upiTransactionRef").fill("123456789012");
           await modal.locator("#upiPayeeName").fill("Instant Legal Services");
           await modal.locator("#upiPaymentScreenshot").setInputFiles({
@@ -119,19 +120,19 @@ const fs = require("node:fs");
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             mode:window.__ilsToolExportE2E.proofMode
           }),jobId);
-          if(lockedWhilePending.unlocked||downloadCount!==0)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF.");
+          if(lockedWhilePending.unlocked||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
           await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Payment proof was not verified"),{timeout:15000});
           const lockedAfterRejection=await page.evaluate(id=>({
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             buttonDisabled:document.querySelector("#upiPaidBtn")?.disabled
           }),jobId);
-          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled||downloadCount!==0)throw new Error("Rejected proof must remain locked, allow a corrected resubmission, and never download a PDF.");
+          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled||downloadCount!==downloadsBefore)throw new Error("Rejected proof must remain locked, allow a corrected resubmission, and never download a PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
           await proofButton.click();
           const download=await downloadPromise;
-          if(downloadCount!==1)throw new Error("Exactly one PDF download must occur after server-confirmed payment.");
+          if(downloadCount!==downloadsBefore+1)throw new Error("Exactly one PDF download must occur after server-confirmed payment.");
           if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
           const filePath=await download.path();
           const bytes=fs.readFileSync(filePath);
@@ -172,17 +173,17 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acOtherIncome").fill("5000");
     await page.locator("#toolWorkspace #acOtherExpense").fill("3000");
     await page.locator("#toolWorkspace #acMake").click();
-    let orderCount=await exerciseTiers(accountingTiers,0,"accounting-print-basic");
+    let orderCount=await exerciseTiers(accountingTiers,0,["accounting-print-basic"]);
 
     await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
     await page.locator("#gstAmount").fill("1000");
     await page.locator("#gstRate").fill("18");
     await page.locator("#gstCalc").click();
-    orderCount=await exerciseTiers(standardTiers,orderCount,"__no_payment__");
+    orderCount=await exerciseTiers(standardTiers,orderCount,["professional-report-basic"]);
 
     if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
     console.log("PASS: CA/finance PDF tiers map to accounting-print services; GST/other tools map to professional-report services.");
     console.log("PASS: all 14 category-specific tier choices use current server prices and immediately open existing UPI QR checkout.");
-    console.log("PASS: verified UPI proof triggers a valid downloadable PDF containing the selected tool's report data.");
+    console.log("PASS: verified UPI proof triggers a valid downloadable PDF in both accounting and professional report categories.");
   }finally{await browser.close();}
 })().catch(error=>{console.error("ILS_TOOL_EXPORT_PAYMENT_PDF_E2E_FAILURE:",error.stack||error);process.exitCode=1;});
