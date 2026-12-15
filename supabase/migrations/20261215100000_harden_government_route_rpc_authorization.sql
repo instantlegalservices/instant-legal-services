@@ -117,8 +117,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'ROUTE_NOT_FOUND'; END IF;
   SELECT * INTO v_service FROM public.gov_service_passports WHERE id=v_route.service_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'SERVICE_NOT_FOUND'; END IF;
-  SELECT * INTO v_snap FROM public.gov_route_verification_snapshots
-    WHERE route_id=v_route.id ORDER BY checked_at DESC,created_at DESC LIMIT 1;
+  SELECT s.* INTO v_snap FROM public.gov_route_verification_snapshots AS s
+    WHERE s.route_id=v_route.id ORDER BY s.checked_at DESC,s.created_at DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'NO_VERIFICATION_SNAPSHOT'; END IF;
   IF v_snap.result <> 'PASS'
      OR coalesce(v_snap.https_ok,false) IS NOT TRUE
