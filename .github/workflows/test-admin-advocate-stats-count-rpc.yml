@@ -1,0 +1,24 @@
+name: Admin Advocate Stats Security Contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "admin.html"
+      - "supabase/migrations/*admin_advocate_stats_count_rpc.sql"
+      - "scripts/test-admin-advocate-stats-count-rpc.js"
+      - ".github/workflows/test-admin-advocate-stats-count-rpc.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Admin stats count RPC contract
+        run: node scripts/test-admin-advocate-stats-count-rpc.js
