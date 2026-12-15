@@ -118,6 +118,29 @@ Do not apply a Production schema/data migration until all of the following are r
 
 If any gate is missing, hold the Production migration. Do not enable paid PITR or upgrade the Supabase plan without explicit cost approval.
 
+
+## 8. Manual GitHub Actions backup (interim encrypted copy)
+
+The repository includes `.github/workflows/encrypted-production-backup.yml` and `scripts/backup-supabase-storage.js`. The workflow is **manual-dispatch only** and does not run until the protected environment is configured.
+
+Create a GitHub Actions environment named `production-backup` and add these values there:
+
+- Environment secret `SUPABASE_DB_URL`: Production database connection string from the Supabase Dashboard Connect panel.
+- Environment secret `SUPABASE_URL`: Production project HTTPS URL.
+- Environment secret `SUPABASE_SERVICE_ROLE_KEY`: Production service-role key. Keep it only in the protected environment secret store.
+- Environment variable `BACKUP_AGE_RECIPIENT`: age public recipient (starts with `age1`). The matching private identity must remain offline/in a separate password manager; never add it to GitHub.
+
+Then manually run **Actions → Encrypted Production Backup → Run workflow**. The workflow exports database roles/schema/data and all Storage buckets, builds per-object SHA-256 entries, encrypts the combined archive before artifact upload, and uploads only the encrypted archive plus its checksum. Plaintext export files are removed from the runner before upload.
+
+**Important limitations:**
+
+- GitHub Actions artifact retention is configured to 30 days. This is an interim encrypted recovery copy, not a permanent backup archive or a substitute for independent long-term off-site retention.
+- Download the encrypted artifact to a separately controlled location before its expiry. Verify its checksum and keep the decryption private key separately.
+- Do not call the backup successful until the workflow completes and the Storage object count/bytes in its manifest reconcile with the source inventory.
+- A successful workflow is still not a restore drill. The restore must be tested in an isolated PostgreSQL 17 environment and Storage objects verified separately.
+- Do not schedule recurring runs until the first manual backup, artifact download, checksum verification and restore drill have passed.
+- The GitHub Actions environment and secrets must be configured by an authorized repository administrator; this workflow does not create or read secrets.
+
 ## Official references
 
 - [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
