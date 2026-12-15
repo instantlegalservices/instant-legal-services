@@ -175,6 +175,13 @@ begin
   v_id:=p_entity_id::bigint;
   select id into v_id from public.client_requirements where id=v_id for update;
   if not found then raise exception 'Client matter not found'; end if;
+  -- GST work assignments retain a RESTRICT FK to the matter. Refuse destructive
+  -- deletion while GST work history is linked; an explicit archive/reconciliation
+  -- workflow is required instead of silently losing or orphaning compliance history.
+  if exists (select 1 from public.ils_gst_work_assignments where client_requirement_id=v_id) then
+    raise exception 'Client matter has GST work history; archive or reconcile it instead of deleting';
+  end if;
+
   select coalesce(array_agg(sr.id),'{}'::uuid[]) into v_req_ids from public.service_requests sr where sr.client_requirement_id=v_id;
   select coalesce(array_agg(o.id),'{}'::uuid[]) into v_order_ids from public.orders o where o.service_request_id=any(v_req_ids);
 
