@@ -106,6 +106,7 @@ async function main() {
       id: bucket.id || null,
       name: bucket.name,
       public: Boolean(bucket.public),
+      versioning_status: bucket.versioning_status || "UNKNOWN",
       file_size_limit: bucket.file_size_limit ?? null,
       allowed_mime_types: Array.isArray(bucket.allowed_mime_types) ? bucket.allowed_mime_types : null,
       created_at: bucket.created_at || null,
@@ -114,6 +115,15 @@ async function main() {
   }).sort((a, b) => a.name.localeCompare(b.name));
 
   for (const bucket of bucketInventory) {
+    // Current-object listing/download does not include archived versions or delete markers.
+    // Fail closed rather than silently claiming a complete backup for versioned buckets.
+    if (bucket.versioning_status !== "DISABLED") {
+      throw new Error(
+        "Unsupported Storage versioning state for bucket " + bucket.name +
+        ": " + bucket.versioning_status +
+        ". Version-history export must be implemented and verified before backup."
+      );
+    }
     await walkPrefix(bucket.name, "", manifest);
   }
 
