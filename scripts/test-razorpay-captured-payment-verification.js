@@ -6,6 +6,7 @@ const endpoint = fs.readFileSync("supabase/functions/razorpay-payments/index.ts"
 const webhook = fs.readFileSync("supabase/functions/razorpay-webhook/index.ts", "utf8");
 const prodMigration = fs.readFileSync("supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql", "utf8");
 const testMigration = fs.readFileSync("supabase/test-only/20261215150000_atomic_razorpay_payment_finalization_test_only.sql", "utf8");
+const paymentClient = fs.readFileSync("assets/ils-payments.js", "utf8");
 const regression = fs.readFileSync("supabase/test-only/tests/razorpay-atomic-finalization.test.sql", "utf8");
 
 for (const source of [endpoint, webhook]) {
@@ -21,6 +22,9 @@ for (const source of [endpoint, webhook]) {
   assert.doesNotMatch(source, /\.from\("(payments|orders|service_requests|entitlements)"\)\s*\.update\(/);
 }
 
+assert.match(endpoint, /submittedGatewayOrderId/);
+assert.match(endpoint, /eq\("gateway_order_id", submittedGatewayOrderId\)/);
+assert.match(paymentClient, /razorpay_order_id:\s*payment\.razorpay_order_id/);
 assert.match(endpoint, /safeEqual\(expectedSignature, signature\)/);
 assert.match(endpoint, /SIGNATURE_VERIFICATION_FAILED/);
 assert.match(endpoint, /RAZORPAY_CAPTURE_MISMATCH/);
