@@ -148,3 +148,39 @@ Then manually run **Actions → Encrypted Production Backup → Run workflow**. 
 - [Supabase Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
 - [Supabase Storage: Download Objects](https://supabase.com/docs/guides/storage/management/download-objects)
 
+
+
+## 9. Recovery completeness boundaries (important)
+
+The encrypted workflow is a logical recovery export, not a byte-for-byte Supabase project clone.
+
+### Storage bucket configuration
+
+The Storage export manifest records the bucket inventory and recovery-relevant settings available from the bucket API: bucket name/ID, public/private flag, file-size limit, allowed MIME types, and timestamps. It also records each exported object's path, byte count, MIME type where returned, and SHA-256.
+
+After a run, reconcile the manifest's bucket and object totals against the live Storage inventory. The manifest is evidence of what the script observed; it is not independent proof that every object was downloaded. Review the workflow log for any failed listing or download, and verify checksums after decryption.
+
+Bucket configuration may need to be recreated before object restoration. Treat public/private visibility and MIME/size restrictions as security controls: do not make a private bucket public merely to simplify restore.
+
+### Auth users and authentication configuration
+
+The three `supabase db dump` commands in this workflow do **not** export the managed `auth` schema. Consequently, the encrypted artifact must not be described as containing a restorable Auth-user database.
+
+User identities, password hashes, provider credentials, MFA factors, active sessions, JWT/signing configuration, SMTP settings, OAuth secrets, and other Auth settings require a separate, explicitly approved recovery procedure. Do not attempt to copy managed Auth tables directly or claim password/session recovery from this SQL dump. For an actual disaster recovery, provision/configure the destination Auth project using supported Supabase procedures, then use a separately tested and access-controlled user migration/re-invitation process. Users may need password resets and re-enrolment of MFA/provider credentials. Existing sessions should be treated as invalid and users required to authenticate again.
+
+Before any Production migration is authorized, document whether Auth recovery is required for the migration's risk profile and obtain a tested recovery procedure. Until then, mark Auth recovery as a known limitation rather than a passed backup gate.
+
+### Managed schemas and project configuration
+
+Supabase-managed schemas and platform configuration are not a complete project export. Inventory customizations that affect application behavior (including custom Auth hooks/triggers, Storage policies, RLS policies, functions, extensions, Auth providers, Edge Functions, secrets, webhooks, and DNS settings) through supported project configuration and source-controlled migrations/configuration. Recreate these using supported APIs/dashboard configuration and verify them in the isolated target. Never copy platform-managed internal tables as a shortcut.
+
+### Restore acceptance
+
+A restore drill is accepted only when the isolated target demonstrates:
+- Database schema/data and required extensions/functions/policies are restored and application-critical SQL checks pass.
+- Storage bucket definitions are recreated with the intended private/public boundaries.
+- Every exported object is restored and its SHA-256 matches the manifest.
+- Auth recovery limitations are explicitly tested/documented; no claim is made that password hashes, MFA secrets, or active sessions were restored.
+- Required project-level settings and secrets are configured separately, without exposing their values in logs or artifacts.
+
+A successful encrypted artifact upload alone is not a complete Supabase project recovery test.
