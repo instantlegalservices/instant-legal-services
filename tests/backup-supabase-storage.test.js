@@ -105,4 +105,12 @@ test("version backup paths are deterministic, unique per version and traversal-s
   assert.throws(() => safeFilePath("documents", "../outside.txt"), /Unsafe Storage object path/);
   assert.throws(() => safeFilePath("documents", "folder/../../outside.txt"), /Unsafe Storage object path/);
   assert.throws(() => safeFilePath("../outside", "file.txt"), /Unsafe Storage bucket name/);
+  assert.throws(() => safeFilePath("..", "file.txt"), /Unsafe Storage bucket name/);
+});
+
+test("listV2 rejects folder names containing path separators", async () => {
+  const storage = { from: () => ({ listV2: async () => ({
+    data: { folders: [{ name: "../escape" }], objects: [], hasNext: false }, error: null,
+  }) }) };
+  await assert.rejects(() => walkPrefix(storage, "documents", "", []), /Invalid Storage folder entry/);
 });
