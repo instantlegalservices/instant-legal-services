@@ -108,6 +108,8 @@ const fs = require("node:fs");
         expectedCount++;
         if(pdfSlugs.includes(slug)){
           const downloadsBefore=downloadCount;
+          const tierName=await button.evaluate(el=>el.closest(".card")?.querySelector("strong")?.textContent?.trim()||"");
+          if(!tierName)throw new Error("Selected report tier label is missing for "+slug);
           await modal.locator("#upiTransactionRef").fill("123456789012");
           await modal.locator("#upiPayeeName").fill("Instant Legal Services");
           await modal.locator("#upiPaymentScreenshot").setInputFiles({
@@ -149,8 +151,8 @@ const fs = require("node:fs");
             }
             return chunks.join(" ");
           },Array.from(bytes));
-          for(const expected of ["Profit & Loss Report","Basic Report","ILS-E2E-45","INR 45","revenue","cogs","gross"]){
-            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content: "+expected);
+          for(const expected of ["Profit & Loss Report",tierName,"ILS-E2E-"+amount,"INR "+amount,"revenue","cogs","gross"]){
+            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content for "+slug+": "+expected);
           }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
           if(proofAmount!==amount)throw new Error("UPI proof amount was not the exact selected price.");
@@ -173,13 +175,15 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acOtherIncome").fill("5000");
     await page.locator("#toolWorkspace #acOtherExpense").fill("3000");
     await page.locator("#toolWorkspace #acMake").click();
-    let orderCount=await exerciseTiers(accountingTiers,0,["accounting-print-basic"]);
+    const allAccountingPdfSlugs=accountingTiers.map(([slug])=>slug);
+    const allProfessionalPdfSlugs=standardTiers.map(([slug])=>slug);
+    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs);
 
     await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
     await page.locator("#gstAmount").fill("1000");
     await page.locator("#gstRate").fill("18");
     await page.locator("#gstCalc").click();
-    orderCount=await exerciseTiers(standardTiers,orderCount,["professional-report-basic"]);
+    orderCount=await exerciseTiers(standardTiers,orderCount,allProfessionalPdfSlugs);
 
     if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
     console.log("PASS: CA/finance PDF tiers map to accounting-print services; GST/other tools map to professional-report services.");
