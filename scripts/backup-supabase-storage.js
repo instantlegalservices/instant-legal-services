@@ -74,7 +74,7 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
   let cursor;
   do {
     const options = {
-      prefix, limit: 100, sortBy: { column: "name", order: "asc" },
+      prefix: prefix ? prefix + "/" : "", limit: 100,
       noncurrentVersions: "include", deleteMarkers: "include",
     };
     if (cursor) options.cursor = cursor;
