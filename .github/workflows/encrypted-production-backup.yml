@@ -26,6 +26,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Validate Storage backup script syntax
+        run: node --check scripts/backup-supabase-storage.js
+
   backup:
     if: github.event_name == 'workflow_dispatch'
     needs: static-check
