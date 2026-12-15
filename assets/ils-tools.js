@@ -990,7 +990,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
       document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
       return;
     }
-    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download English PDF</button><button type="button" class="btn btn-secondary" id="${jobId}-print" style="margin-left:8px">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
+    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF (English)</button><button type="button" class="btn btn-secondary" id="${jobId}-print" style="margin-left:8px">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
     document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
     const button=document.getElementById(`${jobId}-download`);
     const message=document.getElementById(`${jobId}-download-status`);
