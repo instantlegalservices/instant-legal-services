@@ -982,7 +982,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     job.payment=orderInfo;
     if(modal)modal.hidden=true;
     const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
-    const needsUnicodePrint=/[^\\x20-\\xFF]/.test(reportText);
+    const needsUnicodePrint=/[^\x20-\xFF]/.test(reportText);
     if(needsUnicodePrint){
       box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Print / Save as PDF</button><small style="display:block;margin-top:8px">This report contains non-Latin text. Use the print view to preserve the original characters, then choose Save as PDF.</small></div>`;
       document.getElementById(`${jobId}-download`).onclick=()=>printExport(job);
