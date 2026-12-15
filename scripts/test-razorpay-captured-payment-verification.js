@@ -6,6 +6,7 @@ const endpoint = fs.readFileSync("supabase/functions/razorpay-payments/index.ts"
 const webhook = fs.readFileSync("supabase/functions/razorpay-webhook/index.ts", "utf8");
 const prodMigration = fs.readFileSync("supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql", "utf8");
 const testMigration = fs.readFileSync("supabase/test-only/20261215150000_atomic_razorpay_payment_finalization_test_only.sql", "utf8");
+const regression = fs.readFileSync("supabase/test-only/tests/razorpay-atomic-finalization.test.sql", "utf8");
 
 for (const source of [endpoint, webhook]) {
   assert.match(source, /api\.razorpay\.com\/v1\/payments/);
