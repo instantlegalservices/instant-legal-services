@@ -4,6 +4,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { createClient } = require("@supabase/supabase-js");
 
 const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -13,16 +14,11 @@ if (!/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
   throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 }
 
-const headers = {
-  apikey: serviceKey,
-  Authorization: "Bearer " + serviceKey,
-};
+const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
 
-async function api(url, options = {}) {
-  const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-  if (!response.ok) {
-    throw new Error("Supabase Storage API failed with HTTP " + response.status + ".");
-  }
+async function api(url) {
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error("Supabase Storage API failed with HTTP " + response.status + ".");
   return response;
 }
 
@@ -32,70 +28,59 @@ function safeFilePath(bucket, objectPath) {
   return target;
 }
 
-function encodedObjectPath(value) {
-  return value.split("/").map(encodeURIComponent).join("/");
-}
-
-async function listPage(bucket, prefix, offset) {
-  const response = await api(baseUrl + "/storage/v1/object/list/" + encodeURIComponent(bucket), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      prefix,
-      limit: 100,
-      offset,
-      sortBy: { column: "name", order: "asc" },
-    }),
-  });
-  return response.json();
-}
-
-async function downloadObject(bucket, objectPath, mimeType) {
-  const response = await api(
-    baseUrl + "/storage/v1/object/authenticated/" +
-    encodeURIComponent(bucket) + "/" + encodedObjectPath(objectPath)
-  );
-  const bytes = Buffer.from(await response.arrayBuffer());
+async function downloadObject(storage, bucket, objectPath, mimeType, manifest) {
+  const { data, error } = await storage.from(bucket).download(objectPath);
+  if (error) throw new Error("Storage object download failed for " + bucket + "/" + objectPath + ": " + error.message);
+  const bytes = Buffer.from(await data.arrayBuffer());
   const target = safeFilePath(bucket, objectPath);
   await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   await fs.writeFile(target, bytes, { mode: 0o600 });
-  return {
-    bucket,
-    path: objectPath,
-    mime_type: mimeType || null,
-    size_bytes: bytes.length,
+  manifest.push({
+    bucket, path: objectPath, version_id: null, backup_path: objectPath,
+    archived_at: null, is_delete_marker: false, is_versioned: false,
+    mime_type: mimeType || null, size_bytes: bytes.length,
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
-  };
+  });
 }
 
-async function walkPrefix(bucket, prefix, manifest) {
-  let offset = 0;
-  while (true) {
-    const items = await listPage(bucket, prefix, offset);
-    if (!Array.isArray(items)) throw new Error("Unexpected Storage listing response.");
-    for (const item of items) {
-      if (!item || typeof item.name !== "string" || item.name.includes("\\") || item.name === "." || item.name === "..") {
-        throw new Error("Invalid Storage listing entry.");
-      }
-      const fullPath = prefix ? prefix + "/" + item.name : item.name;
-      const isFolder = item.id === null;
-      if (isFolder) {
-        await walkPrefix(bucket, fullPath, manifest);
-      } else {
-        manifest.push(await downloadObject(bucket, fullPath, item.metadata && item.metadata.mimetype));
-      }
+async function walkPrefix(storage, bucket, prefix, manifest) {
+  let cursor;
+  do {
+    const options = { prefix, limit: 100, sortBy: { column: "name", order: "asc" } };
+    if (cursor) options.cursor = cursor;
+    const { data, error } = await storage.from(bucket).listV2(options);
+    if (error) throw new Error("Storage listing failed for bucket " + bucket + ": " + error.message);
+    if (!data || !Array.isArray(data.objects) || !Array.isArray(data.folders)) {
+      throw new Error("Unexpected Storage listV2 response shape.");
     }
-    if (items.length < 100) break;
-    offset += items.length;
-  }
+    for (const folder of data.folders) {
+      if (!folder || typeof folder.name !== "string" || folder.name.includes("\\") || folder.name === "." || folder.name === "..") {
+        throw new Error("Invalid Storage folder entry.");
+      }
+      await walkPrefix(storage, bucket, prefix ? prefix + "/" + folder.name : folder.name, manifest);
+    }
+    for (const object of data.objects) {
+      if (!object || typeof object.name !== "string" || object.name.includes("\\") || object.name === "." || object.name === "..") {
+        throw new Error("Invalid Storage object entry.");
+      }
+      const objectPath = prefix ? prefix + "/" + object.name : object.name;
+      await downloadObject(storage, bucket, objectPath, object.metadata && object.metadata.mimetype, manifest);
+    }
+    if (data.hasNext && !data.nextCursor) throw new Error("Storage pagination indicated another page without a cursor.");
+    cursor = data.hasNext ? data.nextCursor : undefined;
+  } while (cursor);
 }
 
 async function main() {
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
-  const bucketResponse = await api(baseUrl + "/storage/v1/bucket");
-  const buckets = await bucketResponse.json();
+  const storageClient = createClient(baseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data: buckets, error: bucketError } = await storageClient.storage.listBuckets();
+  if (bucketError) throw new Error("Storage bucket inventory failed: " + bucketError.message);
   if (!Array.isArray(buckets)) throw new Error("Unexpected Storage bucket listing response.");
 
+  const storage = storageClient.storage;
   const manifest = [];
   const bucketInventory = buckets.map((bucket) => {
     if (!bucket || typeof bucket.name !== "string" || !bucket.name) {
@@ -115,16 +100,13 @@ async function main() {
   }).sort((a, b) => a.name.localeCompare(b.name));
 
   for (const bucket of bucketInventory) {
-    // Current-object listing/download does not include archived versions or delete markers.
-    // Fail closed rather than silently claiming a complete backup for versioned buckets.
+    // The public JS listV2 reference documents objects/folders and cursor pagination,
+    // but does not currently document version-history/delete-marker response fields.
+    // Keep the explicit fail-closed guard until Supabase publishes a stable version API.
     if (bucket.versioning_status !== "DISABLED") {
-      throw new Error(
-        "Unsupported Storage versioning state for bucket " + bucket.name +
-        ": " + bucket.versioning_status +
-        ". Version-history export must be implemented and verified before backup."
-      );
+      throw new Error("Unsupported or unknown Storage versioning state for bucket " + bucket.name + ".");
     }
-    await walkPrefix(bucket.name, "", manifest);
+    await walkPrefix(storage, bucket.name, "", manifest);
   }
 
   manifest.sort((a, b) => (a.bucket + "/" + a.path).localeCompare(b.bucket + "/" + b.path));
