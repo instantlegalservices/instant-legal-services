@@ -824,13 +824,13 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1").replace(/_/g," "))}</td><td>${esc(v===undefined||v===null?"":String(v))}</td></tr>`).join("");
   }
 
-  function exportCTA(toolSlug,input,result,title){
+  function exportCTA(toolSlug,input,result,title,options={}){
     const catalogTool=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug);
     if(catalogTool?.category==='advocate'){
       return '<div class="notice" style="margin-top:16px"><strong>Tool is FREE — professional help is paid.</strong><p style="margin:6px 0">Use the result first. If you need advocate review, bail / arrest consultation, or complete case preparation, continue below.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary tool-buy" data-service="legal-consultation">Legal Review / Consultation</button><button type="button" class="btn btn-primary tool-buy" data-service="legal-consultation">Bail / Arrest Consultation</button><button type="button" class="btn btn-primary tool-buy" data-service="case-preparation-tool">Case Preparation</button></div></div>';
     }
     const jobId=`accounting-export-${++exportJobSeq}`;
-    exportJobs.set(jobId,{toolSlug,input,result,title});
+    exportJobs.set(jobId,{toolSlug,input,result,title,orderResult:options.orderResult??result});
     const cards=Object.entries(exportServices).map(([key,p])=>`<div class="card" style="padding:14px;flex:1;min-width:190px"><strong>${esc(p.name)}</strong><div style="font-size:1.25rem;font-weight:800;margin:6px 0">₹${p.price}</div><small>${esc(p.desc)}</small><button type="button" class="btn btn-primary tool-export-buy" data-export-job="${jobId}" data-export-service="${esc(p.slug)}" style="width:100%;margin-top:10px">Pay ₹${p.price} &amp; Unlock</button></div>`).join("");
     return `<div class="notice" style="margin-top:16px"><strong>Print / Save as PDF — Paid</strong><p style="margin:6px 0">Your calculation is free. Choose a report format only if you want a clean printable/PDF-ready copy.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${cards}</div><small style="display:block;margin-top:10px">Payment is verified before the print/PDF option is unlocked. The report is an information/calculation aid and is not a statutory account or audit certificate.</small><div id="${jobId}-ready" style="margin-top:10px"></div></div>`;
   }
@@ -2118,7 +2118,7 @@ Previous orders"></textarea>
         const [books,gst]=await Promise.all([read(grA.files[0]),read(grB.files[0])]);
         const {summary:r,details}=api.reconcile(books,gst,mode);
         grResult.style.display='block';
-        grResult.innerHTML=`Books rows: <strong>${r.books_rows}</strong> • GST rows: <strong>${r.gst_rows}</strong><br>Matched: <strong>${r.matched}</strong> • Missing in GST: <strong>${r.missing_from_gst}</strong> • GST-only: <strong>${r.unmatched_gst}</strong> • Mismatched: <strong>${r.mismatches}</strong><br>Duplicate rows (books / GST): <strong>${r.duplicates_in_books} / ${r.duplicates_in_gst}</strong> • Tax-component mismatches: <strong>${r.tax_component_mismatches}</strong><br>Rows without GSTIN (books / GST): <strong>${r.rows_without_gstin_books} / ${r.rows_without_gstin_gst}</strong> • Rows without invoice number: <strong>${r.rows_without_invoice_number_books+r.rows_without_invoice_number_gst}</strong><br>Matched without GSTIN: <strong>${r.matched_without_gstin}</strong><br>Taxable difference: <strong>₹${r.total_taxable_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${r.total_tax_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Duplicate keys are excluded from automatic matching. Verify supplier GSTIN, invoice amendments, credit/debit notes and ITC eligibility separately before filing or claiming ITC.</small>${exportCTA(reportSlug,r,details,title+' Report')}`;
+        grResult.innerHTML=`Books rows: <strong>${r.books_rows}</strong> • GST rows: <strong>${r.gst_rows}</strong><br>Matched: <strong>${r.matched}</strong> • Missing in GST: <strong>${r.missing_from_gst}</strong> • GST-only: <strong>${r.unmatched_gst}</strong> • Mismatched: <strong>${r.mismatches}</strong><br>Duplicate rows (books / GST): <strong>${r.duplicates_in_books} / ${r.duplicates_in_gst}</strong> • Tax-component mismatches: <strong>${r.tax_component_mismatches}</strong><br>Rows without GSTIN (books / GST): <strong>${r.rows_without_gstin_books} / ${r.rows_without_gstin_gst}</strong> • Rows without invoice number: <strong>${r.rows_without_invoice_number_books+r.rows_without_invoice_number_gst}</strong><br>Matched without GSTIN: <strong>${r.matched_without_gstin}</strong><br>Taxable difference: <strong>₹${r.total_taxable_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${r.total_tax_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Duplicate keys are excluded from automatic matching. Verify supplier GSTIN, invoice amendments, credit/debit notes and ITC eligibility separately before filing or claiming ITC.</small>${exportCTA(reportSlug,r,details,title+' Report',{orderResult:r})}`;
         status('Reconciliation completed. Review duplicate and unmatched rows before relying on the result.',true);
         await logRun(reportSlug,r,r);
       }catch(error){
@@ -2584,7 +2584,7 @@ Previous orders"></textarea>
               tool_slug:job.toolSlug,
               report_format:eb.dataset.exportService,
               inputs:job.input,
-              results:job.result
+              results:job.orderResult??job.result
             },
             null,
             ()=>unlockExport(eb.dataset.exportJob),
