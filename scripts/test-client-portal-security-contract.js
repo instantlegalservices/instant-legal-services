@@ -31,7 +31,16 @@ for (const [index, sql] of migrations.entries()) {
 if (!migrations[1].endsWith(migrations[0])) {
   throw new Error("Production reconciliation migration must end with an exact replay of the reviewed private portal hardening migration.");
 }
-if (!portalHtml.includes(\`id="clientChatInput" rows="3" maxlength="3000"\`)) {
+if (!adminHtml.includes("globalThis.crypto?.randomUUID")) {
+  throw new Error("Client portal tokens must require the browser cryptographic UUID generator");
+}
+if (!adminHtml.includes("Secure token generation is unavailable")) {
+  throw new Error("Client token generation must fail closed when secure randomness is unavailable");
+}
+if (/Date\.now\(\)\.toString\(36\).*Math\.random\(\)/s.test(adminHtml)) {
+  throw new Error("Insecure timestamp/Math.random client token fallback must not be present");
+}
+if (!portalHtml.includes('id="clientChatInput" rows="3" maxlength="3000"')) {
   throw new Error("Client portal chat textarea must enforce the 3000 character limit");
 }
 if (!portalHtml.includes("if(msg.length>3000)")) {
