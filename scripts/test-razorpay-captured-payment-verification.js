@@ -45,9 +45,16 @@ for (const migration of [prodMigration, testMigration]) {
   assert.match(migration, /REVOKE ALL ON FUNCTION/);
   assert.ok(migration.includes("GRANT EXECUTE") && migration.includes("TO service_role"));
 }
-assert.match(prodMigration, /payment_events\(payment_id, event_type, payload\)/);
-assert.match(testMigration, /payment_events\(payment_id, event_type, data\)/);
-assert.doesNotMatch(prodMigration, /payment_events\(payment_id, event_type, data\)/);
-assert.doesNotMatch(testMigration, /payment_events\(payment_id, event_type, payload\)/);
 
+assert.match(prodMigration, /information_schema\\.columns/);
+assert.match(prodMigration, /payment_events\\(payment_id, event_type, payload\\)/);
+assert.match(prodMigration, /payment_events\\(payment_id, event_type, data\\)/);
+assert.match(testMigration, /payment_events\\(payment_id, event_type, data\\)/);
+assert.doesNotMatch(testMigration, /payment_events\\(payment_id, event_type, payload\\)/);
+assert.match(regression, /BEGIN;/);
+assert.match(regression, /ROLLBACK;/);
+assert.match(regression, /IDEMPOTENT_RETRY_FAILED/);
+assert.match(regression, /STATE_TRANSITION_MISMATCH/);
+assert.match(regression, /ENTITLEMENT_NOT_CREATED_EXACTLY_ONCE/);
+assert.match(regression, /PAYMENT_EVENT_NOT_CREATED_EXACTLY_ONCE/);
 console.log("PASS: Razorpay gateway evidence, atomic finalizer usage, role ACL, lock ordering, idempotency and TEST/Production schema parity contracts.");
