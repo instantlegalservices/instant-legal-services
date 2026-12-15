@@ -9,7 +9,7 @@ const crypto = require("node:crypto");
 
 const tempRoot = path.join(os.tmpdir(), "ils-storage-backup-fixture-" + process.pid);
 process.env.BACKUP_STORAGE_DIR = tempRoot;
-const { walkPrefix, safeFilePath, normalizeVersion, backupPathFor, recordDeleteMarker } = require("../scripts/backup-supabase-storage");
+const { walkPrefix, safeFilePath, normalizeVersion, normalizeBucket, backupPathFor, recordDeleteMarker } = require("../scripts/backup-supabase-storage");
 
 test("listV2 exports current objects, archived versions, delete markers and cursor pages", async () => {
   const listingCalls = [];
@@ -113,4 +113,12 @@ test("listV2 rejects folder names containing path separators", async () => {
     data: { folders: [{ name: "../escape" }], objects: [], hasNext: false }, error: null,
   }) }) };
   await assert.rejects(() => walkPrefix(storage, "documents", "", []), /Invalid Storage folder entry/);
+});
+
+test("bucket versioning status accepts supported states and rejects unknown state", () => {
+  for (const versioning_status of ["DISABLED", "ENABLED", "SUSPENDED"]) {
+    assert.equal(normalizeBucket({ name: "documents", versioning_status }).versioning_status, versioning_status);
+  }
+  assert.throws(() => normalizeBucket({ name: "documents" }), /unknown Storage versioning state/);
+  assert.throws(() => normalizeBucket({ name: "..", versioning_status: "DISABLED" }), /Invalid Storage bucket entry/);
 });
