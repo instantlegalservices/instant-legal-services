@@ -159,6 +159,9 @@ const fs = require("node:fs");
           const ready=workspace.locator("#"+jobId+"-ready");
           await ready.getByRole("button",{name:"Download PDF"}).waitFor({state:"visible"});
           if(!(await ready.innerText()).includes("Payment verified"))throw new Error("PDF was not unlocked only after verified payment.");
+          const bilingualButton=ready.locator("#"+jobId+"-print");
+          await bilingualButton.waitFor({state:"visible",timeout:3000});
+          if(!(await bilingualButton.innerText()).includes("Save Hindi + English PDF"))throw new Error("Bilingual Hindi-English PDF option is missing after verified payment.");
         }else{
           await modal.locator(".tool-export-close").click();
           await modal.waitFor({state:"hidden"});
