@@ -82,7 +82,7 @@ const fs = require("node:fs");
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
 
-    async function exerciseTiers(tiers,expectedCount,pdfSlugs){
+    async function exerciseTiers(tiers,expectedCount,pdfSlugs,expectedReportTitle,expectedReportFields){
       const workspace=page.locator("#toolWorkspace");
       await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
       for(const [slug,amount] of tiers){
@@ -151,7 +151,7 @@ const fs = require("node:fs");
             }
             return chunks.join(" ");
           },Array.from(bytes));
-          for(const expected of ["Profit & Loss Report",tierName,"ILS-E2E-"+amount,"INR "+amount,"revenue","cogs","gross"]){
+          for(const expected of [expectedReportTitle,tierName,"ILS-E2E-"+amount,"INR "+amount,...expectedReportFields]){
             if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content for "+slug+": "+expected);
           }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
@@ -177,13 +177,13 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acMake").click();
     const allAccountingPdfSlugs=accountingTiers.map(([slug])=>slug);
     const allProfessionalPdfSlugs=standardTiers.map(([slug])=>slug);
-    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs);
+    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs,"Profit & Loss Report",["revenue","cogs","gross"]);
 
     await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
     await page.locator("#gstAmount").fill("1000");
     await page.locator("#gstRate").fill("18");
     await page.locator("#gstCalc").click();
-    orderCount=await exerciseTiers(standardTiers,orderCount,allProfessionalPdfSlugs);
+    orderCount=await exerciseTiers(standardTiers,orderCount,allProfessionalPdfSlugs,"GST Calculator Report",["base","tax","total"]);
 
     if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
     console.log("PASS: CA/finance PDF tiers map to accounting-print services; GST/other tools map to professional-report services.");
