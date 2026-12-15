@@ -118,7 +118,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
         await page.locator("#brief").fill("Please review the marriage-service enquiry and required documents.");
         await page.locator("#consent").check();
         await page.evaluate(()=>{
-          window.__ilsMarriageCheckout={order:null};
+          window.__ilsMarriageCheckout={lead:null,order:null};
+          window.ILS.submitRequirement=async payload=>{window.__ilsMarriageCheckout.lead=payload;return {success:true};};
           window.ILS_TOOLS={createOrder:async(slug,details,a,b,options)=>{window.__ilsMarriageCheckout.order={slug,details,options};return {ok:true};}};
         });
         await page.locator("#assistForm button[type=submit]").click();
@@ -127,6 +128,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
         if(!marriageDiagnostic.order)throw new Error("Marriage checkout callback missing: "+JSON.stringify(marriageDiagnostic));
         const marriageCheckout=await page.evaluate(()=>window.__ilsMarriageCheckout.order);
         if(marriageCheckout.slug!=="ils-enquiry-fee-199"||marriageCheckout.details?.initial_enquiry_fee_inr!==299||marriageCheckout.details?.service_option!==firstMarriageUrl.searchParams.get("option"))throw new Error("Marriage enquiry did not create the existing ₹299 CRM-linked order with the selected service.");
+        const marriageLead=await page.evaluate(()=>window.__ilsMarriageCheckout.lead);
+        if(!marriageLead||marriageLead.checkout_intent_id!==marriageCheckout.details?.checkout_intent_id||marriageLead.name!=="CI Marriage Enquiry Test"||marriageLead.mobile!=="9876543210")throw new Error("Marriage pre-auth CRM lead was not captured with the same checkout intent before UPI checkout.");
         if(marriageCheckout.options?.autoPay!==true||marriageCheckout.options?.forceQr!==true||marriageCheckout.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Marriage enquiry did not open the existing UPI checkout in its payment modal.");
         if(await page.locator("#marriagePaymentModal").evaluate(el=>el.hidden))throw new Error("Marriage ₹299 payment modal did not open after enquiry submission.");
         console.log("MARRIAGE_SERVICE_DOCUMENTS_FORM_PREFILL_AND_299_UPI_MODAL=PASS");
@@ -266,7 +269,8 @@ if(!assistanceSource.includes("if(needsPaymentModal){")||!assistanceSource.inclu
     await page.locator("#assistForm button[type=submit]").click();
     await page.waitForFunction(()=>window.__ilsInquiryTest?.order!==null);
     const paidOffer=await page.evaluate(()=>window.__ilsInquiryTest);
-    if(paidOffer.lead!==null||paidOffer.order?.slug!=="ils-enquiry-fee-199")throw new Error("Launch offer must use only the existing UPI order handoff.");
+    if(!paidOffer.lead||paidOffer.order?.slug!=="ils-enquiry-fee-199")throw new Error("Launch offer must capture its CRM lead and use the existing UPI order handoff.");
+    if(paidOffer.lead.checkout_intent_id!==paidOffer.order.details?.checkout_intent_id||paidOffer.lead.name!=="CI Launch Offer Test"||paidOffer.lead.mobile!=="9876543210")throw new Error("Launch offer CRM lead must link to the same idempotent checkout intent.");
     if(paidOffer.order?.details?.catalogue_offer_advance_included_in_total!==true||paidOffer.order?.details?.catalogue_offer_balance_after_advance_inr!==700)throw new Error("GST registration offer must carry ₹299 included advance and ₹700 remaining balance.");
     if(paidOffer.order?.options?.autoPay!==true||paidOffer.order?.options?.forceQr!==true||paidOffer.order?.options?.paymentContainerId!=="marriagePaymentStatus")throw new Error("Launch offer did not retain the existing UPI QR checkout.");
     const launchCopy=await page.locator("#feeAdjustmentCopy").innerText();
