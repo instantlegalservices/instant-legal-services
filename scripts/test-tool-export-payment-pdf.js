@@ -19,6 +19,7 @@ const fs = require("node:fs");
   const allTiers=[...new Map([...accountingTiers,...standardTiers].map(x=>[x[0],x])).values()];
   try{
     await page.addInitScript((tierData)=>{
+      window.print=()=>{window.__ilsPrintInvoked=true;};
       const services=tierData.map(([slug],i)=>({id:"svc-"+i,slug,is_active:true}));
       const prices=tierData.map(([slug,price],i)=>({service_id:"svc-"+i,price,currency:"INR",created_at:new Date(2026,8,26,19,0,i).toISOString(),is_active:true}));
       const state={orders:[],proofSubmitted:false,proofMode:"pending",lastProofAmount:null};
@@ -162,6 +163,34 @@ const fs = require("node:fs");
           const bilingualButton=ready.locator("#"+jobId+"-print");
           await bilingualButton.waitFor({state:"visible",timeout:3000});
           if(!(await bilingualButton.innerText()).includes("Save Hindi + English PDF"))throw new Error("Bilingual Hindi-English PDF option is missing after verified payment.");
+          if(slug==="accounting-print-basic"){
+            const popupPromise=page.waitForEvent("popup",{timeout:5000});
+            await bilingualButton.click();
+            const popup=await popupPromise;
+            await popup.waitForLoadState("domcontentloaded");
+            await popup.evaluate(async()=>Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,15000))]));
+            const popupInfo=await popup.evaluate(()=>({
+              title:document.title,
+              text:document.body.innerText,
+              fontHindi:document.fonts.check('16px "Noto Sans Devanagari"',"हिंदी रिपोर्ट"),
+              fontEnglish:document.fonts.check('16px "Noto Sans"',"English Report"),
+              meta:document.characterSet
+            }));
+            if(!popupInfo.text.includes("चुनी गई रिपोर्ट")||!popupInfo.text.includes("भुगतान राशि")||!popupInfo.text.includes("Calculated Results / गणना के परिणाम"))throw new Error("Actual paid-report print view is missing bilingual headings.");
+            if(popupInfo.meta.toLowerCase()!=="utf-8"||!popupInfo.fontHindi||!popupInfo.fontEnglish)throw new Error("Actual paid-report print view failed UTF-8 or bilingual font readiness: "+JSON.stringify(popupInfo));
+            const printPdf=await popup.pdf({format:"A4",printBackground:true});
+            if(printPdf.subarray(0,5).toString()!=="%PDF-"||printPdf.length<1000)throw new Error("Actual paid-report bilingual print view did not render a valid PDF.");
+            const printText=await page.evaluate(async raw=>{
+              const task=window.pdfjsLib.getDocument({data:new Uint8Array(raw),disableWorker:true});
+              const doc=await task.promise;const chunks=[];
+              for(let n=1;n<=doc.numPages;n++){const c=await(await doc.getPage(n)).getTextContent();chunks.push(c.items.map(x=>x.str).join(" "));}
+              return chunks.join(" ");
+            },Array.from(printPdf));
+            for(const expected of ["चुनी गई रिपोर्ट","भुगतान राशि","Calculated Results","ILS-E2E-45","45"]){
+              if(!printText.includes(expected))throw new Error("Actual paid-report bilingual PDF is missing "+expected);
+            }
+            await popup.close();
+          }
         }else{
           await modal.locator(".tool-export-close").click();
           await modal.waitFor({state:"hidden"});
