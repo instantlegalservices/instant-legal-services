@@ -4,6 +4,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { createClient } = require("@supabase/supabase-js");
 
 const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -36,54 +37,57 @@ function encodedObjectPath(value) {
   return value.split("/").map(encodeURIComponent).join("/");
 }
 
-async function listPage(bucket, prefix, offset) {
-  const response = await api(baseUrl + "/storage/v1/object/list/" + encodeURIComponent(bucket), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      prefix,
-      limit: 100,
-      offset,
-      sortBy: { column: "name", order: "asc" },
-    }),
-  });
-  return response.json();
-}
-
-async function downloadObject(bucket, objectPath, mimeType) {
-  const response = await api(
-    baseUrl + "/storage/v1/object/authenticated/" +
-    encodeURIComponent(bucket) + "/" + encodedObjectPath(objectPath)
-  );
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const target = safeFilePath(bucket, objectPath);
+async function downloadVersion(storage, bucket, objectPath, versionId, mimeType, backupPath, archivedAt, isVersioned) {
+  const { data, error } = await storage.from(bucket).download(objectPath, versionId ? { versionId } : {});
+  if (error) throw new Error("Storage version download failed for " + bucket + "/" + objectPath + ": " + error.message);
+  const bytes = Buffer.from(await data.arrayBuffer());
+  const target = safeFilePath(bucket, backupPath);
   await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   await fs.writeFile(target, bytes, { mode: 0o600 });
   return {
-    bucket,
-    path: objectPath,
-    mime_type: mimeType || null,
-    size_bytes: bytes.length,
+    bucket, path: objectPath, version_id: versionId || null, backup_path: backupPath,
+    archived_at: archivedAt || null, is_delete_marker: false, is_versioned: Boolean(isVersioned),
+    mime_type: mimeType || null, size_bytes: bytes.length,
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
   };
 }
 
-async function walkPrefix(bucket, prefix, manifest) {
+async function walkPrefix(storage, bucket, prefix, manifest) {
   let offset = 0;
   while (true) {
-    const items = await listPage(bucket, prefix, offset);
-    if (!Array.isArray(items)) throw new Error("Unexpected Storage listing response.");
+    const { data: items, error } = await storage.from(bucket).listV2({
+      prefix, limit: 100, offset, sortBy: { column: "name", order: "asc" },
+      noncurrentVersions: "include", deleteMarkers: "include",
+    });
+    if (error) throw new Error("Storage version listing failed for bucket " + bucket + ": " + error.message);
+    if (!Array.isArray(items)) throw new Error("Unexpected Storage version listing response.");
     for (const item of items) {
       if (!item || typeof item.name !== "string" || item.name.includes("\\") || item.name === "." || item.name === "..") {
         throw new Error("Invalid Storage listing entry.");
       }
       const fullPath = prefix ? prefix + "/" + item.name : item.name;
-      const isFolder = item.id === null;
+      const isFolder = item.id === null && !item.version && !item.is_delete_marker && !item.isDeleteMarker;
       if (isFolder) {
-        await walkPrefix(bucket, fullPath, manifest);
-      } else {
-        manifest.push(await downloadObject(bucket, fullPath, item.metadata && item.metadata.mimetype));
+        await walkPrefix(storage, bucket, fullPath, manifest);
+        continue;
       }
+      const versionId = item.version || null;
+      const isDeleteMarker = Boolean(item.is_delete_marker || item.isDeleteMarker);
+      const archivedAt = item.archived_at || item.archivedAt || null;
+      const isVersioned = item.is_versioned ?? item.isVersioned;
+      if (isDeleteMarker) {
+        manifest.push({
+          bucket, path: fullPath, version_id: versionId, backup_path: null,
+          archived_at: archivedAt, is_delete_marker: true, is_versioned: Boolean(isVersioned),
+          mime_type: null, size_bytes: 0, sha256: null,
+        });
+        continue;
+      }
+      const backupPath = versionId ? path.join(".versions", versionId, ...fullPath.split("/")) : fullPath;
+      manifest.push(await downloadVersion(
+        storage, bucket, fullPath, versionId, item.metadata && item.metadata.mimetype,
+        backupPath, archivedAt, isVersioned
+      ));
     }
     if (items.length < 100) break;
     offset += items.length;
@@ -96,6 +100,9 @@ async function main() {
   const buckets = await bucketResponse.json();
   if (!Array.isArray(buckets)) throw new Error("Unexpected Storage bucket listing response.");
 
+  const storage = createClient(baseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }).storage;
   const manifest = [];
   const bucketInventory = buckets.map((bucket) => {
     if (!bucket || typeof bucket.name !== "string" || !bucket.name) {
@@ -115,16 +122,10 @@ async function main() {
   }).sort((a, b) => a.name.localeCompare(b.name));
 
   for (const bucket of bucketInventory) {
-    // Current-object listing/download does not include archived versions or delete markers.
-    // Fail closed rather than silently claiming a complete backup for versioned buckets.
-    if (bucket.versioning_status !== "DISABLED") {
-      throw new Error(
-        "Unsupported Storage versioning state for bucket " + bucket.name +
-        ": " + bucket.versioning_status +
-        ". Version-history export must be implemented and verified before backup."
-      );
+    if (!["DISABLED", "ENABLED", "SUSPENDED"].includes(bucket.versioning_status)) {
+      throw new Error("Unknown Storage versioning state for bucket " + bucket.name + ".");
     }
-    await walkPrefix(bucket.name, "", manifest);
+    await walkPrefix(storage, bucket.name, "", manifest);
   }
 
   manifest.sort((a, b) => (a.bucket + "/" + a.path).localeCompare(b.bucket + "/" + b.path));
