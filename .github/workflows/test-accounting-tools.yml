@@ -10,6 +10,7 @@ on:
       - "assets/ils-accounting-advanced.js"
       - "assets/ils.css"
       - "scripts/test-tool-export-payment-pdf.js"
+      - "scripts/test-bilingual-pdf-render.js"
       - ".github/workflows/test-accounting-tools.yml"
   push:
     paths:
