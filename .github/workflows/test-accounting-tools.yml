@@ -84,7 +84,7 @@ jobs:
             stage('launch chromium');
             browser = await chromium.launch({ headless: true });
             stage('create browser context');
-            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow', reducedMotion: 'reduce' });
+            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow', reducedMotion: 'reduce', acceptDownloads: true });
             stage('create browser page');
             const page = await context.newPage();
             await page.addInitScript(() => {
@@ -363,7 +363,7 @@ jobs:
               }
             }
 
-            if (!resultText.includes('Print / Save as PDF')) {
+            if (!resultText.includes('Download PDF')) {
               throw new Error('Paid PDF/print export option missing');
             }
 
