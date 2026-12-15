@@ -333,6 +333,8 @@
                         action: "verify",
                         order_id:
                           order.order_id,
+                        razorpay_order_id:
+                          payment.razorpay_order_id,
                         razorpay_payment_id:
                           response.razorpay_payment_id,
                         razorpay_signature:
