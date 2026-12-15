@@ -71,3 +71,14 @@ assert.ok(!toolSource.includes('logRun(reportSlug,r,details)'), 'invoice-level r
 assert.ok(toolsHtml.indexOf('ils-gst-reconciliation.js') < toolsHtml.indexOf('ils-tools.js'), 'GST engine must load before the tool UI');
 
 console.log('PASS: RFC4180 CSV parsing, supplier-aware matching, duplicate detection, component-wise tax checks, missing keys/GSTIN, aggregate-only history and safe validation.');
+
+const toolsSource = fs.readFileSync('assets/ils-tools.js','utf8');
+const toolsHtml = fs.readFileSync('tools.html','utf8');
+assert.ok(toolsSource.includes('api.reconcile(books,gst,mode)'), 'GST reconciliation UI must use the validated engine');
+assert.ok(toolsSource.includes("exportCTA(reportSlug,r,details,title+' Report',{orderResult:r})"), 'Paid reconciliation reports must separate local detail rows from order metadata');
+assert.ok(toolsSource.includes('results:job.orderResult??job.result'), 'Only the aggregate order result may be persisted for private reconciliation reports');
+assert.ok(toolsSource.includes('detailed rows remain in this browser session'), 'Privacy notice must explain local-only detailed report output');
+assert.ok(toolsSource.includes('Array.isArray(obj)'), 'Printable report export must render detail-row arrays');
+assert.ok(toolsHtml.indexOf('ils-gst-reconciliation.js') < toolsHtml.indexOf('ils-tools.js'), 'Reconciliation engine must load before tool UI');
+assert.ok(toolsHtml.indexOf('ils-gst-dates.js') < toolsHtml.indexOf('ils-tools.js'), 'GST date helper must load before tool UI');
+assert.ok(toolsSource.includes('window.ILS_GST_DATES.getPlanningDueDate'), 'Due-date planner must use validated State/UT-aware date helper');
