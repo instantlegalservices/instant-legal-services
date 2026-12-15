@@ -4,11 +4,16 @@ const assert = require("node:assert/strict");
 
 const path = "supabase/migrations/20261117181527_restrict_anon_client_requirement_insert_columns.sql";
 const sql = fs.readFileSync(path, "utf8");
+const checkoutPath = "supabase/migrations/20261215100000_link_public_enquiry_to_checkout_intent.sql";
+const checkoutSql = fs.readFileSync(checkoutPath, "utf8");
 const core = fs.readFileSync("assets/ils-core.js", "utf8");
 const submitStart = core.indexOf("async function submitRequirement(payload)");
 const submitEnd = core.indexOf("/* =========================================================", submitStart + 1);
 assert.ok(submitStart >= 0 && submitEnd > submitStart, "canonical submitRequirement implementation must exist");
 const submitBody = core.slice(submitStart, submitEnd);
+assert.match(submitBody, /checkout_intent_id/);
+assert.match(submitBody, /error\.code === "23505"/);
+assert.ok(submitBody.includes("client_requirements_checkout_intent_id_uidx"), "duplicate checkout intent must be idempotent only for its own unique index");
 for (const protectedField of ["status:", "payment_status:", "priority:"]) {
   assert.ok(!submitBody.includes(protectedField), "public submitRequirement must not set protected CRM field: " + protectedField);
 }
@@ -31,4 +36,15 @@ for (const protectedColumn of [
     "protected CRM field must not be writable by anon: " + protectedColumn);
 }
 
-console.log("PASS: anonymous lead INSERT is column-scoped; CRM/payment/assignment/private-access fields and direct identity-sequence privileges are not granted.");
+
+const checkoutNormalized = checkoutSql.replace(/--[^\\n]*/g, " ").replace(/\\s+/g, " ").toLowerCase();
+assert.match(checkoutNormalized, /add column if not exists checkout_intent_id uuid/);
+assert.match(checkoutNormalized, /create unique index if not exists client_requirements_checkout_intent_id_uidx/);
+const checkoutGrant = checkoutNormalized.match(/grant insert \\(([^)]*)\\) on table public\\.client_requirements to anon/);
+assert.ok(checkoutGrant, "anonymous checkout intent grant must be column-scoped");
+assert.deepEqual(checkoutGrant[1].split(",").map(x => x.trim()), ["checkout_intent_id"]);
+assert.match(checkoutNormalized, /ils_crm_checkout_intent_mismatch/);
+assert.match(checkoutNormalized, /client_name is distinct from v_name/);
+assert.match(checkoutNormalized, /mobile is distinct from v_mobile/);
+
+console.log("PASS: anonymous lead INSERT is column-scoped; checkout intent is the only added field, duplicates are idempotent, and CRM/payment/assignment/private-access fields remain protected.");
