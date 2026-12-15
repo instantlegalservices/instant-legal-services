@@ -22,11 +22,11 @@ BEGIN
 END;
 $preflight$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS ils_payments_one_paid_per_order_uidx
+CREATE UNIQUE INDEX IF NOT EXISTS payments_one_paid_per_order_idx
   ON public.payments(order_id)
   WHERE status = 'paid' AND order_id IS NOT NULL;
 
-CREATE UNIQUE INDEX IF NOT EXISTS ils_entitlements_order_service_uidx
+CREATE UNIQUE INDEX IF NOT EXISTS entitlements_user_service_order_uidx
   ON public.entitlements(user_id, service_id, order_id)
   WHERE order_id IS NOT NULL;
 
