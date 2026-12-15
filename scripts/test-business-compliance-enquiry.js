@@ -237,11 +237,17 @@ try {
     await page.locator("#consent").check();
     await page.evaluate(() => {
       window.__orderCall = null;
+      window.__submittedLead = null;
+      window.ILS.submitRequirement = async payload => { window.__submittedLead = payload; return { success: true }; };
       window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; };
     });
     await page.locator("#assistForm button[type=submit]").click();
     await page.waitForFunction(() => Array.isArray(window.__orderCall));
     const call = await page.evaluate(() => window.__orderCall);
+    const capturedLead = await page.evaluate(() => window.__submittedLead);
+    assert.ok(capturedLead, "published GST/business offer must save a CRM lead before checkout");
+    assert.equal(capturedLead.checkout_intent_id, call[1].checkout_intent_id,
+      "offer CRM lead and order must share the same checkout intent");
     assert.equal(call[0], "ils-enquiry-fee-199", "launch offer must use the configured initial enquiry product");
     assert.equal(call[1].service_option, offer.label, "selected offer must survive into order details");
     assert.equal(call[1].catalogue_offer_code, offer.code, "offer code must survive into order details");
