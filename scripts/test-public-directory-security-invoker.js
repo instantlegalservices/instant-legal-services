@@ -6,6 +6,10 @@ const sql = fs.readFileSync(
   "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql",
   "utf8"
 ).toLowerCase();
+const reconciliation = fs.readFileSync(
+  "supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql",
+  "utf8"
+).toLowerCase();
 const admin = fs.readFileSync("admin.html", "utf8");
 const compatibility = fs.readFileSync(
   "supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql",
