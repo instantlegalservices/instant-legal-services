@@ -2,6 +2,7 @@ name: Razorpay Captured Payment Verification Contract
 on:
   pull_request:
     paths:
+      - "assets/ils-payments.js"
       - "supabase/functions/razorpay-payments/index.ts"
       - "supabase/functions/razorpay-webhook/index.ts"
       - "supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql"
