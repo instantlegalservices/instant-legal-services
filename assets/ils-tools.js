@@ -811,7 +811,17 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   let exportJobSeq = 0;
 
   function exportRows(obj){
-    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1"))}</td><td>${esc(String(v))}</td></tr>`).join("");
+    if(Array.isArray(obj)){
+      if(!obj.length)return '<tr><td>No exception records.</td></tr>';
+      const columns=[...new Set(obj.flatMap(row=>row&&typeof row==='object'&&!Array.isArray(row)?Object.keys(row):['Item']))];
+      const header='<thead><tr>'+columns.map(key=>'<th>'+esc(String(key).replace(/([A-Z])/g,' $1').replace(/_/g,' '))+'</th>').join('')+'</tr></thead>';
+      const body=obj.map(row=>'<tr>'+columns.map(key=>{
+        const value=row&&typeof row==='object'&&!Array.isArray(row)?row[key]:row;
+        return '<td>'+esc(value===undefined||value===null?'':String(value))+'</td>';
+      }).join('')+'</tr>').join('');
+      return header+'<tbody>'+body+'</tbody>';
+    }
+    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1").replace(/_/g," "))}</td><td>${esc(v===undefined||v===null?"":String(v))}</td></tr>`).join("");
   }
 
   function exportCTA(toolSlug,input,result,title){
@@ -2087,21 +2097,35 @@ Previous orders"></textarea>
   function gstReconcile(mode='itc'){
     const titles={itc:'ITC Reconciliation Tool',gstr2b:'GSTR-2B Reconciliation',purchase2b:'Purchase vs GSTR-2B Difference Finder',sales1:'Sales vs GSTR-1 Reconciliation',turnover:'GST-to-Turnover Reconciliation'};
     const descriptions={itc:'Compare two datasets document-by-document and identify missing, matched and amount-mismatched records.',gstr2b:'Reconcile your purchase register against downloaded GSTR-2B records.',purchase2b:'Find purchase invoices missing from GSTR-2B and tax/value mismatches.',sales1:'Compare your sales register with GSTR-1 data using invoice number and tax amounts.',turnover:'Compare books turnover against GST return turnover and quantify the difference.'};
-    const title=titles[mode],desc=descriptions[mode];
+    const reportSlugs={itc:'itc-reconciliation-tool',gstr2b:'gstr-2b-reconciliation',purchase2b:'purchase-vs-2b-difference-finder',sales1:'sales-vs-gstr-1-reconciliation',turnover:'gst-to-turnover-reconciliation'};
+    const api=window.ILS_GST_RECONCILIATION;
+    const title=titles[mode],desc=descriptions[mode],reportSlug=reportSlugs[mode];
+    if(!api||!title||!reportSlug){shell('GST Reconciliation','This GST tool is temporarily unavailable. Please try again later.','');return;}
     shell(title,desc+' Upload CSV files exported from your records/GST portal. This is a reconciliation aid, not a determination of ITC eligibility.',
-      `<label>Books / primary CSV</label><input id="grA" type="file" accept=".csv,text/csv"><label>GST / comparison CSV</label><input id="grB" type="file" accept=".csv,text/csv"><div class="notice"><small>Recommended columns: invoice_number, invoice_date, gstin, taxable_value, igst, cgst, sgst, cess. Invoice number is the primary match key.</small></div><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="grRun">Run reconciliation</button></div><div id="grResult" class="notice" style="margin-top:14px;display:none"></div>`);
-    const read=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(gstCsvRows(r.result));r.onerror=rej;r.readAsText(file);});
+      `<label>Books / primary CSV</label><input id="grA" type="file" accept=".csv,text/csv"><label>GST / comparison CSV</label><input id="grB" type="file" accept=".csv,text/csv"><div class="notice"><small>Recommended columns: supplier_gstin, invoice_number, taxable_value, igst, cgst, sgst and cess. GSTIN + invoice number are used as the matching key. Each file is limited to 10 MB and 20,000 data rows.</small><p style="margin:7px 0 0">Privacy: files are processed in this browser. Source CSV files and invoice-level rows are not uploaded or saved to account history; signed-in history stores aggregate totals only.</p></div><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="grRun">Run reconciliation</button></div><div id="grResult" class="notice" style="margin-top:14px;display:none"></div>`);
+    const read=file=>new Promise((resolve,reject)=>{
+      if(!file){reject(new Error('Upload both CSV files.'));return;}
+      if(file.size>api.MAX_FILE_BYTES){reject(new Error('Each CSV must be 10 MB or smaller.'));return;}
+      const reader=new FileReader();
+      reader.onload=()=>{try{resolve(api.parseCSV(reader.result));}catch(error){reject(error);}};
+      reader.onerror=()=>reject(new Error('A CSV file could not be read. Please re-export it and try again.'));
+      reader.readAsText(file);
+    });
     grRun.onclick=async()=>{
       if(!grA.files[0]||!grB.files[0]){status('Upload both CSV files.');return;}
+      grRun.disabled=true;grRun.textContent='Reconciling…';
       try{
-        const [a,b]=await Promise.all([read(grA.files[0]),read(grB.files[0])]), bm=new Map(b.map(x=>[gstKey(x),x])), am=new Map(a.map(x=>[gstKey(x),x]));
-        let matched=0,missing=0,mismatch=0,unmatchedGST=0,taxDiff=0,valueDiff=0; const details=[];
-        for(const [k,x] of am){if(!k){details.push({status:'NO_INVOICE_KEY'});continue;}const y=bm.get(k);if(!y){missing++;details.push({invoice:k,status:'Missing in GST dataset'});continue;}matched++;const xv=gstNum(x,['taxable_value','taxable','taxable_amount']),yv=gstNum(y,['taxable_value','taxable','taxable_amount']);const xt=gstNum(x,['igst'])+gstNum(x,['cgst'])+gstNum(x,['sgst'])+gstNum(x,['cess']),yt=gstNum(y,['igst'])+gstNum(y,['cgst'])+gstNum(y,['sgst'])+gstNum(y,['cess']);const vd=xv-yv,td=xt-yt;valueDiff+=vd;taxDiff+=td;if(Math.abs(vd)>0.01||Math.abs(td)>0.01){mismatch++;details.push({invoice:k,status:'Mismatch',taxable_difference:vd,tax_difference:td});}}
-        for(const [k] of bm)if(k&&!am.has(k))unmatchedGST++;
-        const r={mode,books_rows:a.length,gst_rows:b.length,matched,missing_from_gst:missing,unmatched_gst:unmatchedGST,mismatches:mismatch,total_taxable_difference:valueDiff,total_tax_difference:taxDiff};
-        grResult.style.display='block';grResult.innerHTML=`Books rows: <strong>${a.length}</strong> • GST rows: <strong>${b.length}</strong><br>Matched: <strong>${matched}</strong> • Missing in GST: <strong>${missing}</strong> • GST-only: <strong>${unmatchedGST}</strong> • Mismatched: <strong>${mismatch}</strong><br>Taxable difference: <strong>₹${valueDiff.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${taxDiff.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Review invoice keys, amendments, credit/debit notes and eligibility separately before filing or claiming ITC.</small>${exportCTA(mode+'-reconciliation',r,details,title+' Report')}`;
-        status('Reconciliation completed.',true);await logRun(mode+'-reconciliation',r,details);
-      }catch(e){status('Could not read CSV files. Please use valid UTF-8 CSV exports.');}
+        const [books,gst]=await Promise.all([read(grA.files[0]),read(grB.files[0])]);
+        const {summary:r,details}=api.reconcile(books,gst,mode);
+        grResult.style.display='block';
+        grResult.innerHTML=`Books rows: <strong>${r.books_rows}</strong> • GST rows: <strong>${r.gst_rows}</strong><br>Matched: <strong>${r.matched}</strong> • Missing in GST: <strong>${r.missing_from_gst}</strong> • GST-only: <strong>${r.unmatched_gst}</strong> • Mismatched: <strong>${r.mismatches}</strong><br>Duplicate rows (books / GST): <strong>${r.duplicates_in_books} / ${r.duplicates_in_gst}</strong> • Tax-component mismatches: <strong>${r.tax_component_mismatches}</strong><br>Rows without GSTIN (books / GST): <strong>${r.rows_without_gstin_books} / ${r.rows_without_gstin_gst}</strong> • Rows without invoice number: <strong>${r.rows_without_invoice_number_books+r.rows_without_invoice_number_gst}</strong><br>Matched without GSTIN: <strong>${r.matched_without_gstin}</strong><br>Taxable difference: <strong>₹${r.total_taxable_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br>Tax difference: <strong>₹${r.total_tax_difference.toLocaleString('en-IN',{maximumFractionDigits:2})}</strong><br><small>Duplicate keys are excluded from automatic matching. Verify supplier GSTIN, invoice amendments, credit/debit notes and ITC eligibility separately before filing or claiming ITC.</small>${exportCTA(reportSlug,r,details,title+' Report')}`;
+        status('Reconciliation completed. Review duplicate and unmatched rows before relying on the result.',true);
+        await logRun(reportSlug,r,r);
+      }catch(error){
+        status(error?.message||'Could not reconcile these CSV files. Check the file format and required columns.');
+      }finally{
+        grRun.disabled=false;grRun.textContent='Run reconciliation';
+      }
     };
   }
 
@@ -2127,11 +2151,26 @@ Previous orders"></textarea>
   }
 
   function gstReturnDueDatePlanner(){
-    shell('GST Return Due-Date Planner','Calculate planning dates from the filer pattern and tax period. These are planning dates; government extensions/notifications can change the actual due date.',
-      `<label>Return</label><select id="gdReturn"><option value="gstr1">GSTR-1</option><option value="gstr3b">GSTR-3B</option></select><label>Filing pattern</label><select id="gdPattern"><option value="monthly">Monthly</option><option value="quarterly">Quarterly / QRMP</option></select><label>Tax period end month (1-12)</label><input id="gdMonth" type="number" min="1" max="12" value="8"><label>Tax period end year</label><input id="gdYear" type="number" min="2020" max="2100" value="2026"><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="gdCalc">Calculate planning date</button></div><div id="gdResult" class="notice" style="margin-top:14px;display:none"></div>`);
-    gdCalc.onclick=async()=>{const ret=gdReturn.value,p=gdPattern.value,m=Number(gdMonth.value),y=Number(gdYear.value);if(![m,y].every(Number.isFinite)||m<1||m>12){status('Enter a valid period.');return;}let month=m+1,year=y;if(month===13){month=1;year++;}let day;if(ret==='gstr1')day=p==='monthly'?11:13;else day=p==='monthly'?20:22;const d=new Date(year,month-1,day),date=d.toISOString().slice(0,10);const r={return:ret,pattern:p,period_end_month:m,period_end_year:y,planning_due_date:date};gdResult.style.display='block';gdResult.innerHTML=`Planning date: <strong>${date}</strong><br><small>22/24th QRMP GSTR-3B variations and state/period-specific extensions can apply. Verify the current GST portal notification before filing.</small>${exportCTA('gst-return-due-date',r,r,'GST Return Due-Date Planning Report')}`;status('Planning date calculated.',true);await logRun('gst-return-due-date',r,r);};
+    const [t,d]=toolCopy['gst-return-due-date'];
+    const now=new Date(),currentMonth=now.getMonth()+1,currentYear=now.getFullYear();
+    const states=['Andaman and Nicobar Islands','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu and Kashmir','Jharkhand','Karnataka','Kerala','Ladakh','Lakshadweep','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Puducherry','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal'];
+    const stateOptions=states.map(state=>'<option value="'+state+'">'+state+'</option>').join('');
+    shell(t||'GST Return Due-Date Planner',d||'Calculate a planning date using the return type, filing pattern and State/UT where QRMP GSTR-3B applies.',
+      `<label>Return</label><select id="gdReturn"><option value="gstr1">GSTR-1</option><option value="gstr3b">GSTR-3B</option></select><label>Filing pattern</label><select id="gdPattern"><option value="monthly">Monthly</option><option value="quarterly">Quarterly / QRMP</option></select><label>State/UT of principal place of business <small>(required for quarterly GSTR-3B)</small></label><select id="gdState"><option value="">Select State/UT</option>${stateOptions}</select><div class="form-row"><div><label>Tax period end month (1-12)</label><input id="gdMonth" type="number" min="1" max="12" value="${currentMonth}"></div><div><label>Tax period end year</label><input id="gdYear" type="number" min="2020" max="2100" value="${currentYear}"></div></div><div class="actions" style="margin-top:14px"><button class="btn btn-primary" id="gdCalc">Calculate planning date</button></div><div id="gdResult" class="notice" style="margin-top:14px;display:none"></div>`);
+    gdCalc.onclick=async()=>{
+      const ret=gdReturn.value,pattern=gdPattern.value,month=Number(gdMonth.value),year=Number(gdYear.value),state=gdState.value;
+      try{
+        const date=window.ILS_GST_DATES.getPlanningDueDate({returnType:ret,pattern,periodEndMonth:month,periodEndYear:year,state});
+        const qrmpDay=ret==='gstr3b'&&pattern==='quarterly'?window.ILS_GST_DATES.getQrmpDueDay(state):null;
+        const r={return:ret,pattern,period_end_month:month,period_end_year:year,state:state||null,qrmp_due_day:qrmpDay,planning_due_date:date};
+        const groupLabel=qrmpDay===22?'22nd':qrmpDay===24?'24th':null;
+        gdResult.style.display='block';
+        gdResult.innerHTML=`Planning due date: <strong>${date}</strong>${groupLabel?'<br>QRMP State/UT group: <strong>'+groupLabel+'</strong>':' '}<br><small>Standard planning dates only. Government extensions, notifications, holidays and taxpayer-specific applicability can change the actual deadline. Verify the current due date on the <a href="https://www.gst.gov.in/" target="_blank" rel="noopener noreferrer">official GST Portal</a> before filing.</small>${exportCTA('gst-return-due-date',r,r,'GST Return Due-Date Planning Report')}`;
+        status('Planning date calculated. Verify the current portal due date before filing.',true);
+        await logRun('gst-return-due-date',r,r);
+      }catch(error){status(error?.message||'Select a valid filing pattern, period and State/UT.');}
+    };
   }
-
 
   function gstDocumentGenerator(type='invoice'){
     const cfg=type==='invoice'?{title:'GST Invoice Generator',kind:'Tax Invoice'}:{title:type==='credit'?'GST Credit Note Generator':'GST Debit Note Generator',kind:type==='credit'?'Credit Note':'Debit Note'};
