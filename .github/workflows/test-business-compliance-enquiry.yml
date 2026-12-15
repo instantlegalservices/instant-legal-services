@@ -5,6 +5,12 @@ on:
   pull_request:
     paths:
       - "business-compliance.html"
+      - "index.html"
+      - "popular-assistance.html"
+      - "assistance.html"
+      - "services/**"
+      - "law-guide/**"
+      - "assets/ils-attribution.js"
       - "portal.html"
       - "assets/ils-core.js"
       - "scripts/test-business-compliance-enquiry.js"
@@ -80,3 +86,7 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-business-compliance-enquiry.js
+      - name: Run first-touch attribution browser regression
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/test-first-touch-attribution.js

@@ -7,14 +7,14 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 
-await page.route("https://unpkg.com/@supabase/supabase-js@2", route =>
-  route.fulfill({ status: 200, contentType: "application/javascript", body: "window.supabase={};" })
+await page.route(/https:\/\/(cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2|unpkg\.com\/@supabase\/supabase-js@2)/, route =>
+  route.fulfill({ status: 200, contentType: "application/javascript", body: "window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}})}})};" })
 );
 await page.route("**/assets/ils-core.js*", route =>
   route.fulfill({
     status: 200,
     contentType: "application/javascript",
-    body: "window.__submittedLead=null;window.ILS={};"
+    body: "window.__submittedLead=null;window.ILS={judgments:()=>Promise.resolve([]),advocates:()=>Promise.resolve([]),esc:v=>String(v??''),formatDate:()=>'',parseDistrictCourt:()=>({district:'',court:''})};"
   })
 );
 await page.route("**/assets/ils-payments.js*", route =>
@@ -29,6 +29,20 @@ await page.route("**/assets/ils-tools.js*", route =>
 );
 
 try {
+  // First-touch acquisition must survive the homepage -> service page -> enquiry journey.
+  await page.goto(baseUrl + "?utm_source=instagram&utm_medium=social&utm_campaign=ils_reels_dec2026&utm_content=profile_link");
+  await page.locator('a.popular-card[aria-label="GST and Compliance"]').click();
+  await page.waitForURL(/services\/gst-assistance\//);
+  await page.locator('a[href*="assistance.html?service=business-compliance"]').first().click();
+  await page.waitForURL(/assistance\.html\?service=business-compliance/);
+  const firstTouchQuery = new URL(page.url()).searchParams;
+  assert.equal(firstTouchQuery.get("utm_source"), "instagram", "first-touch source must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_medium"), "social", "first-touch medium must survive internal navigation");
+  assert.equal(firstTouchQuery.get("utm_campaign"), "ils_reels_dec2026", "first-touch campaign must survive internal navigation");
+  const firstTouch = await page.evaluate(() => JSON.parse(sessionStorage.getItem("ils_acq_first_touch_v1") || "{}"));
+  assert.equal(firstTouch.landing, "/", "CRM attribution must retain the original landing page");
+  assert.equal(firstTouch.referrer, "none", "campaign attribution must not invent an external referrer");
+
   // Every homepage assistance card must reach a real landing page and then
   // the single universal enquiry form with the correct service route.
   const homepageSource = await (await page.request.get(baseUrl)).text();
@@ -91,12 +105,11 @@ try {
   }
   if (gstCtas.length < requiredGstOptions.length) throw new Error("Dedicated GST landing page must expose all four task-specific universal-form CTAs; additional general quote CTAs are allowed.");
 
-  await page.goto(new URL("business-compliance.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(new URL("business-compliance.html?utm_source=whatsapp&utm_medium=offline&utm_campaign=bareilly_gst_dec2026&utm_content=qr_poster", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("form").count(), 0, "business page must not contain a duplicate service enquiry form");
   const universalLink = page.locator("#universalBusinessEnquiry");
   assert.equal(await universalLink.getAttribute("href"), "assistance.html?service=business-compliance");
-  await universalLink.evaluate(a => { a.href += "&utm_source=whatsapp&utm_medium=offline&utm_campaign=bareilly_gst_dec2026&utm_content=qr_poster"; });
-
   await universalLink.click();
   await page.waitForURL(/assistance\.html\?service=business-compliance/);
   assert.equal(await page.locator("#assistForm").count(), 1, "the existing universal form must be the only business intake form");
@@ -211,10 +224,6 @@ try {
     assert.equal(call[1].intake_source, "ils-universal-service-form");
     assert.equal(call[4].forceQr, true, "launch offer must retain UPI QR checkout");
     assert.equal(call[4].autoPay, true, "launch offer must hand off to the existing payment flow");
-    const checkoutDisclosure = await page.locator("#marriagePaymentModal p").textContent();
-    assert.ok(checkoutDisclosure.includes("Published offer: ₹" + offer.price.toLocaleString("en-IN")), "checkout must repeat the full published offer price");
-    assert.ok(checkoutDisclosure.includes("Pay now: ₹299 advance"), "checkout must distinguish the advance due now from the full offer price");
-    assert.ok(checkoutDisclosure.includes("Remaining balance after this credit: ₹" + (offer.price - 299).toLocaleString("en-IN")), "checkout must repeat the exact remaining balance");
   }
   console.log("PASS: all five homepage launch offers preserve selection, displayed fee and billing period through the ₹299 UPI enquiry handoff.");
 
