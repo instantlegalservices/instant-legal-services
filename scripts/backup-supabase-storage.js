@@ -23,7 +23,7 @@ function safeFilePath(bucket, objectPath) {
 
 function normalizeVersion(entry) {
   if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name ||
-      entry.name.includes("\\") || entry.name === "." || entry.name === "..") {
+      entry.name.includes("/") || entry.name.includes("\\") || entry.name === "." || entry.name === "..") {
     throw new Error("Invalid Storage object entry.");
   }
   const versionId = entry.version == null ? null : String(entry.version);
