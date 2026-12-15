@@ -102,6 +102,7 @@ $$;
 \i supabase/migrations/20261117182100_align_admin_crm_uuid_authorization.sql
 \i supabase/migrations/20261124193000_link_universal_intake_to_existing_crm.sql
 \i supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql
+\i supabase/migrations/20261215100000_link_public_enquiry_to_checkout_intent.sql
 
 DO $assert$
 DECLARE
@@ -304,6 +305,80 @@ BEGIN
   END IF;
 END;
 $catalogue_intake$;
+
+
+-- Anonymous visitor capture must survive the later sign-in requirement. The
+-- checkout intent is the only new anonymous column grant and links the later
+-- authenticated service request to the exact same CRM lead.
+SET ROLE anon;
+INSERT INTO public.client_requirements
+  (client_name, mobile, state, district_city, legal_matter, brief_requirement, "Souce", checkout_intent_id)
+VALUES
+  ('Guest GST Checkout Fixture', '9876501111', 'Uttar Pradesh', 'Bareilly',
+   'Business Compliance', 'Need monthly GST return assistance.',
+   'Website — Universal Service Form', '11111111-1111-4111-8111-111111111111');
+RESET ROLE;
+
+DO $guest_checkout_intent$
+DECLARE
+  v_request_id uuid;
+  v_lead_id bigint;
+  v_lead_count integer;
+BEGIN
+  INSERT INTO public.service_requests(details)
+  VALUES (jsonb_build_object(
+    'intake_source', 'ils-universal-service-form',
+    'intake_service', 'business-compliance',
+    'service_option', 'GST return / notice / portal issue',
+    'business_type', 'Wholesale / Trading',
+    'name', 'Guest GST Checkout Fixture',
+    'mobile', '9876501111',
+    'state', 'Uttar Pradesh',
+    'city', 'Bareilly',
+    'matter', 'Business Compliance',
+    'brief', 'Need monthly GST return assistance.',
+    'checkout_intent_id', '11111111-1111-4111-8111-111111111111'
+  ))
+  RETURNING id, client_requirement_id INTO v_request_id, v_lead_id;
+
+  IF v_lead_id IS NULL THEN
+    RAISE EXCEPTION 'authenticated order did not link the pre-auth CRM lead';
+  END IF;
+
+  SELECT count(*) INTO v_lead_count
+  FROM public.client_requirements
+  WHERE id = v_lead_id
+    AND checkout_intent_id = '11111111-1111-4111-8111-111111111111'
+    AND client_name = 'Guest GST Checkout Fixture'
+    AND mobile = '9876501111'
+    AND payment_status = 'Pending'
+    AND "Souce" = 'Website — Universal Service Form';
+
+  IF v_lead_count <> 1 THEN
+    RAISE EXCEPTION 'pre-auth CRM lead was duplicated or not linked to the later order';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.service_requests(details)
+    VALUES (jsonb_build_object(
+      'intake_source', 'ils-universal-service-form',
+      'intake_service', 'business-compliance',
+      'name', 'Different Person',
+      'mobile', '9876501112',
+      'checkout_intent_id', '11111111-1111-4111-8111-111111111111'
+    ));
+    RAISE EXCEPTION 'checkout intent accepted a different contact';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'checkout intent accepted a different contact' THEN
+      RAISE;
+    END IF;
+    IF SQLERRM <> 'ILS_CRM_CHECKOUT_INTENT_MISMATCH' THEN
+      RAISE;
+    END IF;
+  END;
+END;
+$guest_checkout_intent$;
+
 
 -- Non-CRM tool routes must remain untouched by the new allowlist.
 DO $non_crm_route$

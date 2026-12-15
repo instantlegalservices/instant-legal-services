@@ -496,14 +496,29 @@ window.ILS = (() => {
         payload.matter,
 
       brief_requirement:
-        String(payload.brief || "").trim()
+        String(payload.brief || "").trim().slice(0, 3000)
     };
+
+    const checkoutIntentId = String(payload.checkout_intent_id || "").trim();
+    if (checkoutIntentId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkoutIntentId)) {
+        throw new Error("Invalid enquiry checkout intent.");
+      }
+      lead.checkout_intent_id = checkoutIntentId;
+      lead["Souce"] = "Website — Universal Service Form";
+    }
 
     const { error } = await client
       .from("client_requirements")
       .insert([lead]);
 
-    if (error) throw error;
+    if (error) {
+      const duplicateIntent = error.code === "23505" && checkoutIntentId &&
+        (String(error.message || "") + " " + String(error.details || ""))
+          .includes("client_requirements_checkout_intent_id_uidx");
+      if (duplicateIntent) return;
+      throw error;
+    }
   }
 
   /* =========================================================
