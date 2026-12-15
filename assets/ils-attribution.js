@@ -62,10 +62,14 @@
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
     if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
+    // Preserve same-document anchor navigation before adding attribution tags.
+    // decorateUrl() adds UTM parameters, so checking its result would miss a plain #fragment link.
+    try {
+      const targetUrl = new URL(anchor.href, location.href);
+      if (targetUrl.origin === location.origin && targetUrl.pathname === location.pathname && targetUrl.search === location.search && targetUrl.hash) return;
+    } catch (_) { return; }
     const url = decorateUrl(anchor.href);
     if (!url || url.href === anchor.href) return;
-    // Preserve same-document anchor navigation; adding attribution query parameters would reload the page.
-    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
     event.preventDefault();
     location.assign(url.toString());
   });
