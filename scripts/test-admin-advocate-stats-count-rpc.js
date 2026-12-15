@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 
 const admin = fs.readFileSync("admin.html", "utf8");
 const migration = fs.readFileSync(
-  "supabase/migrations/20261215170000_admin_advocate_stats_count_rpc.sql",
+  "supabase/migrations/20261215140719_admin_advocate_stats_count_rpc.sql",
   "utf8"
 );
 
