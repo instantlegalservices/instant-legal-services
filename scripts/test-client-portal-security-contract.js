@@ -6,6 +6,7 @@ const migrationPaths = [
 ];
 const migrations = migrationPaths.map(file => fs.readFileSync(file, "utf8"));
 const portalHtml = fs.readFileSync(path.join(__dirname, "..", "portal.html"), "utf8");
+const adminHtml = fs.readFileSync(path.join(__dirname, "..", "admin.html"), "utf8");
 
 const required = [
   ["private token must have an expiry", /client_access_expires_at IS NOT NULL/],
