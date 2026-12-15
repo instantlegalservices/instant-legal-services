@@ -109,57 +109,24 @@ Deno.serve(async (req) => {
     return new Response("Captured payment mismatch", { status: 409 });
   }
 
-  const { error: ledgerError } = await supabase
-    .from("payments")
-    .update({
-      gateway_payment_id: captured.id,
-      status: "paid",
-      paid_at: new Date().toISOString(),
-    })
-    .eq("id", payment.id)
-    .in("status", ["created", "pending"]);
-  if (ledgerError) return new Response("Payment finalization failed", { status: 500 });
-
-  const { error: orderError } = await supabase
-    .from("orders")
-    .update({ status: "paid" })
-    .eq("id", order.id)
-    .eq("status", "pending");
-  if (orderError) return new Response("Payment finalization failed", { status: 500 });
-
-  if (order.service_request_id) {
-    const { error: requestError } = await supabase
-      .from("service_requests")
-      .update({ status: "paid" })
-      .eq("id", order.service_request_id);
-    if (requestError) return new Response("Payment finalization failed", { status: 500 });
-
-    const { data: request, error: requestLookupError } = await supabase
-      .from("service_requests")
-      .select("service_id")
-      .eq("id", order.service_request_id)
-      .maybeSingle();
-    if (requestLookupError) return new Response("Payment finalization failed", { status: 500 });
-    if (request?.service_id) {
-      const { error: entitlementError } = await supabase
-        .from("entitlements")
-        .upsert(
-          {
-            user_id: order.user_id,
-            service_id: request.service_id,
-            order_id: order.id,
-            status: "active",
-          },
-          { onConflict: "user_id,service_id,order_id" },
-        );
-      if (entitlementError) return new Response("Payment finalization failed", { status: 500 });
-    }
+  const { data: finalized, error: finalizeError } = await supabase.rpc(
+    "ils_finalize_razorpay_payment",
+    {
+      p_payment_id: payment.id,
+      p_gateway_payment_id: captured.id,
+      p_event_type: String(event.event),
+      p_event_payload: {
+        event_id: event?.id || null,
+        gateway_payment_id: captured.id,
+        gateway_order_id: captured.order_id,
+        amount: captured.amount,
+        currency: captured.currency,
+        status: captured.status,
+      },
+    },
+  );
+  if (finalizeError || !finalized?.ok) {
+    return new Response("Payment finalization failed", { status: 500 });
   }
-
-  await supabase.from("payment_events").insert({
-    payment_id: payment.id,
-    event_type: String(event.event),
-    payload: event,
-  });
   return new Response("ok");
 });
