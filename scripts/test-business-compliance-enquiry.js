@@ -179,7 +179,7 @@ try {
   await page.locator("#businessType").selectOption({ label: "Wholesale / Trading" });
   await page.locator("#brief").fill("Need monthly GST return assistance.");
   await page.locator("#consent").check();
-  await page.evaluate(() => { window.__orderCall = null; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; }; });
+  await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
   await page.locator("#assistForm button[type=submit]").click();
   await page.waitForFunction(() => Array.isArray(window.__orderCall));
   const gstOrder = await page.evaluate(() => window.__orderCall);
