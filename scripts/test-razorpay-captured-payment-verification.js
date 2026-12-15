@@ -46,11 +46,11 @@ for (const migration of [prodMigration, testMigration]) {
   assert.ok(migration.includes("GRANT EXECUTE") && migration.includes("TO service_role"));
 }
 
-assert.match(prodMigration, /information_schema\\.columns/);
-assert.match(prodMigration, /payment_events\\(payment_id, event_type, payload\\)/);
-assert.match(prodMigration, /payment_events\\(payment_id, event_type, data\\)/);
-assert.match(testMigration, /payment_events\\(payment_id, event_type, data\\)/);
-assert.doesNotMatch(testMigration, /payment_events\\(payment_id, event_type, payload\\)/);
+assert.ok(prodMigration.includes("information_schema.columns"));
+assert.ok(prodMigration.includes("payment_events(payment_id, event_type, payload)"));
+assert.ok(prodMigration.includes("payment_events(payment_id, event_type, data)"));
+assert.ok(testMigration.includes("payment_events(payment_id, event_type, data)"));
+assert.ok(!testMigration.includes("payment_events(payment_id, event_type, payload)"));
 assert.match(regression, /BEGIN;/);
 assert.match(regression, /ROLLBACK;/);
 assert.match(regression, /IDEMPOTENT_RETRY_FAILED/);
