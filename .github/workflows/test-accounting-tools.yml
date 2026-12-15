@@ -18,6 +18,7 @@ on:
       - "assets/ils-tools-catalog.js"
       - "assets/ils-accounting-advanced.js"
       - "assets/ils.css"
+      - "scripts/test-tool-export-payment-pdf.js"
       - ".github/workflows/test-accounting-tools.yml"
 
 jobs:
