@@ -91,7 +91,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install pinned Storage SDK for version-aware export
+      - name: Install pinned Storage SDK for version-aware Storage listing and downloads
         shell: bash
         run: |
           set -euo pipefail
