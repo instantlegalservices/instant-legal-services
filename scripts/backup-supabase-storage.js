@@ -8,10 +8,10 @@ const { createClient } = require("@supabase/supabase-js");
 const root = path.resolve(process.env.BACKUP_STORAGE_DIR || "./backup/storage");
 
 function safeFilePath(bucket, objectPath) {
-  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\\\")) {
+  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\")) {
     throw new Error("Unsafe Storage bucket name.");
   }
-  if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\\\") ||
+  if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\") ||
       objectPath.split("/").some((part) => !part || part === "." || part === "..")) {
     throw new Error("Unsafe Storage object path.");
   }
@@ -23,7 +23,7 @@ function safeFilePath(bucket, objectPath) {
 
 function normalizeVersion(entry) {
   if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name ||
-      entry.name.includes("\\\\") || entry.name === "." || entry.name === "..") {
+      entry.name.includes("\\") || entry.name === "." || entry.name === "..") {
     throw new Error("Invalid Storage object entry.");
   }
   const versionId = entry.version == null ? null : String(entry.version);
@@ -39,7 +39,7 @@ function normalizeVersion(entry) {
 
 function backupPathFor(bucket, objectPath, versionId) {
   if (!versionId) return objectPath;
-  const digest = crypto.createHash("sha256").update(bucket + "\\0" + objectPath + "\\0" + versionId).digest("hex");
+  const digest = crypto.createHash("sha256").update(bucket + "\0" + objectPath + "\0" + versionId).digest("hex");
   return ".ils-versions/" + digest;
 }
 
@@ -84,7 +84,7 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
       throw new Error("Unexpected Storage listV2 response shape.");
     }
     for (const folder of data.folders) {
-      if (!folder || typeof folder.name !== "string" || folder.name.includes("\\\\") || folder.name === "." || folder.name === "..") {
+      if (!folder || typeof folder.name !== "string" || folder.name.includes("\\") || folder.name === "." || folder.name === "..") {
         throw new Error("Invalid Storage folder entry.");
       }
       await walkPrefix(storage, bucket, prefix ? prefix + "/" + folder.name : folder.name, manifest);
@@ -101,9 +101,9 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
 }
 
 async function main() {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (!/^https:\\/\\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
     throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
   }
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -148,13 +148,13 @@ async function main() {
   process.stdout.write(
     "STORAGE_BACKUP_PASS buckets=" + bucketInventory.length +
     " object_versions=" + manifest.length + " delete_markers=" + inventory.delete_marker_count +
-    " bytes=" + inventory.total_bytes + "\\n"
+    " bytes=" + inventory.total_bytes + "\n"
   );
 }
 
 if (require.main === module) {
   main().catch((error) => {
-    process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\\n");
+    process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\n");
     process.exitCode = 1;
   });
 }
