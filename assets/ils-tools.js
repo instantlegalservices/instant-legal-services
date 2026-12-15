@@ -2087,14 +2087,6 @@ Previous orders"></textarea>
   }
 
 
-  function gstCsvRows(text){
-    const lines=String(text||'').trim().split(/\\r?\\n/).filter(Boolean); if(!lines.length)return [];
-    const split=line=>{const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(ch===','&&!q){out.push(cur.trim());cur='';}else cur+=ch;}out.push(cur.trim());return out;};
-    const headers=split(lines[0]).map(x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'_'));
-    return lines.slice(1).map(line=>{const v=split(line),o={};headers.forEach((h,i)=>o[h]=v[i]??'');return o;}).filter(o=>Object.values(o).some(Boolean));
-  }
-  function gstNum(o,keys){for(const k of keys){if(o[k]!==undefined&&o[k]!==''){const n=Number(String(o[k]).replace(/[,₹ ]/g,''));if(Number.isFinite(n))return n;}}return 0;}
-  function gstKey(o){return String(o.invoice_number||o.invoice_no||o.document_number||o.doc_no||o.invoice||o.bill_no||'').trim().toUpperCase();}
   function gstReconcile(mode='itc'){
     const titles={itc:'ITC Reconciliation Tool',gstr2b:'GSTR-2B Reconciliation',purchase2b:'Purchase vs GSTR-2B Difference Finder',sales1:'Sales vs GSTR-1 Reconciliation',turnover:'GST-to-Turnover Reconciliation'};
     const descriptions={itc:'Compare two datasets document-by-document and identify missing, matched and amount-mismatched records.',gstr2b:'Reconcile your purchase register against downloaded GSTR-2B records.',purchase2b:'Find purchase invoices missing from GSTR-2B and tax/value mismatches.',sales1:'Compare your sales register with GSTR-1 data using invoice number and tax amounts.',turnover:'Compare books turnover against GST return turnover and quantify the difference.'};
