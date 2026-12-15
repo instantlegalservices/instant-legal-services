@@ -113,17 +113,17 @@ const fs = require("node:fs");
           const proofButton=modal.locator("#upiPaidBtn");
           await proofButton.click();
           await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Verification is still pending"),{timeout:5000});
-          const lockedWhilePending=await page.evaluate(()=>({
-            unlocked:document.querySelector("#"+jobId+"-ready")?.innerText.includes("Payment verified")||false,
+          const lockedWhilePending=await page.evaluate(id=>({
+            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             mode:window.__ilsToolExportE2E.proofMode
-          }));
+          }),jobId);
           if(lockedWhilePending.unlocked)throw new Error("Pending UPI proof incorrectly unlocked a PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
           await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Payment proof was not verified"),{timeout:15000});
-          const lockedAfterRejection=await page.evaluate(()=>({
-            ready:document.querySelectorAll("#toolWorkspace .tool-export-ready").length,
+          const lockedAfterRejection=await page.evaluate(id=>({
+            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             buttonDisabled:document.querySelector("#upiPaidBtn")?.disabled
-          }));
+          }),jobId);
           if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled)throw new Error("Rejected proof must remain locked and allow a corrected resubmission.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
