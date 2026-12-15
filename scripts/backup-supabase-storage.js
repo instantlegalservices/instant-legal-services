@@ -97,19 +97,56 @@ async function main() {
   if (!Array.isArray(buckets)) throw new Error("Unexpected Storage bucket listing response.");
 
   const manifest = [];
-  for (const bucket of buckets) {
-    if (!bucket || typeof bucket.name !== "string") throw new Error("Invalid Storage bucket entry.");
+  const bucketInventory = buckets.map((bucket) => {
+    if (!bucket || typeof bucket.name !== "string" || !bucket.name) {
+      throw new Error("Invalid Storage bucket entry.");
+    }
+    // Preserve recovery-relevant bucket settings without credentials or signed URLs.
+    return {
+      id: bucket.id || null,
+      name: bucket.name,
+      public: Boolean(bucket.public),
+      versioning_status: bucket.versioning_status || "UNKNOWN",
+      file_size_limit: bucket.file_size_limit ?? null,
+      allowed_mime_types: Array.isArray(bucket.allowed_mime_types) ? bucket.allowed_mime_types : null,
+      created_at: bucket.created_at || null,
+      updated_at: bucket.updated_at || null,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+
+  for (const bucket of bucketInventory) {
+    // Current-object listing/download does not include archived versions or delete markers.
+    // Fail closed rather than silently claiming a complete backup for versioned buckets.
+    if (bucket.versioning_status !== "DISABLED") {
+      throw new Error(
+        "Unsupported Storage versioning state for bucket " + bucket.name +
+        ": " + bucket.versioning_status +
+        ". Version-history export must be implemented and verified before backup."
+      );
+    }
     await walkPrefix(bucket.name, "", manifest);
   }
 
   manifest.sort((a, b) => (a.bucket + "/" + a.path).localeCompare(b.bucket + "/" + b.path));
+  const totalBytes = manifest.reduce((sum, item) => sum + item.size_bytes, 0);
+  const inventory = {
+    format_version: 2,
+    created_at: new Date().toISOString(),
+    bucket_count: bucketInventory.length,
+    object_count: manifest.length,
+    total_bytes: totalBytes,
+    buckets: bucketInventory,
+    objects: manifest,
+  };
   await fs.writeFile(
     path.join(root, "manifest.json"),
-    JSON.stringify({ created_at: new Date().toISOString(), object_count: manifest.length, objects: manifest }, null, 2),
+    JSON.stringify(inventory, null, 2),
     { mode: 0o600 }
   );
-  const totalBytes = manifest.reduce((sum, item) => sum + item.size_bytes, 0);
-  process.stdout.write("STORAGE_BACKUP_PASS objects=" + manifest.length + " bytes=" + totalBytes + "\n");
+  process.stdout.write(
+    "STORAGE_BACKUP_PASS buckets=" + bucketInventory.length +
+    " objects=" + manifest.length + " bytes=" + totalBytes + "\n"
+  );
 }
 
 main().catch((error) => {
