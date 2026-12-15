@@ -65,6 +65,16 @@ Deno.serve(async (req) => {
       ...route,latest_check:latest[route.id]||null
     }))});
   }
+  if(body.action==="activate_route"){
+    const routeId=String(body.route_id||"").trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(routeId))
+      return json({ok:false,code:"INVALID_ROUTE_ID"},400);
+    const {data:result,error:rpcError}=await db.rpc("ils_admin_activate_government_route",{
+      p_route_id:routeId,p_actor_user_id:actor
+    });
+    if(rpcError) return json({ok:false,code:"ROUTE_ACTIVATION_BLOCKED",message:rpcError.message},409);
+    return json({ok:true,activation:result});
+  }
   if(body.action==="set_status"){
     const userId=String(body.user_id||"").trim();
     const status=String(body.status||"").toUpperCase();
