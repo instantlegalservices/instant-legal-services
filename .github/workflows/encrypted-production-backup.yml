@@ -1,0 +1,122 @@
+name: Encrypted Production Backup
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/encrypted-production-backup.yml"
+      - "scripts/backup-supabase-storage.js"
+      - "docs/ops/production-backup-restore-free-plan.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ils-production-backup
+  cancel-in-progress: false
+
+jobs:
+  static-check:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate Storage backup script syntax
+        run: node --check scripts/backup-supabase-storage.js
+
+  backup:
+    if: github.event_name == 'workflow_dispatch'
+    needs: static-check
+    runs-on: ubuntu-24.04
+    environment: production-backup
+    timeout-minutes: 60
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required protected configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required production-backup environment value: $name"
+              exit 1
+            fi
+          done
+          if [[ "$SUPABASE_URL" != https://* ]]; then
+            echo "::error::SUPABASE_URL must use HTTPS."
+            exit 1
+          fi
+          if [[ "$BACKUP_AGE_RECIPIENT" != age1* ]]; then
+            echo "::error::BACKUP_AGE_RECIPIENT must be an age public recipient."
+            exit 1
+          fi
+
+      - name: Install backup tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age
+          docker --version
+          age --version
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.65.5
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate Storage backup script syntax
+        run: node --check scripts/backup-supabase-storage.js
+
+      - name: Create database and Storage exports
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup/database backup/storage
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/database/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/database/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/database/data.sql --use-copy --data-only
+          test -s backup/database/roles.sql
+          test -s backup/database/schema.sql
+          test -s backup/database/data.sql
+          node scripts/backup-supabase-storage.js
+
+      - name: Encrypt complete backup archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -C backup -czf backup.tar.gz database storage
+          age -r "$BACKUP_AGE_RECIPIENT" -o ils-production-backup.tar.gz.age backup.tar.gz
+          sha256sum ils-production-backup.tar.gz.age > ils-production-backup.tar.gz.age.sha256
+          test -s ils-production-backup.tar.gz.age
+          rm -f backup.tar.gz
+          rm -rf backup
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ils-production-backup-${{ github.run_id }}
+          path: |
+            ils-production-backup.tar.gz.age
+            ils-production-backup.tar.gz.age.sha256
+          if-no-files-found: error
+          retention-days: 30
