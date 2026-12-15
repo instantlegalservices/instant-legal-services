@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/razorpay-payments/index.ts"
-      - "supabase/functions/razorpay-webhook/index.ts"
+      - "supabase/functions/razorpay-webhook/index.ts"\n      - "supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql"\n      - "supabase/test-only/20261215150000_atomic_razorpay_payment_finalization_test_only.sql"
       - "scripts/test-razorpay-captured-payment-verification.js"
       - ".github/workflows/test-razorpay-captured-payment-verification.yml"
   workflow_dispatch:
