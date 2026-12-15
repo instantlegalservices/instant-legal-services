@@ -157,18 +157,42 @@ BEGIN
   ON CONFLICT (user_id, service_id, order_id) WHERE order_id IS NOT NULL
   DO NOTHING;
 
-  INSERT INTO public.payment_events(payment_id, event_type, payload)
-  VALUES (
-    v_payment.id,
-    v_event_type,
-    jsonb_strip_nulls(coalesce(p_event_payload, '{}'::jsonb))
-      || jsonb_build_object(
-        'gateway_payment_id', v_payment_id,
-        'gateway_order_id', v_payment.gateway_order_id,
-        'ils_order_id', v_order.id,
-        'verified_by', 'razorpay_api'
-      )
-  );
+  -- Production uses payload; the isolated TEST schema historically uses data.
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'payment_events' AND column_name = 'payload'
+  ) THEN
+    EXECUTE
+      'INSERT INTO public.payment_events(payment_id, event_type, payload) VALUES ($1, $2, $3)'
+    USING
+      v_payment.id,
+      v_event_type,
+      jsonb_strip_nulls(coalesce(p_event_payload, '{}'::jsonb))
+        || jsonb_build_object(
+          'gateway_payment_id', v_payment_id,
+          'gateway_order_id', v_payment.gateway_order_id,
+          'ils_order_id', v_order.id,
+          'verified_by', 'razorpay_api'
+        );
+  ELSIF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'payment_events' AND column_name = 'data'
+  ) THEN
+    EXECUTE
+      'INSERT INTO public.payment_events(payment_id, event_type, data) VALUES ($1, $2, $3)'
+    USING
+      v_payment.id,
+      v_event_type,
+      jsonb_strip_nulls(coalesce(p_event_payload, '{}'::jsonb))
+        || jsonb_build_object(
+          'gateway_payment_id', v_payment_id,
+          'gateway_order_id', v_payment.gateway_order_id,
+          'ils_order_id', v_order.id,
+          'verified_by', 'razorpay_api'
+        );
+  ELSE
+    RAISE EXCEPTION 'PAYMENT_EVENT_PAYLOAD_COLUMN_MISSING';
+  END IF;
 
   RETURN jsonb_build_object(
     'ok', true, 'status', 'paid', 'already_processed', false,
