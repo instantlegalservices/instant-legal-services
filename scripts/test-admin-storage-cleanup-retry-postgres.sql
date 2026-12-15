@@ -26,6 +26,10 @@ CREATE TABLE public.professional_join_requests(id bigint PRIMARY KEY, auth_user_
 CREATE TABLE public.client_requirements(id bigint PRIMARY KEY);
 CREATE TABLE public.service_requests(id uuid PRIMARY KEY, client_requirement_id bigint, user_id uuid);
 CREATE TABLE public.orders(id uuid PRIMARY KEY, user_id uuid, service_request_id uuid);
+CREATE TABLE public.payments(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid);
+CREATE TABLE public.ils_upi_submissions(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid);
+CREATE TABLE public.ils_gst_work_assignments(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, service_request_id uuid, client_requirement_id bigint);
+CREATE TABLE public.ils_challan_fee_credits(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source_order_id uuid, applied_to_order_id uuid, source_service_request_id uuid);
 CREATE TABLE public.payment_proofs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, screenshot_path text);
 CREATE TABLE public.ils_action_assistance_queue(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, service_request_id uuid);
 CREATE TABLE public.entitlements(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid);
@@ -121,6 +125,8 @@ DECLARE
   v_actor uuid := '10000000-0000-4000-8000-000000000001';
   v_order uuid := '40000000-0000-4000-8000-000000000001';
   v_request uuid := '30000000-0000-4000-8000-000000000001';
+  v_preserved_request uuid := '30000000-0000-4000-8000-000000000002';
+  v_preserved_order uuid := '40000000-0000-4000-8000-000000000002';
   v_result jsonb;
   v_count integer;
 BEGIN
@@ -130,6 +136,12 @@ BEGIN
   INSERT INTO public.professional_join_requests(id,auth_user_id,photo_storage_path)
     VALUES(201,v_actor,'synthetic/professional/photo.png');
   INSERT INTO public.client_requirements(id) VALUES(301);
+  INSERT INTO public.service_requests(id,client_requirement_id,user_id) VALUES(v_preserved_request,301,v_actor);
+  INSERT INTO public.orders(id,user_id,service_request_id) VALUES(v_preserved_order,v_actor,v_preserved_request);
+  INSERT INTO public.payments(order_id) VALUES(v_preserved_order);
+  INSERT INTO public.ils_upi_submissions(order_id) VALUES(v_preserved_order);
+  INSERT INTO public.ils_gst_work_assignments(order_id,service_request_id,client_requirement_id) VALUES(v_preserved_order,v_preserved_request,301);
+  INSERT INTO public.ils_challan_fee_credits(source_order_id,source_service_request_id) VALUES(v_preserved_order,v_preserved_request);
   INSERT INTO public.service_requests(id,client_requirement_id,user_id)
     VALUES(v_request,301,v_actor);
   INSERT INTO public.orders(id,user_id,service_request_id)
@@ -151,6 +163,14 @@ BEGIN
   IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
     RAISE EXCEPTION 'order deletion branch failed';
   END IF;
+  -- A financial order cannot be directly deleted; the transaction must remain untouched.
+  BEGIN
+    PERFORM public.ils_admin_delete_data('order',v_preserved_order::text,v_actor);
+    RAISE EXCEPTION 'financial order deletion was unexpectedly allowed';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'financial order deletion was unexpectedly allowed' THEN RAISE; END IF;
+    IF SQLERRM <> 'Order has financial or compliance records; archive or reconcile it instead of deleting' THEN RAISE; END IF;
+  END;
   v_result := public.ils_admin_delete_data('client','301',v_actor);
   IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
     RAISE EXCEPTION 'client deletion branch failed';
