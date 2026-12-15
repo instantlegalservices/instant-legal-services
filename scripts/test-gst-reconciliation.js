@@ -73,6 +73,7 @@ assert.ok(toolsHtml.indexOf('ils-gst-reconciliation.js') < toolsHtml.indexOf('il
 console.log('PASS: RFC4180 CSV parsing, supplier-aware matching, duplicate detection, component-wise tax checks, missing keys/GSTIN, aggregate-only history and safe validation.');
 
 assert.ok(toolSource.includes('api.reconcile(books,gst,mode)'), 'GST reconciliation UI must use the validated engine');
+assert.ok(!toolSource.includes('function gstCsvRows('), 'obsolete invoice-only CSV parser must be removed');
 assert.ok(toolSource.includes("exportCTA(reportSlug,r,details,title+' Report',{orderResult:r})"), 'Paid reconciliation reports must separate local detail rows from order metadata');
 assert.ok(toolsSource.includes('results:job.orderResult??job.result'), 'Only the aggregate order result may be persisted for private reconciliation reports');
 assert.ok(toolsSource.includes('detailed rows remain in this browser session'), 'Privacy notice must explain local-only detailed report output');
