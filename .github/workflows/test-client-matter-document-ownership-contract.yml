@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - "supabase/functions/client-matter-documents/index.ts"
+      - "customer-portal.html"
+      - "supabase/functions/admin-delete-data/index.ts"
+      - "supabase/functions/storage-cleanup-worker/index.ts"
+      - "supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql"
+      - "scripts/test-admin-storage-cleanup-retry-contract.js"
       - "scripts/test-client-matter-document-ownership-contract.js"
       - ".github/workflows/test-client-matter-document-ownership-contract.yml"
   workflow_dispatch:
@@ -18,5 +23,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Verify storage cleanup retry contract
+        run: node scripts/test-admin-storage-cleanup-retry-contract.js
       - name: Verify document ownership contract
         run: node scripts/test-client-matter-document-ownership-contract.js
