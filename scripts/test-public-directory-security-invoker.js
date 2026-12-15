@@ -67,4 +67,9 @@ assert.ok(!admin.includes('.from("professional_join_requests").select("*")'));
 assert.doesNotMatch(sql, /disable\s+row\s+level\s+security|drop\s+table|delete\s+from/);
 assert.ok(sql.includes("public_profile"));
 assert.ok(sql.includes("verification_status"));
+assert.ok(reconciliation.includes("security_invoker = true"), "Production reconciliation must replay the invoker-view hardening");
+for (const token of ["ils_admin_list_advocate_registrations", "ils_admin_list_professional_join_requests", "ils_public_advocate_directory", "revoke select on table public.%i from authenticated"]) {
+  assert.ok(reconciliation.includes(token), "reconciliation migration missing security contract: " + token);
+}
+assert.doesNotMatch(reconciliation, /drop\s+table|delete\s+from/);
 console.log("PASS: public professional directory migration preserves the view API while enforcing invoker mode, opt-in approval RLS, column-scoped source grants, and read-only public views.");
