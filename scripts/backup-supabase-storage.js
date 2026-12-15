@@ -14,6 +14,14 @@ if (!/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
   throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 }
 
+const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
+
+async function api(url) {
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error("Supabase Storage API failed with HTTP " + response.status + ".");
+  return response;
+}
+
 function safeFilePath(bucket, objectPath) {
   const target = path.resolve(root, bucket, ...objectPath.split("/"));
   if (!target.startsWith(root + path.sep)) throw new Error("Unsafe Storage object path.");
