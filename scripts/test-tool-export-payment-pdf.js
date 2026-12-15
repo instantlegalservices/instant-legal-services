@@ -170,6 +170,7 @@ const fs = require("node:fs");
             const popup=await popupPromise;
             await popup.waitForLoadState("domcontentloaded");
             await popup.evaluate(async()=>Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,15000))]));
+            await popup.waitForFunction(()=>window.__ilsPrintInvoked===true,{timeout:15000});
             const popupInfo=await popup.evaluate(()=>({
               title:document.title,
               text:document.body.innerText,
