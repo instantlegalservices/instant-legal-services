@@ -1,6 +1,9 @@
 name: Encrypted Production Backup
 
 on:
+  push:
+    branches:
+      - "fix/storage-version-aware-backup"
   pull_request:
     paths:
       - ".github/workflows/encrypted-production-backup.yml"
