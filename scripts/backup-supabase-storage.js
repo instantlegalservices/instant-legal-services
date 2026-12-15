@@ -9,10 +9,10 @@ const { createClient } = require("@supabase/supabase-js");
 const root = path.resolve(process.env.BACKUP_STORAGE_DIR || "./backup/storage");
 
 function safeFilePath(bucket, objectPath) {
-  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\\\")) {
+  if (typeof bucket !== "string" || !bucket || bucket.includes("/") || bucket.includes("\\")) {
     throw new Error("Unsafe Storage bucket name.");
   }
-  if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\\\") ||
+  if (typeof objectPath !== "string" || !objectPath || objectPath.includes("\\") ||
       objectPath.split("/").some((part) => !part || part === "." || part === "..")) {
     throw new Error("Unsafe Storage object path.");
   }
@@ -130,7 +130,11 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\n");
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\\n");
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { main, safeFilePath, downloadObject, walkPrefix };
