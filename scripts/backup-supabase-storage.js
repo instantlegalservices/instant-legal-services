@@ -135,7 +135,7 @@ async function main() {
   );
   process.stdout.write(
     "STORAGE_BACKUP_PASS buckets=" + bucketInventory.length +
-    " objects=" + manifest.length + " bytes=" + totalBytes + "\\n"
+    " objects=" + manifest.length + " bytes=" + totalBytes + "\n"
   );
 }
 
