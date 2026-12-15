@@ -237,6 +237,14 @@ window.ILS_TOOLS = (() => {
       data=createdOrder;
     }
 
+    const expectedAmount=Number(options.expectedAmount);
+    if(Number.isFinite(expectedAmount)&&expectedAmount>0&&Number(data.amount)!==expectedAmount){
+      const actualAmount=Number(data.amount);
+      status("The server returned the current price ₹"+actualAmount.toLocaleString("en-IN")+". No payment was started; review the updated price before continuing.",false,options.paymentContainerId);
+      if(typeof options.onPriceMismatch==="function")options.onPriceMismatch(actualAmount);
+      return;
+    }
+
     if(options.autoPay===true){
       await startRazorpay(data,onPaid,true,options.paymentContainerId||"toolStatus");
       return;
@@ -2794,7 +2802,13 @@ Previous orders"></textarea>
             },
             null,
             orderInfo=>unlockExport(eb.dataset.exportJob,orderInfo),
-            {forceQr:true,autoPay:true,resumeCheckout:true,paymentContainerId:eb.dataset.exportJob+"-payment-status"}
+            {forceQr:true,autoPay:true,resumeCheckout:true,expectedAmount:selectedPrice,paymentContainerId:eb.dataset.exportJob+"-payment-status",onPriceMismatch:actualAmount=>{
+              job.checkoutIntents[slug]=null;
+              configuredExportPrices[slug]=actualAmount;
+              refreshVisibleExportPrices();
+              if(modal)modal.hidden=true;
+              status("The active server price changed to ₹"+actualAmount.toLocaleString("en-IN")+". Please review the updated report price and tap Pay again.",false);
+            }}
           );
         }catch(error){
           console.error("ILS PDF checkout failed.",error);
