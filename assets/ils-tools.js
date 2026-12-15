@@ -206,7 +206,7 @@ window.ILS_TOOLS = (() => {
             return;
           }
           if(typeof onPaid==='function'){
-            onPaid({ok:true,order_id:existingOrder.id,order_number:existingOrder.order_number||''});
+            onPaid({ok:true,order_id:existingOrder.id,order_number:existingOrder.order_number||'',amount:Number(existingOrder.total||0),currency:existingOrder.currency||'INR'});
           }
           return;
         }
@@ -490,7 +490,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
             '</strong> is paid. Your requested access/report is now unlocked.',
             'ok'
           );
-          if (typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:result.order_number||data.order_number||''});
+          if (typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:result.order_number||data.order_number||'',amount:Number(data.amount||0),currency:data.currency||'INR'});
           return;
         }
 
@@ -717,7 +717,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
             )}</strong> is now paid.`;
         }
 
-        if(typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:verified.order_number||data.order_number||''});
+        if(typeof onPaid === 'function') onPaid({ok:true,order_id:data.order_id,order_number:verified.order_number||data.order_number||'',amount:Number(data.amount||0),currency:data.currency||'INR'});
       },
 
       modal: {
@@ -756,58 +756,95 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
 }
 
   const exportServices = {
-    micro9: { slug:'tool-output-micro-9', name:'Quick Output', price:9, desc:'Simple result sheet + print / PDF' },
-    micro19: { slug:'tool-output-micro-19', name:'Guided Output', price:19, desc:'Result + guided explanation + print / PDF' },
-    micro29: { slug:'tool-output-micro-29', name:'Detailed Output', price:29, desc:'Detailed result + assumptions + print / PDF' },
-    micro39: { slug:'tool-output-micro-39', name:'Professional Output', price:39, desc:'Professional result pack + print / PDF' },
-    basic: { slug:'accounting-print-basic', name:'Basic Report', price:45, desc:'Calculation summary + print / Save as PDF' },
-    guided: { slug:'professional-report-guided', name:'Guided Report', price:85, desc:'Summary + step-by-step explanation + assumptions' },
-    professional: { slug:'professional-report-professional', name:'Professional Report', price:125, desc:'Detailed inputs + formulas + guidance + print / PDF' }
+    micro9: { slug:'tool-output-micro-9', name:'Quick Output', desc:'Simple result sheet + PDF' },
+    micro19: { slug:'tool-output-micro-19', name:'Guided Output', desc:'Result + guided explanation + PDF' },
+    micro29: { slug:'tool-output-micro-29', name:'Detailed Output', desc:'Detailed result + assumptions + PDF' },
+    micro39: { slug:'tool-output-micro-39', name:'Professional Output', desc:'Professional result pack + PDF' },
+    basic: { standardSlug:'professional-report-basic', accountingSlug:'accounting-print-basic', name:'Basic Report', desc:'Calculation summary + PDF' },
+    guided: { standardSlug:'professional-report-guided', accountingSlug:'accounting-print-guided', name:'Guided Report', desc:'Summary + step-by-step explanation + assumptions' },
+    professional: { standardSlug:'professional-report-professional', accountingSlug:'accounting-print-professional', name:'Professional Report', desc:'Detailed inputs + formulas + guidance + PDF' }
   };
+  function exportServicesFor(toolSlug){
+    const category=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug)?.category;
+    const accounting=category==="ca"||category==="finance";
+    return Object.entries(exportServices).map(([key,service])=>({
+      key,
+      ...service,
+      slug:service.slug||(accounting?service.accountingSlug:service.standardSlug)
+    }));
+  }
   const exportJobs = new Map();
   let configuredExportPrices = {};
-  let exportPriceHydrationStarted = false;
+  let exportPriceLoadState = 'loading';
+  let exportPriceHydrationPromise = null;
 
   function refreshVisibleExportPrices(){
     document.querySelectorAll(".tool-export-buy[data-export-service]").forEach(btn=>{
       const slug=btn.dataset.exportService;
       const price=configuredExportPrices[slug];
-      if(!Number.isFinite(price))return;
-      const buttonLabel="Pay ₹"+price.toLocaleString("en-IN",{maximumFractionDigits:2})+" & Unlock";
-      if(btn.textContent!==buttonLabel)btn.textContent=buttonLabel;
-      const card=btn.closest(".card");
-      const priceNode=card?.querySelector('div[style*="font-size:1.25rem"]');
-      const priceLabel="₹"+price.toLocaleString("en-IN",{maximumFractionDigits:2});
-      if(priceNode&&priceNode.textContent!==priceLabel)priceNode.textContent=priceLabel;
+      const priceNode=btn.closest(".card")?.querySelector(".tool-export-price");
+      if(Number.isFinite(price)){
+        const formatted=price.toLocaleString("en-IN",{maximumFractionDigits:2});
+        const buttonLabel="Pay ₹"+formatted+" & Unlock";
+        if(btn.textContent!==buttonLabel)btn.textContent=buttonLabel;
+        btn.disabled=false;
+        if(priceNode&&priceNode.textContent!=="₹"+formatted)priceNode.textContent="₹"+formatted;
+      }else{
+        const label=exportPriceLoadState==='loading'?"Checking live price…":"Price unavailable";
+        btn.textContent=label;
+        btn.disabled=true;
+        if(priceNode&&priceNode.textContent!==label)priceNode.textContent=label;
+      }
+    });
+    document.querySelectorAll("[data-export-price-state]").forEach(el=>{
+      el.textContent=exportPriceLoadState==='ready'
+        ?"Prices verified from the current ILS service pricing."
+        :exportPriceLoadState==='loading'
+          ?"Checking current ILS prices…"
+          :"Current ILS pricing could not be verified. Please reload and try again.";
     });
   }
 
-  async function hydrateConfiguredExportPrices(){
-    if(exportPriceHydrationStarted)return;
-    exportPriceHydrationStarted=true;
-    try{
+  async function hydrateConfiguredExportPrices(force=false){
+    if(exportPriceHydrationPromise)return exportPriceHydrationPromise;
+    if(!force&&exportPriceLoadState==='ready')return configuredExportPrices;
+    exportPriceLoadState='loading';
+    exportPriceHydrationPromise=(async()=>{
       const sb=window.ILS?.ready?.() || await window.ILS?.init?.();
-      if(!sb)return;
-      const slugs=[...new Set(Object.values(exportServices).map(x=>x.slug))];
+      if(!sb)throw new Error("ILS pricing connection unavailable.");
+      const slugs=[...new Set(Object.values(exportServices).flatMap(x=>[x.slug,x.standardSlug,x.accountingSlug].filter(Boolean)))];
       const {data:services,error:serviceError}=await sb.from("services").select("id,slug").in("slug",slugs).eq("is_active",true);
       if(serviceError)throw serviceError;
-      const ids=(services||[]).map(x=>x.id);
-      if(!ids.length)return;
-      const {data:prices,error:priceError}=await sb.from("service_prices").select("service_id,price,created_at").in("service_id",ids).eq("is_active",true).order("created_at",{ascending:false});
-      if(priceError)throw priceError;
       const slugById=Object.fromEntries((services||[]).map(x=>[x.id,x.slug]));
-      (prices||[]).forEach(x=>{
-        const slug=slugById[x.service_id];
-        const n=Number(x.price);
-        if(slug && Number.isFinite(n) && n>=0 && configuredExportPrices[slug]===undefined)configuredExportPrices[slug]=n;
+      const ids=(services||[]).map(x=>x.id);
+      if(!ids.length)throw new Error("No active paid PDF services are configured.");
+      const {data:prices,error:priceError}=await sb.from("service_prices").select("service_id,price,currency,created_at").in("service_id",ids).eq("is_active",true).order("created_at",{ascending:false});
+      if(priceError)throw priceError;
+      const next={};
+      (prices||[]).forEach(row=>{
+        const slug=slugById[row.service_id];
+        const amount=Number(row.price);
+        const currency=String(row.currency||"INR").toUpperCase();
+        if(slug&&next[slug]===undefined&&Number.isFinite(amount)&&amount>0&&currency==="INR")next[slug]=amount;
       });
+      configuredExportPrices=next;
+      exportPriceLoadState='ready';
       refreshVisibleExportPrices();
-    }catch(e){console.warn("Configured export prices unavailable; retaining safe display defaults.",e);}
+      return next;
+    })().catch(error=>{
+      exportPriceLoadState='error';
+      console.warn("Authoritative ILS export pricing could not be loaded; paid exports remain locked.",error);
+      refreshVisibleExportPrices();
+      return null;
+    }).finally(()=>{exportPriceHydrationPromise=null;});
+    return exportPriceHydrationPromise;
   }
 
   const exportPriceObserver = new MutationObserver(()=>refreshVisibleExportPrices());
   if(document.body)exportPriceObserver.observe(document.body,{childList:true,subtree:true});
-  document.addEventListener("DOMContentLoaded",()=>{ hydrateConfiguredExportPrices(); });
+  const startExportPriceHydration=()=>{void hydrateConfiguredExportPrices();};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startExportPriceHydration,{once:true});
+  else startExportPriceHydration();
 
   let exportJobSeq = 0;
 
@@ -818,11 +855,11 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
       const header='<thead><tr>'+columns.map(key=>'<th>'+esc(String(key).replace(/([A-Z])/g,' $1').replace(/_/g,' '))+'</th>').join('')+'</tr></thead>';
       const body=obj.map(row=>'<tr>'+columns.map(key=>{
         const value=row&&typeof row==='object'&&!Array.isArray(row)?row[key]:row;
-        return '<td>'+esc(value===undefined||value===null?'':String(value))+'</td>';
+        return '<td>'+esc(value===undefined||value===null?'':typeof value==='object'?JSON.stringify(value):String(value))+'</td>';
       }).join('')+'</tr>').join('');
       return header+'<tbody>'+body+'</tbody>';
     }
-    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1").replace(/_/g," "))}</td><td>${esc(v===undefined||v===null?"":String(v))}</td></tr>`).join("");
+    return Object.entries(obj||{}).map(([k,v])=>`<tr><td>${esc(String(k).replace(/([A-Z])/g," $1").replace(/_/g," "))}</td><td>${esc(v===undefined||v===null?"":typeof v==="object"?JSON.stringify(v):String(v))}</td></tr>`).join("");
   }
 
   function exportCTA(toolSlug,input,result,title,options={}){
@@ -830,26 +867,156 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(catalogTool?.category==='advocate'){
       return '<div class="notice" style="margin-top:16px"><strong>Tool is FREE — professional help is paid.</strong><p style="margin:6px 0">Use the result first. If you need advocate review, bail / arrest consultation, or complete case preparation, continue below.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary tool-buy" data-service="legal-consultation">Legal Review / Consultation</button><button type="button" class="btn btn-primary tool-buy" data-service="legal-consultation">Bail / Arrest Consultation</button><button type="button" class="btn btn-primary tool-buy" data-service="case-preparation-tool">Case Preparation</button></div></div>';
     }
-    const jobId=`accounting-export-${++exportJobSeq}`;
-    exportJobs.set(jobId,{toolSlug,input,result,title,orderResult:options.orderResult??result});
-    const cards=Object.entries(exportServices).map(([key,p])=>`<div class="card" style="padding:14px;flex:1;min-width:190px"><strong>${esc(p.name)}</strong><div style="font-size:1.25rem;font-weight:800;margin:6px 0">₹${p.price}</div><small>${esc(p.desc)}</small><button type="button" class="btn btn-primary tool-export-buy" data-export-job="${jobId}" data-export-service="${esc(p.slug)}" style="width:100%;margin-top:10px">Pay ₹${p.price} &amp; Unlock</button></div>`).join("");
-    return `<div class="notice" style="margin-top:16px"><strong>Print / Save as PDF — Paid</strong><p style="margin:6px 0">Your calculation is free. Choose a report format only if you want a clean printable/PDF-ready copy.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${cards}</div><small style="display:block;margin-top:10px">Payment is verified before the print/PDF option is unlocked. The report is an information/calculation aid and is not a statutory account or audit certificate.</small><div id="${jobId}-ready" style="margin-top:10px"></div></div>`;
+    const jobId=`ils-tool-export-${++exportJobSeq}`;
+    exportJobs.set(jobId,{toolSlug,input,result,title,orderResult:options.orderResult??result,checkoutIntents:{}});
+    void hydrateConfiguredExportPrices();
+    const cards=exportServicesFor(toolSlug).map(p=>`<div class="card" style="padding:14px;flex:1;min-width:190px"><strong>${esc(p.name)}</strong><div class="tool-export-price" style="font-size:1.25rem;font-weight:800;margin:6px 0">Checking live price…</div><small>${esc(p.desc)}</small><button type="button" class="btn btn-primary tool-export-buy" data-export-job="${jobId}" data-export-service="${esc(p.slug)}" disabled style="width:100%;margin-top:10px">Checking live price…</button></div>`).join("");
+    return `<div class="notice" style="margin-top:16px"><strong>Download PDF — Paid</strong><p style="margin:6px 0">Your calculation is free. Choose the report format you want; the current ILS price is loaded from the active service-pricing record before checkout.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${cards}</div><small data-export-price-state style="display:block;margin-top:10px">Checking current ILS prices…</small><div id="${jobId}-ready" style="margin-top:10px"></div><div id="${jobId}-payment-modal" hidden role="dialog" aria-modal="true" aria-label="ILS UPI payment" style="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px"><div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#101a29;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:18px;box-shadow:0 20px 70px rgba(0,0,0,.45)"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong>Complete payment via UPI</strong><button type="button" class="btn btn-ghost tool-export-close" data-export-modal="${jobId}-payment-modal" aria-label="Close payment window">Close</button></div><p style="margin:8px 0 12px">Your selected ILS PDF report will unlock after payment verification.</p><div id="${jobId}-payment-status" class="status">Preparing secure UPI checkout…</div></div></div></div>`;
   }
 
-  function unlockExport(jobId){
+  function pdfSafeText(value){
+    return String(value??"").replace(/₹/g,"INR ").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2022/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\xFF]/g,"?");
+  }
+
+  function flattenPdfRows(value,prefix="",out=[],depth=0){
+    if(out.length>=600)return out;
+    if(value===null||value===undefined){out.push([prefix||"Value","—"]);return out;}
+    if(Array.isArray(value)){
+      if(!value.length){out.push([prefix||"Items","None"]);return out;}
+      value.forEach((item,index)=>{
+        if(out.length>=600)return;
+        flattenPdfRows(item,`${prefix||"Item"} ${index+1}`,out,depth+1);
+      });
+      return out;
+    }
+    if(typeof value==="object"){
+      const entries=Object.entries(value);
+      if(!entries.length){out.push([prefix||"Value","None"]);return out;}
+      entries.forEach(([key,item])=>{
+        if(out.length>=600)return;
+        flattenPdfRows(item,prefix?`${prefix} / ${key}`:key,out,depth+1);
+      });
+      return out;
+    }
+    out.push([prefix||"Value",String(value)]);
+    return out;
+  }
+
+  async function downloadExportPdf(job,orderInfo={}){
+    const lib=window.PDFLib;
+    if(!lib?.PDFDocument||!lib?.StandardFonts)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page and try again.");
+    const pdf=await lib.PDFDocument.create();
+    pdf.setTitle(pdfSafeText(job.title+" - ILS Report"));
+    pdf.setAuthor("Instant Legal Services");
+    pdf.setSubject("Paid ILS tool report");
+    pdf.setCreator("ILS Tools");
+    const regular=await pdf.embedFont(lib.StandardFonts.Helvetica);
+    const bold=await pdf.embedFont(lib.StandardFonts.HelveticaBold);
+    const width=595.28,height=841.89,margin=44,lineHeight=14;
+    let page,y;
+    const addPage=()=>{
+      page=pdf.addPage([width,height]);
+      y=height-margin;
+      page.drawText("INSTANT LEGAL SERVICES",{x:margin,y,font:bold,size:10});
+      y-=24;
+    };
+    const ensureSpace=needed=>{if(y-needed<margin+24)addPage();};
+    const wrap=(text,font,size,maxWidth)=>{
+      const words=pdfSafeText(text).split(/\s+/);
+      const lines=[];let line="";
+      for(const word of words){
+        const next=line?line+" "+word:word;
+        if(line&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(line);line=word;}
+        else line=next;
+      }
+      if(line||!lines.length)lines.push(line);
+      return lines;
+    };
+    addPage();
+    for(const line of wrap(job.title,bold,17,width-margin*2)){page.drawText(line,{x:margin,y,font:bold,size:17});y-=22;}
+    const meta=[
+      "Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
+      "Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
+      "Service code: "+(job.selectedServiceSlug||""),
+      "Generated: "+new Date().toLocaleString("en-IN"),
+      "Order: "+(orderInfo.order_number||"Verified ILS order"),
+      "Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
+    ];
+    y-=4;
+    for(const item of meta){ensureSpace(lineHeight);page.drawText(pdfSafeText(item),{x:margin,y,font:regular,size:9});y-=lineHeight;}
+    const drawSection=(heading,data)=>{
+      ensureSpace(30);
+      y-=8;page.drawText(heading,{x:margin,y,font:bold,size:12});y-=20;
+      const rows=flattenPdfRows(data);
+      rows.forEach(([label,value])=>{
+        const labelLines=wrap(label,bold,9,width-margin*2);
+        const valueLines=wrap(value,regular,9,width-margin*2-12);
+        labelLines.forEach(line=>{ensureSpace(12);page.drawText(line,{x:margin,y,font:bold,size:9});y-=12;});
+        valueLines.forEach(line=>{ensureSpace(12);page.drawText(line,{x:margin+12,y,font:regular,size:9});y-=12;});
+        ensureSpace(5);y-=5;
+      });
+    };
+    drawSection("Inputs",job.input);
+    drawSection("Calculated Results",job.result);
+    ensureSpace(56);
+    y-=8;
+    for(const line of wrap("Important: This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.",regular,8,width-margin*2)){
+      page.drawText(line,{x:margin,y,font:regular,size:8});y-=11;
+    }
+    const pages=pdf.getPages();
+    pages.forEach((p,index)=>p.drawText("Page "+(index+1)+" of "+pages.length,{x:width-margin-90,y:20,font:regular,size:8}));
+    const bytes=await pdf.save();
+    const blob=new Blob([bytes],{type:"application/pdf"});
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement("a");
+    const filename=(String(job.title||"ILS-Tool-Report").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"ils-tool-report")+"-"+(orderInfo.order_number||"verified").replace(/[^a-zA-Z0-9-]/g,"")+".pdf";
+    anchor.href=url;anchor.download=filename;anchor.style.display="none";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    return {filename,bytes:bytes.length};
+  }
+
+  async function unlockExport(jobId,orderInfo={}){
     const job=exportJobs.get(jobId);
     const box=document.getElementById(`${jobId}-ready`);
+    const modal=document.getElementById(`${jobId}-payment-modal`);
     if(!job||!box)return;
-    box.innerHTML=`<div class="status ok"><strong>Report unlocked.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-print">Print / Save as PDF</button></div>`;
-    document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
+    job.payment=orderInfo;
+    if(modal)modal.hidden=true;
+    const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
+    const needsUnicodePrint=/[^\x20-\xFF]/.test(reportText);
+    if(needsUnicodePrint){
+      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Print / Save as PDF</button><small style="display:block;margin-top:8px">This report contains non-Latin text. Use the print view to preserve the original characters, then choose Save as PDF.</small></div>`;
+      document.getElementById(`${jobId}-download`).onclick=()=>printExport(job);
+      return;
+    }
+    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
+    const button=document.getElementById(`${jobId}-download`);
+    const message=document.getElementById(`${jobId}-download-status`);
+    const doDownload=async()=>{
+      if(button.disabled)return;
+      button.disabled=true;button.textContent="Preparing PDF…";
+      try{
+        const result=await downloadExportPdf(job,orderInfo);
+        if(message)message.textContent="Downloaded "+result.filename+". You can download it again using the button.";
+        button.textContent="Download PDF";
+      }catch(error){
+        console.error("ILS paid report PDF generation failed.",error);
+        if(message)message.textContent=error?.message||"PDF generation failed. Please try again.";
+        button.textContent="Retry PDF Download";
+      }finally{button.disabled=false;}
+    };
+    button.onclick=doDownload;
+    // Start the download as soon as the server confirms the order is paid.
+    await doDownload();
   }
 
   function printExport(job){
     const w=window.open("","_blank","width=900,height=700");
-    if(!w){ status("Please allow pop-ups to print or save the PDF."); return; }
+    if(!w){status("Please allow pop-ups to print or save the PDF.");return;}
     const inputRows=exportRows(job.input);
     const resultRows=exportRows(job.result);
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==='gst'?'GST Tool Report':'Accounting Tool Report')} • ${esc(new Date().toLocaleString("en-IN"))}</small><h2>Inputs</h2><table>${inputRows}</table><h2>Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the figures entered and the calculations performed by the ILS tool. Verify accounting treatment, GST, depreciation, tax, adjustments and applicable accounting standards before filing or reporting. This is not an audit, statutory financial statement or professional certification.</div><p><small>Generated from Instant Legal Services accounting tools.</small></p></body></html>`);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Selected report:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs</h2><table>${inputRows}</table><h2>Calculated Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
     w.document.close();
     setTimeout(()=>w.print(),250);
   }
@@ -2576,25 +2743,63 @@ Previous orders"></textarea>
   document.addEventListener(
     'click',
     async e=>{
+      const close=e.target.closest('.tool-export-close');
+      if(close){
+        const modal=document.getElementById(close.dataset.exportModal);
+        if(modal)modal.hidden=true;
+        return;
+      }
       const eb=e.target.closest('.tool-export-buy');
       if(eb){
         const job=exportJobs.get(eb.dataset.exportJob);
-        if(!job)return;
-
+        if(!job||eb.disabled)return;
+        const slug=eb.dataset.exportService;
         eb.disabled=true;
         try{
+          const displayedPrice=configuredExportPrices[slug];
+          const modal=document.getElementById(eb.dataset.exportJob+"-payment-modal");
+          const paymentStatus=document.getElementById(eb.dataset.exportJob+"-payment-status");
+          if(modal)modal.hidden=false;
+          if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Rechecking the current ILS price before creating your order…";}
+          await hydrateConfiguredExportPrices(true);
+          const selectedPrice=configuredExportPrices[slug];
+          if(exportPriceLoadState!=="ready"||!Number.isFinite(selectedPrice)||selectedPrice<=0){
+            if(modal)modal.hidden=true;
+            status("The current ILS price could not be verified. No payment order was started.",false);
+            return;
+          }
+          if(Number.isFinite(displayedPrice)&&displayedPrice!==selectedPrice){
+            if(modal)modal.hidden=true;
+            status("The price has changed from ₹"+displayedPrice.toLocaleString("en-IN")+" to ₹"+selectedPrice.toLocaleString("en-IN")+". Please review the updated price and tap Pay again.",false);
+            return;
+          }
+          if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Creating your order at the verified ILS price of ₹"+selectedPrice.toLocaleString("en-IN")+"…";}
+          job.selectedPrice=selectedPrice;
+          const selectedService=exportServicesFor(job.toolSlug).find(item=>item.slug===slug);
+          job.selectedReportName=selectedService?.name||slug;
+          job.selectedServiceSlug=slug;
+          job.checkoutIntents[slug]=job.checkoutIntents[slug]||(
+            window.crypto?.randomUUID?window.crypto.randomUUID():
+            "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,ch=>{const r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);})
+          );
           await createOrder(
-            eb.dataset.exportService,
+            slug,
             {
+              checkout_intent_id:job.checkoutIntents[slug],
               tool_slug:job.toolSlug,
-              report_format:eb.dataset.exportService,
+              report_format:slug,
+              selected_display_price_inr:selectedPrice,
               inputs:job.input,
               results:job.orderResult??job.result
             },
             null,
-            ()=>unlockExport(eb.dataset.exportJob),
-            {forceQr:true}
+            orderInfo=>unlockExport(eb.dataset.exportJob,orderInfo),
+            {forceQr:true,autoPay:true,resumeCheckout:true,paymentContainerId:eb.dataset.exportJob+"-payment-status"}
           );
+        }catch(error){
+          console.error("ILS PDF checkout failed.",error);
+          const paymentStatus=document.getElementById(eb.dataset.exportJob+"-payment-status");
+          if(paymentStatus){paymentStatus.className="status err";paymentStatus.textContent=error?.message||"Unable to start UPI checkout. Please try again.";}
         }finally{
           eb.disabled=false;
         }
