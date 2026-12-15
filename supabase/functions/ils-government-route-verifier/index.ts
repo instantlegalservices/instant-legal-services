@@ -4,7 +4,7 @@ const { evaluateGeography, hasAuthorityEvidence, hostMatchesDomain } = jurisdict
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+
 const ALLOWED_HOSTS = new Set([
   "gst.gov.in", "tutorial.gst.gov.in", "echallan.parivahan.nic.in",
   "crsorgi.gov.in", "edistrict.up.gov.in", "bareilly.nic.in"
@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
   const bearer = req.headers.get("authorization") || "";
   const token = bearer.replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ ok: false, code: "AUTH_REQUIRED" }, 401);
-  if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) return json({ ok: false, code: "SERVER_CONFIG_MISSING" }, 503);
+  if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, code: "SERVER_CONFIG_MISSING" }, 503);
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
@@ -157,10 +157,6 @@ Deno.serve(async (req) => {
   const { data: routes, error: routeError } = await query;
   if (routeError) return json({ ok: false, code: "ROUTE_QUERY_FAILED" }, 503);
 
-  const authenticated = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: "Bearer " + token } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
   const results: any[] = [];
   for (const route of routes || []) {
     const started = Date.now();
@@ -211,7 +207,8 @@ Deno.serve(async (req) => {
         missing_metadata: { state: !stateName, district: !districtName, tehsil: !tehsilName, authority: !authorityName },
         checked_at: new Date().toISOString()
       };
-      const { data: snapshotId, error: recordError } = await authenticated.rpc("record_government_route_verification", {
+      const { data: snapshotId, error: recordError } = await admin.rpc("ils_record_government_route_verification", {
+        p_actor_user_id: uid,
         p_route_id: route.id,
         p_http_status: page.status,
         p_final_url: page.finalUrl,
