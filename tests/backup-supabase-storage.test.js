@@ -62,6 +62,8 @@ test("listV2 exports current objects, archived versions, delete markers and curs
     await walkPrefix(storage, "documents", "", manifest);
     assert.equal(listingCalls.every((call) => call.noncurrentVersions === "include" && call.deleteMarkers === "include"), true);
     assert.equal(listingCalls.some((call) => call.cursor === "page-2"), true);
+    assert.equal(listingCalls.some((call) => call.prefix === "nested/"), true);
+    assert.equal(listingCalls.every((call) => !("sortBy" in call)), true);
     assert.equal(manifest.length, 5);
     assert.equal(manifest.filter((entry) => entry.is_delete_marker).length, 1);
     assert.equal(downloads.length, 4);
