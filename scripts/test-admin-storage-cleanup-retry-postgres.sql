@@ -28,7 +28,12 @@ CREATE TABLE public.service_requests(id uuid PRIMARY KEY, client_requirement_id 
 CREATE TABLE public.orders(id uuid PRIMARY KEY, user_id uuid, service_request_id uuid);
 CREATE TABLE public.payments(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid);
 CREATE TABLE public.ils_upi_submissions(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid);
-CREATE TABLE public.ils_gst_work_assignments(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, service_request_id uuid, client_requirement_id bigint);
+CREATE TABLE public.ils_gst_work_assignments(
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id uuid,
+  service_request_id uuid,
+  client_requirement_id bigint REFERENCES public.client_requirements(id) ON DELETE RESTRICT
+);
 CREATE TABLE public.ils_challan_fee_credits(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source_order_id uuid, applied_to_order_id uuid, source_service_request_id uuid);
 CREATE TABLE public.payment_proofs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, screenshot_path text);
 CREATE TABLE public.ils_action_assistance_queue(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid, service_request_id uuid);
@@ -135,7 +140,7 @@ BEGIN
     VALUES(101,v_actor,'synthetic/advocate/photo.png');
   INSERT INTO public.professional_join_requests(id,auth_user_id,photo_storage_path)
     VALUES(201,v_actor,'synthetic/professional/photo.png');
-  INSERT INTO public.client_requirements(id) VALUES(301);
+  INSERT INTO public.client_requirements(id) VALUES(301),(302);
   INSERT INTO public.service_requests(id,client_requirement_id,user_id) VALUES(v_preserved_request,301,v_actor);
   INSERT INTO public.orders(id,user_id,service_request_id) VALUES(v_preserved_order,v_actor,v_preserved_request);
   INSERT INTO public.payments(order_id) VALUES(v_preserved_order);
@@ -143,13 +148,13 @@ BEGIN
   INSERT INTO public.ils_gst_work_assignments(order_id,service_request_id,client_requirement_id) VALUES(v_preserved_order,v_preserved_request,301);
   INSERT INTO public.ils_challan_fee_credits(source_order_id,source_service_request_id) VALUES(v_preserved_order,v_preserved_request);
   INSERT INTO public.service_requests(id,client_requirement_id,user_id)
-    VALUES(v_request,301,v_actor);
+    VALUES(v_request,302,v_actor);
   INSERT INTO public.orders(id,user_id,service_request_id)
     VALUES(v_order,v_actor,v_request);
   INSERT INTO public.payment_proofs(order_id,screenshot_path)
     VALUES(v_order,'synthetic/order/payment.png');
   INSERT INTO public.client_matter_documents(lead_id,storage_path)
-    VALUES(301,'synthetic/client/document.pdf');
+    VALUES(302,'synthetic/client/document.pdf');
 
   v_result := public.ils_admin_delete_data('advocate','101',v_actor);
   IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
@@ -171,9 +176,18 @@ BEGIN
     IF SQLERRM = 'financial order deletion was unexpectedly allowed' THEN RAISE; END IF;
     IF SQLERRM <> 'Order has financial or compliance records; archive or reconcile it instead of deleting' THEN RAISE; END IF;
   END;
-  v_result := public.ils_admin_delete_data('client','301',v_actor);
+  -- GST-linked matters must fail closed without deleting the matter or its history.
+  BEGIN
+    PERFORM public.ils_admin_delete_data('client','301',v_actor);
+    RAISE EXCEPTION 'GST-linked client matter deletion was unexpectedly allowed';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'GST-linked client matter deletion was unexpectedly allowed' THEN RAISE; END IF;
+    IF SQLERRM <> 'Client matter has GST work history; archive or reconcile it instead of deleting' THEN RAISE; END IF;
+  END;
+  -- A matter without GST work can still be deleted; linked financial/service history survives.
+  v_result := public.ils_admin_delete_data('client','302',v_actor);
   IF coalesce((v_result->>'ok')::boolean,false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'client deletion branch failed';
+    RAISE EXCEPTION 'client deletion branch failed for matter without GST history';
   END IF;
 
   SELECT count(*) INTO v_count FROM public.ils_storage_cleanup_queue
@@ -187,10 +201,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.advocate_registrations WHERE id=101)
      OR EXISTS (SELECT 1 FROM public.professional_join_requests WHERE id=201)
      OR EXISTS (SELECT 1 FROM public.orders WHERE id=v_order)
-     OR EXISTS (SELECT 1 FROM public.client_requirements WHERE id=301) THEN
+     OR EXISTS (SELECT 1 FROM public.client_requirements WHERE id=302) THEN
     RAISE EXCEPTION 'one or more synthetic deletion targets survived';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.orders WHERE id=v_preserved_order)
+  IF NOT EXISTS (SELECT 1 FROM public.client_requirements WHERE id=301)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_gst_work_assignments WHERE client_requirement_id=301)
+     OR NOT EXISTS (SELECT 1 FROM public.orders WHERE id=v_preserved_order)
      OR NOT EXISTS (SELECT 1 FROM public.service_requests WHERE id=v_preserved_request)
      OR NOT EXISTS (SELECT 1 FROM public.payments WHERE order_id=v_preserved_order)
      OR NOT EXISTS (SELECT 1 FROM public.ils_upi_submissions WHERE order_id=v_preserved_order)
