@@ -936,9 +936,11 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     for(const line of wrap(job.title,bold,17,width-margin*2)){page.drawText(line,{x:margin,y,font:bold,size:17});y-=22;}
     const meta=[
       "Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
+      "Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
+      "Service code: "+(job.selectedServiceSlug||""),
       "Generated: "+new Date().toLocaleString("en-IN"),
       "Order: "+(orderInfo.order_number||"Verified ILS order"),
-      "Paid amount: INR "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
+      "Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
     ];
     y-=4;
     for(const item of meta){ensureSpace(lineHeight);page.drawText(pdfSafeText(item),{x:margin,y,font:regular,size:9});y-=lineHeight;}
@@ -1014,7 +1016,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(!w){status("Please allow pop-ups to print or save the PDF.");return;}
     const inputRows=exportRows(job.input);
     const resultRows=exportRows(job.result);
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Order:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs</h2><table>${inputRows}</table><h2>Calculated Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Selected report:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs</h2><table>${inputRows}</table><h2>Calculated Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
     w.document.close();
     setTimeout(()=>w.print(),250);
   }
@@ -2773,6 +2775,9 @@ Previous orders"></textarea>
           }
           if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Creating your order at the verified ILS price of ₹"+selectedPrice.toLocaleString("en-IN")+"…";}
           job.selectedPrice=selectedPrice;
+          const selectedService=exportServicesFor(job.toolSlug).find(item=>item.slug===slug);
+          job.selectedReportName=selectedService?.name||slug;
+          job.selectedServiceSlug=slug;
           job.checkoutIntents[slug]=job.checkoutIntents[slug]||(
             window.crypto?.randomUUID?window.crypto.randomUUID():
             "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,ch=>{const r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);})
