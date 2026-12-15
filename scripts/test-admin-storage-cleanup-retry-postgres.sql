@@ -190,6 +190,14 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.client_requirements WHERE id=301) THEN
     RAISE EXCEPTION 'one or more synthetic deletion targets survived';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.orders WHERE id=v_preserved_order)
+     OR NOT EXISTS (SELECT 1 FROM public.service_requests WHERE id=v_preserved_request)
+     OR NOT EXISTS (SELECT 1 FROM public.payments WHERE order_id=v_preserved_order)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_upi_submissions WHERE order_id=v_preserved_order)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_gst_work_assignments WHERE order_id=v_preserved_order)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_challan_fee_credits WHERE source_order_id=v_preserved_order) THEN
+    RAISE EXCEPTION 'client deletion removed linked financial or compliance history';
+  END IF;
 END
 $admin_delete_e2e$;
 
