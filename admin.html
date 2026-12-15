@@ -695,7 +695,8 @@ async function generateClientAccess(){
   const btn=$("generateClientAccessBtn");
   btn.disabled=true; btn.textContent="Generating…";
   try{
-    const token=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replaceAll("-","");
+    if(!globalThis.crypto?.randomUUID) throw new Error("Secure token generation is unavailable in this browser. Please use a modern browser and try again.");
+    const token=globalThis.crypto.randomUUID().replaceAll("-","");
     const created=new Date();
     const expires=new Date(created.getTime()+30*24*60*60*1000);
     const {error}=await sb.from("client_requirements").update({

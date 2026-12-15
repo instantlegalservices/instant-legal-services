@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS public.client_matter_documents (
 );
 
 \i supabase/migrations/20261209180000_harden_private_client_portal_rpcs.sql
+\i supabase/migrations/20261215130000_reconcile_private_client_portal_rpc_security.sql
 
 -- Use a dedicated valid token/lead and an approved advocate.
 INSERT INTO public.client_requirements (
