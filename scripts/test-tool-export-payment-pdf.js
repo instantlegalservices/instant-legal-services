@@ -4,7 +4,8 @@ const fs = require("node:fs");
 
 (async()=>{
   const browser=await chromium.launch({headless:true});
-  const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  const page=await context.newPage();
   page.on("download",()=>{downloadCount++;});
   const errors=[];
   let downloadCount=0;
@@ -18,7 +19,7 @@ const fs = require("node:fs");
   ];
   const allTiers=[...new Map([...accountingTiers,...standardTiers].map(x=>[x[0],x])).values()];
   try{
-    await page.addInitScript((tierData)=>{
+    await context.addInitScript((tierData)=>{
       window.print=()=>{window.__ilsPrintInvoked=true;};
       const services=tierData.map(([slug],i)=>({id:"svc-"+i,slug,is_active:true}));
       const prices=tierData.map(([slug,price],i)=>({service_id:"svc-"+i,price,currency:"INR",created_at:new Date(2026,8,26,19,0,i).toISOString(),is_active:true}));
