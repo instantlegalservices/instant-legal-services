@@ -129,6 +129,9 @@ VALUES
 
 \i supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql
 
+-- Replay the Production reconciliation after the original migration; this must be idempotent.
+\i supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql
+
 DO $verify_invoker$
 BEGIN
   IF (SELECT count(*) FROM public.approved_advocates_public) <> 1 THEN
