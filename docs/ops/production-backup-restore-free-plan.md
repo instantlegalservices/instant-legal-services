@@ -73,7 +73,7 @@ Supabase database dumps include Storage metadata but **not the actual file bytes
 Inventory all buckets, especially private buckets containing payment proofs, advocate documents/photos, client matter documents, and other business records. Export every required object through the Supabase Storage API/CLI or the project's S3-compatible Storage endpoint. Preserve bucket name and object path.
 
 - Store object exports in a separate encrypted archive.
-- Generate a manifest containing bucket, object path, byte size, MIME type where available, and SHA-256 checksum.
+- Generate a manifest containing bucket, original object path, version ID, archive timestamp, delete-marker flag, backup path, byte size, MIME type where available, and SHA-256 checksum for every downloaded object version.
 - Confirm object counts and total bytes against the source inventory.
 - Keep private object backups private; do not make payment proofs or client documents public.
 - Do not assume a database-only backup can restore deleted files.
@@ -130,13 +130,13 @@ Create a GitHub Actions environment named `production-backup` and add these valu
 - Environment secret `SUPABASE_SERVICE_ROLE_KEY`: Production service-role key. Keep it only in the protected environment secret store.
 - Environment variable `BACKUP_AGE_RECIPIENT`: age public recipient (starts with `age1`). The matching private identity must remain offline/in a separate password manager; never add it to GitHub.
 
-Then manually run **Actions → Encrypted Production Backup → Run workflow**. The workflow exports database roles/schema/data and all Storage buckets, builds per-object SHA-256 entries, encrypts the combined archive before artifact upload, and uploads only the encrypted archive plus its checksum. Plaintext export files are removed from the runner before upload.
+Then manually run **Actions → Encrypted Production Backup → Run workflow**. The workflow exports database roles/schema/data and all Storage buckets, builds per-version SHA-256 entries plus delete-marker metadata, encrypts the combined archive before artifact upload, and uploads only the encrypted archive plus its checksum. Plaintext export files are removed from the runner before upload.
 
 **Important limitations:**
 
 - GitHub Actions artifact retention is configured to 30 days. This is an interim encrypted recovery copy, not a permanent backup archive or a substitute for independent long-term off-site retention.
 - Download the encrypted artifact to a separately controlled location before its expiry. Verify its checksum and keep the decryption private key separately.
-- Do not call the backup successful until the workflow completes and the Storage object count/bytes in its manifest reconcile with the source inventory.
+- Do not call the backup successful until the workflow completes and its bucket count, object-version count, delete-marker count and byte totals reconcile with the source inventory.
 - A successful workflow is still not a restore drill. The restore must be tested in an isolated PostgreSQL 17 environment and Storage objects verified separately.
 - Do not schedule recurring runs until the first manual backup, artifact download, checksum verification and restore drill have passed.
 - The GitHub Actions environment and secrets must be configured by an authorized repository administrator; this workflow does not create or read secrets.
