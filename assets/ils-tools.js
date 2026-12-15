@@ -796,8 +796,9 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     });
   }
 
-  async function hydrateConfiguredExportPrices(){
+  async function hydrateConfiguredExportPrices(force=false){
     if(exportPriceHydrationPromise)return exportPriceHydrationPromise;
+    if(!force&&exportPriceLoadState==='ready')return configuredExportPrices;
     exportPriceLoadState='loading';
     exportPriceHydrationPromise=(async()=>{
       const sb=window.ILS?.ready?.() || await window.ILS?.init?.();
@@ -2728,17 +2729,23 @@ Previous orders"></textarea>
         const slug=eb.dataset.exportService;
         eb.disabled=true;
         try{
-          if(!Number.isFinite(configuredExportPrices[slug])){
-            await hydrateConfiguredExportPrices();
-          }
-          const selectedPrice=configuredExportPrices[slug];
-          if(!Number.isFinite(selectedPrice)||selectedPrice<=0){
-            status("The current ILS price could not be verified. No payment order was started.",false);
-            return;
-          }
+          const displayedPrice=configuredExportPrices[slug];
           const modal=document.getElementById(eb.dataset.exportJob+"-payment-modal");
           const paymentStatus=document.getElementById(eb.dataset.exportJob+"-payment-status");
           if(modal)modal.hidden=false;
+          if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Rechecking the current ILS price before creating your order…";}
+          await hydrateConfiguredExportPrices(true);
+          const selectedPrice=configuredExportPrices[slug];
+          if(exportPriceLoadState!=="ready"||!Number.isFinite(selectedPrice)||selectedPrice<=0){
+            if(modal)modal.hidden=true;
+            status("The current ILS price could not be verified. No payment order was started.",false);
+            return;
+          }
+          if(Number.isFinite(displayedPrice)&&displayedPrice!==selectedPrice){
+            if(modal)modal.hidden=true;
+            status("The price has changed from ₹"+displayedPrice.toLocaleString("en-IN")+" to ₹"+selectedPrice.toLocaleString("en-IN")+". Please review the updated price and tap Pay again.",false);
+            return;
+          }
           if(paymentStatus){paymentStatus.className="status";paymentStatus.textContent="Creating your order at the verified ILS price of ₹"+selectedPrice.toLocaleString("en-IN")+"…";}
           job.selectedPrice=selectedPrice;
           job.checkoutIntents[slug]=job.checkoutIntents[slug]||(
