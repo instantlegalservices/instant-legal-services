@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     let snapshots:any[]=[];
     if(routeIds.length){
       const {data,error}=await db.from("gov_route_verification_snapshots")
-        .select("route_id,result,http_status,final_url,checked_at,failure_reason")
+        .select("route_id,result,http_status,final_url,checked_at,failure_reason,source_snapshot")
         .in("route_id",routeIds).order("checked_at",{ascending:false});
       if(error) return json({ok:false,code:"SNAPSHOT_LIST_FAILED"},503);
       snapshots=data||[];
