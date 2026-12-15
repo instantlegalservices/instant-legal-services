@@ -44,7 +44,7 @@ const checkoutGrant = checkoutNormalized.match(/grant insert \(([^)]*)\) on tabl
 assert.ok(checkoutGrant, "anonymous checkout intent grant must be column-scoped");
 assert.deepEqual(checkoutGrant[1].split(",").map(x => x.trim()), ["checkout_intent_id"]);
 assert.match(checkoutNormalized, /ils_crm_checkout_intent_mismatch/);
-assert.match(checkoutNormalized, /client_name is distinct from v_name/);
-assert.match(checkoutNormalized, /mobile is distinct from v_mobile/);
+assert.match(checkoutNormalized, /v_existing_name is distinct from v_name/);
+assert.match(checkoutNormalized, /v_existing_mobile is distinct from v_mobile/);
 
 console.log("PASS: anonymous lead INSERT is column-scoped; checkout intent is the only added field, duplicates are idempotent, and CRM/payment/assignment/private-access fields remain protected.");
