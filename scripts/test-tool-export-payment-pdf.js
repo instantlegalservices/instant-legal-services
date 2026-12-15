@@ -118,6 +118,19 @@ const fs = require("node:fs");
           const bytes=fs.readFileSync(filePath);
           if(bytes.subarray(0,5).toString()!=="%PDF-")throw new Error("Downloaded report is not a valid PDF file.");
           if(bytes.length<1000)throw new Error("Downloaded PDF is unexpectedly small.");
+          const pdfText=await page.evaluate(async raw=>{
+            const task=window.pdfjsLib.getDocument({data:new Uint8Array(raw),disableWorker:true});
+            const document=await task.promise;
+            const chunks=[];
+            for(let pageNumber=1;pageNumber<=document.numPages;pageNumber++){
+              const content=await (await document.getPage(pageNumber)).getTextContent();
+              chunks.push(content.items.map(item=>item.str).join(" "));
+            }
+            return chunks.join(" ");
+          },Array.from(bytes));
+          for(const expected of ["Profit & Loss Calculator","Basic Report","ILS-E2E-45","INR 45","revenue","cost"]){
+            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content: "+expected);
+          }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
           if(proofAmount!==amount)throw new Error("UPI proof amount was not the exact selected price.");
           const ready=workspace.locator("#"+jobId+"-ready");
