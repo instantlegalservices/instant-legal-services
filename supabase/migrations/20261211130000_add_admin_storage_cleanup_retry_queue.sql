@@ -154,6 +154,13 @@ begin
     v_order:=p_entity_id::uuid;
     select user_id into v_user from public.orders where id=v_order for update;
     if not found then raise exception 'Order not found'; end if;
+    -- Financial, tax and challan evidence is durable business history. Do not cascade-delete it.
+    if exists (select 1 from public.payments where order_id=v_order)
+       or exists (select 1 from public.ils_upi_submissions where order_id=v_order)
+       or exists (select 1 from public.ils_gst_work_assignments where order_id=v_order)
+       or exists (select 1 from public.ils_challan_fee_credits where source_order_id=v_order or applied_to_order_id=v_order) then
+      raise exception 'Order has financial or compliance records; archive or reconcile it instead of deleting';
+    end if;
     select coalesce(jsonb_agg(jsonb_build_object('bucket','payment-proofs','path',screenshot_path)) filter (where screenshot_path is not null and btrim(screenshot_path)<>''),'[]'::jsonb)
       into v_storage from public.payment_proofs where order_id=v_order;
     delete from public.ils_action_assistance_queue where order_id=v_order;
@@ -171,23 +178,15 @@ begin
   select coalesce(array_agg(sr.id),'{}'::uuid[]) into v_req_ids from public.service_requests sr where sr.client_requirement_id=v_id;
   select coalesce(array_agg(o.id),'{}'::uuid[]) into v_order_ids from public.orders o where o.service_request_id=any(v_req_ids);
 
-  if coalesce(array_length(v_order_ids,1),0)>0 then
-    select coalesce(jsonb_agg(jsonb_build_object('bucket','payment-proofs','path',screenshot_path)) filter (where screenshot_path is not null and btrim(screenshot_path)<>''),'[]'::jsonb)
-      into v_payment_storage from public.payment_proofs where order_id=any(v_order_ids);
-    delete from public.ils_action_assistance_queue where order_id=any(v_order_ids);
-    delete from public.entitlements where order_id=any(v_order_ids);
-    delete from public.orders where id=any(v_order_ids);
-  end if;
-  if coalesce(array_length(v_req_ids,1),0)>0 then
-    delete from public.ils_action_assistance_queue where service_request_id=any(v_req_ids);
-    delete from public.service_requests where id=any(v_req_ids);
-  end if;
+  -- Preserve service requests, orders, payment proofs, tax assignments, challan credits,
+  -- UPI evidence and entitlements. Their matter FK is SET NULL; they remain auditable.
+  -- Only matter-scoped documents are queued for object cleanup (their rows cascade with the matter).
   select coalesce(jsonb_agg(jsonb_build_object('bucket','client-matter-documents','path',cmd.storage_path)) filter (where cmd.storage_path is not null and btrim(cmd.storage_path)<>''),'[]'::jsonb)
     into v_doc_storage from public.client_matter_documents cmd where cmd.lead_id=v_id;
-  v_storage:=coalesce(v_payment_storage,'[]'::jsonb) || coalesce(v_doc_storage,'[]'::jsonb);
+  v_storage:=coalesce(v_doc_storage,'[]'::jsonb);
   delete from public.customer_profiles where client_requirement_id=v_id;
   delete from public.client_requirements where id=v_id;
-  v_summary:=jsonb_build_object('client_matter_deleted',true,'service_requests_deleted',coalesce(array_length(v_req_ids,1),0),'orders_deleted',coalesce(array_length(v_order_ids,1),0));
+  v_summary:=jsonb_build_object('client_matter_deleted',true,'financial_and_service_history_preserved',true);
   insert into public.ils_admin_deletion_audit(entity_type,entity_id,actor_user_id,summary) values(p_entity_type,p_entity_id,v_actor,v_summary);
   perform public.ils_enqueue_storage_cleanup(v_storage,p_entity_type,p_entity_id,v_actor);
   return jsonb_build_object('ok',true,'entity_type',p_entity_type,'entity_id',p_entity_id,'auth_user_id',null,'storage',coalesce(v_storage,'[]'::jsonb),'summary',v_summary);
