@@ -493,23 +493,36 @@ async function countTable(table,extra){
 }
 
 async function loadStats(){
-  try{
-    const [leads,adv,jud,newLeads]=await Promise.all([
-      countTable("client_requirements"),
-      sb.rpc("ils_admin_count_advocate_registrations").then(({data,error})=>{
-        if(error)throw error;
-        return Number(data||0);
-      }),
-      countTable("judgments",q=>q.eq("is_verified",true)),
-      countTable("client_requirements",q=>q.eq("status","New"))
-    ]);
-    $("countLeads").textContent=leads;
-    $("countAdvocates").textContent=adv;
-    $("countJudgments").textContent=jud;
-    $("countNew").textContent=newLeads;
-  }catch(e){
-    console.error(e);
-    msg("appMsg","Stats could not be loaded. Check the Supabase RLS/admin allow-list.","err");
+  const metrics=[
+    {label:"Client Requirements",id:"countLeads",load:()=>countTable("client_requirements")},
+    {label:"Advocate Registrations",id:"countAdvocates",load:async()=>{
+      const {data,error}=await sb.rpc("ils_admin_count_advocate_registrations");
+      if(error)throw error;
+      return Number(data||0);
+    }},
+    {label:"Verified Judgments",id:"countJudgments",load:()=>countTable("judgments",q=>q.eq("is_verified",true))},
+    {label:"New Leads",id:"countNew",load:()=>countTable("client_requirements",q=>q.eq("status","New"))}
+  ];
+  const results=await Promise.allSettled(metrics.map(metric=>metric.load()));
+  const failures=[];
+  results.forEach((result,index)=>{
+    const metric=metrics[index],target=$(metric.id);
+    if(result.status==="fulfilled"){
+      target.textContent=result.value;
+      target.title="";
+      target.removeAttribute("aria-label");
+      return;
+    }
+    target.textContent="Unavailable";
+    target.title=String(result.reason?.message||"Query failed");
+    target.setAttribute("aria-label",metric.label+" unavailable");
+    console.error("Admin dashboard metric failed:",metric.label,result.reason);
+    failures.push(metric.label+": "+String(result.reason?.message||"Query failed"));
+  });
+  if(failures.length){
+    msg("appMsg","Some dashboard statistics could not be loaded. Working metrics remain visible. Failed: "+failures.join(" | "),"err");
+  }else{
+    msg("appMsg","","");
   }
 }
 
