@@ -144,7 +144,24 @@ try {
   await page.locator("#consent").check();
   await page.evaluate(() => { window.__orderCall = null; window.__conversionEvents = []; window.ILS_TOOLS.createOrder = async (...args) => { window.__orderCall = args; window.__conversionEvents.push("order"); }; });
   await page.locator("#assistForm button[type=submit]").click();
-  await page.waitForFunction(() => Array.isArray(window.__orderCall));
+  await page.waitForFunction(() => Array.isArray(window.__orderCall) || (document.getElementById("assistStatus")?.textContent || "").startsWith("Unable to submit"), null, { timeout: 10000 }).catch(async () => {
+    const diagnostic = await page.evaluate(() => ({
+      status: document.getElementById("assistStatus")?.textContent || "",
+      lead: window.__submittedLead,
+      events: window.__conversionEvents,
+      submitType: typeof window.ILS?.submitRequirement,
+      orderType: typeof window.ILS_TOOLS?.createOrder
+    }));
+    throw new Error("Business enquiry did not reach UPI order handoff: " + JSON.stringify(diagnostic));
+  });
+  if (!Array.isArray(await page.evaluate(() => window.__orderCall))) {
+    const diagnostic = await page.evaluate(() => ({
+      status: document.getElementById("assistStatus")?.textContent || "",
+      lead: window.__submittedLead,
+      events: window.__conversionEvents
+    }));
+    throw new Error("Business enquiry stopped before order handoff: " + JSON.stringify(diagnostic));
+  }
   const businessOrder = await page.evaluate(() => window.__orderCall);
   assert.equal(businessOrder[0], "ils-enquiry-fee-199");
   assert.equal(businessOrder[1].name, "Test Business Owner");
