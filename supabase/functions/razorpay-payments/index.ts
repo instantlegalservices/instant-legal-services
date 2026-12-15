@@ -241,62 +241,26 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "RAZORPAY_CAPTURE_MISMATCH" }, 409);
     }
 
-    const paidAt = new Date().toISOString();
-    const { error: paymentError } = await supabase
-      .from("payments")
-      .update({
-        gateway_payment_id: paymentId,
-        status: "paid",
-        paid_at: paidAt,
-      })
-      .eq("id", payment.id)
-      .in("status", ["created", "pending"]);
-    if (paymentError) {
+    // The user-scoped client authenticates and reads the order. A separate
+    // service-role client invokes the narrowly granted atomic finalizer.
+    const admin = createClient(url, serviceRoleKey);
+    const { data: finalized, error: finalizeError } = await admin.rpc(
+      "ils_finalize_razorpay_payment",
+      {
+        p_payment_id: payment.id,
+        p_gateway_payment_id: paymentId,
+        p_event_type: "payment.captured",
+        p_event_payload: {
+          order_id: orderId,
+          payment_id: paymentId,
+          amount: captured.amount,
+          currency: captured.currency,
+          status: captured.status,
+        },
+      },
+    );
+    if (finalizeError || !finalized?.ok) {
       return json({ ok: false, error: "PAYMENT_FINALIZATION_FAILED" }, 500);
-    }
-
-    const { error: orderError } = await supabase
-      .from("orders")
-      .update({ status: "paid" })
-      .eq("id", orderId)
-      .eq("user_id", user.id)
-      .eq("status", "pending");
-    if (orderError) {
-      return json({ ok: false, error: "PAYMENT_FINALIZATION_FAILED" }, 500);
-    }
-
-    if (order.service_request_id) {
-      const { error: requestError } = await supabase
-        .from("service_requests")
-        .update({ status: "paid" })
-        .eq("id", order.service_request_id);
-      if (requestError) {
-        return json({ ok: false, error: "PAYMENT_FINALIZATION_FAILED" }, 500);
-      }
-      const { data: serviceRequest, error: serviceError } = await supabase
-        .from("service_requests")
-        .select("service_id")
-        .eq("id", order.service_request_id)
-        .maybeSingle();
-      if (serviceError) {
-        return json({ ok: false, error: "PAYMENT_FINALIZATION_FAILED" }, 500);
-      }
-      if (serviceRequest?.service_id) {
-        const { error: entitlementError } = await supabase
-          .from("entitlements")
-          .upsert(
-            {
-              user_id: user.id,
-              service_id: serviceRequest.service_id,
-              order_id: orderId,
-              status: "active",
-            },
-            { onConflict: "user_id,service_id,order_id" },
-          );
-        if (entitlementError) {
-          return json({ ok: false, error: "PAYMENT_FINALIZATION_FAILED" }, 500);
-        }
-      }
     }
     return json({ ok: true, status: "paid", order_number: order.order_number });
   }
