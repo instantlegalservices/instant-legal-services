@@ -95,6 +95,17 @@ BEGIN
     IF SQLERRM='non-admin actor activated route' THEN RAISE; END IF;
     IF SQLERRM<>'ADMIN_REQUIRED' THEN RAISE; END IF;
   END;
+  BEGIN
+    PERFORM public.ils_record_government_route_verification(
+      '10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',200,
+      'https://example.gov/service','[]'::jsonb,'missing source proof',true,true,true,true,true,'PASS',NULL,
+      '{"evidence_flags":{"official_source_identity_match":false}}'::jsonb
+    );
+    RAISE EXCEPTION 'PASS accepted without official source identity evidence';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='PASS accepted without official source identity evidence' THEN RAISE; END IF;
+    IF SQLERRM<>'PASS_REQUIRES_OFFICIAL_SOURCE_IDENTITY' THEN RAISE; END IF;
+  END;
 END
 $negative$;
 
@@ -104,7 +115,7 @@ SELECT public.ils_record_government_route_verification(
   '10000000-0000-4000-8000-000000000001',
   '40000000-0000-4000-8000-000000000001',200,
   'https://example.gov/service','[]'::jsonb,'official page',
-  true,true,true,true,true,'PASS',NULL,'{"server_checked":true}'::jsonb
+  true,true,true,true,true,'PASS',NULL,'{"server_checked":true,"evidence_flags":{"official_source_identity_match":true}}'::jsonb
 );
 RESET ROLE;
 
