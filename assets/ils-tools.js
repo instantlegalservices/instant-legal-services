@@ -855,7 +855,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
       const header='<thead><tr>'+columns.map(key=>'<th>'+esc(String(key).replace(/([A-Z])/g,' $1').replace(/_/g,' '))+'</th>').join('')+'</tr></thead>';
       const body=obj.map(row=>'<tr>'+columns.map(key=>{
         const value=row&&typeof row==='object'&&!Array.isArray(row)?row[key]:row;
-        return '<td>'+esc(value===undefined||value===null?'':String(value))+'</td>';
+        return '<td>'+esc(value===undefined||value===null?'':typeof value==='object'?JSON.stringify(value):String(value))+'</td>';
       }).join('')+'</tr>').join('');
       return header+'<tbody>'+body+'</tbody>';
     }
@@ -981,6 +981,13 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(!job||!box)return;
     job.payment=orderInfo;
     if(modal)modal.hidden=true;
+    const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
+    const needsUnicodePrint=/[^\\x20-\\xFF]/.test(reportText);
+    if(needsUnicodePrint){
+      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Print / Save as PDF</button><small style="display:block;margin-top:8px">This report contains non-Latin text. Use the print view to preserve the original characters, then choose Save as PDF.</small></div>`;
+      document.getElementById(`${jobId}-download`).onclick=()=>printExport(job);
+      return;
+    }
     box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
     const button=document.getElementById(`${jobId}-download`);
     const message=document.getElementById(`${jobId}-download-status`);
@@ -1000,6 +1007,16 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     button.onclick=doDownload;
     // Start the download as soon as the server confirms the order is paid.
     await doDownload();
+  }
+
+  function printExport(job){
+    const w=window.open("","_blank","width=900,height=700");
+    if(!w){status("Please allow pop-ups to print or save the PDF.");return;}
+    const inputRows=exportRows(job.input);
+    const resultRows=exportRows(job.result);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Order:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs</h2><table>${inputRows}</table><h2>Calculated Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
+    w.document.close();
+    setTimeout(()=>w.print(),250);
   }
 
   function paidCTA(slug, details={}){
