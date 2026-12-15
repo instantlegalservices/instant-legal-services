@@ -66,9 +66,9 @@ async function walkPrefix(storage, bucket, prefix, manifest) {
 }
 
 async function main() {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (!/^https:\\/\\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl) || !serviceKey) {
     throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
   }
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -132,7 +132,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\\n");
+    process.stderr.write("STORAGE_BACKUP_FAILED: " + error.message + "\n");
     process.exitCode = 1;
   });
 }
