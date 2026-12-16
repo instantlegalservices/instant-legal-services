@@ -248,7 +248,7 @@ BEGIN
   INSERT INTO public.ils_test_synthetic_auth_handoffs(
     id,synthetic_user_id,correlation_id,status,issued_at,expires_at,consumed_at,provider_token_hash
   ) VALUES (
-    v_handoff_id,v_synthetic_user_id,v_handoff_correlation,'CONSUMED',
+    v_handoff_id,v_synthetic_user_id,v_handoff_correlation::text,'CONSUMED',
     now()-interval '2 minutes',now()+interval '10 minutes',now()-interval '1 minute',repeat('a',64)
   );
   INSERT INTO public.ils_notification_synthetic_event_log_v1(
@@ -273,7 +273,7 @@ BEGIN
       v_notification_gate.decision,v_notification_gate.synthetic_projection_count;
   END IF;
   UPDATE public.ils_notification_synthetic_event_log_v1
-    SET correlation_id=gen_random_uuid()
+    SET correlation_id=gen_random_uuid()::text
     WHERE event_id=v_event_id;
   SELECT * INTO v_notification_gate
   FROM public.ils_notification_synthetic_in_app_gate_evaluate();
@@ -282,7 +282,7 @@ BEGIN
     RAISE EXCEPTION 'Correlation-mismatched synthetic event must not satisfy readiness';
   END IF;
   UPDATE public.ils_notification_synthetic_event_log_v1
-    SET correlation_id=v_handoff_correlation
+    SET correlation_id=v_handoff_correlation::text
     WHERE event_id=v_event_id;
   SELECT * INTO v_summary FROM public.ils_release_critical_path_summary();
   IF v_summary.verified_paths<>v_summary_after_payment.verified_paths THEN
