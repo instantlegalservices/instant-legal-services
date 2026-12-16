@@ -22,6 +22,8 @@ on:
       - "supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql"
       - ".github/workflows/test-business-compliance-enquiry.yml"
       - "supabase/migrations/**"
+      - "supabase/test-only/20261216000000_hold_professional_notification_until_feed.sql"
+      - "scripts/test-notification-recipient-routing-postgres.sql"
   workflow_dispatch:
 
 jobs:
@@ -90,3 +92,31 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-first-touch-attribution.js
+
+  notification-recipient-routing:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_notification_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_notification_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Verify notification recipient routing on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -p 5433 -U postgres -d ils_notification_test -v ON_ERROR_STOP=1 -f scripts/test-notification-recipient-routing-postgres.sql
