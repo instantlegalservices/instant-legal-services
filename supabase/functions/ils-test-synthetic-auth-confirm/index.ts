@@ -13,7 +13,7 @@ async function sha256Hex(value: string): Promise<string> {
 Deno.serve(async(req)=>{
  if(req.method!=="GET")return hold("METHOD_NOT_ALLOWED",405);
  const url=Deno.env.get("SUPABASE_URL")||"", sk=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"", ak=Deno.env.get("SUPABASE_ANON_KEY")||"", r=ref(url);
- if(!url||r!==T)return hold("TEST_PROJECT_REQUIRED",500,{production_touch_detected:r===P});
+ if(!url||r!==T)return hold("TEST_PROJECT_REQUIRED",500,{production_touch_detected:url.includes(P)});
  if(url.includes(P))return hold("PRODUCTION_ACCESS_FORBIDDEN",403,{production_touch_detected:true});
  if(!sk||!ak)return hold("SERVER_CONFIG_ERROR",500);
  const q=new URL(req.url), th=(q.searchParams.get("token_hash")||"").trim(), hid=(q.searchParams.get("handoff_id")||"").trim();
