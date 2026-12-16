@@ -237,7 +237,7 @@ BEGIN
     event_id,event_code,source_type,recipient_user_id,idempotency_key,correlation_id,payload
   ) VALUES (
     v_event_id,'STATUS_REMINDER','TEST_SYNTHETIC_ONLY',v_synthetic_user_id,
-    'ils-test-notification-e2e-'||v_handoff_correlation::text,gen_random_uuid(),
+    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation,
     jsonb_build_object('synthetic',true)
   );
   INSERT INTO public.ils_notification_customer_projection(
@@ -254,6 +254,18 @@ BEGIN
     RAISE EXCEPTION 'Valid isolated synthetic in-app chain should be READY; observed % / %',
       v_notification_gate.decision,v_notification_gate.synthetic_projection_count;
   END IF;
+  UPDATE public.ils_notification_synthetic_event_log_v1
+    SET correlation_id=gen_random_uuid()
+    WHERE event_id=v_event_id;
+  SELECT * INTO v_notification_gate
+  FROM public.ils_notification_synthetic_in_app_gate_evaluate();
+  IF v_notification_gate.decision<>'HOLD'
+     OR v_notification_gate.synthetic_projection_count<>0 THEN
+    RAISE EXCEPTION 'Correlation-mismatched synthetic event must not satisfy readiness';
+  END IF;
+  UPDATE public.ils_notification_synthetic_event_log_v1
+    SET correlation_id=v_handoff_correlation
+    WHERE event_id=v_event_id;
   SELECT * INTO v_summary FROM public.ils_release_critical_path_summary();
   IF v_summary.verified_paths<>v_summary_after_payment.verified_paths THEN
     RAISE EXCEPTION 'Synthetic in-app readiness must not change canonical verified-path count';
