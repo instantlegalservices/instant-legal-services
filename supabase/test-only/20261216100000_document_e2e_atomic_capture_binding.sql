@@ -58,7 +58,7 @@ begin
      or p_function_slug is distinct from 'ils-document-e2e-real'
      or p_function_version is distinct from 4
      or p_function_sha256 is null
-     or p_function_sha256 !~ '^[0-9a-f]{64}
+     or p_function_sha256 !~ '^[0-9a-f]{64}$'
      or nullif(trim(p_evidence_code), '') is null
      or p_details is null
      or p_details->>'action' is distinct from 'CAPTURE_REAL_DOCUMENT_E2E_EVIDENCE'
