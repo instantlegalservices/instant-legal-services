@@ -12,7 +12,7 @@ Deno.serve(async req=>{
  let projectHost="";try{projectHost=new URL(url||"").hostname}catch{}
  if(!url||!key||projectHost!==REF+".supabase.co")return json({error:"SERVER_CONFIG_ERROR",gate:"HOLD"},500);
  const admin=createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});
- const token=auth.replace(/^Bearer\\s+/i,"");
+ const token=auth.replace(/^Bearer\s+/i,"");
  const {data:{user},error}=await admin.auth.getUser(token);
  if(error||!user)return json({error:"UNAUTHORIZED",gate:"HOLD"},401);
  if(user.id!==SYNTHETIC_USER_ID||user.user_metadata?.ils_test_synthetic!==true||!user.email_confirmed_at)return json({error:"TEST_SYNTHETIC_USER_REQUIRED",gate:"HOLD"},403);
