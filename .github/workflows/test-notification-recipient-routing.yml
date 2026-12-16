@@ -1,0 +1,38 @@
+name: TEST Notification Recipient Routing Guard
+
+on:
+  pull_request:
+    paths:
+      - "supabase/test-only/20261216000000_hold_professional_notification_until_feed.sql"
+      - "scripts/test-notification-recipient-routing-postgres.sql"
+      - ".github/workflows/test-notification-recipient-routing.yml"
+  workflow_dispatch:
+
+jobs:
+  notification-recipient-routing:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Verify recipient routing on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-notification-recipient-routing-postgres.sql
