@@ -30,7 +30,7 @@ The initial preparation RPC in migration 558 generated addresses under `@test.in
 
 A later ledger entry, version `20260911205703` (`fix_test_synthetic_auth_email_domain`), replaced that preparation RPC to generate addresses under `@gmail.com`. Version `20260911210010` (`align_synthetic_auth_resolver_email_domain`) aligned the read-only existing-identity resolver with the Gmail-domain contract.
 
-The current identity validation contract expects the Gmail-style synthetic address pattern. In the three historical COMPLETED claims, two request addresses satisfy the current pattern and one does not. This is a confirmed historical contract mismatch for one record; it does not by itself explain or authorize repairing the missing Auth identity.
+The current identity validation contract expects the Gmail-style synthetic address pattern. The completed legacy record with the malformed/legacy email was created at 2026-09-11 20:26 UTC, before the email-domain correction recorded at 20:57 UTC that day. That same record has no linked Auth identity. This temporal ordering is consistent with a pre-fix legacy record, but does not prove the email change caused the missing identity. The other two COMPLETED records use the current pattern and have matching synthetic Auth metadata. Three additional claim records are marked EXPIRED; their bindings are also expired, and they have no linked Auth identity.
 
 ## Additional lifecycle hardening recorded in TEST
 
@@ -50,7 +50,7 @@ The migration ledger also contains later lifecycle controls, including:
 
 These entries show that the lifecycle was repeatedly hardened after the initial request/binding schema. The live TEST definitions and ledger history must be compared before reconstructing any missing source files.
 
-## Sanitized read-only audit of the three legacy COMPLETED claims
+## Sanitized read-only audit of legacy claims
 
 | Check | Result |
 |---|---:|
@@ -63,7 +63,7 @@ These entries show that the lifecycle was repeatedly hardened after the initial 
 | Claim operator currently active | 3 |
 | Latest binding currently approved and unexpired | 0 |
 
-No raw email addresses, UUIDs, hashes, operator identifiers, credentials or JWT material are included in this report.
+Separate aggregate review also found three EXPIRED claim records: one with the legacy email pattern and two with the current pattern. All three lack a linked Auth identity and have expired bindings. No raw email addresses, UUIDs, hashes, operator identifiers, credentials or JWT material are included in this report.
 
 ## GitHub source search boundary
 
