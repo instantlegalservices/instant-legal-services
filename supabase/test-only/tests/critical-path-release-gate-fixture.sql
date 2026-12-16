@@ -254,6 +254,16 @@ CREATE TABLE public.ils_notification_e2e_harness_runs (
   started_at timestamptz NOT NULL,
   completed_at timestamptz
 );
+CREATE TABLE public.ils_notification_e2e_harness_results (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_id uuid NOT NULL,
+  test_code text NOT NULL,
+  observed_status text NOT NULL,
+  passed boolean NOT NULL,
+  destructive_attempted boolean NOT NULL DEFAULT false,
+  reason text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE public.ils_professional_assignment_e2e_harness_runs (
   id uuid PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now()
