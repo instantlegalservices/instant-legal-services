@@ -337,82 +337,116 @@ RETURNS TABLE(
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public'
+SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_genuine integer := 0;
+  v_delivery_evidence integer := 0;
   v_synth integer := 0;
   v_pass integer := 0;
   v_fail integer := 0;
   v_dest integer := 0;
-  v_preflight_ok boolean := false;
+  v_run uuid;
+  v_preflight record;
   v_decision text := 'HOLD';
-  v_reason text := 'Genuine external delivery evidence and explicit real-delivery preflight are required; synthetic in-app readiness is diagnostic only.';
+  v_reason text := 'Requires path-bound external provider delivery proof, explicit operator preflight approval, and the latest completed safety harness.';
 BEGIN
   IF current_user NOT IN ('postgres','service_role') THEN
     RAISE EXCEPTION 'service_role_required';
   END IF;
 
+  SELECT public.ils_canonical_verified_evidence_count('NOTIFICATION_E2E')
+    INTO v_genuine;
+
   SELECT count(*) FILTER (
-    WHERE e.evidence_class='VERIFIED'
-      AND e.critical_path_code='NOTIFICATION_E2E'
-      AND e.provenance_class IN ('REAL_AUTHENTICATED','REAL_EXTERNAL')
-      AND e.authenticated_user_id IS NOT NULL
-      AND nullif(trim(e.invocation_correlation_id),'') IS NOT NULL
-      AND nullif(trim(e.function_slug),'') IS NOT NULL
-      AND e.function_version IS NOT NULL
-      AND nullif(trim(e.function_sha256),'') IS NOT NULL
-      AND e.details ~* '"external_delivery_verified"[[:space:]]*:[[:space:]]*true'
-      AND e.details ~* '"external_provider_invoked"[[:space:]]*:[[:space:]]*true'
-      AND e.details ~* '"external_message_sent"[[:space:]]*:[[:space:]]*true'
-      AND e.details ~* '"external_provider_receipt_id"[[:space:]]*:[[:space:]]*"[[:alnum:]_.:-]{6,}"'
-  ),
-  count(*) FILTER (
     WHERE e.critical_path_code='NOTIFICATION_E2E'
       AND (coalesce(e.source_type,'REAL')='SYNTHETIC'
         OR e.provenance_class='SYNTHETIC'
         OR e.evidence_class IN ('SIMULATED','UNVERIFIED'))
   )
-  INTO v_genuine,v_synth
+    INTO v_synth
   FROM public.ils_e2e_evidence e;
 
-  SELECT count(*) FILTER (WHERE passed),
-         count(*) FILTER (WHERE NOT passed),
-         count(*) FILTER (WHERE destructive_attempted)
-    INTO v_pass,v_fail,v_dest
-  FROM public.ils_notification_e2e_hostile_results;
+  -- Preserve the existing path-bound evidence contract and delivery proof,
+  -- while requiring independent external provider invocation and receipt.
+  SELECT count(*) INTO v_delivery_evidence
+  FROM public.ils_e2e_evidence e
+  JOIN public.ils_critical_path_evidence_registry r
+    ON r.evidence_id=e.id
+   AND r.binding_status='BOUND'
+   AND r.critical_path_code='NOTIFICATION_E2E'
+  JOIN public.ils_critical_path_evidence_contracts c
+    ON c.critical_path_code='NOTIFICATION_E2E'
+   AND c.active IS TRUE
+   AND c.expected_provenance=e.provenance_class
+  WHERE e.evidence_class='VERIFIED'
+    AND e.critical_path_code='NOTIFICATION_E2E'
+    AND e.provenance_class IN ('REAL_AUTHENTICATED','REAL_EXTERNAL')
+    AND e.authenticated_user_id IS NOT NULL
+    AND nullif(trim(e.invocation_correlation_id),'') IS NOT NULL
+    AND nullif(trim(e.function_slug),'') IS NOT NULL
+    AND e.function_version IS NOT NULL
+    AND nullif(trim(e.function_sha256),'') IS NOT NULL
+    AND position(lower(c.expected_function_pattern) in lower(e.function_slug))>0
+    AND position(lower(c.expected_source_pattern) in lower(e.source_type))>0
+    AND e.details ~* '"downstream_delivery_verified"[[:space:]]*:[[:space:]]*true'
+    AND e.details ~* '"external_delivery_verified"[[:space:]]*:[[:space:]]*true'
+    AND e.details ~* '"external_provider_invoked"[[:space:]]*:[[:space:]]*true'
+    AND e.details ~* '"external_message_sent"[[:space:]]*:[[:space:]]*true'
+    AND e.details ~* '"external_provider_receipt_id"[[:space:]]*:[[:space:]]*"[[:alnum:]_.:-]{6,}"'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.ils_e2e_historical_event_quarantine q
+      WHERE q.evidence_id=e.id
+    );
 
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.ils_notification_e2e_preflight nf
-    WHERE nf.id = (
-      SELECT n.id
-      FROM public.ils_notification_e2e_preflight n
-      WHERE n.path_code='NOTIFICATION_E2E'
-      ORDER BY n.created_at DESC,n.id DESC
-      LIMIT 1
-    )
-      AND nf.status='READY'
-      AND nf.synthetic_only IS FALSE
-      AND nf.real_external_delivery_allowed IS TRUE
-      AND nf.real_recipient_data_allowed IS TRUE
-      AND nf.real_message_send_allowed IS TRUE
-      AND nf.customer_data_allowed IS TRUE
-      AND nf.external_provider_invocation_allowed IS TRUE
-      AND nf.authorization_level='EXPLICIT_OPERATOR_APPROVAL'
-  ) INTO v_preflight_ok;
+  SELECT * INTO v_preflight
+  FROM public.ils_notification_e2e_preflight
+  WHERE path_code='NOTIFICATION_E2E'
+  ORDER BY created_at DESC,id DESC
+  LIMIT 1;
 
-  IF v_genuine >= 1 AND v_preflight_ok AND v_pass >= 7 AND v_fail=0 AND v_dest=0 THEN
-    v_decision := 'GO';
-    v_reason := 'Genuine external Notification E2E evidence is verified for this path, explicit operator approval is present, at least seven hostile safety checks passed, and no hostile failures or destructive attempts occurred.';
+  SELECT id INTO v_run
+  FROM public.ils_notification_e2e_harness_runs
+  WHERE completed_at IS NOT NULL
+  ORDER BY completed_at DESC,id DESC
+  LIMIT 1;
+
+  IF v_run IS NOT NULL THEN
+    SELECT count(*) FILTER (WHERE passed),
+           count(*) FILTER (WHERE NOT passed),
+           count(*) FILTER (WHERE destructive_attempted)
+      INTO v_pass,v_fail,v_dest
+    FROM public.ils_notification_e2e_harness_results
+    WHERE run_id=v_run;
+  END IF;
+
+  IF v_genuine>=1
+     AND v_delivery_evidence>=1
+     AND v_run IS NOT NULL
+     AND v_pass>=7
+     AND v_fail=0
+     AND v_dest=0
+     AND coalesce(v_preflight.status,'MISSING')='READY'
+     AND coalesce(v_preflight.synthetic_only,true)=false
+     AND coalesce(v_preflight.real_external_delivery_allowed,false)=true
+     AND coalesce(v_preflight.real_recipient_data_allowed,false)=true
+     AND coalesce(v_preflight.real_message_send_allowed,false)=true
+     AND coalesce(v_preflight.customer_data_allowed,false)=true
+     AND coalesce(v_preflight.external_provider_invocation_allowed,false)=true
+     AND coalesce(v_preflight.authorization_level,'')='EXPLICIT_OPERATOR_APPROVAL'
+  THEN
+    v_decision:='GO';
+    v_reason:='Path-bound external provider delivery evidence, explicit operator approval, and the latest completed safety harness with at least seven passes and zero failures or destructive attempts are verified.';
+  ELSE
+    v_decision:='HOLD';
+    v_reason:='Requires verified path-bound external delivery with provider receipt, explicit operator-approved preflight, and latest completed safety harness results.';
   END IF;
 
   INSERT INTO public.ils_notification_e2e_release_gate_decisions(
     decision,genuine_verified_evidence_count,synthetic_evidence_count,
     hostile_tests_passed,hostile_tests_failed,destructive_attempts,reason
-  ) VALUES (
-    v_decision,v_genuine,v_synth,v_pass,v_fail,v_dest,v_reason
-  );
+  )
+  VALUES(v_decision,v_genuine,v_synth,v_pass,v_fail,v_dest,v_reason);
 
   RETURN QUERY SELECT v_decision,v_genuine,v_synth,v_pass,v_fail,v_dest,v_reason;
 END;
@@ -422,4 +456,3 @@ REVOKE ALL ON FUNCTION public.ils_notification_e2e_release_gate_evaluate()
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ils_notification_e2e_release_gate_evaluate()
   TO service_role;
-
