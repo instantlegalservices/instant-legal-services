@@ -395,9 +395,9 @@ BEGIN
       AND nf.authorization_level='EXPLICIT_OPERATOR_APPROVAL'
   ) INTO v_preflight_ok;
 
-  IF v_genuine >= 1 AND v_preflight_ok AND v_fail=0 AND v_dest=0 THEN
+  IF v_genuine >= 1 AND v_preflight_ok AND v_pass >= 7 AND v_fail=0 AND v_dest=0 THEN
     v_decision := 'GO';
-    v_reason := 'Genuine external Notification E2E evidence is verified for this path, with explicit operator approval and no hostile failures or destructive attempts.';
+    v_reason := 'Genuine external Notification E2E evidence is verified for this path, explicit operator approval is present, at least seven hostile safety checks passed, and no hostile failures or destructive attempts occurred.';
   END IF;
 
   INSERT INTO public.ils_notification_e2e_release_gate_decisions(
