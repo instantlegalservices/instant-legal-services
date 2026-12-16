@@ -45,7 +45,26 @@ CREATE TABLE IF NOT EXISTS auth.users (
   id uuid PRIMARY KEY,
   email text,
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
-  email_confirmed_at timestamptz
+  email_confirmed_at timestamptz,
+  confirmed_at timestamptz
+);
+-- This gate predates the archived provisioning sequence. A schema-only stub
+-- supplies the row type required by the historical bootstrap RPC; it is never
+-- populated or used to authorize a real operator in this disposable test.
+CREATE TABLE IF NOT EXISTS public.ils_test_operator_bootstrap_gate (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  gate_code text NOT NULL DEFAULT 'TEST_OPERATOR_BOOTSTRAP',
+  environment text NOT NULL DEFAULT 'TEST',
+  status text NOT NULL DEFAULT 'LOCKED',
+  one_time_only boolean NOT NULL DEFAULT true,
+  auth_identity_creation_allowed boolean NOT NULL DEFAULT false,
+  operator_binding_allowed boolean NOT NULL DEFAULT false,
+  production_access_allowed boolean NOT NULL DEFAULT false,
+  real_customer_data_allowed boolean NOT NULL DEFAULT false,
+  secret_exposure_allowed boolean NOT NULL DEFAULT false,
+  consumed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  blocker_reason text NOT NULL DEFAULT 'Disposable PostgreSQL test stub only.'
 );
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text LANGUAGE sql STABLE
