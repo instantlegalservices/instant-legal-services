@@ -10,6 +10,7 @@ The notification release contract is split into two non-interchangeable paths:
 ## Non-promotion guarantees
 
 - Synthetic in-app results are written only to a dedicated diagnostic decision table.
+- The event's correlation ID must exactly match the consumed handoff correlation; a mismatch returns HOLD.
 - The synthetic evaluator never inserts canonical E2E evidence, changes the critical-path evidence registry, or returns `GO`.
 - `SYNTHETIC_READY` and `delivered_at IS NULL` are explicitly not delivery receipts.
 - Synthetic preflight flags must remain false for customer data, real recipients, message send, external delivery, and provider invocation.
