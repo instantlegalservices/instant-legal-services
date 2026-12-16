@@ -254,6 +254,10 @@ BEGIN
     RAISE EXCEPTION 'Valid isolated synthetic in-app chain should be READY; observed % / %',
       v_notification_gate.decision,v_notification_gate.synthetic_projection_count;
   END IF;
+  SELECT * INTO v_summary FROM public.ils_release_critical_path_summary();
+  IF v_summary.verified_paths<>v_summary_after_payment.verified_paths THEN
+    RAISE EXCEPTION 'Synthetic in-app readiness must not change canonical verified-path count';
+  END IF;
   IF (SELECT count(*) FROM public.ils_e2e_evidence WHERE critical_path_code='NOTIFICATION_E2E')<>0 THEN
     RAISE EXCEPTION 'Synthetic in-app gate must not create or promote canonical notification evidence';
   END IF;
