@@ -12,7 +12,7 @@ The bridge retains `synthetic_allowed=false` and `fixture_only_allowed=false`. T
 
 ## Atomic capture and binding
 
-The Edge Function calls `ils_document_e2e_capture_and_bind` instead of inserting evidence directly. The SECURITY DEFINER RPC:
+The Edge Function calls `ils_document_e2e_capture_and_bind` instead of inserting evidence directly. The SECURITY INVOKER RPC:
 
 - Is executable only by `service_role`.
 - Revalidates the consumed handoff, actor, bridge, genuine evidence contract, and active deployment digest.
