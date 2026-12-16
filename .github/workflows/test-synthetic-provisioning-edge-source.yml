@@ -1,0 +1,39 @@
+name: Test TEST Synthetic Provisioning Edge Source
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/ils-test-synthetic-provision-prep-v2/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v7/**"
+      - "ils-test-synthetic-provision.html"
+      - "scripts/test-synthetic-provisioning-edge-contract.mjs"
+      - ".github/workflows/test-synthetic-provisioning-edge-source.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/ils-test-synthetic-provision-prep-v2/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v7/**"
+      - "ils-test-synthetic-provision.html"
+      - "scripts/test-synthetic-provisioning-edge-contract.mjs"
+      - ".github/workflows/test-synthetic-provisioning-edge-source.yml"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify canonical Edge Function and UI contracts
+        run: node scripts/test-synthetic-provisioning-edge-contract.mjs
+      - name: Type-check deployed Edge Function sources
+        run: |
+          deno check supabase/functions/ils-test-synthetic-provision-prep-v2/index.ts
+          deno check supabase/functions/ils-test-synthetic-auth-provision-v7/index.ts
