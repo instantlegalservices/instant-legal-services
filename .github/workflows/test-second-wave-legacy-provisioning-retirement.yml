@@ -1,0 +1,55 @@
+name: Verify Second-Wave Legacy TEST Provisioning Retirement
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/ils-test-operator-bootstrap/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-v3/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v4/**"
+      - "supabase/functions/ils-test-synthetic-provision-prep-v1/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision/**"
+      - "ils-test-synthetic-provision.html"
+      - "supabase/functions/ils-test-synthetic-provision-prep-v2/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v7/**"
+      - "scripts/test-second-wave-legacy-provisioning-retirement.mjs"
+      - ".github/workflows/test-second-wave-legacy-provisioning-retirement.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/ils-test-operator-bootstrap/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-v3/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v4/**"
+      - "supabase/functions/ils-test-synthetic-provision-prep-v1/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision/**"
+      - "ils-test-synthetic-provision.html"
+      - "supabase/functions/ils-test-synthetic-provision-prep-v2/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v7/**"
+      - "scripts/test-second-wave-legacy-provisioning-retirement.mjs"
+      - ".github/workflows/test-second-wave-legacy-provisioning-retirement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify legacy retirement and canonical flow
+        run: node scripts/test-second-wave-legacy-provisioning-retirement.mjs
+      - name: Type-check retired Edge Function endpoints
+        run: |
+          deno check supabase/functions/ils-test-operator-bootstrap/index.ts
+          deno check supabase/functions/ils-test-operator-bootstrap-ui-v3/index.ts
+          deno check supabase/functions/ils-test-operator-bootstrap-ui/index.ts
+          deno check supabase/functions/ils-test-synthetic-auth-provision-v4/index.ts
+          deno check supabase/functions/ils-test-synthetic-provision-prep-v1/index.ts
+          deno check supabase/functions/ils-test-synthetic-auth-provision/index.ts
