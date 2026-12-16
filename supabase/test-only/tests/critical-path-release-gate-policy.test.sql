@@ -27,6 +27,12 @@ DECLARE
   v_event_id uuid := gen_random_uuid();
   v_projection_id uuid := gen_random_uuid();
 BEGIN
+  IF public.ils_e2e_detail_uuid('{"payment_id":"00000000-0000-4000-8000-000000000001"}','payment_id')
+       IS DISTINCT FROM '00000000-0000-4000-8000-000000000001'::uuid
+     OR public.ils_e2e_detail_uuid('{"payment_id":"not-a-uuid"}','payment_id') IS NOT NULL
+     OR public.ils_e2e_detail_uuid('{"other":"00000000-0000-4000-8000-000000000001"}','other') IS NOT NULL THEN
+    RAISE EXCEPTION 'Evidence UUID parser must accept only supported valid UUID fields';
+  END IF;
   SELECT data_type INTO v_handoff_correlation_type
   FROM information_schema.columns
   WHERE table_schema='public'

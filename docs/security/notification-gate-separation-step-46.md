@@ -20,5 +20,6 @@ The notification release contract is split into two non-interchangeable paths:
 ## Scope and safety
 
 - TEST stores handoff `correlation_id` as text while the isolated event stores it as UUID; the evaluator validates UUID text before casting, and CI mirrors the actual text type.
+- The isolated TEST project lacked the strict `ils_e2e_detail_uuid(text,text)` parser required by the canonical summary; the migration now installs a restricted, immutable parser and tests valid, malformed, and unsupported-key inputs.
 - All SQL is under `supabase/test-only/`; use only the disposable PostgreSQL 16 CI fixture before considering isolated TEST application.
 - No TEST migration, Edge Function deployment/invocation, handoff creation, notification send, provider call, customer data access, or Production operation is part of this PR.

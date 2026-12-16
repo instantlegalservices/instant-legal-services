@@ -9,6 +9,7 @@ on:
       - "fix/notification-gate-separation-step-46"
       - "fix/notification-correlation-text-compat-step-49"
       - "fix/notification-gate-preserve-harness-step-52"
+      - "fix/notification-migration-helper-compat-step-53"
     paths:
       - "supabase/test-only/**"
       - ".github/workflows/test-critical-path-release-gate-sql.yml"
