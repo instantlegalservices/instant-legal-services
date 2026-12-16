@@ -69,7 +69,12 @@ BEGIN
    AND e.source_type='TEST_SYNTHETIC_ONLY'
    AND e.recipient_user_id=h.synthetic_user_id
    AND e.correlation_id = CASE
-         WHEN h.correlation_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+         WHEN length(h.correlation_id)=36
+          AND h.correlation_id LIKE '________-____-____-____-____________'
+          AND translate(replace(lower(h.correlation_id),'-',''),'0123456789abcdef','')=''
+         THEN h.correlation_id::uuid
+         ELSE NULL::uuid
+       END
    AND e.payload->>'synthetic'='true'
   JOIN public.ils_notification_customer_projection p
     ON p.dedupe_key='ils-test-notification-event-v1:' || e.event_id::text
