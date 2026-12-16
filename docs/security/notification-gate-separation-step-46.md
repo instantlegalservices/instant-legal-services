@@ -10,7 +10,7 @@ The notification release contract is split into two non-interchangeable paths:
 ## Non-promotion guarantees
 
 - Synthetic in-app results are written only to a dedicated diagnostic decision table.
-- The event's correlation ID must exactly match the consumed handoff correlation; a mismatch returns HOLD.
+- The event's UUID correlation ID must exactly match the consumed handoff correlation stored as text in TEST; malformed text is rejected safely and a mismatch returns HOLD.
 - The synthetic evaluator never inserts canonical E2E evidence, changes the critical-path evidence registry, or returns `GO`.
 - `SYNTHETIC_READY` and `delivered_at IS NULL` are explicitly not delivery receipts.
 - Synthetic preflight flags must remain false for customer data, real recipients, message send, external delivery, and provider invocation.
@@ -18,5 +18,6 @@ The notification release contract is split into two non-interchangeable paths:
 
 ## Scope and safety
 
+- TEST stores handoff `correlation_id` as text while the isolated event stores it as UUID; the evaluator validates UUID text before casting, and CI mirrors the actual text type.
 - All SQL is under `supabase/test-only/`; use only the disposable PostgreSQL 16 CI fixture before considering isolated TEST application.
 - No TEST migration, Edge Function deployment/invocation, handoff creation, notification send, provider call, customer data access, or Production operation is part of this PR.

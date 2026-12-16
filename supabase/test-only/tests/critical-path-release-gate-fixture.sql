@@ -112,7 +112,7 @@ CREATE TABLE public.ils_notification_e2e_preflight (
 CREATE TABLE public.ils_test_synthetic_auth_handoffs (
   id uuid PRIMARY KEY,
   synthetic_user_id uuid NOT NULL,
-  correlation_id uuid NOT NULL,
+  correlation_id text NOT NULL,
   status text NOT NULL,
   issued_at timestamptz NOT NULL,
   expires_at timestamptz NOT NULL,

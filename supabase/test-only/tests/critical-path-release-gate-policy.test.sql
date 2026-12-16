@@ -20,12 +20,21 @@ DECLARE
   v_verifier_id uuid := gen_random_uuid();
   v_summary_after_payment record;
   v_notification_gate record;
+  v_handoff_correlation_type text;
   v_synthetic_user_id uuid := gen_random_uuid();
   v_handoff_id uuid := gen_random_uuid();
   v_handoff_correlation uuid := gen_random_uuid();
   v_event_id uuid := gen_random_uuid();
   v_projection_id uuid := gen_random_uuid();
 BEGIN
+  SELECT data_type INTO v_handoff_correlation_type
+  FROM information_schema.columns
+  WHERE table_schema='public'
+    AND table_name='ils_test_synthetic_auth_handoffs'
+    AND column_name='correlation_id';
+  IF v_handoff_correlation_type IS DISTINCT FROM 'text' THEN
+    RAISE EXCEPTION 'Synthetic handoff correlation_id must match TEST schema text type; observed %',v_handoff_correlation_type;
+  END IF;
   IF has_function_privilege('anon','public.ils_release_critical_path_summary()','EXECUTE')
      OR has_function_privilege('authenticated','public.ils_release_critical_path_summary()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.ils_release_critical_path_summary()','EXECUTE') THEN
@@ -239,14 +248,14 @@ BEGIN
   INSERT INTO public.ils_test_synthetic_auth_handoffs(
     id,synthetic_user_id,correlation_id,status,issued_at,expires_at,consumed_at,provider_token_hash
   ) VALUES (
-    v_handoff_id,v_synthetic_user_id,v_handoff_correlation,'CONSUMED',
+    v_handoff_id,v_synthetic_user_id,v_handoff_correlation::text,'CONSUMED',
     now()-interval '2 minutes',now()+interval '10 minutes',now()-interval '1 minute',repeat('a',64)
   );
   INSERT INTO public.ils_notification_synthetic_event_log_v1(
     event_id,event_code,source_type,recipient_user_id,idempotency_key,correlation_id,payload
   ) VALUES (
     v_event_id,'STATUS_REMINDER','TEST_SYNTHETIC_ONLY',v_synthetic_user_id,
-    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation,
+    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation::uuid,
     jsonb_build_object('synthetic',true)
   );
   INSERT INTO public.ils_notification_customer_projection(

@@ -68,7 +68,13 @@ BEGIN
    AND e.event_code='STATUS_REMINDER'
    AND e.source_type='TEST_SYNTHETIC_ONLY'
    AND e.recipient_user_id=h.synthetic_user_id
-   AND e.correlation_id=h.correlation_id
+   AND e.correlation_id = CASE
+         WHEN length(h.correlation_id)=36
+          AND h.correlation_id LIKE '________-____-____-____-____________'
+          AND translate(replace(lower(h.correlation_id),'-',''),'0123456789abcdef','')=''
+         THEN h.correlation_id::uuid
+         ELSE NULL::uuid
+       END
    AND e.payload->>'synthetic'='true'
   JOIN public.ils_notification_customer_projection p
     ON p.dedupe_key='ils-test-notification-event-v1:' || e.event_id::text
@@ -81,7 +87,8 @@ BEGIN
   WHERE h.status='CONSUMED'
     AND h.consumed_at IS NOT NULL
     AND h.consumed_at BETWEEN h.issued_at AND h.expires_at
-    AND h.provider_token_hash ~ '^[0-9a-f]{64}$';
+    AND length(h.provider_token_hash)=64
+    AND translate(lower(h.provider_token_hash),'0123456789abcdef','')='';
 
   IF v_preflight_ok AND v_template_ok AND v_count > 0 THEN
     v_decision := 'READY';
@@ -415,3 +422,4 @@ REVOKE ALL ON FUNCTION public.ils_notification_e2e_release_gate_evaluate()
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ils_notification_e2e_release_gate_evaluate()
   TO service_role;
+
