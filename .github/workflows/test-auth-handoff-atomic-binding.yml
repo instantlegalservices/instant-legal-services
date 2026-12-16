@@ -1,0 +1,28 @@
+name: Verify TEST Auth Handoff Atomic Binding
+on:
+  pull_request:
+    paths: ["supabase/functions/ils-test-*-auth-*/**","supabase/test-only/20261216090000_auth_handoff_token_binding.sql","scripts/test-auth-handoff-atomic-binding.mjs","docs/security/test-auth-handoff-atomic-binding.md",".github/workflows/test-auth-handoff-atomic-binding.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/functions/ils-test-*-auth-*/**","supabase/test-only/20261216090000_auth_handoff_token_binding.sql","scripts/test-auth-handoff-atomic-binding.mjs",".github/workflows/test-auth-handoff-atomic-binding.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: node scripts/test-auth-handoff-atomic-binding.mjs
+      - uses: denoland/setup-deno@v2
+        with: {deno-version: v2.x}
+      - name: Deno type-check
+        run: |
+          for file in \
+            supabase/functions/ils-test-synthetic-auth-magiclink-handoff/index.ts \
+            supabase/functions/ils-test-document-e2e-auth-handoff/index.ts \
+            supabase/functions/ils-test-notification-e2e-auth-handoff/index.ts \
+            supabase/functions/ils-test-synthetic-auth-confirm/index.ts \
+            supabase/functions/ils-test-document-e2e-auth-confirm/index.ts \
+            supabase/functions/ils-test-notification-e2e-auth-confirm/index.ts; do deno check "$file"; done
