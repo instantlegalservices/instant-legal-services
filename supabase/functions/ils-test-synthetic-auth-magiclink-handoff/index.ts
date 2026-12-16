@@ -18,7 +18,7 @@ Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") return json({ok:true});
   if(req.method!=="POST") return hold("METHOD_NOT_ALLOWED",405);
   const url=Deno.env.get("SUPABASE_URL")||"", sk=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"", r=ref(url);
-  if(!url||r!==T) return hold("TEST_PROJECT_REQUIRED",500,{production_touch_detected:r===P});
+  if(!url||r!==T) return hold("TEST_PROJECT_REQUIRED",500,{production_touch_detected:url.includes(P)});
   if(url.includes(P)) return hold("PRODUCTION_ACCESS_FORBIDDEN",403,{production_touch_detected:true});
   if(!sk) return hold("SERVER_CONFIG_ERROR",500);
   const h=req.headers.get("authorization")||"";
