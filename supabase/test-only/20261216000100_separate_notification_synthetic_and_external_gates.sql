@@ -68,6 +68,7 @@ BEGIN
    AND e.event_code='STATUS_REMINDER'
    AND e.source_type='TEST_SYNTHETIC_ONLY'
    AND e.recipient_user_id=h.synthetic_user_id
+   AND e.correlation_id=h.correlation_id
    AND e.payload->>'synthetic'='true'
   JOIN public.ils_notification_customer_projection p
     ON p.dedupe_key='ils-test-notification-event-v1:' || e.event_id::text
