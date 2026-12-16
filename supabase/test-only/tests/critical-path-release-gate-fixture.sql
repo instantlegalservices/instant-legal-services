@@ -160,7 +160,7 @@ CREATE TABLE public.ils_document_e2e_release_gate_decisions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.ils_notification_e2e_release_gate_decisions (
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   decision text NOT NULL,
   genuine_verified_evidence_count integer NOT NULL DEFAULT 0,
   synthetic_evidence_count integer NOT NULL DEFAULT 0,
