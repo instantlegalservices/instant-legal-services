@@ -14,7 +14,8 @@ The notification release contract is split into two non-interchangeable paths:
 - The synthetic evaluator never inserts canonical E2E evidence, changes the critical-path evidence registry, or returns `GO`.
 - `SYNTHETIC_READY` and `delivered_at IS NULL` are explicitly not delivery receipts.
 - Synthetic preflight flags must remain false for customer data, real recipients, message send, external delivery, and provider invocation.
-- Genuine delivery remains `HOLD` until independently observed external delivery evidence and explicit preflight approval exist.
+- Genuine delivery remains `HOLD` until path-bound evidence satisfies the active provenance contract, external provider invocation/message/receipt are independently recorded, explicit operator preflight approval exists, and the latest completed notification harness has at least seven passes with zero failures or destructive attempts.
+- The genuine evaluator retains the TEST schema's existing evidence-registry, active-contract, quarantine, and latest-harness-run checks; the new external-provider proof is additive and must not replace those controls.
 
 ## Scope and safety
 

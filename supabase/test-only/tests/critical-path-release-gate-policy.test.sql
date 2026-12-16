@@ -81,10 +81,16 @@ BEGIN
 
   SELECT pg_get_functiondef('public.ils_notification_e2e_release_gate_evaluate()'::regprocedure)
     INTO v_notification_def;
-  IF position('v_pass >= 7' in lower(v_notification_def))=0
-     OR position('real_external_delivery_allowed IS TRUE' in v_notification_def)=0
-     OR position('external_provider_invocation_allowed IS TRUE' in v_notification_def)=0 THEN
-    RAISE EXCEPTION 'Genuine notification gate must require external delivery approval and seven hostile checks';
+  IF position('v_pass>=7' in lower(v_notification_def))=0
+     OR position('real_external_delivery_allowed' in lower(v_notification_def))=0
+     OR position('external_provider_invocation_allowed' in lower(v_notification_def))=0
+     OR position('explicit_operator_approval' in lower(v_notification_def))=0
+     OR position('external_provider_receipt_id' in lower(v_notification_def))=0
+     OR position('ils_notification_e2e_harness_results' in lower(v_notification_def))=0
+     OR position('v_run is not null' in lower(v_notification_def))=0
+     OR position('ils_critical_path_evidence_registry' in lower(v_notification_def))=0
+     OR position('ils_critical_path_evidence_contracts' in lower(v_notification_def))=0 THEN
+    RAISE EXCEPTION 'Genuine notification gate must preserve path-bound evidence and latest harness while requiring external provider receipt and explicit approval';
   END IF;
 
     SELECT pg_get_functiondef('public.ils_e2e_release_gate_evaluate()'::regprocedure)
