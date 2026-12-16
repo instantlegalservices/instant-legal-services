@@ -1,5 +1,6 @@
 name: Test critical-path release-gate SQL policy
 # Step 49: mirror isolated TEST correlation-id column types in PostgreSQL 16 policy CI.
+# Regression fixture uses text handoff IDs and validates safe UUID conversion.
 
 on:
   push:
