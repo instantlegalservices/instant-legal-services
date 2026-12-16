@@ -257,6 +257,12 @@ BEGIN
   IF (SELECT count(*) FROM public.ils_e2e_evidence WHERE critical_path_code='NOTIFICATION_E2E')<>0 THEN
     RAISE EXCEPTION 'Synthetic in-app gate must not create or promote canonical notification evidence';
   END IF;
+  SELECT * INTO v_notification_gate
+  FROM public.ils_notification_e2e_release_gate_evaluate();
+  IF v_notification_gate.decision<>'HOLD'
+     OR v_notification_gate.genuine_verified_evidence_count<>0 THEN
+    RAISE EXCEPTION 'Synthetic in-app readiness must not satisfy genuine external notification release';
+  END IF;
   IF NOT has_function_privilege('service_role','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE')
      OR has_function_privilege('anon','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE')
      OR has_function_privilege('authenticated','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE') THEN
