@@ -31,4 +31,5 @@ assert.match(migration,/ils_document_e2e_real_evidence_bindings/);
 assert.match(migration,/evidence_class, provenance_class/);
 assert.match(migration,/grant execute .* to service_role/is);
 assert.match(migration,/revoke all .* from public, anon, authenticated/is);
+assert.ok(migration.trimEnd().endsWith("grant execute on function public.ils_document_e2e_capture_and_bind(uuid,text,text,integer,text,text,jsonb) to service_role;"));
 console.log("PASS: Document E2E uses explicit TEST actor/fixture permissions, atomic replay-safe capture+binding, and remains UNVERIFIED/HOLD.");
