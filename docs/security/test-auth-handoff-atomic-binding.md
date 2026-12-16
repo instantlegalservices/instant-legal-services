@@ -24,3 +24,6 @@ Apply additive migration and deploy exact sources to TEST only after merge/CI. N
 
 ## Evidence limitation
 Seven daily log slices from 2026-12-09 08:44 UTC through 2026-12-16 08:44 UTC contained no invocation records for inspected handoff/confirmation endpoints. This is not proof of no historical manual invocation.
+
+
+CI correction note: the TEST project guard uses hostname-string checks to avoid TypeScript literal-type comparison errors; no project identifiers or credentials are exposed by the handlers.
