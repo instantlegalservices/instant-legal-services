@@ -2275,3 +2275,29 @@ REVOKE EXECUTE ON FUNCTION public.ils_reconcile_synthetic_provision_claim_v1(uui
 - The archive includes historical DDL, privilege changes, SECURITY DEFINER functions, and later superseding revisions. It is not safe to replay as a batch against an existing database.
 - Some historical functions are intentionally superseded or retired by later entries. Any regression reconstruction must preserve chronological order and use the latest applicable version for each object.
 - Before any restoration proposal, compare each historical statement with current live object definitions and validate behavior in disposable PostgreSQL 16.
+
+## Live function provenance comparison (TEST read-only)
+
+A read-only comparison was performed against the TEST database's current `pg_proc.prosrc` bodies. For each live function below, the exact body text was found within the latest matching migration-ledger statement (not merely a name/signature match):
+
+| Live function | Latest ledger version | Latest ledger name | Exact body match |
+|---|---|---|---|
+| `ils_bind_synthetic_provision_approval` | `20260909044859` | `action_559_synthetic_provision_approval_binding` | yes |
+| `ils_claim_synthetic_provision_v1` | `20260910091147` | `harden_synthetic_provision_single_flight_v1` | yes |
+| `ils_claim_synthetic_provision_v2` | `20260913131411` | `harden_synthetic_claim_operator_binding_v1087_09` | yes |
+| `ils_commit_synthetic_provision_v1` | `20260912191045` | `harden_synthetic_commit_auth_identity_validation` | yes |
+| `ils_consume_synthetic_provision_approval` | `20260909045055` | `action_560_synthetic_provision_consumption_guard` | yes |
+| `ils_create_synthetic_provision_lifecycle_fixture` | `20260909052652` | `action_562_controlled_approval_lifecycle_fixture` | yes |
+| `ils_guard_synthetic_provision_claim_v1` | `20260913093454` | `add_synthetic_stale_claim_recovery_v1086_71` | yes |
+| `ils_guard_synthetic_provision_request_transition_v1` | `20260913131044` | `harden_synthetic_request_state_machine_v1087_01` | yes |
+| `ils_guard_synthetic_provision_transition_v1` | `20260913111811` | `fix_synthetic_approval_expiry_transition_v1086_90` | yes |
+| `ils_prepare_synthetic_user_provision_request` | `20260911205703` | `fix_test_synthetic_auth_email_domain` | yes |
+| `ils_reconcile_synthetic_provision_claim_v1` | `20260910093740` | `synthetic_provision_reconciliation_contract_v1` | yes |
+| `ils_reconcile_synthetic_provision_claim_v2` | `20260911165147` | `action_1085_reconciliation_contract_compatibility_v2` | yes |
+| `ils_resolve_synthetic_auth_identity_readonly_v1` | `20260911210010` | `align_synthetic_auth_resolver_email_domain` | yes |
+| `ils_test_synthetic_provision_consumption_guard_check` | `20260909045055` | `action_560_synthetic_provision_consumption_guard` | yes |
+| `ils_test_synthetic_provision_hostile_matrix_readonly_v1` | `20260913094922` | `fix_readonly_hostile_matrix_replay_assertion_v1086_87` | yes |
+| `ils_validate_synthetic_orphan_identity_readonly_v1` | `20260912185210` | `harden_synthetic_orphan_validator_expiry` | yes |
+| `ils_validate_synthetic_provision_readonly_v1` | `20260910120107` | `synthetic_provision_readonly_validation_v1` | yes |
+
+This comparison establishes source provenance for these 17 current function bodies. It does **not** establish that historical records are valid, that an identity/JWT can safely be created, or that the assignment E2E release gate is satisfied. No provisioning or reconciliation function was invoked.
