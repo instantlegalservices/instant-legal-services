@@ -38,7 +38,7 @@ create or replace function public.ils_document_e2e_capture_and_bind(
   p_details jsonb
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $function$
 declare
