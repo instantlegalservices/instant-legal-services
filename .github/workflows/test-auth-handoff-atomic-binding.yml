@@ -1,7 +1,7 @@
 name: Verify TEST Auth Handoff Atomic Binding
 on:
   pull_request:
-    paths: ["supabase/functions/ils-test-*-auth-*/**","supabase/test-only/20261216090000_auth_handoff_token_binding.sql","scripts/test-auth-handoff-atomic-binding.mjs",".github/workflows/test-auth-handoff-atomic-binding.yml"]
+    paths: ["supabase/functions/ils-test-*-auth-*/**","supabase/test-only/20261216090000_auth_handoff_token_binding.sql","scripts/test-auth-handoff-atomic-binding.mjs","docs/security/test-auth-handoff-atomic-binding.md",".github/workflows/test-auth-handoff-atomic-binding.yml"]
   push:
     branches: [main]
     paths: ["supabase/functions/ils-test-*-auth-*/**","supabase/test-only/20261216090000_auth_handoff_token_binding.sql","scripts/test-auth-handoff-atomic-binding.mjs",".github/workflows/test-auth-handoff-atomic-binding.yml"]
