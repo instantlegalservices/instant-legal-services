@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 const source=readFileSync("supabase/functions/ils-document-e2e-real/index.ts","utf8");
 const migration=readFileSync("supabase/migrations/20261216100000_document_e2e_atomic_capture_binding.sql","utf8");
 assert.match(source,/const VERSION=4/);
-assert.match(source,/projectHost!==REF\+"\\.supabase\\.co"/);
+assert.ok(source.includes('projectHost!==REF+".supabase.co"'));
 assert.match(source,/user\.id!==SYNTHETIC_USER_ID/);
 assert.match(source,/user_metadata\?\.ils_test_synthetic!==true/);
 assert.match(source,/!user\.email_confirmed_at/);
