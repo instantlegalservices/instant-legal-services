@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const source=readFileSync("supabase/functions/ils-document-e2e-real/index.ts","utf8");
-const migration=readFileSync("supabase/migrations/20261216100000_document_e2e_atomic_capture_binding.sql","utf8");
+const migration=readFileSync("supabase/test-only/20261216100000_document_e2e_atomic_capture_binding.sql","utf8");
 assert.match(source,/const VERSION=4/);
 assert.ok(source.includes('projectHost!==REF+".supabase.co"'));
 assert.match(source,/user\.id!==SYNTHETIC_USER_ID/);
