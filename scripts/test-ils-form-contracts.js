@@ -63,6 +63,6 @@ for(const marker of [
 ])if(!trafficService.includes(marker))fail("traffic challan two-route service contract missing: "+marker);
 console.log("PASS traffic challan funnel — official self-service separated from court/payment-blocked paid legal enquiry; UPI/CRM intake route retained");
 const bootstrap=read("ils-test-operator-bootstrap.html");
-if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/TEST ONLY/i.test(bootstrap)||!/signInWithPassword/.test(bootstrap))fail("operator bootstrap must remain TEST-only, noindex/nofollow and Auth-gated");
-console.log("PASS TEST operator bootstrap — isolated and Auth-gated");
+if(!/name=["']robots["'][^>]*noindex,nofollow/i.test(bootstrap)||!/RETIRED/.test(bootstrap)||!/HTTP 410/.test(bootstrap)||/<form|signInWithPassword|operator-bootstrap-ui-bridge/i.test(bootstrap))fail("legacy TEST bootstrap page must remain noindex and inert after retirement");
+console.log("PASS TEST operator bootstrap — retired, no authentication form or bridge invocation");
 console.log("ILS_FORM_CONTRACTS_PASS totalMarkupForms="+totalForms+" customCustomerAuthPanels=2");
