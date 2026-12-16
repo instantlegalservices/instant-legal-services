@@ -20,12 +20,21 @@ DECLARE
   v_verifier_id uuid := gen_random_uuid();
   v_summary_after_payment record;
   v_notification_gate record;
+  v_handoff_correlation_type text;
   v_synthetic_user_id uuid := gen_random_uuid();
   v_handoff_id uuid := gen_random_uuid();
   v_handoff_correlation uuid := gen_random_uuid();
   v_event_id uuid := gen_random_uuid();
   v_projection_id uuid := gen_random_uuid();
 BEGIN
+  SELECT data_type INTO v_handoff_correlation_type
+  FROM information_schema.columns
+  WHERE table_schema='public'
+    AND table_name='ils_test_synthetic_auth_handoffs'
+    AND column_name='correlation_id';
+  IF v_handoff_correlation_type IS DISTINCT FROM 'text' THEN
+    RAISE EXCEPTION 'Synthetic handoff correlation_id must match TEST schema text type; observed %',v_handoff_correlation_type;
+  END IF;
   IF has_function_privilege('anon','public.ils_release_critical_path_summary()','EXECUTE')
      OR has_function_privilege('authenticated','public.ils_release_critical_path_summary()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.ils_release_critical_path_summary()','EXECUTE') THEN
