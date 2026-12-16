@@ -37,7 +37,7 @@ mustContain(provision, [
 ], "provision endpoint");
 
 assert.ok(!/@test\.invalid/i.test(provision), "canonical v7 endpoint must not use the retired test.invalid email contract");
-assert.ok(/@gmail\\\\\.com/.test(provision) || /gmail/.test(provision), "canonical v7 endpoint must enforce the current synthetic email contract");
+assert.ok(/@gmail/.test(provision), "canonical v7 endpoint must enforce the current synthetic email contract");
 assert.ok(ui.includes("/functions/v1/ils-test-synthetic-provision-prep-v2"), "UI must call canonical preparation endpoint");
 assert.ok(ui.includes("/functions/v1/ils-test-synthetic-auth-provision-v7"), "UI must call canonical v7 provisioning endpoint");
 assert.ok(!/ils-test-synthetic-auth-provision-v5|ils-test-synthetic-auth-provision-v6/.test(ui), "UI must not call legacy v5/v6 endpoints");
