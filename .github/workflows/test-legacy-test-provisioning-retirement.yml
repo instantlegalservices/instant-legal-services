@@ -1,0 +1,29 @@
+name: TEST Legacy Provisioning Retirement
+
+on:
+  pull_request:
+    paths:
+      - "ils-test-operator-bootstrap.html"
+      - "ils-test-synthetic-provision.html"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v5/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v6/**"
+      - "supabase/functions/ils-test-operator-bootstrap-v5/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-bridge/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-v4/**"
+      - "supabase/functions/ils-test-synthetic-provision-ui-v1/**"
+      - "scripts/test-legacy-test-provisioning-retirement.mjs"
+      - ".github/workflows/test-legacy-test-provisioning-retirement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  retirement-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify legacy retirement contract
+        run: node scripts/test-legacy-test-provisioning-retirement.mjs
