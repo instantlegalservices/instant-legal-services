@@ -1,0 +1,19 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const cors=(req:Request)=>{const origin=req.headers.get("Origin")||"*";const requested=req.headers.get("Access-Control-Request-Headers")||"authorization, x-client-info, apikey, content-type";return {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":requested,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"600","Vary":"Origin"};};
+const json=(req:Request,x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(req)}});
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors(req)});
+ if(req.method!=="POST")return json(req,{ok:false,gate:"HOLD",error:"METHOD_NOT_ALLOWED"},405);
+ const a=req.headers.get("Authorization")??"";if(!a.startsWith("Bearer "))return json(req,{ok:false,gate:"HOLD",error:"AUTH_REQUIRED"},401);
+ const token=a.slice(7).trim(),url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!key)return json(req,{ok:false,gate:"HOLD",error:"SERVER_CONFIG_ERROR"},503);
+ const admin=createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});const {data:{user},error:ue}=await admin.auth.getUser(token);if(ue||!user)return json(req,{ok:false,gate:"HOLD",error:"USER_VERIFICATION_FAILED"},401);
+ let body:any;try{body=await req.json()}catch{return json(req,{ok:false,gate:"HOLD",error:"INVALID_JSON"},400)}
+ if(body?.action!=="PREPARE_SYNTHETIC_PROVISION")return json(req,{ok:false,gate:"HOLD",error:"ACTION_NOT_ALLOWED"},403);
+ const {data:op,error:oe}=await admin.rpc("ils_test_active_operator_gate_v1",{p_operator_user_id:user.id});if(oe)return json(req,{ok:false,gate:"HOLD",error:"OPERATOR_GATE_LOOKUP_FAILED"},503);const row=Array.isArray(op)?op[0]:op;if(!row?.is_active)return json(req,{ok:false,gate:"HOLD",error:"ACTIVE_TEST_OPERATOR_REQUIRED"},403);if(row.role!=="TEST_PROVISION_OPERATOR")return json(req,{ok:false,gate:"HOLD",error:"TEST_OPERATOR_ROLE_REQUIRED"},403);
+ const {data:reqData,error:re}=await admin.rpc("ils_prepare_synthetic_user_provision_request",{p_version:"1085.1"});if(re||!reqData)return json(req,{ok:false,gate:"HOLD",error:"REQUEST_PREPARATION_FAILED"},403);const requestId=(reqData as any).request_id??(reqData as any).id??(reqData as any)[0]?.request_id??(reqData as any)[0]?.id;if(!requestId)return json(req,{ok:false,gate:"HOLD",error:"REQUEST_ID_NOT_RETURNED"},500);
+ const b=new Uint8Array(24);crypto.getRandomValues(b);const nonce=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+ const TTL=30;const {data:binding,error:be}=await admin.rpc("ils_bind_synthetic_provision_approval",{p_request_id:requestId,p_nonce:nonce,p_ttl_minutes:TTL});if(be||!binding)return json(req,{ok:false,gate:"HOLD",error:"APPROVAL_BINDING_FAILED",request_id:requestId},403);const bindingId=(binding as any).binding_id??(binding as any).id??(binding as any)[0]?.binding_id??(binding as any)[0]?.id;if(!bindingId)return json(req,{ok:false,gate:"HOLD",error:"BINDING_ID_NOT_RETURNED",request_id:requestId},500);
+ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(`${requestId}|${nonce}|EXPLICIT_OPERATOR_APPROVAL`));const snapshotHash=Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,"0")).join("");
+ return json(req,{ok:true,gate:"READY_FOR_EXPLICIT_APPROVAL",environment:"TEST",request_id:requestId,binding_id:bindingId,approval_nonce:nonce,request_snapshot_hash:snapshotHash,operator_user_id:user.id,approval_expires_in_minutes:TTL,identity_created:false,jwt_issued:false,password_exposed:false,production_accessed:false,real_customer_data_used:false});
+});
