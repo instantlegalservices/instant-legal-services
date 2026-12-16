@@ -6,6 +6,7 @@ DECLARE
   v_hostile_def text;
   v_summary_def text;
   v_release_def text;
+  v_notification_def text;
   v_has_assertion_column boolean;
   v_summary record;
   v_hostile record;
@@ -69,7 +70,15 @@ BEGIN
     RAISE EXCEPTION 'Canonical summary lacks active deployment or path-specific proof requirements';
   END IF;
 
-  SELECT pg_get_functiondef('public.ils_e2e_release_gate_evaluate()'::regprocedure)
+  SELECT pg_get_functiondef('public.ils_notification_e2e_release_gate_evaluate()'::regprocedure)
+    INTO v_notification_def;
+  IF position('v_pass >= 7' in lower(v_notification_def))=0
+     OR position('real_external_delivery_allowed IS TRUE' in v_notification_def)=0
+     OR position('external_provider_invocation_allowed IS TRUE' in v_notification_def)=0 THEN
+    RAISE EXCEPTION 'Genuine notification gate must require external delivery approval and seven hostile checks';
+  END IF;
+
+    SELECT pg_get_functiondef('public.ils_e2e_release_gate_evaluate()'::regprocedure)
     INTO v_release_def;
   IF position('ils_document_e2e_release_gate_decisions' in v_release_def)=0
      OR position('ils_notification_e2e_release_gate_decisions' in v_release_def)=0
