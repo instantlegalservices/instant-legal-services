@@ -22,12 +22,16 @@
 | 20260910074459 | `harden_synthetic_operator_approval_execute_v1` | 482 | `a4e3b64300d8d3b1d73cdb575c3d6f3f6d9ffe8e273757f6cf07f28b0e1a2e7b` |
 | 20260910075710 | `harden_synthetic_trigger_rpc_surface_v1` | 411 | `c7011dee476f3f42896fa1fc3ef61cd234ec5b92e1c23f97cc491b7be762ecc4` |
 | 20260910075727 | `remove_public_execute_synthetic_trigger_guards_v1` | 413 | `4abbce5b9a960a185f8665f5b4c0d43e3cc7f569fc262ba4db799736c12c2d01` |
+| 20260910080430 | `create_test_operator_bootstrap_gate_v1` | 2455 | `cbd261287859f56811a6c614266fe451d14f3d624c8f3eb521c1d6daa93d0665` |
+| 20260910080944 | `harden_test_operator_bootstrap_gate_v1` | 2012 | `664742b10878e2f626f1658c3bfc282da6bf8b1bc8f8c8dde4b2b7bfe66afd50` |
+| 20260910082653 | `test_operator_bootstrap_authorized_transition_v1` | 1795 | `55c25b6056ed7910b59c112595948ab4e7cfae8ac27444510d69328b84b12708` |
 | 20260910091147 | `harden_synthetic_provision_single_flight_v1` | 4343 | `1391296d643e634f05e91cb0c6582c13566646a81cc39d25cffc941507325a2a` |
 | 20260910093432 | `harden_synthetic_provision_claim_binding_v2` | 455 | `c3067e6e4d84ae478476cd9968be9f90cb8461862a6b2a8c68df11a64c0a9f65` |
 | 20260910093740 | `synthetic_provision_reconciliation_contract_v1` | 2532 | `4dc67c3ad00399ed34a7d3351d3936456e62c7474f9614b570aa54dafc70a320` |
 | 20260910114033 | `synthetic_provision_commit_protocol_v1` | 3453 | `8d598fbc52ee74cab07a29d0644f5949d9944c0dea239b5b2543ae51e5942cb5` |
 | 20260910120107 | `synthetic_provision_readonly_validation_v1` | 1973 | `20d864dd9533f6a85d42a7d22c6bf49ce5b2173401c6e28b884fd5bc5a4e4d44` |
 | 20260911102326 | `action_1084_test_operator_bootstrap_bridge_v1` | 3129 | `e9e96dcfff50e37345374beaca0171bab373433465130274fc7e50916895cfd8` |
+| 20260911102745 | `action_1084_test_operator_bootstrap_authorization_fix_v1` | 1543 | `2cf77c8f4abf10705698e7d1bc2e06bbc1071856ebc7d84c63a05f15f44978e1` |
 | 20260911103104 | `action_1084_test_operator_bootstrap_atomic_binding_v1` | 2415 | `26d8d7cf33ba3118c3e77fc3db915f955bf3272f8406a013325018f6e73ba31c` |
 | 20260911164941 | `action_1085_readonly_orphan_identity_validator_v1` | 5102 | `f16ac54d5978e88e6db556d48250ae5847197650fa7fda56d7171847eba332de` |
 | 20260911165147 | `action_1085_reconciliation_contract_compatibility_v2` | 6214 | `51519efa79ab9fa99eaffc6d5a4da715a7dbd255ba39bba4681e255bcc2f659a` |
@@ -58,7 +62,7 @@
 | 20260913131411 | `harden_synthetic_claim_operator_binding_v1087_09` | 3129 | `d62e7eb75027d022c15ea940c422145941128a9c34f40abd76382f85d82bfff4` |
 | 20260913132501 | `retire_legacy_synthetic_v1_rpcs_v1087_20` | 276 | `b1d3ea8eb79f7cddc183d27b059fe3be95e5f59bea861e9839d9a23126d4071c` |
 
-Total statements: **49**. Total SQL characters: **139681**.
+Total statements: **53**. Total SQL characters: **147486**.
 
 ## Original ledger statements
 
@@ -437,6 +441,164 @@ REVOKE EXECUTE ON FUNCTION public.ils_guard_synthetic_provision_transition_v1() 
 REVOKE EXECUTE ON FUNCTION public.ils_guard_synthetic_provision_request_transition_v1() FROM anon, authenticated;
 ````
 
+### 20260910080430 — create_test_operator_bootstrap_gate_v1
+
+````sql
+CREATE TABLE IF NOT EXISTS public.ils_test_operator_bootstrap_gate (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  gate_code text NOT NULL UNIQUE DEFAULT 'TEST_OPERATOR_BOOTSTRAP',
+  environment text NOT NULL DEFAULT 'TEST' CHECK (environment='TEST'),
+  status text NOT NULL DEFAULT 'LOCKED' CHECK (status IN ('LOCKED','READY','CONSUMED')),
+  one_time_only boolean NOT NULL DEFAULT true CHECK (one_time_only=true),
+  auth_identity_creation_allowed boolean NOT NULL DEFAULT false,
+  operator_binding_allowed boolean NOT NULL DEFAULT false,
+  production_access_allowed boolean NOT NULL DEFAULT false,
+  real_customer_data_allowed boolean NOT NULL DEFAULT false,
+  secret_exposure_allowed boolean NOT NULL DEFAULT false,
+  consumed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  blocker_reason text NOT NULL DEFAULT 'Controlled TEST operator bootstrap requires explicit server-side authorization.'
+);
+
+ALTER TABLE public.ils_test_operator_bootstrap_gate ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ils_test_operator_bootstrap_gate FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ils_test_operator_bootstrap_gate FROM anon, authenticated, public;
+GRANT SELECT ON public.ils_test_operator_bootstrap_gate TO service_role;
+
+CREATE OR REPLACE FUNCTION public.ils_test_operator_bootstrap_gate_check_v1()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO public, extensions
+AS $$
+DECLARE v_gate public.ils_test_operator_bootstrap_gate%ROWTYPE;
+BEGIN
+  SELECT * INTO v_gate FROM public.ils_test_operator_bootstrap_gate ORDER BY created_at ASC LIMIT 1;
+  IF NOT FOUND THEN
+    INSERT INTO public.ils_test_operator_bootstrap_gate DEFAULT VALUES;
+    SELECT * INTO v_gate FROM public.ils_test_operator_bootstrap_gate ORDER BY created_at ASC LIMIT 1;
+  END IF;
+  RETURN jsonb_build_object(
+    'gate_code',v_gate.gate_code,
+    'environment',v_gate.environment,
+    'status',v_gate.status,
+    'one_time_only',v_gate.one_time_only,
+    'auth_identity_creation_allowed',false,
+    'operator_binding_allowed',false,
+    'production_access_allowed',false,
+    'real_customer_data_allowed',false,
+    'secret_exposure_allowed',false,
+    'ready_for_bootstrap',false,
+    'blocker_reason',v_gate.blocker_reason
+  );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.ils_test_operator_bootstrap_gate_check_v1() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_test_operator_bootstrap_gate_check_v1() TO service_role;
+
+````
+
+### 20260910080944 — harden_test_operator_bootstrap_gate_v1
+
+````sql
+CREATE OR REPLACE FUNCTION public.ils_guard_test_operator_bootstrap_gate_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO public, extensions
+AS $$
+BEGIN
+  IF current_user <> 'postgres' THEN
+    RAISE EXCEPTION 'bootstrap_gate_internal_only';
+  END IF;
+  IF TG_OP <> 'UPDATE' THEN
+    RETURN NEW;
+  END IF;
+  IF OLD.environment <> 'TEST' OR NEW.environment <> 'TEST' THEN
+    RAISE EXCEPTION 'bootstrap_gate_test_only';
+  END IF;
+  IF OLD.one_time_only IS NOT TRUE OR NEW.one_time_only IS NOT TRUE THEN
+    RAISE EXCEPTION 'bootstrap_gate_must_be_one_time';
+  END IF;
+  IF NEW.status = 'CONSUMED' AND OLD.status <> 'READY' THEN
+    RAISE EXCEPTION 'invalid_bootstrap_gate_transition';
+  END IF;
+  IF NEW.status = 'LOCKED' AND OLD.status = 'CONSUMED' THEN
+    RAISE EXCEPTION 'consumed_bootstrap_gate_immutable';
+  END IF;
+  IF NEW.auth_identity_creation_allowed IS TRUE OR NEW.operator_binding_allowed IS TRUE OR NEW.production_access_allowed IS TRUE OR NEW.real_customer_data_allowed IS TRUE OR NEW.secret_exposure_allowed IS TRUE THEN
+    RAISE EXCEPTION 'unsafe_bootstrap_gate_flags';
+  END IF;
+  IF OLD.status = 'CONSUMED' AND (NEW.status <> OLD.status OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at) THEN
+    RAISE EXCEPTION 'consumed_bootstrap_gate_immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_test_operator_bootstrap_gate ON public.ils_test_operator_bootstrap_gate;
+CREATE TRIGGER trg_guard_test_operator_bootstrap_gate
+BEFORE UPDATE ON public.ils_test_operator_bootstrap_gate
+FOR EACH ROW EXECUTE FUNCTION public.ils_guard_test_operator_bootstrap_gate_v1();
+
+REVOKE EXECUTE ON FUNCTION public.ils_guard_test_operator_bootstrap_gate_v1() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_guard_test_operator_bootstrap_gate_v1() TO service_role;
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.ils_test_operator_bootstrap_gate FROM service_role;
+GRANT SELECT ON public.ils_test_operator_bootstrap_gate TO service_role;
+
+````
+
+### 20260910082653 — test_operator_bootstrap_authorized_transition_v1
+
+````sql
+CREATE OR REPLACE FUNCTION public.ils_authorize_test_operator_bootstrap_v1(p_gate_code text DEFAULT 'TEST_OPERATOR_BOOTSTRAP')
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO public, extensions
+AS $$
+DECLARE v_gate public.ils_test_operator_bootstrap_gate%ROWTYPE;
+BEGIN
+  IF current_user <> 'postgres' AND coalesce(auth.role(),'') <> 'service_role' THEN
+    RAISE EXCEPTION 'service_role_only';
+  END IF;
+
+  SELECT * INTO v_gate
+  FROM public.ils_test_operator_bootstrap_gate
+  WHERE gate_code=p_gate_code
+  FOR UPDATE;
+
+  IF NOT FOUND THEN RAISE EXCEPTION 'bootstrap_gate_not_found'; END IF;
+  IF v_gate.environment <> 'TEST' OR v_gate.one_time_only IS NOT TRUE THEN RAISE EXCEPTION 'unsafe_bootstrap_gate'; END IF;
+  IF v_gate.status <> 'LOCKED' THEN RAISE EXCEPTION 'bootstrap_gate_not_locked'; END IF;
+  IF v_gate.auth_identity_creation_allowed OR v_gate.operator_binding_allowed OR v_gate.production_access_allowed OR v_gate.real_customer_data_allowed OR v_gate.secret_exposure_allowed THEN
+    RAISE EXCEPTION 'unsafe_bootstrap_gate_state';
+  END IF;
+
+  UPDATE public.ils_test_operator_bootstrap_gate
+  SET status='READY', blocker_reason='SERVER_SIDE_BOOTSTRAP_AUTHORIZATION_ACCEPTED'
+  WHERE id=v_gate.id;
+
+  RETURN jsonb_build_object(
+    'gate_code',v_gate.gate_code,
+    'environment','TEST',
+    'status','READY',
+    'ready_for_bootstrap',true,
+    'auth_identity_creation_allowed',false,
+    'operator_binding_allowed',false,
+    'production_access_allowed',false,
+    'real_customer_data_allowed',false,
+    'secret_exposure_allowed',false
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ils_authorize_test_operator_bootstrap_v1(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_authorize_test_operator_bootstrap_v1(text) TO service_role;
+````
+
 ### 20260910091147 — harden_synthetic_provision_single_flight_v1
 
 ````sql
@@ -687,6 +849,12 @@ revoke all on function public.ils_bind_test_operator_bootstrap_v1(uuid) from aut
 grant execute on function public.ils_bind_test_operator_bootstrap_v1(uuid) to service_role;
 
 comment on function public.ils_bind_test_operator_bootstrap_v1(uuid) is 'Action 1084: one-time TEST-only binding of an existing confirmed Auth identity to TEST_PROVISION_OPERATOR. Service-role only; no Auth creation, JWT/password exposure, production access, or real customer data.';
+````
+
+### 20260911102745 — action_1084_test_operator_bootstrap_authorization_fix_v1
+
+````sql
+create or replace function public.ils_authorize_test_operator_bootstrap_v2(p_gate_code text default 'TEST_OPERATOR_BOOTSTRAP') returns jsonb language plpgsql security definer set search_path = public, extensions as $$ declare v_gate public.ils_test_operator_bootstrap_gate%rowtype; begin if current_user <> 'postgres' and coalesce(auth.role(),'') <> 'service_role' then raise exception 'service_role_only'; end if; select * into v_gate from public.ils_test_operator_bootstrap_gate where gate_code=p_gate_code for update; if not found then raise exception 'bootstrap_gate_not_found'; end if; if v_gate.environment <> 'TEST' or v_gate.one_time_only is not true then raise exception 'unsafe_bootstrap_gate'; end if; if v_gate.status <> 'LOCKED' then raise exception 'bootstrap_gate_not_locked'; end if; if v_gate.auth_identity_creation_allowed or v_gate.production_access_allowed or v_gate.real_customer_data_allowed or v_gate.secret_exposure_allowed then raise exception 'unsafe_bootstrap_gate_state'; end if; return jsonb_build_object('gate_code',v_gate.gate_code,'environment','TEST','status','LOCKED','authorization_verified',true,'binding_ready',true,'operator_binding_allowed',true,'auth_identity_creation_allowed',false,'production_access_allowed',false,'real_customer_data_allowed',false,'secret_exposure_allowed',false); end; $$; revoke all on function public.ils_authorize_test_operator_bootstrap_v2(text) from public, anon, authenticated; grant execute on function public.ils_authorize_test_operator_bootstrap_v2(text) to service_role;
 ````
 
 ### 20260911103104 — action_1084_test_operator_bootstrap_atomic_binding_v1
@@ -2265,11 +2433,10 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.ils_claim_synthetic_provision_v1(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON FUNCTION public.ils_reconcile_synthetic_provision_claim_v1(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 ````
-
 ## Recovery notes
 
 - Extracted from TEST only; no Production database was queried for this archive.
-- The archive covers all 49 ledger entries in the identified synthetic-provisioning lifecycle window (2026-09-09 through 2026-09-13) that reference the synthetic provisioning object/function namespace.
+- The archive covers 53 ledger entries: the synthetic-provisioning lifecycle plus the prerequisite TEST operator-bootstrap gate, guard, and authorization functions (2026-09-10 through 2026-09-13).
 - SQL text was not executed during extraction.
 - Literal scan found no embedded UUIDs, email addresses, JWT-like strings, service-role key patterns, or API-key assignments.
 - The archive includes historical DDL, privilege changes, SECURITY DEFINER functions, and later superseding revisions. It is not safe to replay as a batch against an existing database.
