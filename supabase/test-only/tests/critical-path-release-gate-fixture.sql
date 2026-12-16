@@ -167,6 +167,7 @@ CREATE TABLE public.ils_notification_e2e_release_gate_decisions (
   hostile_tests_passed integer NOT NULL DEFAULT 0,
   hostile_tests_failed integer NOT NULL DEFAULT 0,
   destructive_attempts integer NOT NULL DEFAULT 0,
+  reason text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.ils_professional_assignment_e2e_release_gate_decisions (
