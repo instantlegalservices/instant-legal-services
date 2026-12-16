@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const VERSION=3;
+const VERSION=4;
 const SYNTHETIC_USER_ID="82de1b27-5939-4f9e-bdce-313ed59ee7b1";
 const SLUG="ils-document-e2e-real";
 const REF="bgsbuepolooybdqrzmoa";
@@ -30,13 +30,16 @@ Deno.serve(async req=>{
  if(!contract||contract.evidence_class!=="GENUINE_AUTHENTICATED"||contract.required_actor!=="TEST_SYNTHETIC_USER"||contract.real_external_action_required!==false||contract.synthetic_evidence_satisfies_release!==false||contract.customer_data_allowed!==false||contract.production_allowed!==false||contract.destructive_allowed!==false)return json({error:"DOCUMENT_CONTRACT_UNSAFE_OR_MISSING",gate:"HOLD"},503);
  const syntheticDocument={fixture_code:"ILS_TEST_DOCUMENT_FIXTURE_V1",mime_type:"text/plain",bytes:24,content_hash:"TEST_FIXTURE_ONLY",external_transmission:false,persisted:false,customer_data:false};
  const evidenceCode=`REAL_DOCUMENT_E2E_${correlation}`;
- const details=JSON.stringify({action:"CAPTURE_REAL_DOCUMENT_E2E_EVIDENCE",document_fixture:syntheticDocument,external_action:false,production_access:false,customer_data:false,persisted:false});
- const {data:ev,error:evError}=await admin.from("ils_e2e_evidence").insert({
-  evidence_code:evidenceCode,evidence_class:"UNVERIFIED",provenance_class:"REAL_AUTHENTICATED",
-  authenticated_user_id:user.id,invocation_correlation_id:correlation,function_slug:SLUG,
-  function_version:VERSION,function_sha256:deploymentSha,critical_path_code:"DOCUMENT_E2E",
-  source_type:"REAL_AUTHENTICATED_EDGE_FUNCTION",details
- }).select("id,evidence_code,evidence_class,provenance_class,authenticated_user_id,invocation_correlation_id,function_slug,function_version,function_sha256,critical_path_code,source_type").single();
- if(evError)return json({error:"EVIDENCE_CAPTURE_FAILED",gate:"HOLD",detail:evError.message},500);
- return json({authenticated:true,user_id:user.id,invocation_correlation_id:correlation,function_slug:SLUG,function_version:VERSION,function_sha256:deploymentSha,evidence_id:ev.id,evidence_code:evidenceCode,evidence_class:"UNVERIFIED",provenance_class:"REAL_AUTHENTICATED",document_fixture:syntheticDocument,destructive:false,external_action:false,production_access:false,customer_data:false,document_persisted:false,gate:"HOLD"});
+ const details={action:"CAPTURE_REAL_DOCUMENT_E2E_EVIDENCE",document_fixture:syntheticDocument,external_action:false,production_access:false,customer_data:false,persisted:false};
+ const {data:capture,error:captureError}=await admin.rpc("ils_document_e2e_capture_and_bind",{
+  p_authenticated_user_id:user.id,
+  p_correlation_id:correlation,
+  p_function_slug:SLUG,
+  p_function_version:VERSION,
+  p_function_sha256:deploymentSha,
+  p_evidence_code:evidenceCode,
+  p_details:details
+ });
+ if(captureError)return json({error:"EVIDENCE_CAPTURE_OR_BIND_FAILED",gate:"HOLD",detail:captureError.message},500);
+ return json({authenticated:true,user_id:user.id,invocation_correlation_id:correlation,function_slug:SLUG,function_version:VERSION,function_sha256:deploymentSha,evidence_id:capture.evidence_id,binding_id:capture.binding_id,evidence_code:capture.evidence_code,evidence_class:"UNVERIFIED",provenance_class:"REAL_AUTHENTICATED",replayed:capture.replayed===true,document_fixture:syntheticDocument,destructive:false,external_action:false,production_access:false,customer_data:false,document_persisted:false,gate:"HOLD"});
 });

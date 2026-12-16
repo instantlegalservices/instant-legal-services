@@ -3,12 +3,14 @@ on:
   pull_request:
     paths:
       - "supabase/functions/ils-document-e2e-real/**"
+      - "supabase/test-only/*document_e2e_atomic_capture_binding.sql"
       - "scripts/test-document-e2e-synthetic-actor-gate.mjs"
       - ".github/workflows/test-document-e2e-synthetic-actor-gate.yml"
   push:
     branches: [main]
     paths:
       - "supabase/functions/ils-document-e2e-real/**"
+      - "supabase/test-only/*document_e2e_atomic_capture_binding.sql"
       - "scripts/test-document-e2e-synthetic-actor-gate.mjs"
       - ".github/workflows/test-document-e2e-synthetic-actor-gate.yml"
 permissions:
