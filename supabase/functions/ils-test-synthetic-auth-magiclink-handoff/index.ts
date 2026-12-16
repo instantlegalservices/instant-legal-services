@@ -61,5 +61,5 @@ Deno.serve(async(req)=>{
   const {data:bound,error:be}=await admin.from("ils_test_synthetic_auth_handoffs").update({provider_token_hash:tokenHashDigest}).eq("id",row.id).eq("status","ISSUED").select("id").maybeSingle();
   if(be||!bound){await admin.from("ils_test_synthetic_auth_handoffs").update({status:"SUPERSEDED"}).eq("id",row.id).eq("status","ISSUED");return hold("HANDOFF_TOKEN_BINDING_FAILED",503,{handoff_id:row.id});}
   const u=new URL(CONFIRM); u.searchParams.set("token_hash",hash); u.searchParams.set("handoff_id",row.id);
-  return json({ok:true,gate:"ISSUED",handoff_id:row.id,correlation_id:cid,synthetic_user_id:U,status:"ISSUED",issued_at:issued.toISOString(),expires_at:expires.toISOString(),verification_type:"magiclink",handoff_url:u.toString(),production_touch_detected:false});
+  return json({ok:true,gate:"ISSUED",handoff_id:row.id,correlation_id:cid,synthetic_user_id:U,status:"ISSUED",issued_at:issued.toISOString(),expires_at:expires.toISOString(),verification_type:"magiclink",handoff_url:u.toString(),action_link:u.toString(),production_touch_detected:false});
 });
