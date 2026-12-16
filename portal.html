@@ -150,14 +150,9 @@ async function loadProfessionalNotifications(client,userId,role){
    notifications=Array.isArray(data?.notifications)?data.notifications:[];
    unreadCount=Number(data?.unread_count||0);
   }else{
-   const {data,error}=await client.from("ils_notification_customer_projection")
-    .select("id,notification_event_code,channel,status,safe_title,safe_message,created_at,delivered_at")
-    .eq("user_id",userId)
-    .eq("status","DELIVERED")
-    .order("created_at",{ascending:false})
-    .limit(20);
-   if(error)throw error;
-   notifications=data||[];
+   // The customer projection is not a professional notification source.
+   // Until a role-scoped professional feed is deployed, fail closed with an empty state.
+   notifications=[];
   }
   target.replaceChildren();
   if(role==="assistant_associate"){
@@ -168,7 +163,9 @@ async function loadProfessionalNotifications(client,userId,role){
   }
   if(!notifications.length){
    const empty=document.createElement("div");
-   empty.textContent="No notifications yet. New assigned-work updates will appear here.";
+   empty.textContent=role==="assistant_associate"
+    ?"No notifications yet. New assigned-work updates will appear here."
+    :"Notifications for this professional role are not enabled yet. Your assigned matters and workspace remain available.";
    target.append(empty);
    return;
   }
