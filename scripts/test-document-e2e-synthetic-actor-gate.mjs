@@ -21,6 +21,17 @@ assert.match(migration,/synthetic_document_fixture_allowed = true/);
 assert.match(migration,/create unique index if not exists ils_e2e_document_correlation_once_idx/);
 assert.match(migration,/security invoker/);
 assert.doesNotMatch(migration,/security definer/);
+assert.ok(migration.includes("or p_function_sha256 !~ '^[0-9a-f]{64}
+assert.match(migration,/document_fixture,fixture_code/);
+assert.match(migration,/v_existing\.details::jsonb is distinct from p_details/);
+assert.match(migration,/DOCUMENT_E2E_CORRELATION_REPLAY_CONFLICT/);
+assert.match(migration,/ils_test_synthetic_auth_handoffs/);
+assert.match(migration,/ils_document_e2e_real_evidence_bindings/);
+assert.match(migration,/evidence_class, provenance_class/);
+assert.match(migration,/grant execute .* to service_role/is);
+assert.match(migration,/revoke all .* from public, anon, authenticated/is);
+console.log("PASS: Document E2E uses explicit TEST actor/fixture permissions, atomic replay-safe capture+binding, and remains UNVERIFIED/HOLD.");
+"));
 assert.match(migration,/pg_advisory_xact_lock/);
 assert.match(migration,/document_fixture,fixture_code/);
 assert.match(migration,/v_existing\.details::jsonb is distinct from p_details/);
