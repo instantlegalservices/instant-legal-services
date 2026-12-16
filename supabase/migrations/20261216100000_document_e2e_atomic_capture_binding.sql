@@ -60,7 +60,16 @@ begin
      or p_function_sha256 is null
      or p_function_sha256 !~ '^[0-9a-f]{64}
      or nullif(trim(p_evidence_code), '') is null
-     or p_details is null then
+     or p_details is null
+     or p_details->>'action' is distinct from 'CAPTURE_REAL_DOCUMENT_E2E_EVIDENCE'
+     or p_details#>>'{document_fixture,fixture_code}' is distinct from 'ILS_TEST_DOCUMENT_FIXTURE_V1'
+     or p_details#>>'{document_fixture,external_transmission}' is distinct from 'false'
+     or p_details#>>'{document_fixture,persisted}' is distinct from 'false'
+     or p_details#>>'{document_fixture,customer_data}' is distinct from 'false'
+     or p_details->>'external_action' is distinct from 'false'
+     or p_details->>'production_access' is distinct from 'false'
+     or p_details->>'customer_data' is distinct from 'false'
+     or p_details->>'persisted' is distinct from 'false' then
     raise exception 'DOCUMENT_E2E_CAPTURE_INPUT_INVALID';
   end if;
 
@@ -147,6 +156,7 @@ begin
        or v_existing.function_version <> p_function_version
        or v_existing.function_sha256 <> p_function_sha256
        or v_existing.source_type <> 'REAL_AUTHENTICATED_EDGE_FUNCTION'
+       or v_existing.details::jsonb is distinct from p_details
        or not exists (
          select 1 from public.ils_document_e2e_real_evidence_bindings b
          where b.evidence_id = v_existing.id
