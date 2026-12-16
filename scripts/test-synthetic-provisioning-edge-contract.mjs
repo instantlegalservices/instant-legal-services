@@ -32,6 +32,10 @@ mustContain(provision, [
   /ils_resolve_synthetic_auth_identity_readonly_v1/,
   /admin\.auth\.admin\.createUser/,
   /ils_commit_synthetic_provision_v1/,
+  /ils_reconcile_synthetic_provision_claim_v2/,
+  /ils_finalize_synthetic_reconciliation_v1/,
+  /RECONCILIATION_NOT_CONFIRMED/,
+  /RECONCILIATION_FINALIZATION_NOT_CONFIRMED/,
   /password_returned:false/,
   /jwt_issued:false/,
 ], "provision endpoint");

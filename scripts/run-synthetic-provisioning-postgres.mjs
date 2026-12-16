@@ -206,6 +206,77 @@ BEGIN
 END;
 $expired_lifecycle$;
 
+DO $valid_reconciliation$
+DECLARE
+  v_request uuid := gen_random_uuid();
+  v_binding uuid := gen_random_uuid();
+  v_operator uuid := gen_random_uuid();
+  v_auth_user uuid := gen_random_uuid();
+  v_claim uuid := gen_random_uuid();
+  v_email text;
+  v_decision text;
+  v_reason text;
+BEGIN
+  v_email := 'ils.synthetic.' || replace(v_request::text,'-','') || '@gmail.com';
+
+  INSERT INTO public.ils_test_synthetic_provision_operators(operator_user_id,role,active)
+  VALUES (v_operator,'TEST_PROVISION_OPERATOR',true);
+
+  INSERT INTO public.ils_test_synthetic_user_provision_requests
+    (id,request_version,environment,requested_email,synthetic_only,operator_approval_required,
+     approval_status,identity_created,jwt_issued,password_exposed,real_customer_data_used,
+     production_accessed,status)
+  VALUES
+    (v_request,'pg16-reconciliation','TEST',v_email,true,true,'APPROVED',
+     false,false,false,false,false,'READY');
+
+  INSERT INTO public.ils_test_synthetic_provision_approval_bindings
+    (id,request_id,authorization_class,approval_status,approval_nonce,request_snapshot_hash,
+     identity_creation_allowed,jwt_issuance_allowed,password_exposure_allowed,
+     real_customer_data_allowed,production_access_allowed,expires_at)
+  VALUES
+    (v_binding,v_request,'EXPLICIT_OPERATOR_APPROVAL','APPROVED',
+     'pg16-reconcile-nonce-'||v_binding::text,'pg16-reconcile-snapshot',
+     true,true,false,false,false,now()+interval '15 minutes');
+
+  INSERT INTO auth.users(id,email,raw_user_meta_data,email_confirmed_at,confirmed_at)
+  VALUES (v_auth_user,v_email,
+          jsonb_build_object('ils_test_synthetic','true','provision_request_id',v_request::text),
+          now(),now());
+
+  INSERT INTO public.ils_test_synthetic_provision_claims
+    (request_id,binding_id,claim_token,claimed_by,outcome)
+  VALUES (v_request,v_binding,v_claim,v_operator,'CLAIMED');
+
+  SELECT decision,reason_code INTO v_decision,v_reason
+  FROM public.ils_reconcile_synthetic_provision_claim_v2(v_request,v_claim,v_auth_user);
+  IF v_decision <> 'RECONCILED' OR v_reason <> 'RECONCILIATION_REQUIRED' THEN
+    RAISE EXCEPTION 'Valid orphan identity should enter reconciliation: %, %',v_decision,v_reason;
+  END IF;
+
+  SELECT decision,reason_code INTO v_decision,v_reason
+  FROM public.ils_finalize_synthetic_reconciliation_v1(v_request,v_claim,v_auth_user);
+  IF v_decision <> 'COMPLETED' OR v_reason <> 'RECONCILIATION_FINALIZED' THEN
+    RAISE EXCEPTION 'Valid reconciliation should finalize: %, %',v_decision,v_reason;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_test_synthetic_user_provision_requests
+    WHERE id=v_request AND identity_created=true AND jwt_issued=false
+      AND status='COMPLETED' AND password_exposed=false
+      AND real_customer_data_used=false AND production_accessed=false
+  ) THEN
+    RAISE EXCEPTION 'Finalized request must have the expected safe completed state';
+  END IF;
+
+  SELECT decision,reason_code INTO v_decision,v_reason
+  FROM public.ils_finalize_synthetic_reconciliation_v1(v_request,v_claim,v_auth_user);
+  IF v_decision <> 'ALREADY_COMPLETED' OR v_reason <> 'IDEMPOTENT_REPLAY' THEN
+    RAISE EXCEPTION 'Reconciliation finalizer replay must be idempotent: %, %',v_decision,v_reason;
+  END IF;
+END;
+$valid_reconciliation$;
+
 DO $claim_guards$
 DECLARE
   v_operator uuid := gen_random_uuid();
@@ -299,13 +370,13 @@ BEGIN
       RAISE EXCEPTION 'API role unexpectedly has direct SELECT on %',t;
     END IF;
   END LOOP;
-  IF (SELECT count(*) FROM auth.users) <> 2 THEN
-    RAISE EXCEPTION 'Only the two disposable synthetic Auth fixtures may exist';
+  IF (SELECT count(*) FROM auth.users) <> 3 THEN
+    RAISE EXCEPTION 'Only the three disposable synthetic Auth fixtures may exist';
   END IF;
 END;
 $privileges_and_rls$;
 
-SELECT 'PASS: 53 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, operator authorization, single-flight claims, RLS and grants verified.' AS result;
+SELECT 'PASS: 53 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, successful reconciliation finalization, operator authorization, single-flight claims, RLS and grants verified.' AS result;
 `;
 
 process.stdout.write(preamble + "\n" + sections.map((s) => s.sql).join("\n\n") + "\n" + tests);
