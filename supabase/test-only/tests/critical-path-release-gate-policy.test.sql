@@ -6,6 +6,7 @@ DECLARE
   v_hostile_def text;
   v_summary_def text;
   v_release_def text;
+  v_notification_def text;
   v_has_assertion_column boolean;
   v_summary record;
   v_hostile record;
@@ -18,6 +19,12 @@ DECLARE
   v_submission_id uuid := gen_random_uuid();
   v_verifier_id uuid := gen_random_uuid();
   v_summary_after_payment record;
+  v_notification_gate record;
+  v_synthetic_user_id uuid := gen_random_uuid();
+  v_handoff_id uuid := gen_random_uuid();
+  v_handoff_correlation uuid := gen_random_uuid();
+  v_event_id uuid := gen_random_uuid();
+  v_projection_id uuid := gen_random_uuid();
 BEGIN
   IF has_function_privilege('anon','public.ils_release_critical_path_summary()','EXECUTE')
      OR has_function_privilege('authenticated','public.ils_release_critical_path_summary()','EXECUTE')
@@ -63,7 +70,15 @@ BEGIN
     RAISE EXCEPTION 'Canonical summary lacks active deployment or path-specific proof requirements';
   END IF;
 
-  SELECT pg_get_functiondef('public.ils_e2e_release_gate_evaluate()'::regprocedure)
+  SELECT pg_get_functiondef('public.ils_notification_e2e_release_gate_evaluate()'::regprocedure)
+    INTO v_notification_def;
+  IF position('v_pass >= 7' in lower(v_notification_def))=0
+     OR position('real_external_delivery_allowed IS TRUE' in v_notification_def)=0
+     OR position('external_provider_invocation_allowed IS TRUE' in v_notification_def)=0 THEN
+    RAISE EXCEPTION 'Genuine notification gate must require external delivery approval and seven hostile checks';
+  END IF;
+
+    SELECT pg_get_functiondef('public.ils_e2e_release_gate_evaluate()'::regprocedure)
     INTO v_release_def;
   IF position('ils_document_e2e_release_gate_decisions' in v_release_def)=0
      OR position('ils_notification_e2e_release_gate_decisions' in v_release_def)=0
@@ -207,6 +222,76 @@ BEGIN
   IF v_summary_after_payment.verified_paths<>1 THEN
     RAISE EXCEPTION 'Verified UPI submission, payment event and paid order should verify exactly one path; observed %',
       v_summary_after_payment.verified_paths;
+  END IF;
+
+
+  -- Synthetic in-app readiness is an independent diagnostic gate, not release proof.
+  INSERT INTO public.ils_notification_e2e_preflight(
+    id,path_code,status,synthetic_only,real_external_delivery_allowed,
+    real_recipient_data_allowed,real_message_send_allowed,customer_data_allowed,
+    authorization_level,external_provider_invocation_allowed
+  ) VALUES (
+    gen_random_uuid(),'NOTIFICATION_E2E','READY',true,false,false,false,false,
+    NULL,false
+  );
+  INSERT INTO public.ils_notification_templates(template_code,event_code,channel,active)
+  VALUES('ci-status-reminder','STATUS_REMINDER','IN_APP',true);
+  INSERT INTO public.ils_test_synthetic_auth_handoffs(
+    id,synthetic_user_id,correlation_id,status,issued_at,expires_at,consumed_at,provider_token_hash
+  ) VALUES (
+    v_handoff_id,v_synthetic_user_id,v_handoff_correlation,'CONSUMED',
+    now()-interval '2 minutes',now()+interval '10 minutes',now()-interval '1 minute',repeat('a',64)
+  );
+  INSERT INTO public.ils_notification_synthetic_event_log_v1(
+    event_id,event_code,source_type,recipient_user_id,idempotency_key,correlation_id,payload
+  ) VALUES (
+    v_event_id,'STATUS_REMINDER','TEST_SYNTHETIC_ONLY',v_synthetic_user_id,
+    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation,
+    jsonb_build_object('synthetic',true)
+  );
+  INSERT INTO public.ils_notification_customer_projection(
+    id,user_id,source_event_code,notification_event_code,channel,status,dedupe_key,delivered_at
+  ) VALUES (
+    v_projection_id,v_synthetic_user_id,'TEST_SYNTHETIC_EVENT','STATUS_REMINDER',
+    'IN_APP','SYNTHETIC_READY','ils-test-notification-event-v1:'||v_event_id::text,NULL
+  );
+
+  SELECT * INTO v_notification_gate
+  FROM public.ils_notification_synthetic_in_app_gate_evaluate();
+  IF v_notification_gate.decision<>'READY'
+     OR v_notification_gate.synthetic_projection_count<>1 THEN
+    RAISE EXCEPTION 'Valid isolated synthetic in-app chain should be READY; observed % / %',
+      v_notification_gate.decision,v_notification_gate.synthetic_projection_count;
+  END IF;
+  UPDATE public.ils_notification_synthetic_event_log_v1
+    SET correlation_id=gen_random_uuid()
+    WHERE event_id=v_event_id;
+  SELECT * INTO v_notification_gate
+  FROM public.ils_notification_synthetic_in_app_gate_evaluate();
+  IF v_notification_gate.decision<>'HOLD'
+     OR v_notification_gate.synthetic_projection_count<>0 THEN
+    RAISE EXCEPTION 'Correlation-mismatched synthetic event must not satisfy readiness';
+  END IF;
+  UPDATE public.ils_notification_synthetic_event_log_v1
+    SET correlation_id=v_handoff_correlation
+    WHERE event_id=v_event_id;
+  SELECT * INTO v_summary FROM public.ils_release_critical_path_summary();
+  IF v_summary.verified_paths<>v_summary_after_payment.verified_paths THEN
+    RAISE EXCEPTION 'Synthetic in-app readiness must not change canonical verified-path count';
+  END IF;
+  IF (SELECT count(*) FROM public.ils_e2e_evidence WHERE critical_path_code='NOTIFICATION_E2E')<>0 THEN
+    RAISE EXCEPTION 'Synthetic in-app gate must not create or promote canonical notification evidence';
+  END IF;
+  SELECT * INTO v_notification_gate
+  FROM public.ils_notification_e2e_release_gate_evaluate();
+  IF v_notification_gate.decision<>'HOLD'
+     OR v_notification_gate.genuine_verified_evidence_count<>0 THEN
+    RAISE EXCEPTION 'Synthetic in-app readiness must not satisfy genuine external notification release';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE')
+     OR has_function_privilege('anon','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE')
+     OR has_function_privilege('authenticated','public.ils_notification_synthetic_in_app_gate_evaluate()','EXECUTE') THEN
+    RAISE EXCEPTION 'Synthetic in-app gate must be service-role-only';
   END IF;
 
   -- The corrected legacy runner is non-mutating and must not claim PASS.

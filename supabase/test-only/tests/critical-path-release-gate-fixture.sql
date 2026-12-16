@@ -108,6 +108,47 @@ CREATE TABLE public.ils_notification_e2e_preflight (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+
+CREATE TABLE public.ils_test_synthetic_auth_handoffs (
+  id uuid PRIMARY KEY,
+  synthetic_user_id uuid NOT NULL,
+  correlation_id uuid NOT NULL,
+  status text NOT NULL,
+  issued_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  provider_token_hash text NOT NULL
+);
+CREATE TABLE public.ils_notification_synthetic_event_log_v1 (
+  event_id uuid PRIMARY KEY,
+  event_code text NOT NULL,
+  source_type text NOT NULL,
+  recipient_user_id uuid NOT NULL,
+  idempotency_key text NOT NULL,
+  correlation_id uuid,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE TABLE public.ils_notification_customer_projection (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  source_event_code text NOT NULL,
+  notification_event_code text NOT NULL,
+  channel text NOT NULL,
+  status text NOT NULL,
+  dedupe_key text NOT NULL,
+  delivered_at timestamptz
+);
+CREATE TABLE public.ils_notification_templates (
+  template_code text PRIMARY KEY,
+  event_code text NOT NULL,
+  channel text NOT NULL,
+  active boolean NOT NULL
+);
+CREATE TABLE public.ils_notification_e2e_hostile_results (
+  id uuid PRIMARY KEY,
+  passed boolean NOT NULL,
+  destructive_attempted boolean NOT NULL DEFAULT false
+);
 CREATE TABLE public.ils_document_e2e_release_gate_decisions (
   id uuid PRIMARY KEY,
   decision text NOT NULL,
@@ -119,13 +160,14 @@ CREATE TABLE public.ils_document_e2e_release_gate_decisions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.ils_notification_e2e_release_gate_decisions (
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   decision text NOT NULL,
   genuine_verified_evidence_count integer NOT NULL DEFAULT 0,
   synthetic_evidence_count integer NOT NULL DEFAULT 0,
   hostile_tests_passed integer NOT NULL DEFAULT 0,
   hostile_tests_failed integer NOT NULL DEFAULT 0,
   destructive_attempts integer NOT NULL DEFAULT 0,
+  reason text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.ils_professional_assignment_e2e_release_gate_decisions (
