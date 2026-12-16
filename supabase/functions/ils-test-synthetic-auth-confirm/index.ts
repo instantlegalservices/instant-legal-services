@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const T="bgsbuepolooybdqrzmoa", P="odqebkdzkjfxzyzbrndt", U="82de1b27-5939-4f9e-bdce-313ed59ee7b1";
 const B="https://bgsbuepolooybdqrzmoa.supabase.co/functions/v1/ils-test-customer-action-e2e-real-invoke-ui-bridge";
+// The hostname guard is intentionally string-based to keep TEST/Production separation type-safe.
 const A="CAPTURE_REAL_CUSTOMER_ACTION_EVIDENCE";
 const json=(x:any,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const ref=(u:string)=>{try{const h=new URL(u).hostname.toLowerCase(),m=h.match(/^([a-z0-9]+)\.supabase\.co$/);return m?m[1]:""}catch{return""}};
