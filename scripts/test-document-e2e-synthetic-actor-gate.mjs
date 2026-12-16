@@ -21,6 +21,7 @@ assert.match(migration,/synthetic_document_fixture_allowed = true/);
 assert.match(migration,/create unique index if not exists ils_e2e_document_correlation_once_idx/);
 assert.match(migration,/security invoker/);
 assert.doesNotMatch(migration,/security definer/);
+assert.ok(migration.includes("or p_function_sha256 !~ '^[0-9a-f]{64}$'"));
 assert.match(migration,/pg_advisory_xact_lock/);
 assert.match(migration,/document_fixture,fixture_code/);
 assert.match(migration,/v_existing\.details::jsonb is distinct from p_details/);
