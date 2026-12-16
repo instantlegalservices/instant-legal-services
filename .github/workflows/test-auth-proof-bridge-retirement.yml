@@ -1,0 +1,36 @@
+name: Verify TEST Auth Proof Bridge Retirement
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/ils-test-auth-proof-bridge-v*/**"
+      - "scripts/test-auth-proof-bridge-retirement.mjs"
+      - ".github/workflows/test-auth-proof-bridge-retirement.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/ils-test-auth-proof-bridge-v*/**"
+      - "scripts/test-auth-proof-bridge-retirement.mjs"
+      - ".github/workflows/test-auth-proof-bridge-retirement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Static retirement regression
+        run: node scripts/test-auth-proof-bridge-retirement.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Deno type-check retired handlers
+        run: |
+          for file in supabase/functions/ils-test-auth-proof-bridge-v{2,3,4,5,6,7}/index.ts; do
+            deno check "$file"
+          done
