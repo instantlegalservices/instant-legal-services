@@ -255,7 +255,7 @@ BEGIN
     event_id,event_code,source_type,recipient_user_id,idempotency_key,correlation_id,payload
   ) VALUES (
     v_event_id,'STATUS_REMINDER','TEST_SYNTHETIC_ONLY',v_synthetic_user_id,
-    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation,
+    'ils-test-notification-e2e-'||v_handoff_correlation::text,v_handoff_correlation::uuid,
     jsonb_build_object('synthetic',true)
   );
   INSERT INTO public.ils_notification_customer_projection(
