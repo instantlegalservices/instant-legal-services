@@ -1,22 +1,10 @@
 name: Verify Recovered TEST E2E Source Mirrors
 on:
   pull_request:
-    paths:
-      - "supabase/functions/ils-customer-action-e2e-real/**"
-      - "supabase/functions/ils-document-e2e-real/**"
-      - "supabase/functions/ils-notification-e2e-real/**"
-      - "scripts/test-recovered-e2e-source-mirrors.mjs"
-      - ".github/workflows/test-recovered-e2e-source-mirrors.yml"
-      - "docs/security/recovered-test-e2e-source-mirrors.md"
+    paths: ["supabase/functions/ils-customer-action-e2e-real/**","supabase/functions/ils-document-e2e-real/**","supabase/functions/ils-notification-e2e-real/**","scripts/test-recovered-e2e-source-mirrors.mjs",".github/workflows/test-recovered-e2e-source-mirrors.yml","docs/security/recovered-test-e2e-source-mirrors.md"]
   push:
     branches: [main]
-    paths:
-      - "supabase/functions/ils-customer-action-e2e-real/**"
-      - "supabase/functions/ils-document-e2e-real/**"
-      - "supabase/functions/ils-notification-e2e-real/**"
-      - "scripts/test-recovered-e2e-source-mirrors.mjs"
-      - ".github/workflows/test-recovered-e2e-source-mirrors.yml"
-      - "docs/security/recovered-test-e2e-source-mirrors.md"
+    paths: ["supabase/functions/ils-customer-action-e2e-real/**","supabase/functions/ils-document-e2e-real/**","supabase/functions/ils-notification-e2e-real/**","scripts/test-recovered-e2e-source-mirrors.mjs",".github/workflows/test-recovered-e2e-source-mirrors.yml","docs/security/recovered-test-e2e-source-mirrors.md"]
 permissions:
   contents: read
 jobs:
@@ -27,13 +15,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Static fail-closed source regression
-        run: node scripts/test-recovered-e2e-source-mirrors.mjs
+      - run: node scripts/test-recovered-e2e-source-mirrors.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Deno type-check recovered functions
-        run: |
+      - run: |
           for file in \
             supabase/functions/ils-customer-action-e2e-real/index.ts \
             supabase/functions/ils-document-e2e-real/index.ts \
