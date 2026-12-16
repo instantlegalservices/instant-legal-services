@@ -1,4 +1,5 @@
 name: Test critical-path release-gate SQL policy
+# Step 49: mirror isolated TEST correlation-id column types in PostgreSQL 16 policy CI.
 
 on:
   push:
