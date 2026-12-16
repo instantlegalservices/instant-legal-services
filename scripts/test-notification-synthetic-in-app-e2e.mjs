@@ -27,4 +27,6 @@ assert.doesNotMatch(source,/ils_e2e_evidence.*insert/s);
 assert.match(confirm,/ils-notification-synthetic-in-app-e2e/);
 assert.match(confirm,/VERIFY_SYNTHETIC_IN_APP_NOTIFICATION_E2E/);
 assert.doesNotMatch(confirm,/ils-notification-e2e-real/);
+assert.match(source,/ils-test-notification-e2e-/);
+assert.doesNotMatch(source,/\.insert\(|\.update\(|\.upsert\(|fetch\(/);
 console.log("PASS: Notification synthetic in-app E2E is authenticated, handoff-bound, idempotent, isolated, and never claims release delivery evidence.");
