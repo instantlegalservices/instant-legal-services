@@ -11,8 +11,8 @@ const sections = [...archive.matchAll(/^### (\d{14}) — ([^\n]+)\n\n````sql\n([
 if (!archive.includes("NON-EXECUTABLE FORENSIC ARCHIVE — DO NOT APPLY OR REPLAY")) {
   throw new Error("Archive safety banner missing");
 }
-if (manifest.length !== 49 || sections.length !== manifest.length) {
-  throw new Error(`Expected 49 manifest entries and SQL sections; found ${manifest.length} and ${sections.length}`);
+if (manifest.length !== 53 || sections.length !== manifest.length) {
+  throw new Error(`Expected 53 manifest entries and SQL sections; found ${manifest.length} and ${sections.length}`);
 }
 for (let i = 0; i < manifest.length; i += 1) {
   const m = manifest[i];
@@ -48,24 +48,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email_confirmed_at timestamptz,
   confirmed_at timestamptz
 );
--- This gate predates the archived provisioning sequence. A schema-only stub
--- supplies the row type required by the historical bootstrap RPC; it is never
--- populated or used to authorize a real operator in this disposable test.
-CREATE TABLE IF NOT EXISTS public.ils_test_operator_bootstrap_gate (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  gate_code text NOT NULL DEFAULT 'TEST_OPERATOR_BOOTSTRAP',
-  environment text NOT NULL DEFAULT 'TEST',
-  status text NOT NULL DEFAULT 'LOCKED',
-  one_time_only boolean NOT NULL DEFAULT true,
-  auth_identity_creation_allowed boolean NOT NULL DEFAULT false,
-  operator_binding_allowed boolean NOT NULL DEFAULT false,
-  production_access_allowed boolean NOT NULL DEFAULT false,
-  real_customer_data_allowed boolean NOT NULL DEFAULT false,
-  secret_exposure_allowed boolean NOT NULL DEFAULT false,
-  consumed_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  blocker_reason text NOT NULL DEFAULT 'Disposable PostgreSQL test stub only.'
-);
+-- The archived prerequisite migration creates the real TEST-only bootstrap gate.
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text LANGUAGE sql STABLE
 AS $$ SELECT current_setting('request.jwt.claim.role', true) $$;
@@ -75,6 +58,88 @@ AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$
 `;
 
 const tests = String.raw`
+DO $operator_bootstrap_v2$
+DECLARE
+  v_operator uuid := '00000000-0000-4000-8000-000000000001';
+  v_gate_id uuid;
+  v_result jsonb;
+  v_auth_count_before integer;
+  v_auth_count_after integer;
+  v_second_attempt_blocked boolean := false;
+BEGIN
+  INSERT INTO public.ils_test_operator_bootstrap_gate
+    (gate_code,environment,status,one_time_only,auth_identity_creation_allowed,
+     operator_binding_allowed,production_access_allowed,real_customer_data_allowed,
+     secret_exposure_allowed,blocker_reason)
+  VALUES
+    ('TEST_OPERATOR_BOOTSTRAP','TEST','LOCKED',true,false,false,false,false,false,'Disposable regression fixture')
+  RETURNING id INTO v_gate_id;
+
+  INSERT INTO auth.users(id,email,raw_user_meta_data,email_confirmed_at,confirmed_at)
+  VALUES (v_operator,'operator.bootstrap@invalid.test','{}'::jsonb,now(),now());
+
+  SELECT count(*) INTO v_auth_count_before FROM auth.users;
+
+  v_result := public.ils_authorize_test_operator_bootstrap_v2('TEST_OPERATOR_BOOTSTRAP');
+  IF v_result->>'authorization_verified' <> 'true'
+     OR v_result->>'operator_binding_allowed' <> 'true'
+     OR v_result->>'auth_identity_creation_allowed' <> 'false' THEN
+    RAISE EXCEPTION 'v2 bootstrap preflight returned an unexpected contract: %',v_result;
+  END IF;
+
+  IF (SELECT status FROM public.ils_test_operator_bootstrap_gate WHERE id=v_gate_id) <> 'LOCKED'
+     OR (SELECT operator_binding_allowed FROM public.ils_test_operator_bootstrap_gate WHERE id=v_gate_id) IS NOT FALSE THEN
+    RAISE EXCEPTION 'v2 preflight must not mutate or unlock the bootstrap gate';
+  END IF;
+
+  v_result := public.ils_bind_test_operator_bootstrap_v2(v_operator);
+  IF v_result->>'status' <> 'CONSUMED' OR v_result->>'operator_bound' <> 'true' THEN
+    RAISE EXCEPTION 'v2 bootstrap binding failed: %',v_result;
+  END IF;
+
+  IF (SELECT status FROM public.ils_test_operator_bootstrap_gate WHERE id=v_gate_id) <> 'CONSUMED'
+     OR (SELECT consumed_at FROM public.ils_test_operator_bootstrap_gate WHERE id=v_gate_id) IS NULL THEN
+    RAISE EXCEPTION 'v2 bootstrap must consume the one-time gate';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.ils_test_operator_bootstrap_gate
+    WHERE id=v_gate_id AND (
+      auth_identity_creation_allowed OR operator_binding_allowed OR
+      production_access_allowed OR real_customer_data_allowed OR secret_exposure_allowed
+    )
+  ) THEN
+    RAISE EXCEPTION 'v2 bootstrap must keep all unsafe capability flags disabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ils_test_synthetic_provision_operators
+    WHERE operator_user_id=v_operator AND role='TEST_PROVISION_OPERATOR' AND active
+  ) THEN
+    RAISE EXCEPTION 'v2 bootstrap did not bind the existing confirmed Auth identity';
+  END IF;
+
+  SELECT count(*) INTO v_auth_count_after FROM auth.users;
+  IF v_auth_count_after <> v_auth_count_before THEN
+    RAISE EXCEPTION 'v2 bootstrap must not create Auth identities';
+  END IF;
+
+  BEGIN
+    PERFORM public.ils_bind_test_operator_bootstrap_v2(v_operator);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'TEST_OPERATOR_BOOTSTRAP_GATE_NOT_LOCKED' THEN
+      v_second_attempt_blocked := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+
+  IF NOT v_second_attempt_blocked THEN
+    RAISE EXCEPTION 'Consumed bootstrap gate must reject replay';
+  END IF;
+END;
+$operator_bootstrap_v2$;
+
 DO $expired_lifecycle$
 DECLARE
   v_operator uuid := gen_random_uuid();
@@ -234,13 +299,13 @@ BEGIN
       RAISE EXCEPTION 'API role unexpectedly has direct SELECT on %',t;
     END IF;
   END LOOP;
-  IF (SELECT count(*) FROM auth.users) <> 1 THEN
-    RAISE EXCEPTION 'Only the single disposable synthetic auth fixture may exist';
+  IF (SELECT count(*) FROM auth.users) <> 2 THEN
+    RAISE EXCEPTION 'Only the two disposable synthetic Auth fixtures may exist';
   END IF;
 END;
 $privileges_and_rls$;
 
-SELECT 'PASS: 49 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, operator authorization, single-flight claims, RLS and grants verified.' AS result;
+SELECT 'PASS: 53 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, operator authorization, single-flight claims, RLS and grants verified.' AS result;
 `;
 
 process.stdout.write(preamble + "\n" + sections.map((s) => s.sql).join("\n\n") + "\n" + tests);
