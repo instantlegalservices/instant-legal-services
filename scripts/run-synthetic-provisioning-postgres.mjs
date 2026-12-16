@@ -11,8 +11,8 @@ const sections = [...archive.matchAll(/^### (\d{14}) — ([^\n]+)\n\n````sql\n([
 if (!archive.includes("NON-EXECUTABLE FORENSIC ARCHIVE — DO NOT APPLY OR REPLAY")) {
   throw new Error("Archive safety banner missing");
 }
-if (manifest.length !== 49 || sections.length !== manifest.length) {
-  throw new Error(`Expected 49 manifest entries and SQL sections; found ${manifest.length} and ${sections.length}`);
+if (manifest.length !== 53 || sections.length !== manifest.length) {
+  throw new Error(`Expected 53 manifest entries and SQL sections; found ${manifest.length} and ${sections.length}`);
 }
 for (let i = 0; i < manifest.length; i += 1) {
   const m = manifest[i];
@@ -48,24 +48,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email_confirmed_at timestamptz,
   confirmed_at timestamptz
 );
--- This gate predates the archived provisioning sequence. A schema-only stub
--- supplies the row type required by the historical bootstrap RPC; it is never
--- populated or used to authorize a real operator in this disposable test.
-CREATE TABLE IF NOT EXISTS public.ils_test_operator_bootstrap_gate (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  gate_code text NOT NULL DEFAULT 'TEST_OPERATOR_BOOTSTRAP',
-  environment text NOT NULL DEFAULT 'TEST',
-  status text NOT NULL DEFAULT 'LOCKED',
-  one_time_only boolean NOT NULL DEFAULT true,
-  auth_identity_creation_allowed boolean NOT NULL DEFAULT false,
-  operator_binding_allowed boolean NOT NULL DEFAULT false,
-  production_access_allowed boolean NOT NULL DEFAULT false,
-  real_customer_data_allowed boolean NOT NULL DEFAULT false,
-  secret_exposure_allowed boolean NOT NULL DEFAULT false,
-  consumed_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  blocker_reason text NOT NULL DEFAULT 'Disposable PostgreSQL test stub only.'
-);
+-- The archived prerequisite migration creates the real TEST-only bootstrap gate.
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text LANGUAGE sql STABLE
 AS $$ SELECT current_setting('request.jwt.claim.role', true) $$;
@@ -322,7 +305,7 @@ BEGIN
 END;
 $privileges_and_rls$;
 
-SELECT 'PASS: 49 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, operator authorization, single-flight claims, RLS and grants verified.' AS result;
+SELECT 'PASS: 53 ledger statements replayed on disposable PostgreSQL 16; expiry, identity validation, commit/reconcile blocking, operator authorization, single-flight claims, RLS and grants verified.' AS result;
 `;
 
 process.stdout.write(preamble + "\n" + sections.map((s) => s.sql).join("\n\n") + "\n" + tests);
