@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const source=readFileSync("supabase/functions/ils-document-e2e-real/index.ts","utf8");
+assert.match(source,/const VERSION=3/);
+assert.match(source,/projectHost!==REF\+"\.supabase\.co"/);
+assert.match(source,/user\.id!==SYNTHETIC_USER_ID/);
+assert.match(source,/user_metadata\?\.ils_test_synthetic!==true/);
+assert.match(source,/!user\.email_confirmed_at/);
+assert.match(source,/ils_test_synthetic_auth_handoffs/);
+assert.match(source,/\.eq\("status","CONSUMED"\)/);
+assert.match(source,/\.not\("consumed_at","is",null\)/);
+assert.match(source,/CONSUMED_TEST_HANDOFF_REQUIRED/);
+assert.match(source,/contract\.evidence_class!=="GENUINE_AUTHENTICATED"/);
+assert.match(source,/contract\.required_actor!=="TEST_SYNTHETIC_USER"/);
+assert.match(source,/contract\.synthetic_evidence_satisfies_release!==false/);
+assert.match(source,/evidence_class:"UNVERIFIED"/);
+assert.match(source,/gate:"HOLD"/);
+console.log("PASS: Document E2E requires the confirmed TEST synthetic actor, exact TEST host, consumed one-time handoff, and restrictive evidence contract.");
