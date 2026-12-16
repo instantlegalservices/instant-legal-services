@@ -1,0 +1,48 @@
+name: Verify Legacy TEST Provisioning Deprecation
+
+on:
+  pull_request:
+    paths:
+      - "ils-test-operator-bootstrap.html"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v5/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v6/**"
+      - "supabase/functions/ils-test-operator-bootstrap-v5/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-bridge/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-v4/**"
+      - "supabase/functions/ils-test-synthetic-provision-ui-v1/**"
+      - "scripts/test-legacy-test-provisioning-deprecation.mjs"
+      - ".github/workflows/test-legacy-test-provisioning-deprecation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ils-test-operator-bootstrap.html"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v5/**"
+      - "supabase/functions/ils-test-synthetic-auth-provision-v6/**"
+      - "supabase/functions/ils-test-operator-bootstrap-v5/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-bridge/**"
+      - "supabase/functions/ils-test-operator-bootstrap-ui-v4/**"
+      - "supabase/functions/ils-test-synthetic-provision-ui-v1/**"
+      - "scripts/test-legacy-test-provisioning-deprecation.mjs"
+      - ".github/workflows/test-legacy-test-provisioning-deprecation.yml"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify deprecation and canonical isolation contracts
+        run: node scripts/test-legacy-test-provisioning-deprecation.mjs
+      - name: Type-check retired Edge Function endpoints
+        run: |
+          deno check supabase/functions/ils-test-synthetic-auth-provision-v5/index.ts
+          deno check supabase/functions/ils-test-synthetic-auth-provision-v6/index.ts
+          deno check supabase/functions/ils-test-operator-bootstrap-v5/index.ts
+          deno check supabase/functions/ils-test-operator-bootstrap-ui-bridge/index.ts
+          deno check supabase/functions/ils-test-operator-bootstrap-ui-v4/index.ts
+          deno check supabase/functions/ils-test-synthetic-provision-ui-v1/index.ts
