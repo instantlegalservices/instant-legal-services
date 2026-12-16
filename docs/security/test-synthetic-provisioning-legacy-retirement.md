@@ -11,6 +11,7 @@ This change retires only obsolete TEST-only provisioning/bootstrap entry points.
 - `ils-test-operator-bootstrap-v5`: one-time bootstrap gate is already CONSUMED; endpoint now returns HTTP 410.
 - `ils-test-operator-bootstrap-ui-bridge`: no longer forwards requests to bootstrap v5.
 - `ils-test-operator-bootstrap-ui-v4` and `ils-test-synthetic-provision-ui-v1`: inert HTTP 410 pages.
+- `ils-test-operator-bootstrap-public-config`: retired with HTTP 410; the former public configuration endpoint is no longer needed by any current repository page. Its previous response contained only the public publishable key and project URL, not a service-role secret.
 - Repository page `ils-test-operator-bootstrap.html`: static retirement notice; no login form or bridge call.
 
 ## Security behavior
