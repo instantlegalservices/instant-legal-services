@@ -87,7 +87,8 @@ BEGIN
   WHERE h.status='CONSUMED'
     AND h.consumed_at IS NOT NULL
     AND h.consumed_at BETWEEN h.issued_at AND h.expires_at
-    AND h.provider_token_hash ~ '^[0-9a-f]{64}$';
+    AND length(h.provider_token_hash)=64
+    AND translate(lower(h.provider_token_hash),'0123456789abcdef','')='';
 
   IF v_preflight_ok AND v_template_ok AND v_count > 0 THEN
     v_decision := 'READY';
