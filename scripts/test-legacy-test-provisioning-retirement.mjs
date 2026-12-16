@@ -17,6 +17,7 @@ const legacy = [
   "supabase/functions/ils-test-synthetic-auth-provision-v6/index.ts",
   "supabase/functions/ils-test-operator-bootstrap-v5/index.ts",
   "supabase/functions/ils-test-operator-bootstrap-ui-bridge/index.ts",
+  "supabase/functions/ils-test-operator-bootstrap-public-config/index.ts",
 ];
 for (const path of legacy) {
   const source = read(path);
