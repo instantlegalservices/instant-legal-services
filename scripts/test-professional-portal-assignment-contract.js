@@ -23,5 +23,11 @@ assert.match(portal, /Array\.isArray\(p\.assignments\)\?p\.assignments:\[\]/,
   "portal must continue consuming the established assignments response contract");
 assert.match(portal, /c\.client_name[\s\S]*?c\.legal_matter[\s\S]*?c\.state[\s\S]*?c\.district_city[\s\S]*?c\.brief_requirement/,
   "returned assignment client fields must satisfy the existing portal renderer");
+assert.match(portal, /if\(role==="assistant_associate"\)\{[\s\S]*?get_my_notification_center[\s\S]*?\}else\{\s*\/\/ The customer projection is not a professional notification source\.[\s\S]*?notifications=\[\];\s*\}/,
+  "only the role-scoped Associate notification RPC may supply professional notifications");
+assert.doesNotMatch(portal, /client\.from\("ils_notification_customer_projection"\)/,
+  "professional portal must never query the customer-only notification projection");
+assert.match(portal, /Notifications for this professional role are not enabled yet\./,
+  "unsupported professional roles must receive a truthful unavailable state, not a misleading empty feed");
 
 console.log("PROFESSIONAL_PORTAL_ASSIGNMENT_CONTRACT=PASS");
