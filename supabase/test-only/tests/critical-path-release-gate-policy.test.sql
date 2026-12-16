@@ -273,7 +273,7 @@ BEGIN
       v_notification_gate.decision,v_notification_gate.synthetic_projection_count;
   END IF;
   UPDATE public.ils_notification_synthetic_event_log_v1
-    SET correlation_id=gen_random_uuid()::text
+    SET correlation_id=gen_random_uuid()
     WHERE event_id=v_event_id;
   SELECT * INTO v_notification_gate
   FROM public.ils_notification_synthetic_in_app_gate_evaluate();
@@ -282,7 +282,7 @@ BEGIN
     RAISE EXCEPTION 'Correlation-mismatched synthetic event must not satisfy readiness';
   END IF;
   UPDATE public.ils_notification_synthetic_event_log_v1
-    SET correlation_id=v_handoff_correlation::text
+    SET correlation_id=v_handoff_correlation
     WHERE event_id=v_event_id;
   SELECT * INTO v_summary FROM public.ils_release_critical_path_summary();
   IF v_summary.verified_paths<>v_summary_after_payment.verified_paths THEN
