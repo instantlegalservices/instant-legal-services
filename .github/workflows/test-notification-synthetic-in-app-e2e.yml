@@ -1,0 +1,32 @@
+name: Verify Notification Synthetic In-App E2E
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/ils-notification-synthetic-in-app-e2e/**"
+      - "supabase/functions/ils-test-notification-e2e-auth-confirm/**"
+      - "scripts/test-notification-synthetic-in-app-e2e.mjs"
+      - ".github/workflows/test-notification-synthetic-in-app-e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/ils-notification-synthetic-in-app-e2e/**"
+      - "supabase/functions/ils-test-notification-e2e-auth-confirm/**"
+      - "scripts/test-notification-synthetic-in-app-e2e.mjs"
+      - ".github/workflows/test-notification-synthetic-in-app-e2e.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/test-notification-synthetic-in-app-e2e.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: |
+          deno check supabase/functions/ils-notification-synthetic-in-app-e2e/index.ts
+          deno check supabase/functions/ils-test-notification-e2e-auth-confirm/index.ts

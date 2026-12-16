@@ -22,7 +22,7 @@ Deno.serve(async req=>{
  if(ve||!s?.session||s.user?.id!==SYN||s.user?.user_metadata?.ils_test_synthetic!==true||!s.user?.email_confirmed_at)return j({error:"MAGICLINK_VERIFICATION_FAILED",detail:ve?.message||null},401);
  const {data:consumed,error:consumeError}=await admin.from("ils_test_synthetic_auth_handoffs").update({status:"CONSUMED",consumed_at:new Date().toISOString()}).eq("id",hid).eq("synthetic_user_id",SYN).eq("status","ISSUED").gt("expires_at",new Date().toISOString()).eq("provider_token_hash",await sha256Hex(hash)).select("id").maybeSingle();
  if(consumeError||!consumed){try{await client.auth.signOut()}catch{}return j({error:"HANDOFF_ALREADY_CONSUMED_OR_TOKEN_MISMATCH"},409);}
- const r=await fetch(url+"/functions/v1/ils-notification-e2e-real",{method:"POST",headers:{Authorization:"Bearer "+s.session.access_token,apikey:anon,"Content-Type":"application/json"},body:JSON.stringify({action:"CAPTURE_REAL_NOTIFICATION_E2E_EVIDENCE",correlation_id:h.correlation_id})});
+ const r=await fetch(url+"/functions/v1/ils-notification-synthetic-in-app-e2e",{method:"POST",headers:{Authorization:"Bearer "+s.session.access_token,apikey:anon,"Content-Type":"application/json"},body:JSON.stringify({action:"VERIFY_SYNTHETIC_IN_APP_NOTIFICATION_E2E",correlation_id:h.correlation_id})});
  const b=await r.json().catch(()=>({})); await client.auth.signOut();
  if(!r.ok)return j({error:"NOTIFICATION_E2E_FAILED",detail:b},r.status);
  return j(b);
