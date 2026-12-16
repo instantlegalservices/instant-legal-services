@@ -3,6 +3,44 @@
 -- never changes the NOTIFICATION_E2E critical-path status, and never grants GO.
 -- Do not apply to Production without a separately reviewed promotion.
 
+-- TEST compatibility helper: this isolated project is missing the strict UUID detail parser
+-- used by the critical-path summary. Restrict supported keys and reject malformed UUIDs.
+CREATE OR REPLACE FUNCTION public.ils_e2e_detail_uuid(p_details text, p_key text)
+RETURNS uuid
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_value text;
+BEGIN
+  IF p_key NOT IN ('payment_id','order_id','submission_id') THEN
+    RETURN NULL;
+  END IF;
+
+  v_value := substring(
+    p_details
+    FROM ('"' || p_key || '"[[:space:]]*:[[:space:]]*"([0-9a-fA-F-]{36})"')
+  );
+  IF v_value IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  BEGIN
+    RETURN v_value::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RETURN NULL;
+  END;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.ils_e2e_detail_uuid(text,text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ils_e2e_detail_uuid(text,text)
+  TO service_role;
+
 CREATE TABLE IF NOT EXISTS public.ils_notification_synthetic_in_app_gate_decisions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   decision text NOT NULL CHECK (decision IN ('READY','HOLD')),
