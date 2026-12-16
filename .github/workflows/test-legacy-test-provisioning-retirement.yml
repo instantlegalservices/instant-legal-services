@@ -9,6 +9,7 @@ on:
       - "supabase/functions/ils-test-synthetic-auth-provision-v6/**"
       - "supabase/functions/ils-test-operator-bootstrap-v5/**"
       - "supabase/functions/ils-test-operator-bootstrap-ui-bridge/**"
+      - "supabase/functions/ils-test-operator-bootstrap-public-config/**"
       - "supabase/functions/ils-test-operator-bootstrap-ui-v4/**"
       - "supabase/functions/ils-test-synthetic-provision-ui-v1/**"
       - "scripts/test-legacy-test-provisioning-retirement.mjs"
