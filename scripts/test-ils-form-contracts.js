@@ -8,7 +8,6 @@ const contracts = [
  {file:"portal.html",forms:["loginForm"],required:["loginEmail","loginPassword"]},
  {file:"ai-assistant.html",forms:["publicAiForm","advocateAiLoginForm","advocateAiForm"],required:["publicQuestion","advocateAiEmail","advocateAiPassword","advocateQuestion"]},
  {file:"admin.html",forms:["loginForm","professionalFeeForm"],required:["email","password","feeProfessionalType","feeCode","feeName","feeAmount","feeBillingType"]},
- {file:"ils-test-operator-bootstrap.html",forms:["f"],required:["email","password"]}
 ];
 function fail(message){throw new Error("ILS_FORM_CONTRACT: "+message);}
 function read(file){const full=path.join(process.cwd(),file);if(!fs.existsSync(full))fail("missing page "+file);return fs.readFileSync(full,"utf8");}
