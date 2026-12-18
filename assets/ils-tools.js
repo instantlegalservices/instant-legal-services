@@ -237,6 +237,14 @@ window.ILS_TOOLS = (() => {
       data=createdOrder;
     }
 
+    const expectedAmount=Number(options.expectedAmount);
+    if(Number.isFinite(expectedAmount)&&expectedAmount>0&&Number(data.amount)!==expectedAmount){
+      const actualAmount=Number(data.amount);
+      status("The server returned the current price ₹"+actualAmount.toLocaleString("en-IN")+". No payment was started; review the updated price before continuing.",false,options.paymentContainerId);
+      if(typeof options.onPriceMismatch==="function")options.onPriceMismatch(actualAmount);
+      return;
+    }
+
     if(options.autoPay===true){
       await startRazorpay(data,onPaid,true,options.paymentContainerId||"toolStatus");
       return;
@@ -766,8 +774,6 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   };
   function exportServicesFor(toolSlug){
     const category=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug)?.category;
-    // The simple accounting computation is a dedicated accounting-mode workflow,
-    // even though it is intentionally not a separate catalog card.
     const accounting=toolSlug==="accounting-computation"||category==="ca"||category==="finance";
     return Object.entries(exportServices).map(([key,service])=>({
       key,
@@ -842,9 +848,8 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     return exportPriceHydrationPromise;
   }
 
-  // Only re-hydrate prices when a new export control enters the DOM.
-  // Observing every body mutation caused unrelated calculator renders and
-  // text updates to repeatedly scan the full document during UI interactions.
+  // Refresh prices only when a new paid-export control enters the DOM.
+  // Price-label updates and unrelated calculator renders must not retrigger hydration.
   const exportPriceObserver = new MutationObserver(records=>{
     const hasNewExportControl = records.some(record => Array.from(record.addedNodes || []).some(node => {
       if(node.nodeType !== 1) return false;
@@ -887,7 +892,22 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   }
 
   function pdfSafeText(value){
-    return String(value??"").replace(/₹/g,"INR ").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2022/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\xFF]/g,"?");
+    // Preserve Unicode code points. Devanagari matras/halant must never be
+    // decomposed or replaced before the embedded Unicode font receives them.
+    return String(value??"").replace(/₹/g,"INR ").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2022/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ");
+  }
+
+  let ilsDevanagariFontBytesPromise;
+  async function loadIlsUnicodeFont(){
+    if(!window.PDFLib?.PDFDocument)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page.");
+    if(!window.fontkit)throw new Error("Unicode PDF font engine is unavailable. Please reload the ILS Tools page.");
+    if(!ilsDevanagariFontBytesPromise){
+      ilsDevanagariFontBytesPromise=fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth%2Cwght%5D.ttf",{mode:"cors",credentials:"omit"})
+        .then(response=>{if(!response.ok)throw new Error("Hindi PDF font download failed ("+response.status+").");return response.arrayBuffer();})
+        .then(buffer=>new Uint8Array(buffer))
+        .catch(error=>{ilsDevanagariFontBytesPromise=null;throw error;});
+    }
+    return ilsDevanagariFontBytesPromise;
   }
 
   function flattenPdfRows(value,prefix="",out=[],depth=0){
@@ -917,14 +937,23 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   async function downloadExportPdf(job,orderInfo={}){
     const lib=window.PDFLib;
     if(!lib?.PDFDocument||!lib?.StandardFonts)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page and try again.");
+    if(!window.fontkit)throw new Error("Unicode PDF font engine is unavailable. Please reload the ILS Tools page and try again.");
     const pdf=await lib.PDFDocument.create();
+    pdf.registerFontkit(window.fontkit);
     pdf.setTitle(pdfSafeText(job.title+" - ILS Report"));
     pdf.setAuthor("Instant Legal Services");
     pdf.setSubject("Paid ILS tool report");
     pdf.setCreator("ILS Tools");
-    const regular=await pdf.embedFont(lib.StandardFonts.Helvetica);
-    const bold=await pdf.embedFont(lib.StandardFonts.HelveticaBold);
-    const width=595.28,height=841.89,margin=44,lineHeight=14;
+    let unicodeFont;
+    try{
+      const fontBytes=await loadIlsUnicodeFont();
+      unicodeFont=await pdf.embedFont(fontBytes,{subset:true});
+    }catch(error){
+      throw new Error("Hindi/Unicode font could not be embedded. No incomplete PDF was created. "+(error?.message||"Please retry."));
+    }
+    const regular=unicodeFont;
+    const bold=unicodeFont;
+    const width=595.28,height=841.89,margin=44,lineHeight=15;
     let page,y;
     const addPage=()=>{
       page=pdf.addPage([width,height]);
@@ -947,12 +976,12 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     addPage();
     for(const line of wrap(job.title,bold,17,width-margin*2)){page.drawText(line,{x:margin,y,font:bold,size:17});y-=22;}
     const meta=[
-      "Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
-      "Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
-      "Service code: "+(job.selectedServiceSlug||""),
-      "Generated: "+new Date().toLocaleString("en-IN"),
-      "Order: "+(orderInfo.order_number||"Verified ILS order"),
-      "Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
+      "रिपोर्ट श्रेणी / Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
+      "चुनी गई रिपोर्ट / Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
+      "सेवा कोड / Service code: "+(job.selectedServiceSlug||""),
+      "तैयार किया गया / Generated: "+new Date().toLocaleString("en-IN"),
+      "ऑर्डर / Order: "+(orderInfo.order_number||"Verified ILS order"),
+      "भुगतान राशि / Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
     ];
     y-=4;
     for(const item of meta){ensureSpace(lineHeight);page.drawText(pdfSafeText(item),{x:margin,y,font:regular,size:9});y-=lineHeight;}
@@ -968,15 +997,15 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
         ensureSpace(5);y-=5;
       });
     };
-    drawSection("Inputs",job.input);
-    drawSection("Calculated Results",job.result);
-    ensureSpace(56);
+    drawSection("इनपुट / Inputs",job.input);
+    drawSection("गणना के परिणाम / Calculated Results",job.result);
+    ensureSpace(64);
     y-=8;
-    for(const line of wrap("Important: This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.",regular,8,width-margin*2)){
+    for(const line of wrap("महत्वपूर्ण / Important: This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.",regular,8,width-margin*2)){
       page.drawText(line,{x:margin,y,font:regular,size:8});y-=11;
     }
     const pages=pdf.getPages();
-    pages.forEach((p,index)=>p.drawText("Page "+(index+1)+" of "+pages.length,{x:width-margin-90,y:20,font:regular,size:8}));
+    pages.forEach((p,index)=>p.drawText("पृष्ठ / Page "+(index+1)+" of "+pages.length,{x:width-margin-90,y:20,font:regular,size:8}));
     const bytes=await pdf.save();
     const blob=new Blob([bytes],{type:"application/pdf"});
     const url=URL.createObjectURL(blob);
@@ -997,8 +1026,14 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(modal)modal.hidden=true;
     const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
     const needsUnicodePrint=/[^\x20-\xFF]/.test(reportText);
-    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF (English)</button><button type="button" class="btn btn-secondary" id="${jobId}-print" style="margin-left:8px">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
-    document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
+    if(needsUnicodePrint){
+      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Print / Save as PDF</button><small style="display:block;margin-top:8px">This report contains non-Latin text. Use the print view to preserve the original characters, then choose Save as PDF.</small></div>`;
+      document.getElementById(`${jobId}-download`).onclick=()=>printExport(job);
+      return;
+    }
+    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF</button> <button type="button" class="btn btn-secondary" id="${jobId}-print">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
+    const bilingualButton=document.getElementById(`${jobId}-print`);
+    if(bilingualButton)bilingualButton.onclick=()=>printExport(job);
     const button=document.getElementById(`${jobId}-download`);
     const message=document.getElementById(`${jobId}-download-status`);
     const doDownload=async()=>{
@@ -1019,22 +1054,14 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     await doDownload();
   }
 
-  async function printExport(job){
+  function printExport(job){
     const w=window.open("","_blank","width=900,height=700");
     if(!w){status("Please allow pop-ups to print or save the PDF.");return;}
     const inputRows=exportRows(job.input);
     const resultRows=exportRows(job.result);
-    w.document.write(`<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(job.title)} — ILS Report</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet"><style>body{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif;padding:32px;color:#111;line-height:1.65}h1,h2,strong,th,td{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left;overflow-wrap:anywhere}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Selected report / चुनी गई रिपोर्ट:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service / सेवा:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order / ऑर्डर:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount / भुगतान राशि:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs / इनपुट</h2><table>${inputRows}</table><h2>Calculated Results / गणना के परिणाम</h2><table>${resultRows}</table><div class="note"><strong>Guidance / निर्देश:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. यह रिपोर्ट चुने गए ILS टूल में दर्ज इनपुट और परिणामों को दर्शाती है। Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. इस पर निर्भर होने से पहले लागू कानून, मूल दस्तावेज़ और मान्यताओं की जाँच करें। This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>चुनी गई रिपोर्ट / Selected report:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service / सेवा:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order / ऑर्डर:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>भुगतान राशि / Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs / इनपुट</h2><table>${inputRows}</table><h2>Calculated Results / गणना के परिणाम</h2><table>${resultRows}</table><div class="note"><strong>Guidance / मार्गदर्शन:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
     w.document.close();
-    try{
-      await Promise.race([w.document.fonts?.ready||Promise.resolve(),new Promise(resolve=>setTimeout(resolve,8000))]);
-      await new Promise(resolve=>setTimeout(resolve,150));
-      w.focus();
-      w.print();
-    }catch(error){
-      console.warn("ILS bilingual print preparation warning.",error);
-      w.print();
-    }
+    setTimeout(()=>w.print(),250);
   }
 
   function paidCTA(slug, details={}){
@@ -2810,7 +2837,13 @@ Previous orders"></textarea>
             },
             null,
             orderInfo=>unlockExport(eb.dataset.exportJob,orderInfo),
-            {forceQr:true,autoPay:true,resumeCheckout:true,paymentContainerId:eb.dataset.exportJob+"-payment-status"}
+            {forceQr:true,autoPay:true,resumeCheckout:true,expectedAmount:selectedPrice,paymentContainerId:eb.dataset.exportJob+"-payment-status",onPriceMismatch:actualAmount=>{
+              job.checkoutIntents[slug]=null;
+              configuredExportPrices[slug]=actualAmount;
+              refreshVisibleExportPrices();
+              if(modal)modal.hidden=true;
+              status("The active server price changed to ₹"+actualAmount.toLocaleString("en-IN")+". Please review the updated report price and tap Pay again.",false);
+            }}
           );
         }catch(error){
           console.error("ILS PDF checkout failed.",error);
