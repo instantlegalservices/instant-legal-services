@@ -1,0 +1,20 @@
+name: Verified Payment Status Guard Contract
+on:
+  pull_request:
+    paths:
+      - "admin.html"
+      - "supabase/migrations/20261218120000_guard_verified_payment_status.sql"
+      - "supabase/migrations/20261215150000_atomic_razorpay_payment_finalization.sql"
+      - "scripts/test-verified-payment-status-guard.js"
+      - ".github/workflows/test-verified-payment-status-guard.yml"
+  workflow_dispatch:
+jobs:
+  payment-status-guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify paid-state capability boundary
+        run: node scripts/test-verified-payment-status-guard.js

@@ -1692,8 +1692,9 @@ function renderRevenue(){
   });
   body.innerHTML=rows.length?rows.map(r=>{
     const current=String(r.service_status||"pending").toLowerCase();
-    const options=["pending","paid","assigned","in_progress","completed","cancelled","refunded"];
-    const opts=options.map(v=>`<option value="${v}" ${v===current?"selected":""}>${v==="in_progress"?"In Progress":v.replace("_"," ").replace(/\b\w/g,c=>c.toUpperCase())}</option>`).join("");
+    const options=["pending","assigned","in_progress","completed","cancelled","refunded"];
+    const paidDisplay=current==="paid"?'<option value="paid" selected disabled>Paid — verified</option>':"";
+    const opts=paidDisplay+options.map(v=>`<option value="${v}" ${v===current?"selected":""}>${v==="in_progress"?"In Progress":v.replace("_"," ").replace(/\b\w/g,c=>c.toUpperCase())}</option>`).join("");
     return `<tr>
       <td><strong>${esc(r.order_number||r.id||"—")}</strong></td>
       <td><strong>${esc(r.customer_name||r.details?.name||"—")}</strong>${r.customer_mobile?`<div class="queue-note">${esc(r.customer_mobile)}</div>`:""}</td>

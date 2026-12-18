@@ -135,6 +135,8 @@ BEGIN
     RAISE EXCEPTION 'ORDER_SERVICE_MAPPING_INVALID';
   END IF;
 
+  PERFORM set_config('ils.verified_payment_write', 'on', true);
+
   UPDATE public.payments
   SET gateway_payment_id = v_payment_id,
       status = 'paid',
