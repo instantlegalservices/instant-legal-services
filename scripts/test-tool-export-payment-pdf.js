@@ -213,8 +213,13 @@ const fs = require("node:fs");
               for(let n=1;n<=doc.numPages;n++){const c=await(await doc.getPage(n)).getTextContent();chunks.push(c.items.map(x=>x.str).join(" "));}
               return chunks.join(" ");
             },Array.from(printPdf));
+            // PDF text extractors may split Indic grapheme clusters across adjacent text runs.
+            // Normalize Unicode and remove run-boundary whitespace before checking the
+            // exact expected strings; the popup DOM is separately checked above.
+            const normalizedPrintText=printText.normalize("NFC").replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,"");
             for(const expected of ["चुनी गई रिपोर्ट","भुगतान राशि","Calculated Results","ILS-E2E-"+amount,String(amount)]){
-              if(!printText.includes(expected))throw new Error("Actual paid-report bilingual PDF is missing "+expected);
+              const normalizedExpected=expected.normalize("NFC").replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,"");
+              if(!normalizedPrintText.includes(normalizedExpected))throw new Error("Actual paid-report bilingual PDF is missing "+expected+". Extracted text: "+printText.slice(0,2400));
             }
             await popup.close();
           }
