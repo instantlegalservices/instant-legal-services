@@ -120,7 +120,9 @@ const fs = require("node:fs");
             name:"payment-success.png",mimeType:"image/png",buffer:Buffer.from("fake-e2e-payment-screenshot")
           });
           const proofButton=modal.locator("#upiPaidBtn");
-          await proofButton.click();
+          // The payment modal animates continuously; force the real button click after
+          // its inputs are populated so Playwright does not wait forever for a stable box.
+          await proofButton.click({force:true});
           const proofNote=modal.locator("#upiPaidNote");
           await page.waitForFunction(el=>el && (el.innerText.includes("Verification is still pending") || el.innerText.includes("Unable to submit payment proof") || el.innerText.includes("UPI Transaction ID") || el.innerText.includes("Please upload")),await proofNote.elementHandle(),{timeout:15000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); const buttonText=await proofButton.innerText().catch(()=>"<unavailable>"); throw new Error("Payment-proof submission did not reach server-confirmed pending or a visible error for "+slug+". Note: "+note+"; button: "+buttonText+"; wait: "+error.message); });
           const initialProofStatus=await proofNote.innerText();
@@ -141,7 +143,7 @@ const fs = require("node:fs");
           if(rejectedSnapshot.readyText!==readyTextBeforePending||rejectedSnapshot.buttonDisabled||downloadCount!==downloadsBefore)throw new Error("Rejected proof must not change report access, must allow a corrected resubmission, and must never download a new PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
-          await proofButton.click();
+          await proofButton.click({force:true});
           const download=await downloadPromise;
           if(downloadCount!==downloadsBefore+1)throw new Error("Exactly one PDF download must occur after server-confirmed payment.");
           if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
