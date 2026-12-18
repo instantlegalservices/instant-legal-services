@@ -766,7 +766,9 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   };
   function exportServicesFor(toolSlug){
     const category=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug)?.category;
-    const accounting=category==="ca"||category==="finance";
+    // The simple accounting computation is a dedicated accounting-mode workflow,
+    // even though it is intentionally not a separate catalog card.
+    const accounting=toolSlug==="accounting-computation"||category==="ca"||category==="finance";
     return Object.entries(exportServices).map(([key,service])=>({
       key,
       ...service,
