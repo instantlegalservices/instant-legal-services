@@ -130,7 +130,7 @@ const fs = require("node:fs");
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             mode:window.__ilsToolExportE2E.proofMode
           }),jobId);
-          if(lockedWhilePending.unlocked||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF.");
+          if(lockedWhilePending.unlocked||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF for "+slug+". unlocked="+lockedWhilePending.unlocked+"; mode="+lockedWhilePending.mode+"; downloadCount="+downloadCount+"; before="+downloadsBefore+"; readyText="+await modal.locator("#"+jobId+"-ready").innerText().catch(()=>" <missing>"));
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
           await page.waitForFunction(el=>el && el.innerText.includes("Payment proof was not verified"),await proofNote.elementHandle(),{timeout:15000});
           const lockedAfterRejection=await page.evaluate(id=>({
