@@ -177,7 +177,7 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acMake").click();
     const allAccountingPdfSlugs=accountingTiers.map(([slug])=>slug);
     const allProfessionalPdfSlugs=standardTiers.map(([slug])=>slug);
-    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs,"Profit & Loss Statement",["revenue","cogs","gross"]);
+    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs,"Accounting Computation",["revenue","cost","gross"]);
 
     await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
     await page.locator("#gstAmount").fill("1000");
