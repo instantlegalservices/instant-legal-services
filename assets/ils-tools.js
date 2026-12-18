@@ -892,7 +892,22 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   }
 
   function pdfSafeText(value){
-    return String(value??"").replace(/₹/g,"INR ").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2022/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\xFF]/g,"?");
+    // Preserve Unicode code points. Devanagari matras/halant must never be
+    // decomposed or replaced before the embedded Unicode font receives them.
+    return String(value??"").replace(/₹/g,"INR ").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2022/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ");
+  }
+
+  let ilsDevanagariFontBytesPromise;
+  async function loadIlsUnicodeFont(){
+    if(!window.PDFLib?.PDFDocument)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page.");
+    if(!window.fontkit)throw new Error("Unicode PDF font engine is unavailable. Please reload the ILS Tools page.");
+    if(!ilsDevanagariFontBytesPromise){
+      ilsDevanagariFontBytesPromise=fetch("https://fonts.gstatic.com/ea/notosansdevanagari/v3/NotoSansDevanagari-Regular.ttf",{mode:"cors",credentials:"omit"})
+        .then(response=>{if(!response.ok)throw new Error("Hindi PDF font download failed ("+response.status+").");return response.arrayBuffer();})
+        .then(buffer=>new Uint8Array(buffer))
+        .catch(error=>{ilsDevanagariFontBytesPromise=null;throw error;});
+    }
+    return ilsDevanagariFontBytesPromise;
   }
 
   function flattenPdfRows(value,prefix="",out=[],depth=0){
@@ -922,14 +937,23 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   async function downloadExportPdf(job,orderInfo={}){
     const lib=window.PDFLib;
     if(!lib?.PDFDocument||!lib?.StandardFonts)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page and try again.");
+    if(!window.fontkit)throw new Error("Unicode PDF font engine is unavailable. Please reload the ILS Tools page and try again.");
     const pdf=await lib.PDFDocument.create();
+    pdf.registerFontkit(window.fontkit);
     pdf.setTitle(pdfSafeText(job.title+" - ILS Report"));
     pdf.setAuthor("Instant Legal Services");
     pdf.setSubject("Paid ILS tool report");
     pdf.setCreator("ILS Tools");
-    const regular=await pdf.embedFont(lib.StandardFonts.Helvetica);
-    const bold=await pdf.embedFont(lib.StandardFonts.HelveticaBold);
-    const width=595.28,height=841.89,margin=44,lineHeight=14;
+    let unicodeFont;
+    try{
+      const fontBytes=await loadIlsUnicodeFont();
+      unicodeFont=await pdf.embedFont(fontBytes,{subset:true});
+    }catch(error){
+      throw new Error("Hindi/Unicode font could not be embedded. No incomplete PDF was created. "+(error?.message||"Please retry."));
+    }
+    const regular=unicodeFont;
+    const bold=unicodeFont;
+    const width=595.28,height=841.89,margin=44,lineHeight=15;
     let page,y;
     const addPage=()=>{
       page=pdf.addPage([width,height]);
@@ -952,12 +976,12 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     addPage();
     for(const line of wrap(job.title,bold,17,width-margin*2)){page.drawText(line,{x:margin,y,font:bold,size:17});y-=22;}
     const meta=[
-      "Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
-      "Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
-      "Service code: "+(job.selectedServiceSlug||""),
-      "Generated: "+new Date().toLocaleString("en-IN"),
-      "Order: "+(orderInfo.order_number||"Verified ILS order"),
-      "Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
+      "रिपोर्ट श्रेणी / Report category: "+(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report"),
+      "चुनी गई रिपोर्ट / Selected report: "+(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export"),
+      "सेवा कोड / Service code: "+(job.selectedServiceSlug||""),
+      "तैयार किया गया / Generated: "+new Date().toLocaleString("en-IN"),
+      "ऑर्डर / Order: "+(orderInfo.order_number||"Verified ILS order"),
+      "भुगतान राशि / Paid amount: "+String(orderInfo.currency||"INR")+" "+Number(orderInfo.amount??job.selectedPrice??0).toLocaleString("en-IN",{maximumFractionDigits:2})
     ];
     y-=4;
     for(const item of meta){ensureSpace(lineHeight);page.drawText(pdfSafeText(item),{x:margin,y,font:regular,size:9});y-=lineHeight;}
@@ -973,15 +997,15 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
         ensureSpace(5);y-=5;
       });
     };
-    drawSection("Inputs",job.input);
-    drawSection("Calculated Results",job.result);
-    ensureSpace(56);
+    drawSection("इनपुट / Inputs",job.input);
+    drawSection("गणना के परिणाम / Calculated Results",job.result);
+    ensureSpace(64);
     y-=8;
-    for(const line of wrap("Important: This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.",regular,8,width-margin*2)){
+    for(const line of wrap("महत्वपूर्ण / Important: This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.",regular,8,width-margin*2)){
       page.drawText(line,{x:margin,y,font:regular,size:8});y-=11;
     }
     const pages=pdf.getPages();
-    pages.forEach((p,index)=>p.drawText("Page "+(index+1)+" of "+pages.length,{x:width-margin-90,y:20,font:regular,size:8}));
+    pages.forEach((p,index)=>p.drawText("पृष्ठ / Page "+(index+1)+" of "+pages.length,{x:width-margin-90,y:20,font:regular,size:8}));
     const bytes=await pdf.save();
     const blob=new Blob([bytes],{type:"application/pdf"});
     const url=URL.createObjectURL(blob);
