@@ -840,7 +840,17 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     return exportPriceHydrationPromise;
   }
 
-  const exportPriceObserver = new MutationObserver(()=>refreshVisibleExportPrices());
+  // Only re-hydrate prices when a new export control enters the DOM.
+  // Observing every body mutation caused unrelated calculator renders and
+  // text updates to repeatedly scan the full document during UI interactions.
+  const exportPriceObserver = new MutationObserver(records=>{
+    const hasNewExportControl = records.some(record => Array.from(record.addedNodes || []).some(node => {
+      if(node.nodeType !== 1) return false;
+      return node.matches?.(".tool-export-buy[data-export-service]") ||
+        Boolean(node.querySelector?.(".tool-export-buy[data-export-service]"));
+    }));
+    if(hasNewExportControl) refreshVisibleExportPrices();
+  });
   if(document.body)exportPriceObserver.observe(document.body,{childList:true,subtree:true});
   const startExportPriceHydration=()=>{void hydrateConfiguredExportPrices();};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startExportPriceHydration,{once:true});
