@@ -101,7 +101,22 @@ const fs = require("node:fs");
         await modal.waitFor({state:"visible",timeout:3000});
         const callsBeforeOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
         if(callsBeforeOrder!==expectedCount)throw new Error("UPI modal did not open before order RPC completed for "+slug);
-        await modal.locator('img[alt="Instant Legal Services UPI QR"]').waitFor({state:"visible",timeout:5000});
+        const qrImage=modal.locator('img[alt="Instant Legal Services UPI QR"]');
+        await page.waitForFunction(({modalId})=>{
+          const modal=document.getElementById(modalId);
+          const image=modal?.querySelector('img[alt="Instant Legal Services UPI QR"]');
+          const status=modal?.querySelector('[id$="-payment-status"]');
+          return Boolean((image&&image.getClientRects().length)||status?.classList.contains("err"));
+        },{modalId:jobId+"-payment-modal"},{timeout:15000}).catch(async error=>{
+          const state=await page.evaluate(id=>{
+            const modal=document.getElementById(id+"-payment-modal");
+            const status=document.getElementById(id+"-payment-status");
+            const image=modal?.querySelector('img[alt="Instant Legal Services UPI QR"]');
+            return {modalVisible:!!modal&&!modal.hidden,statusText:status?.innerText||"",statusClass:status?.className||"",imageSrc:image?.getAttribute("src")||null,imageComplete:image?.complete??null,imageNaturalWidth:image?.naturalWidth??null};
+          },jobId);
+          throw new Error("UPI QR checkout did not render for "+slug+". State: "+JSON.stringify(state)+"; wait: "+error.message);
+        });
+        if(await qrImage.count()!==1||!await qrImage.isVisible())throw new Error("UPI checkout returned an error instead of the QR for "+slug+": "+await modal.locator("#"+jobId+"-payment-status").innerText());
         const paymentText=await modal.locator("#"+jobId+"-payment-status").innerText();
         if(!paymentText.includes("₹"+amount))throw new Error("UPI amount mismatch for "+slug+": "+paymentText);
         if(!paymentText.includes("8445609837@axl"))throw new Error("Existing ILS UPI ID missing for "+slug);
