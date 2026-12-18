@@ -118,7 +118,10 @@ const fs = require("node:fs");
           const proofButton=modal.locator("#upiPaidBtn");
           await proofButton.click();
           const proofNote=modal.locator("#upiPaidNote");
-          await page.waitForFunction(el=>el && el.innerText.includes("Verification is still pending"),await proofNote.elementHandle(),{timeout:10000});
+          await page.waitForFunction(el=>el && (el.innerText.includes("Verification is still pending") || el.innerText.includes("Payment proof submitted") || el.innerText.includes("Unable to submit payment proof") || el.innerText.includes("UPI Transaction ID") || el.innerText.includes("Please upload")),await proofNote.elementHandle(),{timeout:15000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); const buttonText=await proofButton.innerText().catch(()=>"<unavailable>"); throw new Error("Payment-proof submission did not reach a visible terminal/pending status for "+slug+". Note: "+note+"; button: "+buttonText+"; wait: "+error.message); });
+          const initialProofStatus=await proofNote.innerText();
+          if(initialProofStatus.includes("Unable to submit payment proof") || initialProofStatus.includes("Please upload") || initialProofStatus.includes("UPI Transaction ID")) throw new Error("Payment-proof submission was rejected before verification for "+slug+": "+initialProofStatus);
+          await page.waitForFunction(el=>el && el.innerText.includes("Verification is still pending"),await proofNote.elementHandle(),{timeout:10000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); throw new Error("Server pending status was not rendered for "+slug+". Current note: "+note+"; wait: "+error.message); });
           const lockedWhilePending=await page.evaluate(id=>({
             unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
             mode:window.__ilsToolExportE2E.proofMode
