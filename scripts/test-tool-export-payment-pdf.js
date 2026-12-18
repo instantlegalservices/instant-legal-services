@@ -40,6 +40,10 @@ const fs = require("node:fs");
             const tier=tierData.find(x=>x[0]===args.p_service_slug);
             if(!tier)throw new Error("Unexpected paid PDF service slug: "+args.p_service_slug);
             await new Promise(resolve=>setTimeout(resolve,350));
+            // Each new checkout starts independently in pending state; a previous tier's paid fixture must never leak.
+            state.proofMode="pending";
+            state.proofSubmitted=false;
+            state.lastProofAmount=null;
             const order={id:"order-"+state.orders.length,order_number:"ILS-E2E-"+tier[1],amount:tier[1],currency:"INR",slug:tier[0]};
             state.orders.push(order);
             return {data:{ok:true,order_id:order.id,order_number:order.order_number,amount:order.amount,currency:"INR",status:"pending",service_name:tier[0]},error:null};
