@@ -997,11 +997,6 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(modal)modal.hidden=true;
     const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
     const needsUnicodePrint=/[^\x20-\xFF]/.test(reportText);
-    if(needsUnicodePrint){
-      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-print">Save Hindi + English PDF</button><small style="display:block;margin-top:8px">Hindi/Devanagari content is preserved using the browser's Unicode font rendering. Select “Save as PDF” in the print dialog.</small></div>`;
-      document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
-      return;
-    }
     box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF (English)</button><button type="button" class="btn btn-secondary" id="${jobId}-print" style="margin-left:8px">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
     document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
     const button=document.getElementById(`${jobId}-download`);
