@@ -117,7 +117,7 @@ window.ILS_TOOLS = (() => {
     'property-document-checklist':'property-due-diligence',
     'accounting-print-basic':'accounting-print-basic',
     'accounting-print-guided':'accounting-print-guided',
-    'accounting-print-professional':'accounting-print-professional','professional-report-guided':'professional-report-guided','professional-report-professional':'professional-report-professional',
+    'accounting-print-professional':'accounting-print-professional','professional-report-basic':'professional-report-basic','professional-report-guided':'professional-report-guided','professional-report-professional':'professional-report-professional',
     'gst-calculator':'professional-report-basic','tds-calculator':'professional-report-basic','gst-interest-calculator':'professional-report-basic','professional-fee-calculator':'professional-report-basic','invoice-total-calculator':'professional-report-basic','mca-compliance-checklist':'professional-report-basic','tax-payment-planner':'professional-report-basic','compliance-deadline-planner':'professional-report-basic',
     'tool-output-micro-9':'tool-output-micro-9','tool-output-micro-19':'tool-output-micro-19','tool-output-micro-29':'tool-output-micro-29','tool-output-micro-39':'tool-output-micro-39',
     'official-route-guidance':'official-route-guidance',
@@ -774,7 +774,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
   };
   function exportServicesFor(toolSlug){
     const category=window.ILS_TOOL_CATALOG?.find(x=>x.slug===toolSlug)?.category;
-    const accounting=category==="ca"||category==="finance";
+    const accounting=toolSlug==="accounting-computation"||category==="ca"||category==="finance";
     return Object.entries(exportServices).map(([key,service])=>({
       key,
       ...service,
