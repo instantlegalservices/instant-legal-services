@@ -302,7 +302,9 @@ jobs:
                 });
               }
             } finally {
-              await page.evaluate(() => { window.ILS.ready = window.__ilsOriginalReady; });
+              // Keep the deterministic paid-tier pricing fixture active for the
+              // subsequent Accounting export CTA; restore the real client after
+              // the full UI + checkout assertions below.
             }
             const tierResults = await page.evaluate(() => window.__e2eTierResults || []);
             if (JSON.stringify(tierResults) !== JSON.stringify(paidTierChecks)) {
@@ -460,7 +462,8 @@ jobs:
               };
 
               window.__e2eProofSubmitted = false;
-              window.__ilsOriginalReady = window.ILS.ready;
+              // Preserve the original client captured before the deterministic
+              // pricing fixture was installed at the start of this test.
               window.ILS.ready = () => fakeSupabase;
             });
 
