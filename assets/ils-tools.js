@@ -998,11 +998,12 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     const reportText=JSON.stringify({title:job.title,input:job.input,result:job.result}).replace(/₹/g,"INR");
     const needsUnicodePrint=/[^\x20-\xFF]/.test(reportText);
     if(needsUnicodePrint){
-      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Print / Save as PDF</button><small style="display:block;margin-top:8px">This report contains non-Latin text. Use the print view to preserve the original characters, then choose Save as PDF.</small></div>`;
-      document.getElementById(`${jobId}-download`).onclick=()=>printExport(job);
+      box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-print">Save Hindi + English PDF</button><small style="display:block;margin-top:8px">Hindi/Devanagari content is preserved using the browser's Unicode font rendering. Select “Save as PDF” in the print dialog.</small></div>`;
+      document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
       return;
     }
-    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
+    box.innerHTML=`<div class="status ok"><strong>Payment verified. Your report is ready.</strong><br><button type="button" class="btn btn-primary" id="${jobId}-download">Download PDF (English)</button><button type="button" class="btn btn-secondary" id="${jobId}-print" style="margin-left:8px">Save Hindi + English PDF</button><small id="${jobId}-download-status" style="display:block;margin-top:8px">Preparing your PDF download…</small></div>`;
+    document.getElementById(`${jobId}-print`).onclick=()=>printExport(job);
     const button=document.getElementById(`${jobId}-download`);
     const message=document.getElementById(`${jobId}-download-status`);
     const doDownload=async()=>{
@@ -1023,14 +1024,22 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     await doDownload();
   }
 
-  function printExport(job){
+  async function printExport(job){
     const w=window.open("","_blank","width=900,height=700");
     if(!w){status("Please allow pop-ups to print or save the PDF.");return;}
     const inputRows=exportRows(job.input);
     const resultRows=exportRows(job.result);
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(job.title)} — ILS Report</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111;line-height:1.5}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Selected report:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs</h2><table>${inputRows}</table><h2>Calculated Results</h2><table>${resultRows}</table><div class="note"><strong>Guidance:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
+    w.document.write(`<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(job.title)} — ILS Report</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet"><style>body{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif;padding:32px;color:#111;line-height:1.65}h1,h2,strong,th,td{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif}h1{margin-bottom:4px}h2{margin-top:24px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}td,th{border:1px solid #ccc;padding:8px;text-align:left;overflow-wrap:anywhere}th{background:#eee}td:first-child{font-weight:700}.note{background:#f4f4f4;padding:12px;border-radius:8px}small{color:#555}@media print{body{padding:18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>${esc(job.title)}</h1><small>Instant Legal Services • ${esc(window.ILS_TOOL_CATALOG?.find(x=>x.slug===job.toolSlug)?.category==="gst"?"GST Tool Report":"ILS Tool Report")} • ${esc(new Date().toLocaleString("en-IN"))}</small><p><strong>Selected report / चुनी गई रिपोर्ट:</strong> ${esc(job.selectedReportName||job.selectedServiceSlug||"Paid PDF export")} • <strong>Service / सेवा:</strong> ${esc(job.selectedServiceSlug||"")}</p><p><strong>Order / ऑर्डर:</strong> ${esc(job.payment?.order_number||"Verified ILS order")} • <strong>Paid amount / भुगतान राशि:</strong> ₹${Number(job.payment?.amount??job.selectedPrice??0).toLocaleString("en-IN")}</p><h2>Inputs / इनपुट</h2><table>${inputRows}</table><h2>Calculated Results / गणना के परिणाम</h2><table>${resultRows}</table><div class="note"><strong>Guidance / निर्देश:</strong> This report reproduces the inputs and results recorded by the selected ILS tool. यह रिपोर्ट चुने गए ILS टूल में दर्ज इनपुट और परिणामों को दर्शाती है। Verify statutory applicability, source documents, assumptions and professional requirements before relying on it. इस पर निर्भर होने से पहले लागू कानून, मूल दस्तावेज़ और मान्यताओं की जाँच करें। This is not an audit, statutory certificate or guarantee of an outcome.</div><p><small>Generated from Instant Legal Services Tools.</small></p></body></html>`);
     w.document.close();
-    setTimeout(()=>w.print(),250);
+    try{
+      await Promise.race([w.document.fonts?.ready||Promise.resolve(),new Promise(resolve=>setTimeout(resolve,8000))]);
+      await new Promise(resolve=>setTimeout(resolve,150));
+      w.focus();
+      w.print();
+    }catch(error){
+      console.warn("ILS bilingual print preparation warning.",error);
+      w.print();
+    }
   }
 
   function paidCTA(slug, details={}){
