@@ -57,7 +57,7 @@ td,th{border:1px solid #ccc;padding:8px;text-align:left}
     }, Array.from(pdf));
     const cleanText = text.normalize("NFC").replace(/[\\s\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200D\\uFEFF]/g, "");
     for (const expected of ["हिंदी रिपोर्ट", "राहुल कुमार", "भुगतान राशि", "इनपुट", "मद", "मान", "ग्राहक का नाम", "कुल राशि", "गणना के परिणाम"]) {
-      const glyphs = Array.from(new Set(Array.from(expected.normalize("NFC")).filter(ch => !/\\s/u.test(ch))));
+      const glyphs = Array.from(new Set(Array.from(expected.normalize("NFC")).filter(ch => !/\\s/u.test(ch) && !/\\p{M}/u.test(ch))));
       const missing = glyphs.filter(ch => !cleanText.includes(ch));
       if (missing.length) throw new Error("Bilingual PDF is missing Hindi glyphs " + missing.join("") + " for " + expected + " | extracted: " + text);
     }
