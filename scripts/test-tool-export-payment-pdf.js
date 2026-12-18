@@ -152,7 +152,7 @@ const fs = require("node:fs");
             return chunks.join(" ");
           },Array.from(bytes));
           for(const expected of [expectedReportTitle,tierName,"ILS-E2E-"+amount,"INR "+amount,...expectedReportFields]){
-            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content for "+slug+": "+expected);
+            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content for "+slug+": "+expected+"; extracted text: "+pdfText.slice(0,1800));
           }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
           if(proofAmount!==amount)throw new Error("UPI proof amount was not the exact selected price.");
