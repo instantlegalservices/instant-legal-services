@@ -126,18 +126,19 @@ const fs = require("node:fs");
           const initialProofStatus=await proofNote.innerText();
           if(initialProofStatus.includes("Unable to submit payment proof") || initialProofStatus.includes("Please upload") || initialProofStatus.includes("UPI Transaction ID")) throw new Error("Payment-proof submission was rejected before verification for "+slug+": "+initialProofStatus);
           await page.waitForFunction(el=>el && el.innerText.includes("Verification is still pending"),await proofNote.elementHandle(),{timeout:10000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); throw new Error("Server pending status was not rendered for "+slug+". Current note: "+note+"; wait: "+error.message); });
-          const lockedWhilePending=await page.evaluate(id=>({
-            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
+          const readyTextBeforePending=await page.locator("#"+jobId+"-ready").innerText().catch(()=>"");
+          const pendingSnapshot=await page.evaluate(id=>({
+            readyText:document.querySelector("#"+id+"-ready")?.innerText||"",
             mode:window.__ilsToolExportE2E.proofMode
           }),jobId);
-          if(lockedWhilePending.unlocked||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof incorrectly unlocked or downloaded a PDF for "+slug+". unlocked="+lockedWhilePending.unlocked+"; mode="+lockedWhilePending.mode+"; downloadCount="+downloadCount+"; before="+downloadsBefore+"; readyText="+await modal.locator("#"+jobId+"-ready").innerText().catch(()=>" <missing>"));
+          if(pendingSnapshot.readyText!==readyTextBeforePending||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof changed report access or downloaded a new PDF for "+slug+". mode="+pendingSnapshot.mode+"; readyBefore="+readyTextBeforePending+"; readyAfter="+pendingSnapshot.readyText+"; downloadCount="+downloadCount+"; before="+downloadsBefore);
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
           await page.waitForFunction(el=>el && el.innerText.includes("Payment proof was not verified"),await proofNote.elementHandle(),{timeout:15000});
-          const lockedAfterRejection=await page.evaluate(id=>({
-            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
+          const rejectedSnapshot=await page.evaluate(id=>({
+            readyText:document.querySelector("#"+id+"-ready")?.innerText||"",
             buttonDisabled:document.querySelector("#upiPaidBtn")?.disabled
           }),jobId);
-          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled||downloadCount!==downloadsBefore)throw new Error("Rejected proof must remain locked, allow a corrected resubmission, and never download a PDF.");
+          if(rejectedSnapshot.readyText!==readyTextBeforePending||rejectedSnapshot.buttonDisabled||downloadCount!==downloadsBefore)throw new Error("Rejected proof must not change report access, must allow a corrected resubmission, and must never download a new PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
           await proofButton.click();
