@@ -902,7 +902,7 @@ async function startRazorpay(data,onPaid=null,forceQr=false,containerId='toolSta
     if(!window.PDFLib?.PDFDocument)throw new Error("PDF generator is unavailable. Please reload the ILS Tools page.");
     if(!window.fontkit)throw new Error("Unicode PDF font engine is unavailable. Please reload the ILS Tools page.");
     if(!ilsDevanagariFontBytesPromise){
-      ilsDevanagariFontBytesPromise=fetch("https://fonts.gstatic.com/ea/notosansdevanagari/v3/NotoSansDevanagari-Regular.ttf",{mode:"cors",credentials:"omit"})
+      ilsDevanagariFontBytesPromise=fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth%2Cwght%5D.ttf",{mode:"cors",credentials:"omit"})
         .then(response=>{if(!response.ok)throw new Error("Hindi PDF font download failed ("+response.status+").");return response.arrayBuffer();})
         .then(buffer=>new Uint8Array(buffer))
         .catch(error=>{ilsDevanagariFontBytesPromise=null;throw error;});
