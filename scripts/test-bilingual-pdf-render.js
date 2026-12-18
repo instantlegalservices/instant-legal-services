@@ -38,6 +38,11 @@ td,th{border:1px solid #ccc;padding:8px;text-align:left}
     }));
     if (!fontState.devanagari || !fontState.latin) throw new Error("Required Hindi/English web fonts did not become available: " + JSON.stringify(fontState));
 
+    const domText = await page.locator("body").innerText();
+    for (const expected of ["Hindi Report", "हिंदी रिपोर्ट", "राहुल कुमार", "भुगतान राशि", "English total", "1,234.50"]) {
+      if (!domText.includes(expected)) throw new Error("Bilingual print DOM missing: " + expected + " | got: " + domText);
+    }
+
     const pdf = await page.pdf({ format: "A4", printBackground: true });
     if (pdf.subarray(0, 5).toString() !== "%PDF-" || pdf.length < 1500) throw new Error("Bilingual print output is not a valid PDF.");
     const text = await page.evaluate(async raw => {
@@ -50,8 +55,15 @@ td,th{border:1px solid #ccc;padding:8px;text-align:left}
       }
       return pages.join(" ");
     }, Array.from(pdf));
-    for (const expected of ["Hindi Report", "हिंदी रिपोर्ट", "राहुल कुमार", "भुगतान राशि", "English total", "1,234.50"]) {
-      if (!text.includes(expected)) throw new Error("Bilingual PDF text extraction missing: " + expected + " | got: " + text);
+    const cleanText = text.normalize("NFC").replace(/[\\s\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200D\\uFEFF]/g, "");
+    for (const expected of ["हिंदी रिपोर्ट", "राहुल कुमार", "भुगतान राशि", "इनपुट", "मद", "मान", "ग्राहक का नाम", "कुल राशि", "गणना के परिणाम"]) {
+      const glyphs = Array.from(new Set(Array.from(expected.normalize("NFC")).filter(ch => !/\\s/u.test(ch))));
+      const missing = glyphs.filter(ch => !cleanText.includes(ch));
+      if (missing.length) throw new Error("Bilingual PDF is missing Hindi glyphs " + missing.join("") + " for " + expected + " | extracted: " + text);
+    }
+    for (const expected of ["Hindi Report", "English total", "ILS-E2E-1234", "1,234.50"]) {
+      const normalized = expected.replace(/\\s/g, "");
+      if (!cleanText.includes(normalized)) throw new Error("Bilingual PDF text extraction missing: " + expected + " | got: " + text);
     }
     console.log("PASS: Noto Sans and Noto Sans Devanagari loaded in Chromium.");
     console.log("PASS: generated PDF retains Hindi and English headings, customer text, and exact currency values.");
