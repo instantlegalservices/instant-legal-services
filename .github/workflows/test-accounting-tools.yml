@@ -2,6 +2,15 @@ name: Accounting Tools UI E2E
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools.html"
+      - "assets/ils-tools.js"
+      - "assets/ils-tools-catalog.js"
+      - "assets/ils-accounting-advanced.js"
+      - "assets/ils.css"
+      - "scripts/test-tool-export-payment-pdf.js"
+      - ".github/workflows/test-accounting-tools.yml"
   push:
     paths:
       - "tools.html"
@@ -9,6 +18,7 @@ on:
       - "assets/ils-tools-catalog.js"
       - "assets/ils-accounting-advanced.js"
       - "assets/ils.css"
+      - "scripts/test-tool-export-payment-pdf.js"
       - ".github/workflows/test-accounting-tools.yml"
 
 jobs:
@@ -75,7 +85,7 @@ jobs:
             stage('launch chromium');
             browser = await chromium.launch({ headless: true });
             stage('create browser context');
-            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow', reducedMotion: 'reduce' });
+            const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow', reducedMotion: 'reduce', acceptDownloads: true });
             stage('create browser page');
             const page = await context.newPage();
             await page.addInitScript(() => {
@@ -228,7 +238,31 @@ jobs:
             });
             await page.evaluate(() => {
               window.ILS.ready = () => ({
-                from: () => ({ select: () => ({ in: () => ({ eq: async () => ({ data: [], error: null }) }) }) }),
+                from: (table) => {
+                  const tierRows = [
+                    { slug: 'tool-output-micro-9', price: 9 },
+                    { slug: 'tool-output-micro-19', price: 19 },
+                    { slug: 'tool-output-micro-29', price: 29 },
+                    { slug: 'tool-output-micro-39', price: 39 },
+                    { slug: 'accounting-print-basic', price: 45 },
+                    { slug: 'accounting-print-guided', price: 85 },
+                    { slug: 'accounting-print-professional', price: 125 },
+                    { slug: 'professional-report-basic', price: 45 },
+                    { slug: 'professional-report-guided', price: 85 },
+                    { slug: 'professional-report-professional', price: 125 }
+                  ];
+                  const serviceRows = tierRows.map((row, index) => ({ id: 'svc-' + index, slug: row.slug }));
+                  const priceRows = tierRows.map((row, index) => ({ service_id: 'svc-' + index, price: row.price, currency: 'INR', created_at: '2026-09-26T19:00:00Z' }));
+                  const query = {
+                    select() { return this; }, in() { return this; }, eq() { return this; },
+                    order() { return this; }, limit() { return this; },
+                    then(resolve, reject) {
+                      const data = table === 'services' ? serviceRows : table === 'service_prices' ? priceRows : [];
+                      return Promise.resolve({ data, error: null }).then(resolve, reject);
+                    }
+                  };
+                  return query;
+                },
                 auth: { getUser: async () => ({ data: { user: { id: 'e2e-paid-tier-user' } } }) },
                 rpc: async (name, args) => {
                   if (name === 'ils_get_professional_tool_usage' || name === 'ils_consume_professional_tool_use') {
@@ -268,7 +302,9 @@ jobs:
                 });
               }
             } finally {
-              await page.evaluate(() => { window.ILS.ready = window.__ilsOriginalReady; });
+              // Keep the deterministic paid-tier pricing fixture active for the
+              // subsequent Accounting export CTA; restore the real client after
+              // the full UI + checkout assertions below.
             }
             const tierResults = await page.evaluate(() => window.__e2eTierResults || []);
             if (JSON.stringify(tierResults) !== JSON.stringify(paidTierChecks)) {
@@ -333,7 +369,7 @@ jobs:
               }
             }
 
-            if (!resultText.includes('Print / Save as PDF')) {
+            if (!resultText.includes('Download PDF')) {
               throw new Error('Paid PDF/print export option missing');
             }
 
@@ -344,7 +380,30 @@ jobs:
               let proofSubmitted = false;
 
               const fakeSupabase = {
-                from: () => ({ select: () => ({ in: () => ({ eq: async () => ({ data: [], error: null }) }) }) }),
+                from: (table) => {
+                  const tierRows = [
+                    { slug: 'tool-output-micro-9', price: 9 },
+                    { slug: 'tool-output-micro-19', price: 19 },
+                    { slug: 'tool-output-micro-29', price: 29 },
+                    { slug: 'tool-output-micro-39', price: 39 },
+                    { slug: 'accounting-print-basic', price: 45 },
+                    { slug: 'accounting-print-guided', price: 85 },
+                    { slug: 'accounting-print-professional', price: 125 },
+                    { slug: 'professional-report-basic', price: 45 },
+                    { slug: 'professional-report-guided', price: 85 },
+                    { slug: 'professional-report-professional', price: 125 }
+                  ];
+                  const serviceRows = tierRows.map((row, index) => ({ id: 'svc-' + index, slug: row.slug }));
+                  const priceRows = tierRows.map((row, index) => ({ service_id: 'svc-' + index, price: row.price, currency: 'INR', created_at: '2026-09-26T19:00:00Z' }));
+                  const rows = table === 'services' ? serviceRows : table === 'service_prices' ? priceRows : [];
+                  const query = {
+                    select() { return this; }, in() { return this; }, eq() { return this; },
+                    order() { return this; }, limit() { return this; },
+                    maybeSingle: async () => ({ data: null, error: null }),
+                    then(resolve, reject) { return Promise.resolve({ data: rows, error: null }).then(resolve, reject); }
+                  };
+                  return query;
+                },
                 auth: {
                   getUser: async () => ({
                     data: { user: { id: 'e2e-user' } }
@@ -426,25 +485,29 @@ jobs:
               };
 
               window.__e2eProofSubmitted = false;
-              window.__ilsOriginalReady = window.ILS.ready;
+              // Preserve the original client captured before the deterministic
+              // pricing fixture was installed at the start of this test.
               window.ILS.ready = () => fakeSupabase;
             });
 
             stage('verify QR proof and report unlock');
             const exportButton = page.locator('.tool-export-buy[data-export-service="accounting-print-basic"]').first();
+            const exportJobId = await exportButton.getAttribute('data-export-job');
+            if (!exportJobId) throw new Error('Accounting export job id is missing');
             await exportButton.click();
 
-            const payNow = page.locator('#payNowBtn');
-            await payNow.waitFor({ state: 'visible', timeout: 2000 });
-            await payNow.click();
-
-            const upiButton = page.locator('#upiPaidBtn');
-            await upiButton.waitFor({ state: 'visible', timeout: 2000 });
-            if (!await page.locator('img[alt="Instant Legal Services UPI QR"]').isVisible()) {
-              throw new Error('Existing UPI QR fallback was not shown');
+            const paymentModal = page.locator('#' + exportJobId + '-payment-modal');
+            await paymentModal.waitFor({ state: 'visible', timeout: 2000 });
+            const upiButton = paymentModal.locator('#upiPaidBtn');
+            await upiButton.waitFor({ state: 'visible', timeout: 5000 });
+            if (!await paymentModal.locator('img[alt="Instant Legal Services UPI QR"]').isVisible()) {
+              throw new Error('Existing UPI QR checkout did not open immediately');
+            }
+            if (!(await paymentModal.innerText()).includes('₹45')) {
+              throw new Error('UPI checkout amount did not match the active Basic Report price');
             }
 
-            const proofPanel = page.locator('#upiProofPanel');
+            const proofPanel = paymentModal.locator('#upiProofPanel');
             if (!await proofPanel.isVisible()) {
               throw new Error('QR payment proof form was not shown');
             }
@@ -465,26 +528,21 @@ jobs:
               throw new Error('Payment proof submission RPC was not called');
             }
 
-            const exportJobId = await exportButton.getAttribute('data-export-job');
-            if (!exportJobId) {
-              throw new Error('Accounting export job id is missing');
-            }
-
             // The unlock target is the job-specific ready box inside the same
             // accounting notice. Do not infer it from button parent depth.
             const readyBox = page.locator('#' + exportJobId + '-ready');
             await readyBox.waitFor({ state: 'visible', timeout: 2000 });
 
-            if (!await readyBox.getByText('Report unlocked.', { exact: false }).count()) {
+            if (!await readyBox.getByText('Payment verified.', { exact: false }).count()) {
               throw new Error('Verified QR order did not unlock the accounting report');
             }
 
-            const printButton = readyBox.getByRole('button', { name: 'Print / Save as PDF' });
-            if (await printButton.count() !== 1) {
-              throw new Error('Verified QR proof did not unlock the PDF/print control');
+            const downloadButton = readyBox.getByRole('button', { name: 'Download PDF' });
+            if (await downloadButton.count() !== 1) {
+              throw new Error('Verified QR proof did not unlock the PDF download control');
             }
-            if (!await printButton.isVisible()) {
-              throw new Error('Unlocked PDF/print control is not visible'); 
+            if (!await downloadButton.isVisible()) {
+              throw new Error('Unlocked PDF download control is not visible');
             }
 
             stage('verify advanced accounting tools');
@@ -528,6 +586,11 @@ jobs:
             }
           })();
           NODE
+
+      - name: Verify live-priced UPI checkout and verified PDF download across all report tiers
+        env:
+          BASE_URL: http://127.0.0.1:4173/tools.html
+        run: node scripts/test-tool-export-payment-pdf.js
 
       - name: Stop local site
         if: always()

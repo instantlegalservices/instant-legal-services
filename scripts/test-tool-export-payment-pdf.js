@@ -5,7 +5,9 @@ const fs = require("node:fs");
 (async()=>{
   const browser=await chromium.launch({headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+  page.on("download",()=>{downloadCount++;});
   const errors=[];
+  let downloadCount=0;
   const accountingTiers=[
     ["tool-output-micro-9",9],["tool-output-micro-19",19],["tool-output-micro-29",29],["tool-output-micro-39",39],
     ["accounting-print-basic",45],["accounting-print-guided",85],["accounting-print-professional",125]
@@ -38,6 +40,10 @@ const fs = require("node:fs");
             const tier=tierData.find(x=>x[0]===args.p_service_slug);
             if(!tier)throw new Error("Unexpected paid PDF service slug: "+args.p_service_slug);
             await new Promise(resolve=>setTimeout(resolve,350));
+            // Each new checkout starts independently in pending state; a previous tier's paid fixture must never leak.
+            state.proofMode="pending";
+            state.proofSubmitted=false;
+            state.lastProofAmount=null;
             const order={id:"order-"+state.orders.length,order_number:"ILS-E2E-"+tier[1],amount:tier[1],currency:"INR",slug:tier[0]};
             state.orders.push(order);
             return {data:{ok:true,order_id:order.id,order_number:order.order_number,amount:order.amount,currency:"INR",status:"pending",service_name:tier[0]},error:null};
@@ -80,7 +86,7 @@ const fs = require("node:fs");
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>Array.isArray(window.ILS_TOOL_CATALOG)&&window.ILS_TOOLS,{timeout:15000});
 
-    async function exerciseTiers(tiers,expectedCount,pdfSlug){
+    async function exerciseTiers(tiers,expectedCount,pdfSlugs,expectedReportTitle,expectedReportFields){
       const workspace=page.locator("#toolWorkspace");
       await page.waitForFunction(()=>document.querySelectorAll(".tool-export-buy:not(:disabled)").length===7,{timeout:10000});
       for(const [slug,amount] of tiers){
@@ -95,7 +101,22 @@ const fs = require("node:fs");
         await modal.waitFor({state:"visible",timeout:3000});
         const callsBeforeOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.length);
         if(callsBeforeOrder!==expectedCount)throw new Error("UPI modal did not open before order RPC completed for "+slug);
-        await modal.locator('img[alt="Instant Legal Services UPI QR"]').waitFor({state:"visible",timeout:5000});
+        const qrImage=modal.locator('img[alt="Instant Legal Services UPI QR"]');
+        await page.waitForFunction(({modalId})=>{
+          const modal=document.getElementById(modalId);
+          const image=modal?.querySelector('img[alt="Instant Legal Services UPI QR"]');
+          const status=modal?.querySelector('[id$="-payment-status"]');
+          return Boolean((image&&image.getClientRects().length)||status?.classList.contains("err"));
+        },{modalId:jobId+"-payment-modal"},{timeout:15000}).catch(async error=>{
+          const state=await page.evaluate(id=>{
+            const modal=document.getElementById(id+"-payment-modal");
+            const status=document.getElementById(id+"-payment-status");
+            const image=modal?.querySelector('img[alt="Instant Legal Services UPI QR"]');
+            return {modalVisible:!!modal&&!modal.hidden,statusText:status?.innerText||"",statusClass:status?.className||"",imageSrc:image?.getAttribute("src")||null,imageComplete:image?.complete??null,imageNaturalWidth:image?.naturalWidth??null};
+          },jobId);
+          throw new Error("UPI QR checkout did not render for "+slug+". State: "+JSON.stringify(state)+"; wait: "+error.message);
+        });
+        if(await qrImage.count()!==1||!await qrImage.isVisible())throw new Error("UPI checkout returned an error instead of the QR for "+slug+": "+await modal.locator("#"+jobId+"-payment-status").innerText());
         const paymentText=await modal.locator("#"+jobId+"-payment-status").innerText();
         if(!paymentText.includes("₹"+amount))throw new Error("UPI amount mismatch for "+slug+": "+paymentText);
         if(!paymentText.includes("8445609837@axl"))throw new Error("Existing ILS UPI ID missing for "+slug);
@@ -104,31 +125,42 @@ const fs = require("node:fs");
         const lastOrder=await page.evaluate(()=>window.__ilsToolExportE2E.orders.at(-1));
         if(lastOrder.slug!==slug||lastOrder.amount!==amount)throw new Error("Server order did not use exact selected service price for "+slug);
         expectedCount++;
-        if(slug===pdfSlug){
+        if(pdfSlugs.includes(slug)){
+          const downloadsBefore=downloadCount;
+          const tierName=await button.evaluate(el=>el.closest(".card")?.querySelector("strong")?.textContent?.trim()||"");
+          if(!tierName)throw new Error("Selected report tier label is missing for "+slug);
           await modal.locator("#upiTransactionRef").fill("123456789012");
           await modal.locator("#upiPayeeName").fill("Instant Legal Services");
           await modal.locator("#upiPaymentScreenshot").setInputFiles({
             name:"payment-success.png",mimeType:"image/png",buffer:Buffer.from("fake-e2e-payment-screenshot")
           });
           const proofButton=modal.locator("#upiPaidBtn");
-          await proofButton.click();
-          await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Verification is still pending"),{timeout:5000});
-          const lockedWhilePending=await page.evaluate(id=>({
-            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
+          // The payment modal animates continuously; force the real button click after
+          // its inputs are populated so Playwright does not wait forever for a stable box.
+          await proofButton.click({force:true});
+          const proofNote=modal.locator("#upiPaidNote");
+          await page.waitForFunction(el=>el && (el.innerText.includes("Verification is still pending") || el.innerText.includes("Unable to submit payment proof") || el.innerText.includes("UPI Transaction ID") || el.innerText.includes("Please upload")),await proofNote.elementHandle(),{timeout:15000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); const buttonText=await proofButton.innerText().catch(()=>"<unavailable>"); throw new Error("Payment-proof submission did not reach server-confirmed pending or a visible error for "+slug+". Note: "+note+"; button: "+buttonText+"; wait: "+error.message); });
+          const initialProofStatus=await proofNote.innerText();
+          if(initialProofStatus.includes("Unable to submit payment proof") || initialProofStatus.includes("Please upload") || initialProofStatus.includes("UPI Transaction ID")) throw new Error("Payment-proof submission was rejected before verification for "+slug+": "+initialProofStatus);
+          await page.waitForFunction(el=>el && el.innerText.includes("Verification is still pending"),await proofNote.elementHandle(),{timeout:10000}).catch(async error=>{ const note=await proofNote.innerText().catch(()=>"<unavailable>"); throw new Error("Server pending status was not rendered for "+slug+". Current note: "+note+"; wait: "+error.message); });
+          const readyTextBeforePending=await page.locator("#"+jobId+"-ready").innerText().catch(()=>"");
+          const pendingSnapshot=await page.evaluate(id=>({
+            readyText:document.querySelector("#"+id+"-ready")?.innerText||"",
             mode:window.__ilsToolExportE2E.proofMode
           }),jobId);
-          if(lockedWhilePending.unlocked)throw new Error("Pending UPI proof incorrectly unlocked a PDF.");
+          if(pendingSnapshot.readyText!==readyTextBeforePending||downloadCount!==downloadsBefore)throw new Error("Pending UPI proof changed report access or downloaded a new PDF for "+slug+". mode="+pendingSnapshot.mode+"; readyBefore="+readyTextBeforePending+"; readyAfter="+pendingSnapshot.readyText+"; downloadCount="+downloadCount+"; before="+downloadsBefore);
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="rejected";});
-          await page.waitForFunction(()=>document.querySelector("#upiPaidNote")?.innerText.includes("Payment proof was not verified"),{timeout:15000});
-          const lockedAfterRejection=await page.evaluate(id=>({
-            unlocked:document.querySelector("#"+id+"-ready")?.innerText.includes("Payment verified")||false,
+          await page.waitForFunction(el=>el && el.innerText.includes("Payment proof was not verified"),await proofNote.elementHandle(),{timeout:15000});
+          const rejectedSnapshot=await page.evaluate(id=>({
+            readyText:document.querySelector("#"+id+"-ready")?.innerText||"",
             buttonDisabled:document.querySelector("#upiPaidBtn")?.disabled
           }),jobId);
-          if(lockedAfterRejection.unlocked||lockedAfterRejection.buttonDisabled)throw new Error("Rejected proof must remain locked and allow a corrected resubmission.");
+          if(rejectedSnapshot.readyText!==readyTextBeforePending||rejectedSnapshot.buttonDisabled||downloadCount!==downloadsBefore)throw new Error("Rejected proof must not change report access, must allow a corrected resubmission, and must never download a new PDF.");
           await page.evaluate(()=>{window.__ilsToolExportE2E.proofMode="paid";});
           const downloadPromise=page.waitForEvent("download",{timeout:10000});
-          await proofButton.click();
+          await proofButton.click({force:true});
           const download=await downloadPromise;
+          if(downloadCount!==downloadsBefore+1)throw new Error("Exactly one PDF download must occur after server-confirmed payment.");
           if(!download.suggestedFilename().endsWith(".pdf"))throw new Error("Verified payment did not trigger a PDF download.");
           const filePath=await download.path();
           const bytes=fs.readFileSync(filePath);
@@ -145,8 +177,8 @@ const fs = require("node:fs");
             }
             return chunks.join(" ");
           },Array.from(bytes));
-          for(const expected of ["Profit & Loss Report","Basic Report","ILS-E2E-45","INR 45","revenue","cogs","gross"]){
-            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content: "+expected);
+          for(const expected of [expectedReportTitle,tierName,"ILS-E2E-"+amount,"INR "+amount,...expectedReportFields]){
+            if(!pdfText.toLowerCase().includes(expected.toLowerCase()))throw new Error("Downloaded PDF is missing verified report content for "+slug+": "+expected+"; extracted text: "+pdfText.slice(0,1800));
           }
           const proofAmount=await page.evaluate(()=>window.__ilsToolExportE2E.lastProofAmount);
           if(proofAmount!==amount)throw new Error("UPI proof amount was not the exact selected price.");
@@ -169,17 +201,19 @@ const fs = require("node:fs");
     await page.locator("#toolWorkspace #acOtherIncome").fill("5000");
     await page.locator("#toolWorkspace #acOtherExpense").fill("3000");
     await page.locator("#toolWorkspace #acMake").click();
-    let orderCount=await exerciseTiers(accountingTiers,0,"accounting-print-basic");
+    const allAccountingPdfSlugs=accountingTiers.map(([slug])=>slug);
+    const allProfessionalPdfSlugs=standardTiers.map(([slug])=>slug);
+    let orderCount=await exerciseTiers(accountingTiers,0,allAccountingPdfSlugs,"Accounting Computation",["revenue","cost","gross"]);
 
     await page.locator('.tool-card .tool-open[data-tool="gst-calculator"]').click();
     await page.locator("#gstAmount").fill("1000");
     await page.locator("#gstRate").fill("18");
     await page.locator("#gstCalc").click();
-    orderCount=await exerciseTiers(standardTiers,orderCount,"__no_payment__");
+    orderCount=await exerciseTiers(standardTiers,orderCount,allProfessionalPdfSlugs,"GST Calculator Report",["base","tax","total"]);
 
     if(errors.length)throw new Error("Browser errors: "+errors.join(" | "));
     console.log("PASS: CA/finance PDF tiers map to accounting-print services; GST/other tools map to professional-report services.");
     console.log("PASS: all 14 category-specific tier choices use current server prices and immediately open existing UPI QR checkout.");
-    console.log("PASS: verified UPI proof triggers a valid downloadable PDF containing the selected tool's report data.");
+    console.log("PASS: verified UPI proof triggers a valid downloadable PDF in both accounting and professional report categories.");
   }finally{await browser.close();}
 })().catch(error=>{console.error("ILS_TOOL_EXPORT_PAYMENT_PDF_E2E_FAILURE:",error.stack||error);process.exitCode=1;});
