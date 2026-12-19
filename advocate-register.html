@@ -950,12 +950,9 @@ stateNames
 ===================================================== */
 
 /*
-  The registration form deliberately avoids inventing
-  district names. For states where a verified local list
-  is not embedded below, the district field remains usable
-  through the manual court entry.
-
-  Core frequently-used states have district lists here.
+  Complete bundled State/UT district data is loaded locally
+  from assets/india-state-districts.js for all 36 entries.
+  No external API or partial fallback list is required.
 */
 
 const districts=window.ILS_STATE_DISTRICTS||{};
