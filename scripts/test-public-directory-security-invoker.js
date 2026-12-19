@@ -12,6 +12,7 @@ const reconciliation = fs.readFileSync(
 ).toLowerCase();
 const admin = fs.readFileSync("admin.html", "utf8");
 const extension = fs.readFileSync("supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql", "utf8").toLowerCase();
+const aclMigration = fs.readFileSync("supabase/migrations/20261219200000_restore_public_directory_column_grants.sql", "utf8").toLowerCase();
 const registration = fs.readFileSync("advocate-register.html", "utf8");
 const districtAsset = fs.readFileSync("assets/india-state-districts.js", "utf8");
 const professionalFunction = fs.readFileSync("supabase/functions/register-professional/index.ts", "utf8");
@@ -112,4 +113,15 @@ assert.ok(directoryPage.includes("Object.keys(window.ILS_STATE_DISTRICTS"));
 assert.ok(directoryPage.includes("Verified HR Professional"));
 assert.ok(directoryPage.includes("Verified GST Practitioner"));
 
-console.log("PASS: public directory privacy, HR/GST visibility, approved-only photo access, all-state district mapping, and professional photo requirements.");
+
+for (const token of [
+  "revoke all privileges on table",
+  "revoke select on table",
+  "grant select (",
+  "mobile",
+  "photo_storage_path",
+  "ils_admin_list_professional_join_requests"
+]) {
+  assert.ok(aclMigration.includes(token), "missing public directory ACL hardening contract: " + token);
+}
+\nconsole.log("PASS: public directory ACL, privacy, HR/GST visibility, approved-only photo access, all-state district mapping, and professional photo requirements.");
