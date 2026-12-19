@@ -42,9 +42,6 @@ CREATE POLICY ils_public_directory_select_approved
     AND lower(coalesce(nullif(trim(verification_status),''),nullif(trim(status),''),'pending')) = 'approved'
   );
 
-GRANT SELECT (photo_storage_path) ON public.advocate_registrations TO anon, authenticated;
-GRANT SELECT (photo_storage_path) ON public.professional_join_requests TO anon, authenticated;
-
 CREATE OR REPLACE VIEW public.ils_public_advocate_directory
 WITH (security_invoker = true)
 AS
@@ -64,7 +61,7 @@ SELECT
   ar.public_profile,
   ar.created_at,
   'advocate'::text AS professional_type,
-  ar.photo_storage_path
+  NULL::text AS photo_storage_path
 FROM public.advocate_registrations ar
 WHERE coalesce(ar.public_profile,false) = true
   AND lower(coalesce(nullif(trim(ar.verification_status),''),nullif(trim(ar.status),''),'pending')) = 'approved'
@@ -91,7 +88,7 @@ SELECT
   pj.public_profile,
   pj.created_at,
   pj.professional_type,
-  pj.photo_storage_path
+  NULL::text AS photo_storage_path
 FROM public.professional_join_requests pj
 WHERE pj.professional_type IN ('ca','cs','hr','gst_practitioner')
   AND coalesce(pj.public_profile,false) = true
@@ -123,6 +120,32 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.ils_is_public_profile_photo(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ils_is_public_profile_photo(text) TO anon, authenticated;
+
+-- Return only approved, opted-in photo paths without granting direct table SELECT.
+CREATE OR REPLACE FUNCTION public.ils_public_profile_photo_paths(p_profile_ids bigint[])
+RETURNS TABLE(profile_id bigint, photo_storage_path text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT ar.id, ar.photo_storage_path
+  FROM public.advocate_registrations ar
+  WHERE ar.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
+    AND coalesce(ar.public_profile,false) = true
+    AND lower(coalesce(nullif(trim(ar.verification_status),''),nullif(trim(ar.status),''),'pending')) = 'approved'
+    AND nullif(trim(ar.photo_storage_path),'') IS NOT NULL
+  UNION ALL
+  SELECT -pj.id, pj.photo_storage_path
+  FROM public.professional_join_requests pj
+  WHERE -pj.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
+    AND pj.professional_type IN ('ca','cs','hr','gst_practitioner')
+    AND coalesce(pj.public_profile,false) = true
+    AND lower(coalesce(nullif(trim(pj.verification_status),''),nullif(trim(pj.status),''),'pending')) = 'approved'
+    AND nullif(trim(pj.photo_storage_path),'') IS NOT NULL;
+$function$;
+REVOKE ALL ON FUNCTION public.ils_public_profile_photo_paths(bigint[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ils_public_profile_photo_paths(bigint[]) TO anon, authenticated;
 
 DROP POLICY IF EXISTS ils_public_approved_profile_photo_read ON storage.objects;
 CREATE POLICY ils_public_approved_profile_photo_read
