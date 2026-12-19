@@ -6,7 +6,7 @@ const source = fs.readFileSync("supabase/functions/register-professional/index.t
 const start = source.indexOf("const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;");
 const end = source.indexOf("function getAdminKey()", start);
 assert.ok(start >= 0 && end > start, "body-limit helper must be present before admin-key resolution");
-const helper = source.slice(start, end);
+const helper = source.slice(start, end).replace("const chunks: Uint8Array[] = [];", "const chunks = [];");
 const context = {
   TextDecoder,
   JSON,
