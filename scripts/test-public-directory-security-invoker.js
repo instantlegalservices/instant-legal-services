@@ -11,6 +11,12 @@ const reconciliation = fs.readFileSync(
   "utf8"
 ).toLowerCase();
 const admin = fs.readFileSync("admin.html", "utf8");
+const extension = fs.readFileSync("supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql", "utf8").toLowerCase();
+const registration = fs.readFileSync("advocate-register.html", "utf8");
+const districtAsset = fs.readFileSync("assets/india-state-districts.js", "utf8");
+const professionalFunction = fs.readFileSync("supabase/functions/register-professional/index.ts", "utf8");
+const directoryCore = fs.readFileSync("assets/ils-core.js", "utf8");
+const directoryPage = fs.readFileSync("advocates.html", "utf8");
 const compatibility = fs.readFileSync(
   "supabase/migrations/20261210181500_restore_advocate_admin_crm_columns.sql",
   "utf8"
@@ -72,4 +78,33 @@ for (const token of ["ils_admin_list_advocate_registrations", "ils_admin_list_pr
   assert.ok(reconciliation.includes(token), "reconciliation migration missing security contract: " + token);
 }
 assert.doesNotMatch(reconciliation, /drop\s+table|delete\s+from/);
-console.log("PASS: public professional directory migration preserves the view API while enforcing invoker mode, opt-in approval RLS, column-scoped source grants, and read-only public views.");
+
+for (const token of [
+  "professional_type in ('ca','cs','hr','gst_practitioner')",
+  "ils_guard_professional_public_profile",
+  "trg_ils_guard_professional_public_profile",
+  "photo_storage_path",
+  "ils_is_public_profile_photo",
+  "ils_public_approved_profile_photo_read",
+  "create or replace view public.ils_public_advocate_directory",
+  "security_invoker = true"
+]) {
+  assert.ok(extension.includes(token), "missing professional visibility/photo contract: " + token);
+}
+const districtJson = JSON.parse(districtAsset.match(/window\\.ILS_STATE_DISTRICTS = (.*);/s)[1]);
+assert.equal(Object.keys(districtJson).length, 36, "district asset must cover all 36 States/UTs");
+assert.ok(Object.values(districtJson).reduce((n, items) => n + items.length, 0) >= 700, "district asset must contain broad district coverage");
+const stateBlock = registration.match(/const stateNames = \\[([\\s\\S]*?)\\];/)[1];
+for (const match of stateBlock.matchAll(/"([^"]+)"/g)) {
+  assert.ok(districtJson[match[1]], "missing district mapping for state/UT " + match[1]);
+}
+assert.ok(registration.includes("assets/india-state-districts.js"));
+assert.ok(registration.includes("Please add your profile photo before submitting"));
+assert.ok(professionalFunction.includes("photoRequired = [\\"ca\\",\\"cs\\",\\"hr\\",\\"gst_practitioner\\"].includes(professionalType)"));
+assert.ok(professionalFunction.includes("MAX_REGISTRATION_BODY_BYTES"));
+assert.ok(professionalFunction.includes('.from("advocate-photo-pending")'));
+assert.ok(directoryCore.includes("createSignedUrl(row.photo_storage_path, 3600)"));
+assert.ok(directoryPage.includes("Verified HR Professional"));
+assert.ok(directoryPage.includes("Verified GST Practitioner"));
+
+console.log("PASS: public directory privacy, HR/GST visibility, approved-only photo access, all-state district mapping, and professional photo requirements.");
