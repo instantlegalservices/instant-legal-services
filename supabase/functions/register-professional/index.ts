@@ -54,10 +54,10 @@ function decodeBase64Bytes(value){
 
 const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
 
-async function readJsonBodyLimited(req: Request) {
+async function readJsonBodyLimited(req) {
   const declaredLength = Number(req.headers.get("content-length") || 0);
   if (declaredLength > MAX_REGISTRATION_BODY_BYTES) {
-    return { ok: false as const, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+    return { ok: false, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
   }
   if (!req.body) {
     return { ok: false as const, response: json({ok:false,message:"Registration request body is required.",code:"INVALID_BODY"},400) };
@@ -86,7 +86,7 @@ async function readJsonBodyLimited(req: Request) {
     offset += chunk.byteLength;
   }
   try {
-    return { ok: true as const, value: JSON.parse(new TextDecoder().decode(body)) };
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(body)) };
   } catch (_) {
     return { ok: false as const, response: json({ok:false,message:"Registration request body is invalid.",code:"INVALID_BODY"},400) };
   }
