@@ -6,6 +6,7 @@ on:
       - "supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql"
       - "supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql"
       - "supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql"
+      - "supabase/migrations/20261219200000_restore_public_directory_column_grants.sql"
       - "scripts/test-public-directory-security-invoker.sql"
       - "scripts/test-public-directory-security-invoker.js"
       - "advocate-register.html"
