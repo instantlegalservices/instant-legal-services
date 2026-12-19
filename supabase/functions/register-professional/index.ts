@@ -17,6 +17,24 @@ function json(body,status=200){
 
 function clean(v){return String(v??"").trim();}
 function selectedServiceCount(v){return clean(v).split("|").map(x=>x.trim()).filter(Boolean).length;}
+const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+
+function validImageSignature(bytes, contentType) {
+  if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (contentType === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v, i) => bytes[i] === v);
+  if (contentType === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
+  return false;
+}
+
+async function enqueuePhotoCleanup(admin, path, entityType) {
+  const { error } = await admin.rpc("ils_enqueue_storage_cleanup", {
+    p_items: [{ bucket: "advocate-photo-pending", path }],
+    p_entity_type: entityType,
+    p_entity_id: crypto.randomUUID(),
+    p_actor_user_id: null
+  });
+  if (error) console.error("registration photo cleanup enqueue failed");
+}
 
 function decodeBase64Bytes(value){
   const raw=clean(value);
@@ -50,6 +68,7 @@ Deno.serve(async(req)=>{
   let admin=null;
   let createdUserId=null;
   let uploadedPhotoPath=null;
+  let registrationSucceeded=false;
 
   try{
     const b=await req.json();
@@ -125,6 +144,10 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Profile photo must be a valid JPG, PNG or WebP file no larger than 2 MB.",code:"INVALID_PHOTO"},400);
     if(photoBytes && !["image/jpeg","image/png","image/webp"].includes(photoContentType))
       return json({ok:false,message:"Profile photo must be JPG, PNG or WebP.",code:"INVALID_PHOTO_TYPE"},400);
+    if(photoBytes && photoBytes.byteLength > MAX_PROFILE_PHOTO_BYTES)
+      return json({ok:false,message:"Profile photo must not exceed 2 MB.",code:"INVALID_PHOTO"},400);
+    if(photoBytes && !validImageSignature(photoBytes, photoContentType))
+      return json({ok:false,message:"Profile photo content does not match its selected image type.",code:"INVALID_PHOTO_SIGNATURE"},400);
     if(photoBytes && !["jpg","jpeg","png","webp"].includes(photoExtension))
       return json({ok:false,message:"Invalid profile photo format.",code:"INVALID_PHOTO_FORMAT"},400);
 
@@ -218,9 +241,6 @@ Deno.serve(async(req)=>{
 
     if(insertError||!inserted?.id){
       console.error("register-professional insert",insertError);
-      if(uploadedPhotoPath){
-        await admin.storage.from("advocate-photo-pending").remove([uploadedPhotoPath]).catch(cleanup=>console.error("register-professional photo cleanup",cleanup));
-      }
       if(createdUserId){
         await admin.auth.admin.deleteUser(createdUserId).catch(cleanup=>console.error("register-professional auth cleanup",cleanup));
         createdUserId=null;
@@ -228,6 +248,7 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Unable to save this registration right now. Please try again.",code:"INSERT_ERROR"},500);
     }
 
+    registrationSucceeded=true;
     return json({
       ok:true,
       request_id:inserted.id,
@@ -240,12 +261,13 @@ Deno.serve(async(req)=>{
     });
   }catch(error){
     console.error("register-professional unexpected",error);
-    if(admin&&uploadedPhotoPath){
-      await admin.storage.from("advocate-photo-pending").remove([uploadedPhotoPath]).catch(cleanup=>console.error("register-professional photo cleanup",cleanup));
-    }
     if(admin&&createdUserId){
       await admin.auth.admin.deleteUser(createdUserId).catch(cleanup=>console.error("register-professional unexpected cleanup",cleanup));
     }
     return json({ok:false,message:"Registration could not be completed right now. Please try again.",code:"SERVICE_ERROR"},500);
+  }finally{
+    if(admin && uploadedPhotoPath && !registrationSucceeded){
+      await enqueuePhotoCleanup(admin, uploadedPhotoPath, "professional_registration_attempt");
+    }
   }
 });
