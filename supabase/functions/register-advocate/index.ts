@@ -19,6 +19,24 @@ function json(body: unknown, status = 200) {
 function clean(value: unknown): string {
   return String(value ?? "").trim();
 }
+const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+
+function validImageSignature(bytes: Uint8Array, contentType: string): boolean {
+  if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (contentType === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v, i) => bytes[i] === v);
+  if (contentType === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
+  return false;
+}
+
+async function enqueuePhotoCleanup(admin: ReturnType<typeof createClient>, path: string) {
+  const { error } = await admin.rpc("ils_enqueue_storage_cleanup", {
+    p_items: [{ bucket: "advocate-photo-pending", path }],
+    p_entity_type: "advocate_registration_attempt",
+    p_entity_id: crypto.randomUUID(),
+    p_actor_user_id: null,
+  });
+  if (error) console.error("register-advocate photo cleanup enqueue failed");
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -33,6 +51,7 @@ Deno.serve(async (req: Request) => {
   let createdUserId: string | null = null;
   let uploadedPhotoPath: string | null = null;
   let admin: ReturnType<typeof createClient> | null = null;
+  let registrationSucceeded = false;
 
   try {
     try {
@@ -104,7 +123,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, message: "Undertaking signature must match the advocate's full name.", code: "SIGNATURE_MISMATCH" });
     }
 
-    if (!photoPath.startsWith("pending/")) {
+    if (!/^pending\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp)$/i.test(photoPath)) {
       return json({ ok: false, message: "Invalid private photo path.", code: "INVALID_PHOTO_PATH" });
     }
 
@@ -140,6 +159,15 @@ Deno.serve(async (req: Request) => {
 
     // The photo has already been uploaded by the browser. Keep the exact path for cleanup on failure.
     uploadedPhotoPath = photoPath;
+    const { data: photo, error: photoError } = await admin.storage.from("advocate-photo-pending").download(photoPath);
+    if (photoError || !photo) {
+      return json({ ok: false, message: "Profile photo could not be verified. Please upload it again.", code: "PHOTO_NOT_FOUND" });
+    }
+    const photoBytes = new Uint8Array(await photo.arrayBuffer());
+    const photoType = (photo.type || "").toLowerCase();
+    if (photoBytes.byteLength <= 0 || photoBytes.byteLength > MAX_PROFILE_PHOTO_BYTES || !validImageSignature(photoBytes, photoType)) {
+      return json({ ok: false, message: "Profile photo must be a valid JPG, PNG or WebP file no larger than 2 MB.", code: "INVALID_PHOTO" });
+    }
 
     const { data: existing, error: existingError } = await admin
       .from("advocate_registrations")
@@ -262,6 +290,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    registrationSucceeded = true;
     return json({
       ok: true,
       advocate_id: inserted.id,
@@ -281,5 +310,9 @@ Deno.serve(async (req: Request) => {
       message: "Registration could not be completed right now. Please try again.",
       code: "REGISTRATION_SERVICE_ERROR",
     });
+  } finally {
+    if (!registrationSucceeded && admin && uploadedPhotoPath) {
+      await enqueuePhotoCleanup(admin, uploadedPhotoPath);
+    }
   }
 });
