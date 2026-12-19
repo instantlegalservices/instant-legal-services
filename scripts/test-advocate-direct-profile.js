@@ -19,6 +19,8 @@ const { chromium } = require("playwright");
         window.__ilsQueries = [];
         window.supabase = {
           createClient: () => ({
+            rpc: async () => ({ data: [], error: null }),
+            storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: null }) }) },
             from: table => ({
               select: () => {
                 const state = { table, filters: [] };
