@@ -47,4 +47,16 @@ assert.ok(workerHandler.includes("storage.from(item.bucket_id).remove([item.obje
 assert.ok(deletion.includes("storage cleanup has been queued"));
 assert.ok(!deletion.includes("storage.from(bucket).remove"),
   "deletion handler must not perform a second non-durable cleanup attempt");
-console.log("ADMIN_STORAGE_CLEANUP_RETRY_CONTRACT=PASS");
+const advocateRegistration = fs.readFileSync("supabase/functions/register-advocate/index.ts", "utf8");
+const professionalRegistration = fs.readFileSync("supabase/functions/register-professional/index.ts", "utf8");
+for (const [name, source] of [["register-advocate", advocateRegistration], ["register-professional", professionalRegistration]]) {
+  assert.ok(source.includes("validImageSignature"), name + " must verify image file signatures");
+  assert.ok(source.includes("ils_enqueue_storage_cleanup"), name + " must use the existing durable cleanup queue");
+  assert.ok(source.includes("registrationSucceeded") && source.includes("finally"), name + " must enqueue failed photo lifecycle cleanup");
+}
+assert.ok(advocateRegistration.includes("PHOTO_NOT_FOUND"), "advocate registration must verify that the browser-uploaded photo exists");
+assert.ok(advocateRegistration.includes("MAX_PROFILE_PHOTO_BYTES"), "advocate registration must enforce the photo size limit");
+assert.ok(professionalRegistration.includes("INVALID_PHOTO_SIGNATURE"), "professional registration must reject mismatched image bytes");
+assert.ok(professionalRegistration.includes("expectedExtension"), "professional registration must enforce extension/MIME consistency");
+console.log("REGISTRATION_PHOTO_HARDENING_CONTRACT=PASS");
+
