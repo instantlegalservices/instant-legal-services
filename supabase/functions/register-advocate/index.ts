@@ -21,6 +21,19 @@ function clean(value: unknown): string {
 }
 const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
 
+function decodeBase64Photo(value: string): Uint8Array | null {
+  const normalized = value.replace(/^data:[^;]+;base64,/i, "").replace(/\s/g, "");
+  if (!normalized || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) return null;
+  try {
+    const binary = atob(normalized);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
 function validImageSignature(bytes: Uint8Array, contentType: string): boolean {
   if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (contentType === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v, i) => bytes[i] === v);
@@ -75,7 +88,9 @@ Deno.serve(async (req: Request) => {
     const password = String(body.password ?? "");
     const undertakingAccepted = body.undertaking_accepted === true;
     const undertakingSignedName = clean(body.undertaking_signed_name);
-    const photoPath = clean(body.photo_storage_path);
+    const photoDataBase64 = clean(body.photo_data_base64);
+    const photoContentType = clean(body.photo_content_type).toLowerCase();
+    const photoExtension = clean(body.photo_extension).toLowerCase();
 
     const missing: string[] = [];
     if (!advocateName) missing.push("advocate name");
@@ -89,7 +104,7 @@ Deno.serve(async (req: Request) => {
     if (!clean(body.primary_practice_area)) missing.push("practice area");
     if (!clean(body.years_of_practice)) missing.push("years of practice");
     if (!password) missing.push("password");
-    if (!photoPath) missing.push("profile photo");
+    if (!photoDataBase64) missing.push("profile photo");
     if (!undertakingAccepted) missing.push("ILS undertaking acceptance");
     if (!undertakingSignedName) missing.push("undertaking signature");
 
@@ -125,8 +140,20 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, message: "Undertaking signature must match the advocate's full name.", code: "SIGNATURE_MISMATCH" });
     }
 
-    if (!/^pending\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp)$/i.test(photoPath)) {
-      return json({ ok: false, message: "Invalid private photo path.", code: "INVALID_PHOTO_PATH" });
+    const allowedPhotoExtensions: Record<string, string[]> = {
+      "image/jpeg": ["jpg", "jpeg"],
+      "image/png": ["png"],
+      "image/webp": ["webp"],
+    };
+    const photoBytes = decodeBase64Photo(photoDataBase64);
+    if (!photoBytes || photoBytes.byteLength <= 0 || photoBytes.byteLength > MAX_PROFILE_PHOTO_BYTES) {
+      return json({ ok: false, message: "Profile photo must be a valid JPG, PNG or WebP file no larger than 2 MB.", code: "INVALID_PHOTO" });
+    }
+    if (!allowedPhotoExtensions[photoContentType] || !allowedPhotoExtensions[photoContentType].includes(photoExtension)) {
+      return json({ ok: false, message: "Profile photo format does not match its content type.", code: "INVALID_PHOTO_FORMAT" });
+    }
+    if (!validImageSignature(photoBytes, photoContentType)) {
+      return json({ ok: false, message: "Profile photo content does not match its selected image type.", code: "INVALID_PHOTO_SIGNATURE" });
     }
 
     // District is intentionally optional for High Court / Supreme Court registrations.
@@ -159,16 +186,21 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // The photo has already been uploaded by the browser. Keep the exact path for cleanup on failure.
+    // Store the validated photo server-side. This avoids mobile-browser Storage
+    // preflight/network failures and keeps pending uploads behind the service role.
+    const safePhotoExtension = photoExtension === "jpeg" ? "jpg" : photoExtension;
+    const photoPath = `pending/${crypto.randomUUID()}.${safePhotoExtension}`;
     uploadedPhotoPath = photoPath;
-    const { data: photo, error: photoError } = await admin.storage.from("advocate-photo-pending").download(photoPath);
-    if (photoError || !photo) {
-      return json({ ok: false, message: "Profile photo could not be verified. Please upload it again.", code: "PHOTO_NOT_FOUND" });
-    }
-    const photoBytes = new Uint8Array(await photo.arrayBuffer());
-    const photoType = (photo.type || "").toLowerCase();
-    if (photoBytes.byteLength <= 0 || photoBytes.byteLength > MAX_PROFILE_PHOTO_BYTES || !validImageSignature(photoBytes, photoType)) {
-      return json({ ok: false, message: "Profile photo must be a valid JPG, PNG or WebP file no larger than 2 MB.", code: "INVALID_PHOTO" });
+    const { error: photoUploadError } = await admin.storage
+      .from("advocate-photo-pending")
+      .upload(photoPath, photoBytes, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: photoContentType,
+      });
+    if (photoUploadError) {
+      console.error("register-advocate server-side photo upload failed");
+      return json({ ok: false, message: "Profile photo could not be uploaded. Please try again.", code: "PHOTO_UPLOAD_ERROR" }, 502);
     }
 
     const { data: existing, error: existingError } = await admin
