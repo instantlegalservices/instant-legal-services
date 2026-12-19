@@ -52,6 +52,46 @@ function decodeBase64Bytes(value){
   }
 }
 
+const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
+
+async function readJsonBodyLimited(req: Request) {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REGISTRATION_BODY_BYTES) {
+    return { ok: false as const, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+  }
+  if (!req.body) {
+    return { ok: false as const, response: json({ok:false,message:"Registration request body is required.",code:"INVALID_BODY"},400) };
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRATION_BODY_BYTES) {
+        await reader.cancel();
+        return { ok: false as const, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true as const, value: JSON.parse(new TextDecoder().decode(body)) };
+  } catch (_) {
+    return { ok: false as const, response: json({ok:false,message:"Registration request body is invalid.",code:"INVALID_BODY"},400) };
+  }
+}
+
 function getAdminKey(){
   const raw=clean(Deno.env.get("SUPABASE_SECRET_KEYS"));
   if(raw){
@@ -73,7 +113,7 @@ Deno.serve(async(req)=>{
   let registrationSucceeded=false;
 
   try{
-    const b=await req.json();
+    const parsedBody = await readJsonBodyLimited(req);\n    if (!parsedBody.ok) return parsedBody.response;\n    const b = parsedBody.value;
 
     const professionalType=clean(b.professional_type).toLowerCase();
     const fullName=clean(b.full_name);
