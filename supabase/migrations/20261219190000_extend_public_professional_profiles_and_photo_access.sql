@@ -17,7 +17,14 @@ BEGIN
 END;
 $function$;
 
--- Keep the existing trigger; only its existing guard function's allowed types change.
+DROP TRIGGER IF EXISTS trg_ils_guard_professional_public_profile
+  ON public.professional_join_requests;
+CREATE TRIGGER trg_ils_guard_professional_public_profile
+BEFORE INSERT OR UPDATE OF professional_type,status,verification_status,public_profile
+ON public.professional_join_requests
+FOR EACH ROW
+EXECUTE FUNCTION public.ils_guard_professional_public_profile();
+
 UPDATE public.professional_join_requests
 SET public_profile = false
 WHERE professional_type NOT IN ('ca','cs','hr','gst_practitioner')
