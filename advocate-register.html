@@ -1258,6 +1258,9 @@ function configureProfessionalRole(role){
   $("regForm").style.display="none";
   rolePanel.style.display="block";
   const assistant=role==="assistant_associate";
+  $("ilsProfPhotoStatus").textContent=assistant
+    ? "JPG, PNG or WebP · Maximum 2 MB · Optional"
+    : "JPG, PNG or WebP · Maximum 2 MB · Required for CA, CS, HR and GST Practitioner";
   $("ilsAssistantSection").classList.toggle("show",assistant);
   $("ilsProfessionalPhotoSection").classList.toggle("show",true);
   $("ilsProfessionalCredentials").classList.toggle("show",!assistant);
