@@ -67,7 +67,7 @@ SELECT
   ar.photo_storage_path
 FROM public.advocate_registrations ar
 WHERE coalesce(ar.public_profile,false) = true
-  AND coalesce(nullif(trim(ar.verification_status),''),nullif(trim(ar.status),''),'pending') = 'approved'
+  AND lower(coalesce(nullif(trim(ar.verification_status),''),nullif(trim(ar.status),''),'pending')) = 'approved'
 UNION ALL
 SELECT
   -pj.id AS id,
@@ -95,7 +95,7 @@ SELECT
 FROM public.professional_join_requests pj
 WHERE pj.professional_type IN ('ca','cs','hr','gst_practitioner')
   AND coalesce(pj.public_profile,false) = true
-  AND coalesce(nullif(trim(pj.verification_status),''),nullif(trim(pj.status),''),'pending') = 'approved';
+  AND lower(coalesce(nullif(trim(pj.verification_status),''),nullif(trim(pj.status),''),'pending')) = 'approved';
 
 -- The helper only reveals whether a requested private-bucket object belongs to an approved,
 -- explicitly public directory profile. It does not expose private application rows.
