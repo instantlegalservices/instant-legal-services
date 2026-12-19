@@ -29,6 +29,7 @@ function validImageSignature(bytes: Uint8Array, contentType: string): boolean {
 }
 
 async function enqueuePhotoCleanup(admin: ReturnType<typeof createClient>, path: string) {
+  try {
   const { error } = await admin.rpc("ils_enqueue_storage_cleanup", {
     p_items: [{ bucket: "advocate-photo-pending", path }],
     p_entity_type: "advocate_registration_attempt",
@@ -36,6 +37,7 @@ async function enqueuePhotoCleanup(admin: ReturnType<typeof createClient>, path:
     p_actor_user_id: null,
   });
   if (error) console.error("register-advocate photo cleanup enqueue failed");
+  } catch (_) { console.error("register-advocate photo cleanup enqueue failed"); }
 }
 
 Deno.serve(async (req: Request) => {
