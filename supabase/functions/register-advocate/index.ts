@@ -23,7 +23,8 @@ const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
 
 function decodeBase64Photo(value: string): Uint8Array | null {
   const normalized = value.replace(/^data:[^;]+;base64,/i, "").replace(/\s/g, "");
-  if (!normalized || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) return null;
+  const maxEncodedLength = 4 * Math.ceil(MAX_PROFILE_PHOTO_BYTES / 3);
+  if (!normalized || normalized.length > maxEncodedLength || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) return null;
   try {
     const binary = atob(normalized);
     const bytes = new Uint8Array(binary.length);
