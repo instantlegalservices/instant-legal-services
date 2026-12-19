@@ -94,6 +94,9 @@ WHERE pj.professional_type IN ('ca','cs','hr','gst_practitioner')
   AND coalesce(pj.public_profile,false) = true
   AND lower(coalesce(nullif(trim(pj.verification_status),''),nullif(trim(pj.status),''),'pending')) = 'approved';
 
+REVOKE SELECT (photo_storage_path) ON public.advocate_registrations FROM anon, authenticated;
+REVOKE SELECT (photo_storage_path) ON public.professional_join_requests FROM anon, authenticated;
+
 -- The helper only reveals whether a requested private-bucket object belongs to an approved,
 -- explicitly public directory profile. It does not expose private application rows.
 CREATE OR REPLACE FUNCTION public.ils_is_public_profile_photo(p_path text)
