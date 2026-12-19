@@ -60,7 +60,7 @@ async function readJsonBodyLimited(req) {
     return { ok: false, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
   }
   if (!req.body) {
-    return { ok: false as const, response: json({ok:false,message:"Registration request body is required.",code:"INVALID_BODY"},400) };
+    return { ok: false, response: json({ok:false,message:"Registration request body is required.",code:"INVALID_BODY"},400) };
   }
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -72,7 +72,7 @@ async function readJsonBodyLimited(req) {
       total += value.byteLength;
       if (total > MAX_REGISTRATION_BODY_BYTES) {
         await reader.cancel();
-        return { ok: false as const, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+        return { ok: false, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
       }
       chunks.push(value);
     }
@@ -88,7 +88,7 @@ async function readJsonBodyLimited(req) {
   try {
     return { ok: true, value: JSON.parse(new TextDecoder().decode(body)) };
   } catch (_) {
-    return { ok: false as const, response: json({ok:false,message:"Registration request body is invalid.",code:"INVALID_BODY"},400) };
+    return { ok: false, response: json({ok:false,message:"Registration request body is invalid.",code:"INVALID_BODY"},400) };
   }
 }
 
