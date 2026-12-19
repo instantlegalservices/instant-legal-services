@@ -225,8 +225,7 @@ window.ILS = (() => {
         status,
         public_profile,
         created_at,
-        professional_type,
-        photo_storage_path
+        professional_type
       `);
 
     if (id) {
@@ -288,15 +287,23 @@ window.ILS = (() => {
 
     let rows = data || [];
 
-    rows = await Promise.all(rows.map(async row => {
-      if (row.photo_storage_path && !row.photo_url && !row.profile_photo_url) {
-        const { data: signed, error: signedError } = await client.storage
-          .from("advocate-photo-pending")
-          .createSignedUrl(row.photo_storage_path, 3600);
-        if (!signedError && signed?.signedUrl) row.photo_url = signed.signedUrl;
-      }
-      return row;
-    }));
+    const { data: photoRows, error: photoRowsError } = await client.rpc(
+      "ils_public_profile_photo_paths",
+      { p_profile_ids: rows.map(row => Number(row.id)) }
+    );
+    if (!photoRowsError && Array.isArray(photoRows)) {
+      const photoPaths = new Map(photoRows.map(item => [String(item.profile_id), item.photo_storage_path]));
+      rows = await Promise.all(rows.map(async row => {
+        const path = photoPaths.get(String(row.id));
+        if (path && !row.photo_url && !row.profile_photo_url) {
+          const { data: signed, error: signedError } = await client.storage
+            .from("advocate-photo-pending")
+            .createSignedUrl(path, 3600);
+          if (!signedError && signed?.signedUrl) row.photo_url = signed.signedUrl;
+        }
+        return row;
+      }));
+    }
 
     if (featured && rows.length > limit) {
 
