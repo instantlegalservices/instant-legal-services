@@ -26,7 +26,938 @@
 <script src="assets/pwa.js" defer></script>
 
 <style>
-/* Complete India State/UT district map is loaded from the bundled local asset. */
+/* Registration enhancements */
+
+.reg-photo-box{
+  border:1px dashed rgba(255,255,255,.25);
+  border-radius:18px;
+  padding:18px;
+  margin:8px 0 20px;
+  text-align:center;
+  background:rgba(255,255,255,.025);
+}
+
+.photo-preview{
+  width:125px;
+  height:125px;
+  object-fit:cover;
+  border-radius:16px;
+  display:none;
+  margin:0 auto 14px;
+  border:2px solid rgba(255,255,255,.15);
+}
+
+.photo-actions{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+
+.photo-actions label{
+  cursor:pointer;
+}
+.ils-file-input{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
+
+.practice-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:8px;
+}
+.ils-dropdown{position:relative;margin-top:8px}
+.ils-dropdown-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.ils-dropdown-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 7px);z-index:9000;max-height:320px;overflow:auto;padding:10px;border:1px solid rgba(244,195,91,.25);border-radius:15px;background:#0a1a2b;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.ils-dropdown.open .ils-dropdown-menu{display:block}
+.ils-dropdown-menu .practice-grid{margin-top:0}
+.ils-dropdown-menu label{font-size:12px}
+.ils-selection-summary{font-size:12px;opacity:.75;margin-top:6px}
+.ils-prof-section{padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:15px;background:rgba(255,255,255,.025);margin-top:14px}
+.ils-conditional{display:none}
+.ils-conditional.show{display:block}
+.ils-credential-conditional{display:none}
+.ils-credential-conditional.show{display:block}
+.ils-undertaking{padding:14px;border:1px solid rgba(244,195,91,.22);border-radius:15px;background:rgba(244,195,91,.05);margin-top:15px;line-height:1.55}
+@media(max-width:650px){
+  .practice-grid{grid-template-columns:1fr}
+  .ils-dropdown-menu{max-height:55vh}
+  #ilsRoleChooser{box-sizing:border-box;width:100%;max-width:100%}
+  #ilsRoleChooser strong{display:block;overflow-wrap:anywhere}
+  #ilsChooseRole{display:block;margin:10px 0 0!important;max-width:100%;white-space:normal}
+}
+
+.practice-item{
+  position:relative;
+}
+
+.practice-item input{
+  position:absolute;
+  opacity:0;
+  pointer-events:none;
+}
+
+.practice-item label{
+  display:block;
+  cursor:pointer;
+  padding:13px 12px;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+  transition:.2s;
+}
+
+.practice-item input:checked + label{
+  border-color:#f4c35b;
+  background:rgba(244,195,91,.12);
+  box-shadow:0 0 0 1px rgba(244,195,91,.25);
+}
+
+.practice-item input:disabled + label{
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+.court-grid{
+  margin-top:8px;
+}
+
+.courtOption:focus-visible + label{
+  outline:2px solid #f4c35b;
+  outline-offset:2px;
+}
+
+.practice-counter{
+  font-size:13px;
+  opacity:.75;
+  margin:5px 0 10px;
+}
+
+.photo-help{
+  font-size:13px;
+  opacity:.7;
+  margin-top:10px;
+}
+
+@media(max-width:650px){
+
+  .practice-grid{
+    grid-template-columns:1fr;
+  }
+
+}
+</style>
+</head>
+
+
+<body>
+
+<header class="site-header">
+
+<div class="wrap navbar">
+
+<a class="brand" href="index.html">
+
+<img class="brand-logo"
+     src="assets/ils-logo.jpg"
+     alt="Instant Legal Services logo">
+
+<span class="brand-text">
+INSTANT <span>LEGAL SERVICES</span>
+</span>
+
+</a>
+
+
+<nav class="navlinks">
+
+<a href="index.html">Home</a>
+
+<a href="advocates.html">Find Advocate</a>
+
+<a href="judgments.html">Judgments</a>
+
+<a href="law-guide.html">Law Guide</a>
+
+<a href="ai-assistant.html">AI Assistant</a>
+
+<a href="about.html">About</a>
+
+<a href="faq.html">FAQ</a>
+
+<a class="btn btn-primary btn-small"
+   href="assistance.html">
+Get Legal Help
+</a>
+
+</nav>
+
+
+<button class="menu"
+        data-menu
+        aria-label="Open menu">
+☰
+</button>
+
+
+<button class="btn btn-ghost btn-small"
+        data-install-app
+        hidden>
+Install App
+</button>
+
+</div>
+
+</header>
+
+
+<main>
+
+<section class="page-hero">
+
+<div class="wrap">
+
+<span class="eyebrow">
+Professional Network
+</span>
+
+<h1>
+Join ILS Network
+</h1>
+
+<p>
+Submit your professional information for ILS review. Registration does not guarantee acceptance, endorsement or public listing. Any public information about an advocate must remain within the information permitted by Rule 36 of the Bar Council of India Rules and any applicable intimation or approval requirements.
+</p>
+
+</div>
+
+</section>
+
+
+
+<section class="section alt">
+
+<div class="wrap">
+
+
+<div id="ilsRoleChooser" style="margin:0 0 16px;padding:14px;border:1px solid rgba(244,195,91,.25);border-radius:16px;background:rgba(244,195,91,.06)">
+<strong style="display:block;overflow-wrap:anywhere">Professional type: <span id="ilsCurrentRole">Advocate (default) · CA · CS · HR · GST Practitioner · Assistant / Associate</span></strong>
+<button type="button" class="btn btn-ghost btn-small" id="ilsChooseRole" style="display:block;margin:10px 0 0;max-width:100%;white-space:normal">Choose / change</button>
+<small style="display:block;opacity:.72;margin-top:6px">Choose: Advocate · CA · CS · HR Professional · GST Practitioner · Assistant / Associate.</small>
+</div>
+<div id="ilsRoleModal" style="display:flex;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:14px">
+<div style="width:min(680px,100%);max-height:90vh;overflow:auto;background:#0a1a2b;border:1px solid rgba(244,195,91,.28);border-radius:22px;padding:20px">
+<button type="button" id="ilsRoleClose" hidden style="float:right;border:0;background:rgba(255,255,255,.07);color:#fff;border-radius:50%;width:36px;height:36px;font-size:20px">×</button>
+<h2 style="margin-top:0">Join ILS Professional Network</h2>
+<p style="opacity:.72;line-height:1.5">Select your professional category.</p>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<button type="button" data-prof-role="advocate" class="btn btn-ghost">⚖️ Advocate</button>
+<button type="button" data-prof-role="ca" class="btn btn-ghost">📊 Chartered Accountant (CA)</button>
+<button type="button" data-prof-role="cs" class="btn btn-ghost">🏢 Company Secretary (CS)</button>
+<button type="button" data-prof-role="hr" class="btn btn-ghost">👥 HR Professional</button>
+<button type="button" data-prof-role="gst_practitioner" class="btn btn-ghost">🧾 GST Practitioner</button>
+<button type="button" data-prof-role="assistant_associate" class="btn btn-ghost">🤝 Assistant / Associate</button>
+</div></div></div>
+<form id="regForm"
+      style="display:none"
+      class="card form-card"
+      novalidate>
+
+
+<!-- =========================
+     BASIC DETAILS
+========================= -->
+
+<div class="form-row">
+
+<div>
+
+<label for="aname">
+Advocate Name
+</label>
+
+<input id="aname"
+       autocomplete="name"
+       maxlength="120"
+       required>
+
+</div>
+
+
+<div>
+
+<label for="aemail">
+Email
+</label>
+
+<input id="aemail"
+       type="email"
+       autocomplete="email"
+       maxlength="160"
+       required>
+
+</div>
+
+</div>
+
+
+
+<div class="form-row">
+
+<div>
+
+<label for="amobile">
+Mobile Number
+</label>
+
+<input id="amobile"
+       inputmode="numeric"
+       autocomplete="tel"
+       maxlength="10"
+       pattern="[0-9]{10}"
+       required>
+
+</div>
+
+
+<div>
+
+<label for="enrollment">
+Enrollment Number
+</label>
+
+<input id="enrollment"
+       maxlength="80"
+       required>
+
+</div>
+
+</div>
+
+
+
+<div class="form-row">
+
+<div>
+
+<label for="enrollmentYear">
+Enrollment Year
+</label>
+
+<select id="enrollmentYear"
+        required>
+
+<option value="">
+Select enrollment year
+</option>
+
+</select>
+
+</div>
+
+
+<div>
+
+<label for="bar">
+State Bar Council
+</label>
+
+<input id="bar"
+       maxlength="120"
+       required>
+
+</div>
+
+</div>
+
+
+
+<!-- =========================
+     PROFILE PHOTO
+========================= -->
+
+<label>
+Profile Photo
+</label>
+
+
+<div class="reg-photo-box">
+
+<img id="photoPreview"
+     class="photo-preview"
+     alt="Advocate profile photo preview">
+
+
+<div class="photo-actions">
+
+
+<label class="btn btn-primary">
+
+📷 Take Photo
+
+<input id="cameraInput"
+       class="ils-file-input"
+       type="file"
+       accept="image/jpeg,image/png,image/webp"
+       capture="user">
+
+</label>
+
+
+<label class="btn btn-ghost">
+
+🖼️ Choose from Gallery
+
+<input id="galleryInput"
+       class="ils-file-input"
+       type="file"
+       accept="image/jpeg,image/png,image/webp">
+
+</label>
+
+
+</div>
+
+
+<div id="photoStatus"
+     class="photo-help">
+
+JPG, PNG or WebP · Maximum 2 MB
+
+</div>
+
+</div>
+
+
+
+<!-- =========================
+     PRACTISING STATE
+========================= -->
+
+<label for="state">
+Practising State / UT
+</label>
+
+<select id="state"
+        required>
+
+<option value="">
+Select State / UT
+</option>
+
+</select>
+
+
+
+<!-- =========================
+     DISTRICT
+========================= -->
+
+<label for="district">
+District
+</label>
+
+<select id="district"
+        required
+        disabled>
+
+<option value="">
+Select State first
+</option>
+
+</select>
+
+
+
+<!-- =========================
+     COURT / JURISDICTION
+========================= -->
+<label style="margin-top:18px">Court / Jurisdiction</label>
+<div class="practice-counter">Click to open and choose 1–2 courts. <span id="courtCounter">0/2</span></div>
+<div class="ils-dropdown" id="courtDropdown">
+  <button type="button" class="btn btn-ghost ils-dropdown-toggle" id="courtDropdownBtn" aria-expanded="false">
+    <span id="courtDropdownSummary">Choose court / jurisdiction</span><span>⌄</span>
+  </button>
+  <div class="ils-dropdown-menu" id="courtDropdownMenu">
+    <div id="courtGrid" class="practice-grid">
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court1" value="District & Sessions Court"><label for="court1">District & Sessions Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court2" value="Commercial Court"><label for="court2">Commercial Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court3" value="Tehsil Court"><label for="court3">Tehsil Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court4" value="Consumer Court / Consumer Commission"><label for="court4">Consumer Court / Consumer Commission</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court5" value="Labour Court"><label for="court5">Labour Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court6" value="Family Court"><label for="court6">Family Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court7" value="Munsif Court / Civil Judge (Junior Division)"><label for="court7">Munsif Court / Civil Judge (Junior Division)</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court8" value="Civil Judge / Senior Civil Court"><label for="court8">Civil Judge / Senior Civil Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court9" value="Magistrate Court / JM / CJM"><label for="court9">Magistrate Court / JM / CJM</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court10" value="High Court"><label for="court10">High Court</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court11" value="Supreme Court of India"><label for="court11">Supreme Court of India</label></div>
+      <div class="practice-item"><input type="checkbox" class="courtOption" id="court12" value="Other Court"><label for="court12">Other Court</label></div>
+    </div>
+  </div>
+</div>
+<label for="courtOther" style="display:block;margin-top:8px">Other court / bench / complex name (optional)</label>
+<input id="courtOther" maxlength="160" aria-label="Other court / bench / complex name (optional)" placeholder="Enter specific court / bench / complex name" style="margin-top:8px">
+
+<!-- =========================
+     PRACTICE AREAS
+========================= -->
+<label style="margin-top:18px">Practice Areas</label>
+<div class="practice-counter">Click to open and choose up to 4 practice areas. <span id="practiceCounter">0/4</span></div>
+<div class="ils-dropdown" id="practiceDropdown">
+  <button type="button" class="btn btn-ghost ils-dropdown-toggle" id="practiceDropdownBtn" aria-expanded="false">
+    <span id="practiceDropdownSummary">Choose practice areas</span><span>⌄</span>
+  </button>
+  <div class="ils-dropdown-menu" id="practiceDropdownMenu">
+    <div id="practiceGrid" class="practice-grid">
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice1" value="Criminal Law"><label for="practice1">Criminal Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice2" value="Civil Law"><label for="practice2">Civil Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice3" value="Matrimonial / Family Law"><label for="practice3">Matrimonial / Family Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice4" value="Consumer Law"><label for="practice4">Consumer Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice5" value="NI Act / Cheque Bounce"><label for="practice5">NI Act / Cheque Bounce</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice6" value="NDPS Law"><label for="practice6">NDPS Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice7" value="Commercial Law"><label for="practice7">Commercial Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice8" value="Labour / Employment Law"><label for="practice8">Labour / Employment Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice9" value="Property Law"><label for="practice9">Property Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice10" value="Tax / GST"><label for="practice10">Tax / GST</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice11" value="Cyber Crime Law"><label for="practice11">Cyber Crime Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice12" value="Service Matters"><label for="practice12">Service Matters</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice13" value="Writ / Constitutional Law"><label for="practice13">Writ / Constitutional Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice14" value="Arbitration / ADR"><label for="practice14">Arbitration / ADR</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice15" value="Motor Vehicle Law"><label for="practice15">Motor Vehicle Law</label></div>
+      <div class="practice-item"><input type="checkbox" class="practiceOption" id="practice16" value="Legal Drafting"><label for="practice16">Legal Drafting</label></div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================
+     EXPERIENCE / PASSWORD
+========================= -->
+
+<div class="form-row"
+     style="margin-top:18px">
+
+
+<div>
+
+<label for="years">
+Years of Practice
+</label>
+
+<input id="years"
+       type="number"
+       min="0"
+       max="80"
+       required>
+
+</div>
+
+
+<div>
+
+<label for="password">
+Password
+</label>
+
+<input id="password"
+       type="password"
+       minlength="8"
+       autocomplete="new-password"
+       required>
+
+</div>
+
+
+</div>
+
+
+
+<label for="password2">
+Confirm Password
+</label>
+
+<input id="password2"
+       type="password"
+       minlength="8"
+       autocomplete="new-password"
+       required>
+
+
+
+<div class="ils-undertaking">
+<strong>ILS Advocate Undertaking</strong>
+<p style="margin:7px 0">I undertake to follow applicable Indian law, applicable professional/ethical requirements and ILS rules; to provide truthful information; to protect confidential/client information; and not to participate in unlawful, fraudulent, deceptive, abusive or unethical work through ILS. I understand that ILS may suspend/reject access or a profile where verification, conduct or information does not meet applicable requirements.</p>
+<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin-top:10px"><input id="agree" type="checkbox" style="width:18px;margin-top:2px" required><span>I accept the undertaking above.</span></label>
+<label for="undertakingSignature" style="margin-top:10px">Type full name as electronic undertaking signature</label>
+<input id="undertakingSignature" maxlength="120" autocomplete="name" required>
+</div>
+
+
+
+<button class="btn btn-primary"
+        type="submit"
+        id="submitBtn"
+        style="margin-top:18px">
+
+Submit for Review
+
+</button>
+
+
+<div id="regStatus"
+     class="status">
+
+</div>
+
+
+</form>
+<div id="ilsProfessionalPanel" style="display:none;margin-top:16px">
+<div class="card form-card">
+<h2 id="ilsProfessionalTitle" style="margin-top:0">Professional registration</h2>
+<p id="ilsProfessionalNote" style="opacity:.72;line-height:1.5"></p>
+<form id="ilsProfessionalForm" novalidate>
+<input type="hidden" id="ilsProfessionalType">
+
+<div class="form-row">
+  <div><label for="ilsProfName">Full Name</label><input id="ilsProfName" autocomplete="name" maxlength="120" required></div>
+  <div><label for="ilsProfEmail">Email</label><input id="ilsProfEmail" type="email" autocomplete="email" maxlength="160" required></div>
+</div>
+<div class="form-row">
+  <div><label for="ilsProfMobile">Mobile Number</label><input id="ilsProfMobile" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" required></div>
+  <div><label for="ilsProfAddress">Address</label><input id="ilsProfAddress" maxlength="300" required></div>
+</div>
+
+<div class="ils-prof-section" id="ilsProfessionalPhotoSection">
+  <strong>Profile Photo</strong>
+  <div class="reg-photo-box" style="margin-top:10px">
+    <img id="ilsProfPhotoPreview" class="photo-preview" alt="Professional profile photo preview" style="display:none">
+    <div class="photo-actions">
+      <label class="btn btn-primary">📷 Take Photo
+        <input id="ilsProfCameraInput" class="ils-file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="user">
+      </label>
+      <label class="btn btn-ghost">🖼️ Choose from Gallery
+        <input id="ilsProfGalleryInput" class="ils-file-input" type="file" accept="image/jpeg,image/png,image/webp">
+      </label>
+    </div>
+    <div id="ilsProfPhotoStatus" class="photo-help">JPG, PNG or WebP · Maximum 2 MB · Required for CA, CS, HR and GST Practitioner</div>
+  </div>
+</div>
+
+<div id="ilsProfessionalCredentials" class="ils-prof-section ils-credential-conditional">
+  <strong id="ilsCredentialsTitle">Professional credentials</strong>
+  <div class="form-row">
+    <div><label for="ilsProfMembership">Membership / Registration / Enrolment Number</label><input id="ilsProfMembership" maxlength="100"></div>
+    <div><label for="ilsProfCop">Certificate / Practice status</label><select id="ilsProfCop"><option value="">Select if applicable</option><option>Certificate of Practice — Yes</option><option>Certificate of Practice — No</option><option>Not applicable</option></select></div>
+  </div>
+  <div class="form-row">
+    <div><label for="ilsProfYears">Years of Experience</label><input id="ilsProfYears" type="number" min="0" max="80"></div>
+    <div><label for="ilsProfFirm">Firm / Organization</label><input id="ilsProfFirm" maxlength="180"></div>
+  </div>
+  <div class="form-row">
+    <div><label for="ilsProfState">State</label><input id="ilsProfState" maxlength="80"></div>
+    <div><label for="ilsProfCity">City</label><input id="ilsProfCity" maxlength="100"></div>
+  </div>
+
+  <label>Specialization / Services</label>
+  <div class="ils-dropdown" id="professionalSpecializationDropdown">
+    <button type="button" class="btn btn-ghost ils-dropdown-toggle" id="professionalSpecializationBtn" aria-expanded="false">
+      <span id="professionalSpecializationSummary">Click to choose services · select at least 3</span><span>⌄</span>
+    </button>
+    <div class="ils-dropdown-menu">
+      <div class="practice-grid" id="professionalSpecializationGrid">
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec1" value="Accounting & Audit"><label for="profSpec1">Accounting &amp; Audit</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec2" value="Taxation & Income Tax"><label for="profSpec2">Taxation &amp; Income Tax</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec3" value="GST & Indirect Tax"><label for="profSpec3">GST &amp; Indirect Tax</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec4" value="Corporate / MCA Compliance"><label for="profSpec4">Corporate / MCA Compliance</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec5" value="Secretarial Compliance"><label for="profSpec5">Secretarial Compliance</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec6" value="Payroll & HR Compliance"><label for="profSpec6">Payroll &amp; HR Compliance</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec7" value="Recruitment & HR Operations"><label for="profSpec7">Recruitment &amp; HR Operations</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec8" value="Labour & Employment Compliance"><label for="profSpec8">Labour &amp; Employment Compliance</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec9" value="Bookkeeping & MIS"><label for="profSpec9">Bookkeeping &amp; MIS</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec10" value="GST Registration / Returns"><label for="profSpec10">GST Registration / Returns</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec11" value="Business Documentation"><label for="profSpec11">Business Documentation</label></div>
+        <div class="practice-item"><input type="checkbox" class="profSpecOption" id="profSpec12" value="Compliance Support"><label for="profSpec12">Compliance Support</label></div>
+      </div>
+    </div>
+  </div>
+  <div id="ilsSpecializationHelp" class="ils-selection-summary">Select at least 3 services relevant to your category.</div>
+</div>
+
+<div id="ilsAssistantSection" class="ils-prof-section ils-conditional">
+  <strong>Assistant / Associate details</strong>
+  <label>Extra skills (if any)</label>
+  <div class="ils-dropdown" id="assistantSkillsDropdown">
+    <button type="button" class="btn btn-ghost ils-dropdown-toggle" id="assistantSkillsBtn" aria-expanded="false">
+      <span id="assistantSkillsSummary">Click to choose extra skills</span><span>⌄</span>
+    </button>
+    <div class="ils-dropdown-menu">
+      <div class="practice-grid">
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill1" value="Typing / Data Entry"><label for="assistantSkill1">Typing / Data Entry</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill2" value="Video Editing"><label for="assistantSkill2">Video Editing</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill3" value="Graphic Design"><label for="assistantSkill3">Graphic Design</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill4" value="Coding / Web Development"><label for="assistantSkill4">Coding / Web Development</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill5" value="Riding / Field Work"><label for="assistantSkill5">Riding / Field Work</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill6" value="MS Office / Excel"><label for="assistantSkill6">MS Office / Excel</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill7" value="PDF / Document Formatting"><label for="assistantSkill7">PDF / Document Formatting</label></div>
+        <div class="practice-item"><input type="checkbox" class="assistantSkillOption" id="assistantSkill8" value="Social Media / Content"><label for="assistantSkill8">Social Media / Content</label></div>
+      </div>
+    </div>
+  </div>
+  <div class="ils-selection-summary">Only genuine skills should be selected. ILS may verify skills before assigning work.</div>
+</div>
+
+<div class="form-row">
+  <div><label for="ilsProfPassword">Create Password</label><input id="ilsProfPassword" type="password" minlength="8" autocomplete="new-password" required></div>
+  <div><label for="ilsProfPassword2">Confirm Password</label><input id="ilsProfPassword2" type="password" minlength="8" autocomplete="new-password" required></div>
+</div>
+
+<div id="ilsPublicRule" class="status" style="display:block;margin-top:12px"></div>
+
+<div class="ils-undertaking">
+  <strong>ILS Professional Undertaking</strong>
+  <p style="margin:7px 0">I undertake to follow applicable Indian law, applicable professional/ethical requirements and ILS rules; to provide truthful information; to protect confidential/client information; and not to participate in unlawful, fraudulent, deceptive, abusive or unethical work through ILS. I understand that ILS may suspend/reject access or a profile where verification, conduct or information does not meet applicable requirements.</p>
+  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:500"><input id="ilsProfConsent" type="checkbox" style="width:18px;margin-top:2px" required><span>I accept the undertaking above.</span></label>
+  <label for="ilsProfSignature" style="margin-top:10px">Type full name as electronic undertaking signature</label>
+  <input id="ilsProfSignature" maxlength="120" autocomplete="name" required>
+</div>
+
+<button class="btn btn-primary" type="submit" id="ilsProfSubmit" style="margin-top:18px">Create Login &amp; Submit for Review</button>
+<div id="ilsProfStatus" class="status"></div>
+</form></div></div>
+
+</div>
+
+</section>
+
+</main>
+
+
+
+<footer class="footer">
+
+<div class="wrap footer-grid">
+
+
+<div>
+
+<strong>
+Instant Legal Services
+</strong>
+
+<p>
+Legal information, research access and professional network coordination.
+</p>
+
+<p>
+Public information only. No guarantee of outcome or professional ranking is intended.
+</p>
+
+</div>
+
+
+
+<div>
+
+<strong>
+Explore
+</strong>
+
+<a href="judgments.html">
+Judgments
+</a>
+
+<a href="law-guide.html">
+Law Guide
+</a>
+
+<a href="advocates.html">
+Advocates
+</a>
+
+<a href="faq.html">
+FAQ
+</a>
+
+</div>
+
+
+
+<div>
+
+<strong>
+Services
+</strong>
+
+<a href="assistance.html">
+Legal Assistance
+</a>
+
+<a href="ai-assistant.html">
+AI Assistant
+</a>
+
+<a href="https://services.ecourts.gov.in/ecourtindia_v6/"
+   target="_blank"
+   rel="noopener">
+eCourts
+</a>
+
+<a href="https://echallan.parivahan.nic.in/challan/challan-services"
+   target="_blank"
+   rel="noopener">
+eChallan
+</a>
+
+</div>
+
+
+
+<div>
+
+<strong>
+Professional Network
+</strong>
+
+<a href="advocate-register.html">
+Join ILS Network
+</a>
+
+<a href="admin.html">
+Admin / Existing CRM
+</a>
+
+<p>
+© 2026 Instant Legal Services
+</p>
+
+</div>
+
+
+</div>
+
+</footer>
+
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function(){
+
+
+const $ = function(id){
+    return document.getElementById(id);
+};
+
+
+/* =====================================================
+   ENROLLMENT YEAR
+===================================================== */
+
+const enrollmentYear = $("enrollmentYear");
+
+const thisYear = new Date().getFullYear();
+
+for(let year=thisYear; year>=1950; year--){
+
+    const option=document.createElement("option");
+
+    option.value=String(year);
+
+    option.textContent=String(year);
+
+    enrollmentYear.appendChild(option);
+
+}
+
+
+
+/* =====================================================
+   INDIA STATES / UTs
+===================================================== */
+
+const stateNames = [
+
+"Andaman and Nicobar Islands",
+"Andhra Pradesh",
+"Arunachal Pradesh",
+"Assam",
+"Bihar",
+"Chandigarh",
+"Chhattisgarh",
+"Dadra and Nagar Haveli and Daman and Diu",
+"Delhi",
+"Goa",
+"Gujarat",
+"Haryana",
+"Himachal Pradesh",
+"Jammu and Kashmir",
+"Jharkhand",
+"Karnataka",
+"Kerala",
+"Ladakh",
+"Lakshadweep",
+"Madhya Pradesh",
+"Maharashtra",
+"Manipur",
+"Meghalaya",
+"Mizoram",
+"Nagaland",
+"Odisha",
+"Puducherry",
+"Punjab",
+"Rajasthan",
+"Sikkim",
+"Tamil Nadu",
+"Telangana",
+"Tripura",
+"Uttar Pradesh",
+"Uttarakhand",
+"West Bengal"
+
+];
+
+
+const stateSelect=$("state");
+
+
+stateNames
+.sort()
+.forEach(function(state){
+
+    const option=document.createElement("option");
+
+    option.value=state;
+
+    option.textContent=state;
+
+    stateSelect.appendChild(option);
+
+});
+
+
+
+/* =====================================================
+   DISTRICT DATA
+===================================================== */
+
+/*
+  The registration form deliberately avoids inventing
+  district names. For states where a verified local list
+  is not embedded below, the district field remains usable
+  through the manual court entry.
+
+  Core frequently-used states have district lists here.
+*/
+
 const districts=window.ILS_STATE_DISTRICTS||{};
 
 
@@ -496,7 +1427,7 @@ $("ilsProfessionalForm").addEventListener("submit",async e=>{
     selectedProfessionalPhotoExtension="";
     $("ilsProfPhotoPreview").src="";
     $("ilsProfPhotoPreview").style.display="none";
-    $("ilsProfPhotoStatus").textContent="JPG, PNG or WebP · Maximum 2 MB · Required for CA, CS, HR and GST Practitioner";
+    $("ilsProfPhotoStatus").textContent="JPG, PNG or WebP · Maximum 2 MB · Optional";
     document.querySelectorAll(".profSpecOption,.assistantSkillOption").forEach(x=>x.checked=false);
     refreshSummary(".profSpecOption","professionalSpecializationSummary","Click to choose services");
     refreshSummary(".assistantSkillOption","assistantSkillsSummary","Click to choose extra skills");
