@@ -58,5 +58,8 @@ assert.ok(advocateRegistration.includes("PHOTO_NOT_FOUND"), "advocate registrati
 assert.ok(advocateRegistration.includes("MAX_PROFILE_PHOTO_BYTES"), "advocate registration must enforce the photo size limit");
 assert.ok(professionalRegistration.includes("INVALID_PHOTO_SIGNATURE"), "professional registration must reject mismatched image bytes");
 assert.ok(professionalRegistration.includes("expectedExtension"), "professional registration must enforce extension/MIME consistency");
+assert.ok(professionalRegistration.includes("MAX_REGISTRATION_BODY_BYTES"), "professional registration must cap streamed request bodies");
+assert.ok(professionalRegistration.includes("readJsonBodyLimited(req)"), "professional registration must reject oversized bodies before JSON parsing");
+assert.ok(professionalRegistration.includes("REQUEST_TOO_LARGE"), "oversized registration requests must return a stable error code");
 console.log("REGISTRATION_PHOTO_HARDENING_CONTRACT=PASS");
 

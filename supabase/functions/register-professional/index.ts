@@ -52,6 +52,46 @@ function decodeBase64Bytes(value){
   }
 }
 
+const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
+
+async function readJsonBodyLimited(req) {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REGISTRATION_BODY_BYTES) {
+    return { ok: false, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+  }
+  if (!req.body) {
+    return { ok: false, response: json({ok:false,message:"Registration request body is required.",code:"INVALID_BODY"},400) };
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRATION_BODY_BYTES) {
+        await reader.cancel();
+        return { ok: false, response: json({ok:false,message:"Registration request is too large.",code:"REQUEST_TOO_LARGE"},413) };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(body)) };
+  } catch (_) {
+    return { ok: false, response: json({ok:false,message:"Registration request body is invalid.",code:"INVALID_BODY"},400) };
+  }
+}
+
 function getAdminKey(){
   const raw=clean(Deno.env.get("SUPABASE_SECRET_KEYS"));
   if(raw){
@@ -70,10 +110,13 @@ Deno.serve(async(req)=>{
   let admin=null;
   let createdUserId=null;
   let uploadedPhotoPath=null;
+  let photoUploadSucceeded=false;
   let registrationSucceeded=false;
 
   try{
-    const b=await req.json();
+    const parsedBody = await readJsonBodyLimited(req);
+    if (!parsedBody.ok) return parsedBody.response;
+    const b = parsedBody.value;
 
     const professionalType=clean(b.professional_type).toLowerCase();
     const fullName=clean(b.full_name);
@@ -213,6 +256,7 @@ Deno.serve(async(req)=>{
         createdUserId=null;
         return json({ok:false,message:"Profile photo could not be uploaded. Please try again.",code:"PHOTO_UPLOAD_ERROR"},502);
       }
+      photoUploadSucceeded=true;
     }
 
     const {data:inserted,error:insertError}=await admin
@@ -271,7 +315,7 @@ Deno.serve(async(req)=>{
     }
     return json({ok:false,message:"Registration could not be completed right now. Please try again.",code:"SERVICE_ERROR"},500);
   }finally{
-    if(admin && uploadedPhotoPath && !registrationSucceeded){
+    if(admin && uploadedPhotoPath && photoUploadSucceeded && !registrationSucceeded){
       await enqueuePhotoCleanup(admin, uploadedPhotoPath, "professional_registration_attempt");
     }
   }
