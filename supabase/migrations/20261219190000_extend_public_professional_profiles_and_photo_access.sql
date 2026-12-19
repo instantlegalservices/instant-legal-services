@@ -134,14 +134,16 @@ SET search_path = pg_catalog, public
 AS $function$
   SELECT ar.id, ar.photo_storage_path
   FROM public.advocate_registrations ar
-  WHERE ar.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
+  WHERE cardinality(coalesce(p_profile_ids, ARRAY[]::bigint[])) <= 100
+    AND ar.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
     AND coalesce(ar.public_profile,false) = true
     AND lower(coalesce(nullif(trim(ar.verification_status),''),nullif(trim(ar.status),''),'pending')) = 'approved'
     AND nullif(trim(ar.photo_storage_path),'') IS NOT NULL
   UNION ALL
   SELECT -pj.id, pj.photo_storage_path
   FROM public.professional_join_requests pj
-  WHERE -pj.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
+  WHERE cardinality(coalesce(p_profile_ids, ARRAY[]::bigint[])) <= 100
+    AND -pj.id = ANY(coalesce(p_profile_ids, ARRAY[]::bigint[]))
     AND pj.professional_type IN ('ca','cs','hr','gst_practitioner')
     AND coalesce(pj.public_profile,false) = true
     AND lower(coalesce(nullif(trim(pj.verification_status),''),nullif(trim(pj.status),''),'pending')) = 'approved'
