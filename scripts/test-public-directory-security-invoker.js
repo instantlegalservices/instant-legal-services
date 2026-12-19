@@ -103,7 +103,7 @@ assert.ok(registration.includes("Please add your profile photo before submitting
 assert.ok(professionalFunction.includes('photoRequired = ["ca","cs","hr","gst_practitioner"].includes(professionalType)'));
 assert.ok(professionalFunction.includes("MAX_REGISTRATION_BODY_BYTES"));
 assert.ok(professionalFunction.includes('.from("advocate-photo-pending")'));
-assert.ok(directoryCore.includes("createSignedUrl(row.photo_storage_path, 3600)"));
+assert.ok(directoryCore.includes('client.rpc(\n      "ils_public_profile_photo_paths"'));
 assert.ok(directoryPage.includes("Verified HR Professional"));
 assert.ok(directoryPage.includes("Verified GST Practitioner"));
 
