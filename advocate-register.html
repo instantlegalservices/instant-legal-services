@@ -2130,50 +2130,20 @@ async function(event){
 
 
         /* -------------------------
-           PHOTO PATH
+           PHOTO PAYLOAD
+           Upload is performed by the trusted Edge Function using
+           the server-side service role, never from the browser.
         ------------------------- */
 
-        const extension=
-          selectedPhoto.type==="image/png"
-          ? "png"
-          : selectedPhoto.type==="image/webp"
-          ? "webp"
-          : "jpg";
-
-
-        const photoPath=
-          `pending/${crypto.randomUUID()}.${extension}`;
-
-
-
-        /* -------------------------
-           PHOTO UPLOAD
-        ------------------------- */
-
-        const uploadResult=
-          await client
-          .storage
-          .from("advocate-photo-pending")
-          .upload(
-              photoPath,
-              selectedPhoto,
-              {
-                cacheControl:"3600",
-                upsert:false,
-                contentType:selectedPhoto.type
-              }
-          );
-
-
-        if(uploadResult.error){
-
-            throw new Error(
-              "Photo upload failed: "+
-              uploadResult.error.message
-            );
-
-        }
-
+        const photoDataUrl=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(String(reader.result||""));
+          reader.onerror=()=>reject(new Error("Unable to read the selected profile photo. Please choose it again."));
+          reader.readAsDataURL(selectedPhoto);
+        });
+        const photoBase64=String(photoDataUrl).split(",")[1]||"";
+        if(!photoBase64)throw new Error("Unable to prepare the selected profile photo. Please choose it again.");
+        const extension=selectedPhoto.type==="image/png"?"png":selectedPhoto.type==="image/webp"?"webp":"jpg";
 
 
         /* -------------------------
@@ -2224,8 +2194,14 @@ async function(event){
           years_of_practice:
             Number($("years").value),
 
-          photo_storage_path:
-            photoPath,
+          photo_data_base64:
+            photoBase64,
+
+          photo_content_type:
+            selectedPhoto.type,
+
+          photo_extension:
+            extension,
 
           password:
             password,
