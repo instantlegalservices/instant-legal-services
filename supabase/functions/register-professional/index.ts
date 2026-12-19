@@ -18,6 +18,31 @@ function json(body,status=200){
 function clean(v){return String(v??"").trim();}
 function selectedServiceCount(v){return clean(v).split("|").map(x=>x.trim()).filter(Boolean).length;}
 const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
+
+async function readJsonBodyLimited(req: Request): Promise<Record<string, unknown> | null> {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REGISTRATION_BODY_BYTES || !req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRATION_BODY_BYTES) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  } catch { return null; }
+}
 
 function validImageSignature(bytes, contentType) {
   if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -41,7 +66,9 @@ async function enqueuePhotoCleanup(admin, path, entityType) {
 function decodeBase64Bytes(value){
   const raw=clean(value);
   if(!raw)return null;
-  const normalized=raw.replace(/^data:[^;]+;base64,/i,"");
+  const normalized=raw.replace(/^data:[^;]+;base64,/i,"").replace(/\\s/g,"");
+  const maxEncodedLength=4*Math.ceil(MAX_PROFILE_PHOTO_BYTES/3);
+  if(normalized.length>maxEncodedLength||!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))return null;
   try{
     const binary=atob(normalized);
     const bytes=new Uint8Array(binary.length);
@@ -50,6 +77,13 @@ function decodeBase64Bytes(value){
   }catch(_){
     return null;
   }
+}
+
+function validImageSignature(bytes,contentType){
+  if(contentType==="image/jpeg")return bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+  if(contentType==="image/png")return bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  if(contentType==="image/webp")return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+  return false;
 }
 
 function getAdminKey(){
@@ -73,7 +107,8 @@ Deno.serve(async(req)=>{
   let registrationSucceeded=false;
 
   try{
-    const b=await req.json();
+    const b=await readJsonBodyLimited(req);
+    if(!b) return json({ok:false,message:"Registration request is invalid or exceeds the allowed size.",code:"INVALID_REQUEST_BODY"},413);
 
     const professionalType=clean(b.professional_type).toLowerCase();
     const fullName=clean(b.full_name);
@@ -141,6 +176,10 @@ Deno.serve(async(req)=>{
 
     admin=createClient(url,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
 
+    const photoRequired = ["ca","cs","hr","gst_practitioner"].includes(professionalType);
+    if(photoRequired && !photoDataBase64)
+      return json({ok:false,message:"A profile photo is required for CA, CS, HR and GST Practitioner registration.",code:"PHOTO_REQUIRED"},400);
+
     const photoBytes=photoDataBase64?decodeBase64Bytes(photoDataBase64):null;
     if(photoDataBase64 && (!photoBytes || photoBytes.byteLength<=0 || photoBytes.byteLength>2*1024*1024))
       return json({ok:false,message:"Profile photo must be a valid JPG, PNG or WebP file no larger than 2 MB.",code:"INVALID_PHOTO"},400);
@@ -155,6 +194,8 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Profile photo extension does not match its image type.",code:"INVALID_PHOTO_FORMAT"},400);
     if(photoBytes && !["jpg","jpeg","png","webp"].includes(photoExtension))
       return json({ok:false,message:"Invalid profile photo format.",code:"INVALID_PHOTO_FORMAT"},400);
+    if(photoBytes && !validImageSignature(photoBytes,photoContentType))
+      return json({ok:false,message:"Profile photo content does not match its selected image type.",code:"INVALID_PHOTO_SIGNATURE"},400);
 
     const {data:existing,error:lookupError}=await admin
       .from("professional_join_requests")

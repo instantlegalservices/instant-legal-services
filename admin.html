@@ -830,7 +830,7 @@ async function loadProfessionals(){
     const label=professionalLabels[p.professional_type]||p.professional_type;
     const cred=p.membership_number||p.specialization||"—";
     const loc=[p.city,p.state].filter(Boolean).join(", ")||"—";
-    const canPublic=p.professional_type==="ca"||p.professional_type==="cs";
+    const canPublic=["ca","cs","hr","gst_practitioner"].includes(p.professional_type);
     const publicText=canPublic&&p.public_profile?"Enabled":"Private";
     const action='<div class="smart-action"><button class="btnx secondary smart-action-btn" type="button" data-smart-toggle aria-expanded="false">⋮ Actions</button><div class="smart-action-menu">'+
       '<button type="button" class="profApprove" data-id="'+esc(p.id)+'">Approve</button>'+
@@ -1031,7 +1031,7 @@ async function loadGstWorkQueue(){
 async function updateProfessional(id,status){
   const p=allProfessionals.find(x=>String(x.id)===String(id));if(!p)return;
   if(!confirm(status==="Approved"?"Approve this professional registration?":"Reject this professional registration?"))return;
-  const canPublic=p.professional_type==="ca"||p.professional_type==="cs";
+  const canPublic=["ca","cs","hr","gst_practitioner"].includes(p.professional_type);
   const update={status,verification_status:status,public_profile:status==="Approved"&&canPublic};
 
   // GST Practitioner approval requires an explicit independent verification record.
@@ -1054,14 +1054,14 @@ async function updateProfessional(id,status){
 
   const {error}=await sb.from("professional_join_requests").update(update).eq("id",id);
   if(error){msg("professionalAdminMsg","Update failed: "+error.message,"err");return;}
-  msg("professionalAdminMsg",status==="Approved"?(p.professional_type==="gst_practitioner"?"GST Practitioner approved with Admin-recorded registration verification; internal-only profile retained.":(canPublic?"Approved and public profile enabled for CA/CS.":"Approved; internal-only profile retained.")):"Professional registration rejected.","ok");
+  msg("professionalAdminMsg",status==="Approved"?(p.professional_type==="gst_practitioner"?"GST Practitioner approved after Admin-recorded registration verification; eligible public profile enabled.":(canPublic?"Approved; public profile enabled for eligible professional categories.":"Approved; internal-only profile retained.")):"Professional registration rejected.","ok");
   await loadProfessionals();
 }
 
 async function toggleProfessionalPublic(id){
   const p=allProfessionals.find(x=>String(x.id)===String(id));if(!p)return;
-  if(!["ca","cs"].includes(p.professional_type)){msg("professionalAdminMsg","Only CA/CS can be public.","err");return;}
-  if(String(p.status).toLowerCase()!=="approved"||String(p.verification_status).toLowerCase()!=="approved"){msg("professionalAdminMsg","Approve and verify the CA/CS profile before public listing.","err");return;}
+  if(!["ca","cs","hr","gst_practitioner"].includes(p.professional_type)){msg("professionalAdminMsg","This professional category is not eligible for public listing.","err");return;}
+  if(String(p.status).toLowerCase()!=="approved"||String(p.verification_status).toLowerCase()!=="approved"){msg("professionalAdminMsg","Approve and verify the professional profile before public listing.","err");return;}
   const {error}=await sb.from("professional_join_requests").update({public_profile:!p.public_profile}).eq("id",id);
   if(error){msg("professionalAdminMsg","Public visibility update failed: "+error.message,"err");return;}
   await loadProfessionals();

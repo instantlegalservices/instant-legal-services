@@ -22,7 +22,8 @@
 @media(max-width:760px){.adv-directory{padding:16px 0 28px}.adv-directory>.wrap{padding:18px 14px;border-radius:22px}.adv-directory-head{align-items:flex-start}.adv-directory-head h2{font-size:22px}.adv-network-badge{font-size:11px;padding:7px 10px}.adv-directory-intro{font-size:14px;line-height:1.45;margin:10px 0 16px}.adv-directory .toolbar{grid-template-columns:1fr 1fr;gap:8px}.adv-directory .toolbar input{grid-column:1/-1}.adv-directory #advGrid{grid-template-columns:1fr;gap:12px}.adv-directory .adv-card{padding:16px 14px;border-radius:19px}.adv-directory .adv-top{gap:14px;padding-bottom:14px}.adv-directory .adv-photo{width:104px;height:104px;flex-basis:104px;border-radius:15px}.adv-directory .adv-name{font-size:19px}.adv-directory .verified,.adv-directory .meta,.adv-directory .adv-experience{font-size:13px}.adv-directory .adv-details{padding-top:13px;gap:9px}.adv-directory .chip{font-size:12px;padding:6px 9px}.adv-directory .adv-card .actions{gap:8px;margin-top:14px}.adv-directory .adv-card .actions .btn{min-height:46px;font-size:13px;padding:9px 7px}}
 @media(max-width:380px){.adv-directory .adv-photo{width:88px;height:88px;flex-basis:88px}.adv-directory .adv-name{font-size:17px}}@media(prefers-reduced-motion:reduce){.adv-directory .adv-card{transition:none}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/ils-core.js" defer></script><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07101c"><script src="assets/pwa.js" defer></script></head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="assets/ils-core.js" defer></script>
+<script src="assets/india-state-districts.js"></script><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07101c"><script src="assets/pwa.js" defer></script></head>
 <body>
 <header class="site-header"><div class="wrap navbar">
 <a class="brand" href="index.html"><img class="brand-logo" src="assets/ils-logo.jpg" alt="Instant Legal Services logo"><span class="brand-text">INSTANT <span>LEGAL SERVICES</span></span></a>
@@ -39,8 +40,8 @@
 <button class="menu" data-menu aria-label="Open menu">☰</button><button class="btn btn-ghost btn-small" data-install-app hidden>Install App</button>
 </div></header>
 
-<main><section class="page-hero"><div class="wrap"><span class="eyebrow">Professional Network</span><h1>Find an Advocate</h1><p>Search approved public professional profiles by name, state, jurisdiction or practice area. Public listing is factual and is not a ranking or endorsement.</p></div></section>
-<section class="section alt adv-directory"><div class="wrap"><div class="adv-directory-head"><h2>Approved Advocates</h2><span class="adv-network-badge">✓ Verified Network</span></div><p class="adv-directory-intro">Find experienced legal professionals for your needs.</p><div class="toolbar"><input id="aq" placeholder="Search name, court, state or practice area" aria-label="Search advocates"><select id="astate" aria-label="Filter by state"><option value="">All states</option></select><select id="aarea" aria-label="Filter by practice area"><option value="">All practice areas</option></select></div><div id="advGrid"><div class="empty adv-empty">Loading profiles…</div></div></div></section><section class="section" aria-labelledby="court-jurisdictions-title"><div class="wrap"><h2 id="court-jurisdictions-title">Browse advocate profiles by court / jurisdiction</h2><p>Explore public professional profiles associated with a listed court or jurisdiction. Profile information is factual and is not a ranking or endorsement.</p><p><a class="btn btn-ghost" href="/court/delhi-high-court/">Delhi High Court – listed advocate profile →</a></p></div></section></main>
+<main><section class="page-hero"><div class="wrap"><span class="eyebrow">Professional Network</span><h1>Find a Professional</h1><p>Search approved public professional profiles by name, state, jurisdiction or practice area. Public listing is factual and is not a ranking or endorsement.</p></div></section>
+<section class="section alt adv-directory"><div class="wrap"><div class="adv-directory-head"><h2>Approved Advocates &amp; Professionals</h2><span class="adv-network-badge">✓ Verified Network</span></div><p class="adv-directory-intro">Find approved advocates, CA, CS, HR professionals and GST practitioners. Public listing is subject to verification and approval.</p><div class="toolbar"><input id="aq" placeholder="Search name, court, state or practice area" aria-label="Search advocates"><select id="astate" aria-label="Filter by state"><option value="">All states</option></select><select id="aarea" aria-label="Filter by practice area"><option value="">All practice areas</option></select></div><div id="advGrid"><div class="empty adv-empty">Loading profiles…</div></div></div></section><section class="section" aria-labelledby="court-jurisdictions-title"><div class="wrap"><h2 id="court-jurisdictions-title">Browse advocate profiles by court / jurisdiction</h2><p>Explore public professional profiles associated with a listed court or jurisdiction. Profile information is factual and is not a ranking or endorsement.</p><p><a class="btn btn-ghost" href="/court/delhi-high-court/">Delhi High Court – listed advocate profile →</a></p></div></section></main>
 <div id="profileModal" class="profile-modal"><div class="modal-box"><button class="close" onclick="closeProfile()">×</button><div id="profileContent"></div></div></div>
 
 <footer class="footer"><div class="wrap footer-grid">
@@ -51,7 +52,7 @@
 </div></footer>
 
 <script>
-const STATES=["Andhra Pradesh","Bihar","Delhi","Gujarat","Haryana","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Odisha","Punjab","Rajasthan","Tamil Nadu","Telangana","Uttar Pradesh","Uttarakhand","West Bengal","Other"];
+const STATES=Object.keys(window.ILS_STATE_DISTRICTS||{}).sort();
 const AREAS=["Criminal Law","Bail & Anticipatory Bail","NDPS Law","Cyber Crime","Family / Matrimonial Law","Civil / Property Law","Consumer Law","Banking & Financial Disputes","Cheque Bounce / NI Act","Motor Vehicle & Accident Claims","Labour & Employment Law","Service Matters","Commercial & Corporate Law","Taxation & GST","Constitutional & Writ Matters","Arbitration & ADR","Real Estate","Legal Drafting & Documentation"];
 function opts(){STATES.forEach(x=>astate.insertAdjacentHTML("beforeend",`<option>${x}</option>`));AREAS.forEach(x=>aarea.insertAdjacentHTML("beforeend",`<option>${x}</option>`))}
 let advDebounceTimer=null,advRequestSequence=0;
@@ -63,11 +64,19 @@ async function renderAdv(){
   advGrid.innerHTML=rows.length?rows.map(function(a,index){
    const areas=ILS.split(a.primary_practice_area).slice(0,5);
    const photo=a.photo_url||a.profile_photo_url;
-   const photoHtml=photo?'<img class="adv-photo" loading="lazy" decoding="async" src="'+ILS.esc(photo)+'" alt="'+ILS.esc(a.advocate_name||"Advocate")+'">':'<div class="adv-photo" aria-hidden="true"></div>';
+   const photoHtml=photo?'<img class="adv-photo" loading="lazy" decoding="async" src="'+ILS.esc(photo)+'" alt="'+ILS.esc(a.advocate_name||"Professional")+'">':'<div class="adv-photo" aria-hidden="true"></div>';
    const areaHtml=areas.length?areas.map(function(x){return '<span class="chip">'+ILS.esc(x)+'</span>';}).join(""):'<span class="chip">Professional profile</span>';
-   const experience=a.years_of_practice?'<div class="adv-experience">'+ILS.esc(a.years_of_practice)+' Years Experience</div>':'';
-   return '<article class="adv-card"><div class="adv-top">'+photoHtml+'<div class="adv-identity"><div class="adv-name">'+ILS.esc(a.advocate_name||"Advocate")+'</div><div class="verified">✓ '+ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":"Verified Advocate")+'</div><div class="meta">'+ILS.esc(a.district_court||a.practice_state||"Jurisdiction not specified")+'</div>'+experience+'</div></div><div class="adv-details"><p class="adv-practice-label">PRACTICE AREAS</p><div class="chips">'+areaHtml+'</div></div><div class="actions"><button class="btn adv-view" type="button" data-profile-index="'+index+'">View Profile →</button><a class="btn adv-contact" href="assistance.html?advocate='+encodeURIComponent(a.id)+'">Contact</a></div></article>';
+   const experience=a.years_of_practice?'<div class="adv-experience">'+ILS.esc(a.years_of_practice)+(a.professional_type==="advocate"?" Years Practice":" Years Experience")+'</div>':'';
+   return '<article class="adv-card"><div class="adv-top">'+photoHtml+'<div class="adv-identity"><div class="adv-name">'+ILS.esc(a.advocate_name||"Professional")+'</div><div class="verified">✓ '+ILS.esc(a.professional_type==="ca"?"Verified CA":a.professional_type==="cs"?"Verified CS":a.professional_type==="hr"?"Verified HR Professional":a.professional_type==="gst_practitioner"?"Verified GST Practitioner":"Verified Advocate")+'</div><div class="meta">'+ILS.esc(a.district_court||a.practice_state||"Jurisdiction not specified")+'</div>'+experience+'</div></div><div class="adv-details"><p class="adv-practice-label">PRACTICE AREAS</p><div class="chips">'+areaHtml+'</div></div><div class="actions"><button class="btn adv-view" type="button" data-profile-index="'+index+'">View Profile →</button><a class="btn adv-contact" href="assistance.html?advocate='+encodeURIComponent(a.id)+'">Contact</a></div></article>';
   }).join(""):'<div class="empty adv-empty">No profiles match your search.</div>';
+  advGrid.querySelectorAll(".adv-card").forEach(function(card,index){
+   if(rows[index]?.professional_type!=="advocate"){
+    const contact=card.querySelector(".adv-contact");
+    if(contact)contact.remove();
+    const view=card.querySelector(".adv-view");
+    if(view)view.style.gridColumn="1 / -1";
+   }
+  });
   advGrid.querySelectorAll(".adv-view").forEach(function(button){
    button.addEventListener("click",function(){showProfile(rows[Number(button.dataset.profileIndex)]);});
   });

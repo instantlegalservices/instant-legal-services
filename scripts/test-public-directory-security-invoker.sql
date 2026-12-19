@@ -23,6 +23,12 @@ AS $$
   SELECT COALESCE(current_setting('request.jwt.claim.is_admin', true), 'false') = 'true';
 $$;
 
+CREATE SCHEMA IF NOT EXISTS storage;
+CREATE TABLE storage.objects (bucket_id text NOT NULL, name text NOT NULL);
+GRANT USAGE ON SCHEMA storage TO anon, authenticated;
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON storage.objects TO anon, authenticated;
+
 CREATE TABLE public.advocate_registrations (
   id bigint PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -75,6 +81,10 @@ CREATE TABLE public.professional_join_requests (
   auth_user_id uuid,
   address text,
   extra_skills text,
+  registration_verification_reference text,
+  registration_verification_notes text,
+  registration_verified_at timestamptz,
+  registration_verified_by uuid,
   aadhaar_hash text,
   aadhaar_last4 text,
   undertaking_accepted boolean NOT NULL DEFAULT false,
@@ -125,12 +135,27 @@ VALUES
    NULL, NULL, 'Approved', 'Approved', true, 'private note', NULL, NULL, NULL, NULL),
   (14, 'ca', 'Pending CA', 'pending@example.test', '8888880004',
    'ICAI-002', NULL, 'Uttar Pradesh', 'Bareilly', 'Audit', 2,
-   NULL, NULL, 'Pending', 'Pending', true, 'private note', NULL, NULL, NULL, NULL);
+   NULL, 'private/pending-ca.jpg', 'Pending', 'Pending', true, 'private note', NULL, NULL, NULL, NULL),
+  (15, 'hr', 'Public Approved HR', 'hr@example.test', '8888880005',
+   'HR-001', NULL, 'Uttar Pradesh', 'Bareilly', 'Payroll & HR', 5,
+   'HR Firm', 'private/hr.jpg', 'Approved', 'Approved', true, 'private HR note', NULL, NULL, NULL, NULL),
+  (16, 'gst_practitioner', 'Public Approved GSTP', 'gstp@example.test', '8888880006',
+   'GSTP-001', NULL, 'Uttar Pradesh', 'Bareilly', 'GST Returns', 5,
+   'GST Firm', 'private/gstp.jpg', 'Approved', 'Approved', true, 'private GSTP note', NULL, NULL, NULL, NULL);
 
 \i supabase/migrations/20261210180000_secure_public_professional_directory_invoker.sql
 
 -- Replay the Production reconciliation after the original migration; this must be idempotent.
 \i supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql
+\i supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql
+
+INSERT INTO storage.objects (bucket_id,name) VALUES
+  ('advocate-photo-pending','private/one.jpg'),
+  ('advocate-photo-pending','private/ca.jpg'),
+  ('advocate-photo-pending','private/cs.jpg'),
+  ('advocate-photo-pending','private/hr.jpg'),
+  ('advocate-photo-pending','private/gstp.jpg'),
+  ('advocate-photo-pending','private/pending-ca.jpg');
 
 DO $verify_invoker$
 BEGIN
@@ -140,11 +165,13 @@ BEGIN
   IF (SELECT count(*) FROM public.public_advocate_directory) <> 1 THEN
     RAISE EXCEPTION 'public_advocate_directory did not preserve its public filter';
   END IF;
-  IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 3 THEN
-    RAISE EXCEPTION 'unified directory must expose exactly one advocate, one CA, and one CS';
+  IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 5 THEN
+    RAISE EXCEPTION 'unified directory must expose one advocate plus approved CA, CS, HR and GST Practitioner profiles';
   END IF;
   IF (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'ca') <> 1
      OR (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'cs') <> 1
+     OR (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'hr') <> 1
+     OR (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'gst_practitioner') <> 1
      OR (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'advocate') <> 1 THEN
     RAISE EXCEPTION 'unified directory professional type mapping is incorrect';
   END IF;
@@ -154,8 +181,14 @@ $verify_invoker$;
 SET ROLE anon;
 DO $anon_checks$
 BEGIN
-  IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 3 THEN
+  IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 5 THEN
     RAISE EXCEPTION 'anon cannot read the approved opt-in public directory';
+  END IF;
+  IF (SELECT count(*) FROM public.ils_public_profile_photo_paths(ARRAY[1,-11,-12,-15,-16]::bigint[])) <> 5 THEN
+    RAISE EXCEPTION 'anon photo-path RPC must return only approved public profile paths';
+  END IF;
+  IF (SELECT count(*) FROM storage.objects) <> 5 THEN
+    RAISE EXCEPTION 'anon photo access must include only approved public profile photos';
   END IF;
   IF has_table_privilege(current_user, 'public.advocate_registrations', 'SELECT')
      OR has_table_privilege(current_user, 'public.professional_join_requests', 'SELECT') THEN
@@ -184,8 +217,8 @@ BEGIN
   IF (SELECT count(id) FROM public.advocate_registrations) <> 1 THEN
     RAISE EXCEPTION 'non-admin authenticated user can see non-public advocate rows';
   END IF;
-  IF (SELECT count(id) FROM public.professional_join_requests) <> 2 THEN
-    RAISE EXCEPTION 'non-admin authenticated user can see non-public or non-CA/CS professional rows';
+  IF (SELECT count(id) FROM public.professional_join_requests) <> 4 THEN
+    RAISE EXCEPTION 'non-admin authenticated user can see non-public or ineligible professional rows';
   END IF;
   BEGIN
     EXECUTE 'SELECT mobile FROM public.advocate_registrations LIMIT 1';
@@ -216,7 +249,7 @@ BEGIN
   IF (SELECT count(*) FROM public.ils_admin_list_advocate_registrations()) <> 3 THEN
     RAISE EXCEPTION 'admin RPC cannot read all advocate CRM rows';
   END IF;
-  IF (SELECT count(*) FROM public.ils_admin_list_professional_join_requests(NULL, NULL)) <> 4 THEN
+  IF (SELECT count(*) FROM public.ils_admin_list_professional_join_requests(NULL, NULL)) <> 6 THEN
     RAISE EXCEPTION 'admin RPC cannot read all professional CRM rows';
   END IF;
   SELECT item->>'mobile' INTO v_mobile

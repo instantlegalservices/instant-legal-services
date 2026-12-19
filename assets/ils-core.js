@@ -287,6 +287,27 @@ window.ILS = (() => {
 
     let rows = data || [];
 
+    const { data: photoRows, error: photoRowsError } = await client.rpc(
+      "ils_public_profile_photo_paths",
+      { p_profile_ids: rows.map(row => Number(row.id)) }
+    );
+    if (!photoRowsError && Array.isArray(photoRows)) {
+      const photoPaths = new Map(photoRows.map(item => [String(item.profile_id), item.photo_storage_path]));
+      rows = await Promise.all(rows.map(async row => {
+        const path = photoPaths.get(String(row.id));
+        if (path && !row.photo_url && !row.profile_photo_url) {
+          const photoBucket = row.professional_type === "advocate" && path.startsWith("approved/")
+            ? "advocate-photo"
+            : "advocate-photo-pending";
+          const { data: signed, error: signedError } = await client.storage
+            .from(photoBucket)
+            .createSignedUrl(path, 3600);
+          if (!signedError && signed?.signedUrl) row.photo_url = signed.signedUrl;
+        }
+        return row;
+      }));
+    }
+
     if (featured && rows.length > limit) {
 
       rows = rows
@@ -810,7 +831,7 @@ window.ILS = (() => {
           </h2>
 
           <div class="verified">
-            ✓ Verified Network Member
+            ✓ ${esc(a.professional_type === "advocate" ? "Verified Advocate" : a.professional_type === "ca" ? "Verified CA" : a.professional_type === "cs" ? "Verified CS" : a.professional_type === "hr" ? "Verified HR Professional" : a.professional_type === "gst_practitioner" ? "Verified GST Practitioner" : "Verified Network Member")}
           </div>
 
           <div class="meta">
@@ -829,7 +850,7 @@ window.ILS = (() => {
       <div class="profile-grid">
 
         <div class="profile-item">
-          <small>Enrollment</small>
+          <small>${a.professional_type === "advocate" ? "Enrollment" : "Membership / Registration"}</small>
           <strong>
             ${esc(
               a.enrollment_number ||
@@ -839,7 +860,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>State Bar Council</small>
+          <small>${a.professional_type === "advocate" ? "State Bar Council" : "Professional Body"}</small>
           <strong>
             ${esc(
               a.state_bar_council ||
@@ -859,7 +880,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>District</small>
+          <small>${a.professional_type === "advocate" ? "District" : "City"}</small>
           <strong>
             ${esc(
               district ||
@@ -869,21 +890,18 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>Court / Jurisdiction</small>
+          <small>${a.professional_type === "advocate" ? "Court / Jurisdiction" : "Specialization / Services"}</small>
           <strong>
             ${esc(
-              court ||
-              (
-                district
-                  ? a.district_court
-                  : "Not specified"
-              )
+              a.professional_type === "advocate"
+                ? (court || (district ? a.district_court : "Not specified"))
+                : (a.primary_practice_area || "Not specified")
             )}
           </strong>
         </div>
 
         <div class="profile-item">
-          <small>Years of Practice</small>
+          <small>${a.professional_type === "advocate" ? "Years of Practice" : "Years of Experience"}</small>
           <strong>
             ${esc(
               a.years_of_practice ??
