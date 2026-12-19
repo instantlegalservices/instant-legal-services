@@ -1054,7 +1054,7 @@ async function updateProfessional(id,status){
 
   const {error}=await sb.from("professional_join_requests").update(update).eq("id",id);
   if(error){msg("professionalAdminMsg","Update failed: "+error.message,"err");return;}
-  msg("professionalAdminMsg",status==="Approved"?(p.professional_type==="gst_practitioner"?"GST Practitioner approved with Admin-recorded registration verification; internal-only profile retained.":(canPublic?"Approved and public profile enabled after verification.":"Approved; internal-only profile retained.")):"Professional registration rejected.","ok");
+  msg("professionalAdminMsg",status==="Approved"?(p.professional_type==="gst_practitioner"?"GST Practitioner approved after Admin-recorded registration verification; eligible public profile enabled.":(canPublic?"Approved; public profile enabled for eligible professional categories.":"Approved; internal-only profile retained.")):"Professional registration rejected.","ok");
   await loadProfessionals();
 }
 
