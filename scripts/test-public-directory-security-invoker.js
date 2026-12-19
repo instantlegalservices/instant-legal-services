@@ -124,4 +124,5 @@ for (const token of [
 ]) {
   assert.ok(aclMigration.includes(token), "missing public directory ACL hardening contract: " + token);
 }
-\nconsole.log("PASS: public directory ACL, privacy, HR/GST visibility, approved-only photo access, all-state district mapping, and professional photo requirements.");
+
+console.log("PASS: public directory ACL, privacy, HR/GST visibility, approved-only photo access, all-state district mapping, and professional photo requirements.");
