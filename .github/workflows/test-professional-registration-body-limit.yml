@@ -1,0 +1,20 @@
+name: Professional Registration Body Limit
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/register-professional/index.ts"
+      - "scripts/test-professional-registration-body-limit.js"
+      - ".github/workflows/test-professional-registration-body-limit.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  body-limit-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Exercise streamed request body boundaries
+        run: node scripts/test-professional-registration-body-limit.js
