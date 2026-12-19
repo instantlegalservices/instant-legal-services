@@ -1237,6 +1237,13 @@ $("ilsRoleClose").addEventListener("click",()=>{if($("ilsProfessionalType").valu
 
 function resetProfessionalFields(){
   $("ilsProfessionalForm").reset();
+  selectedProfessionalPhoto=null;
+  selectedProfessionalPhotoBase64="";
+  selectedProfessionalPhotoType="";
+  selectedProfessionalPhotoExtension="";
+  const photoPreview=$("ilsProfPhotoPreview");
+  if(photoPreview){photoPreview.removeAttribute("src");photoPreview.style.display="none";}
+  $("ilsProfPhotoStatus").textContent="JPG, PNG or WebP · Maximum 2 MB · Required for CA, CS, HR and GST Practitioner";
   document.querySelectorAll(".profSpecOption,.assistantSkillOption").forEach(x=>x.checked=false);
   refreshSummary(".profSpecOption","professionalSpecializationSummary","Click to choose services");
   refreshSummary(".assistantSkillOption","assistantSkillsSummary","Click to choose extra skills");
@@ -1278,6 +1285,7 @@ document.querySelectorAll("[data-prof-role]").forEach(btn=>btn.addEventListener(
   const role=btn.dataset.profRole;
   roleModal.style.display="none";
   if(role==="advocate"){
+    resetProfessionalFields();
     rolePanel.style.display="none";
     $("regForm").style.display="block";
     $("ilsProfessionalType").value="advocate";
