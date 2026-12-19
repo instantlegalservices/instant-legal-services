@@ -20,6 +20,31 @@ function clean(value: unknown): string {
   return String(value ?? "").trim();
 }
 const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
+
+async function readJsonBodyLimited(req: Request): Promise<Record<string, unknown> | null> {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REGISTRATION_BODY_BYTES || !req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRATION_BODY_BYTES) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  } catch { return null; }
+}
 
 function decodeBase64Photo(value: string): Uint8Array | null {
   const normalized = value.replace(/^data:[^;]+;base64,/i, "").replace(/\s/g, "");
@@ -70,11 +95,11 @@ Deno.serve(async (req: Request) => {
   let registrationSucceeded = false;
 
   try {
-    try {
-      body = await req.json();
-    } catch {
-      return json({ ok: false, message: "Invalid registration request.", code: "INVALID_JSON" });
+    const parsedBody = await readJsonBodyLimited(req);
+    if (!parsedBody) {
+      return json({ ok: false, message: "Registration request is invalid or exceeds the allowed size.", code: "INVALID_REQUEST_BODY" }, 413);
     }
+    body = parsedBody;
 
     const advocateName = clean(body.advocate_name);
     const email = clean(body.email).toLowerCase();
