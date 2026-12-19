@@ -148,6 +148,7 @@ VALUES
 -- Replay the Production reconciliation after the original migration; this must be idempotent.
 \i supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql
 \i supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql
+\i supabase/migrations/20261219200000_restore_public_directory_column_grants.sql
 
 INSERT INTO storage.objects (bucket_id,name) VALUES
   ('advocate-photo-pending','private/one.jpg'),
