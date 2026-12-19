@@ -150,7 +150,7 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Profile photo must not exceed 2 MB.",code:"INVALID_PHOTO"},400);
     if(photoBytes && !validImageSignature(photoBytes, photoContentType))
       return json({ok:false,message:"Profile photo content does not match its selected image type.",code:"INVALID_PHOTO_SIGNATURE"},400);
-    const expectedExtension = {"image/jpeg":["jpg","jpeg"],"image/png":["png"],"image/webp":["webp"]};
+    const expectedExtension: Record<string, string[]> = {"image/jpeg":["jpg","jpeg"],"image/png":["png"],"image/webp":["webp"]};
     if(photoBytes && !expectedExtension[photoContentType]?.includes(photoExtension))
       return json({ok:false,message:"Profile photo extension does not match its image type.",code:"INVALID_PHOTO_FORMAT"},400);
     if(photoBytes && !["jpg","jpeg","png","webp"].includes(photoExtension))
