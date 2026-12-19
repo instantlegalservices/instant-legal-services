@@ -55,6 +55,7 @@ for (const [name, source] of [["register-advocate", advocateRegistration], ["reg
   assert.ok(source.includes("registrationSucceeded") && source.includes("finally"), name + " must enqueue failed photo lifecycle cleanup");
 }
 assert.ok(advocateRegistration.includes("photo_data_base64"), "advocate registration must receive the photo payload for server-side upload");
+assert.ok(advocateRegistration.indexOf("uploadedPhotoPath = photoPath") > advocateRegistration.indexOf("if (photoUploadError)"), "photo cleanup must only be queued after successful Storage upload");
 assert.ok(advocateRegistration.includes("decodeBase64Photo"), "advocate registration must safely decode the photo payload");
 assert.ok(advocateRegistration.includes("maxEncodedLength = 4 * Math.ceil(MAX_PROFILE_PHOTO_BYTES / 3)"), "advocate registration must reject oversized base64 payloads before allocating decoded bytes");
 assert.ok(advocateRegistration.includes("readJsonBodyLimited") && advocateRegistration.includes("MAX_REGISTRATION_BODY_BYTES"), "advocate registration must cap streamed request bytes before JSON parsing");
