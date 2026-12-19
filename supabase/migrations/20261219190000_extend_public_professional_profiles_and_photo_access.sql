@@ -81,7 +81,7 @@ SELECT
   END AS state_bar_council,
   pj.state AS practice_state,
   pj.city AS district_court,
-  coalesce(pj.specialization,pj.extra_skills) AS primary_practice_area,
+  pj.specialization AS primary_practice_area,
   pj.years_of_experience AS years_of_practice,
   pj.verification_status,
   pj.status,
