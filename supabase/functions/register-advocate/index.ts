@@ -216,7 +216,6 @@ Deno.serve(async (req: Request) => {
     // preflight/network failures and keeps pending uploads behind the service role.
     const safePhotoExtension = photoExtension === "jpeg" ? "jpg" : photoExtension;
     const photoPath = `pending/${crypto.randomUUID()}.${safePhotoExtension}`;
-    uploadedPhotoPath = photoPath;
     const { error: photoUploadError } = await admin.storage
       .from("advocate-photo-pending")
       .upload(photoPath, photoBytes, {
@@ -228,6 +227,8 @@ Deno.serve(async (req: Request) => {
       console.error("register-advocate server-side photo upload failed");
       return json({ ok: false, message: "Profile photo could not be uploaded. Please try again.", code: "PHOTO_UPLOAD_ERROR" }, 502);
     }
+    // Queue cleanup only after Storage confirms the object was created.
+    uploadedPhotoPath = photoPath;
 
     const { data: existing, error: existingError } = await admin
       .from("advocate_registrations")
