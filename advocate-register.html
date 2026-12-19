@@ -456,6 +456,9 @@ $("ilsProfessionalForm").addEventListener("submit",async e=>{
     if(selectedProfessionalPhoto && !professionalPhotoBase64){
       throw new Error("Profile photo is still being read. Please wait a moment and try again.");
     }
+    if(["ca","cs","hr","gst_practitioner"].includes(role) && !professionalPhotoBase64){
+      throw new Error("Please add your profile photo before submitting this professional registration.");
+    }
 
     const r=await client.functions.invoke("register-professional",{body:{
       professional_type:role,
@@ -493,7 +496,7 @@ $("ilsProfessionalForm").addEventListener("submit",async e=>{
     selectedProfessionalPhotoExtension="";
     $("ilsProfPhotoPreview").src="";
     $("ilsProfPhotoPreview").style.display="none";
-    $("ilsProfPhotoStatus").textContent="JPG, PNG or WebP · Maximum 2 MB · Optional";
+    $("ilsProfPhotoStatus").textContent="JPG, PNG or WebP · Maximum 2 MB · Required for CA, CS, HR and GST Practitioner";
     document.querySelectorAll(".profSpecOption,.assistantSkillOption").forEach(x=>x.checked=false);
     refreshSummary(".profSpecOption","professionalSpecializationSummary","Click to choose services");
     refreshSummary(".assistantSkillOption","assistantSkillsSummary","Click to choose extra skills");
