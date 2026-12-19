@@ -821,7 +821,7 @@ window.ILS = (() => {
           </h2>
 
           <div class="verified">
-            ✓ Verified Network Member
+            ✓ ${esc(a.professional_type === "advocate" ? "Verified Advocate" : a.professional_type === "ca" ? "Verified CA" : a.professional_type === "cs" ? "Verified CS" : a.professional_type === "hr" ? "Verified HR Professional" : a.professional_type === "gst_practitioner" ? "Verified GST Practitioner" : "Verified Network Member")}
           </div>
 
           <div class="meta">
@@ -870,7 +870,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>District</small>
+          <small>${a.professional_type === "advocate" ? "District" : "City"}</small>
           <strong>
             ${esc(
               district ||
@@ -880,7 +880,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>Court / Jurisdiction</small>
+          <small>${a.professional_type === "advocate" ? "Court / Jurisdiction" : "Specialization / Services"}</small>
           <strong>
             ${esc(
               court ||
@@ -894,7 +894,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>Years of Practice</small>
+          <small>${a.professional_type === "advocate" ? "Years of Practice" : "Years of Experience"}</small>
           <strong>
             ${esc(
               a.years_of_practice ??
