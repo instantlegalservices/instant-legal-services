@@ -25,6 +25,7 @@ $$;
 
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE TABLE storage.objects (bucket_id text NOT NULL, name text NOT NULL);
+GRANT USAGE ON SCHEMA storage TO anon, authenticated;
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON storage.objects TO anon, authenticated;
 
