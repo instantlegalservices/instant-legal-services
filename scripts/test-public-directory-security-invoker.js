@@ -91,16 +91,16 @@ for (const token of [
 ]) {
   assert.ok(extension.includes(token), "missing professional visibility/photo contract: " + token);
 }
-const districtJson = JSON.parse(districtAsset.match(/window\\.ILS_STATE_DISTRICTS = (.*);/s)[1]);
+const districtJson = JSON.parse(districtAsset.match(/window\.ILS_STATE_DISTRICTS = (.*);/s)[1]);
 assert.equal(Object.keys(districtJson).length, 36, "district asset must cover all 36 States/UTs");
 assert.ok(Object.values(districtJson).reduce((n, items) => n + items.length, 0) >= 700, "district asset must contain broad district coverage");
-const stateBlock = registration.match(/const stateNames = \\[([\\s\\S]*?)\\];/)[1];
+const stateBlock = registration.match(/const stateNames = \[([\s\S]*?)\];/)[1];
 for (const match of stateBlock.matchAll(/"([^"]+)"/g)) {
   assert.ok(districtJson[match[1]], "missing district mapping for state/UT " + match[1]);
 }
 assert.ok(registration.includes("assets/india-state-districts.js"));
 assert.ok(registration.includes("Please add your profile photo before submitting"));
-assert.ok(professionalFunction.includes("photoRequired = [\\"ca\\",\\"cs\\",\\"hr\\",\\"gst_practitioner\\"].includes(professionalType)"));
+assert.ok(professionalFunction.includes('photoRequired = ["ca","cs","hr","gst_practitioner"].includes(professionalType)'));
 assert.ok(professionalFunction.includes("MAX_REGISTRATION_BODY_BYTES"));
 assert.ok(professionalFunction.includes('.from("advocate-photo-pending")'));
 assert.ok(directoryCore.includes("createSignedUrl(row.photo_storage_path, 3600)"));
