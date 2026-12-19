@@ -183,6 +183,9 @@ BEGIN
   IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 5 THEN
     RAISE EXCEPTION 'anon cannot read the approved opt-in public directory';
   END IF;
+  IF (SELECT count(*) FROM public.ils_public_profile_photo_paths(ARRAY[1,-11,-12,-15,-16]::bigint[])) <> 5 THEN
+    RAISE EXCEPTION 'anon photo-path RPC must return only approved public profile paths';
+  END IF;
   IF (SELECT count(*) FROM storage.objects) <> 5 THEN
     RAISE EXCEPTION 'anon photo access must include only approved public profile photos';
   END IF;
