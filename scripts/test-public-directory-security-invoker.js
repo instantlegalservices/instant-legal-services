@@ -102,6 +102,7 @@ assert.ok(registration.includes("assets/india-state-districts.js"));
 assert.ok(registration.includes("Please add your profile photo before submitting"));
 assert.ok(professionalFunction.includes('photoRequired = ["ca","cs","hr","gst_practitioner"].includes(professionalType)'));
 assert.ok(professionalFunction.includes("MAX_REGISTRATION_BODY_BYTES"));
+assert.ok(professionalFunction.includes("validImageSignature"), "professional photo must be signature-validated like Advocate photo");
 assert.ok(professionalFunction.includes('.from("advocate-photo-pending")'));
 assert.ok(directoryCore.includes('client.rpc(\n      "ils_public_profile_photo_paths"'));
 assert.ok(directoryPage.includes("Verified HR Professional"));
