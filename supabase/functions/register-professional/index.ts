@@ -18,6 +18,31 @@ function json(body,status=200){
 function clean(v){return String(v??"").trim();}
 function selectedServiceCount(v){return clean(v).split("|").map(x=>x.trim()).filter(Boolean).length;}
 const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_REGISTRATION_BODY_BYTES = 3 * 1024 * 1024;
+
+async function readJsonBodyLimited(req: Request): Promise<Record<string, unknown> | null> {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REGISTRATION_BODY_BYTES || !req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REGISTRATION_BODY_BYTES) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+  } catch { return null; }
+}
 
 function validImageSignature(bytes, contentType) {
   if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -73,7 +98,8 @@ Deno.serve(async(req)=>{
   let registrationSucceeded=false;
 
   try{
-    const b=await req.json();
+    const b=await readJsonBodyLimited(req);
+    if(!b) return json({ok:false,message:"Registration request is invalid or exceeds the allowed size.",code:"INVALID_REQUEST_BODY"},413);
 
     const professionalType=clean(b.professional_type).toLowerCase();
     const fullName=clean(b.full_name);
@@ -140,6 +166,10 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Registration service is temporarily unavailable.",code:"SERVICE_CONFIG_ERROR"},503);
 
     admin=createClient(url,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+
+    const photoRequired = ["ca","cs","hr","gst_practitioner"].includes(professionalType);
+    if(photoRequired && !photoDataBase64)
+      return json({ok:false,message:"A profile photo is required for CA, CS, HR and GST Practitioner registration.",code:"PHOTO_REQUIRED"},400);
 
     const photoBytes=photoDataBase64?decodeBase64Bytes(photoDataBase64):null;
     if(photoDataBase64 && (!photoBytes || photoBytes.byteLength<=0 || photoBytes.byteLength>2*1024*1024))
