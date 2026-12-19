@@ -56,6 +56,7 @@ for (const [name, source] of [["register-advocate", advocateRegistration], ["reg
 }
 assert.ok(advocateRegistration.includes("photo_data_base64"), "advocate registration must receive the photo payload for server-side upload");
 assert.ok(advocateRegistration.includes("decodeBase64Photo"), "advocate registration must safely decode the photo payload");
+assert.ok(advocateRegistration.includes("maxEncodedLength = 4 * Math.ceil(MAX_PROFILE_PHOTO_BYTES / 3)"), "advocate registration must reject oversized base64 payloads before allocating decoded bytes");
 assert.ok(advocateRegistration.includes('admin.storage\n      .from("advocate-photo-pending")\n      .upload'), "advocate registration must upload the validated photo with the service role");
 assert.ok(!advocateRegistration.includes("PHOTO_NOT_FOUND"), "advocate registration must not depend on a prior browser Storage upload");
 assert.ok(advocateRegistration.includes("MAX_PROFILE_PHOTO_BYTES"), "advocate registration must enforce the photo size limit");
