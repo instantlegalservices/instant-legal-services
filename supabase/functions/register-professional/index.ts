@@ -66,7 +66,9 @@ async function enqueuePhotoCleanup(admin, path, entityType) {
 function decodeBase64Bytes(value){
   const raw=clean(value);
   if(!raw)return null;
-  const normalized=raw.replace(/^data:[^;]+;base64,/i,"");
+  const normalized=raw.replace(/^data:[^;]+;base64,/i,"").replace(/\\s/g,"");
+  const maxEncodedLength=4*Math.ceil(MAX_PROFILE_PHOTO_BYTES/3);
+  if(normalized.length>maxEncodedLength||!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))return null;
   try{
     const binary=atob(normalized);
     const bytes=new Uint8Array(binary.length);
@@ -75,6 +77,13 @@ function decodeBase64Bytes(value){
   }catch(_){
     return null;
   }
+}
+
+function validImageSignature(bytes,contentType){
+  if(contentType==="image/jpeg")return bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+  if(contentType==="image/png")return bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  if(contentType==="image/webp")return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+  return false;
 }
 
 function getAdminKey(){
@@ -185,6 +194,8 @@ Deno.serve(async(req)=>{
       return json({ok:false,message:"Profile photo extension does not match its image type.",code:"INVALID_PHOTO_FORMAT"},400);
     if(photoBytes && !["jpg","jpeg","png","webp"].includes(photoExtension))
       return json({ok:false,message:"Invalid profile photo format.",code:"INVALID_PHOTO_FORMAT"},400);
+    if(photoBytes && !validImageSignature(photoBytes,photoContentType))
+      return json({ok:false,message:"Profile photo content does not match its selected image type.",code:"INVALID_PHOTO_SIGNATURE"},400);
 
     const {data:existing,error:lookupError}=await admin
       .from("professional_join_requests")
