@@ -113,7 +113,9 @@ Deno.serve(async(req)=>{
   let registrationSucceeded=false;
 
   try{
-    const parsedBody = await readJsonBodyLimited(req);\n    if (!parsedBody.ok) return parsedBody.response;\n    const b = parsedBody.value;
+    const parsedBody = await readJsonBodyLimited(req);
+    if (!parsedBody.ok) return parsedBody.response;
+    const b = parsedBody.value;
 
     const professionalType=clean(b.professional_type).toLowerCase();
     const fullName=clean(b.full_name);
