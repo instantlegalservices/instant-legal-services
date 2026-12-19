@@ -296,8 +296,11 @@ window.ILS = (() => {
       rows = await Promise.all(rows.map(async row => {
         const path = photoPaths.get(String(row.id));
         if (path && !row.photo_url && !row.profile_photo_url) {
+          const photoBucket = row.professional_type === "advocate" && path.startsWith("approved/")
+            ? "advocate-photo"
+            : "advocate-photo-pending";
           const { data: signed, error: signedError } = await client.storage
-            .from("advocate-photo-pending")
+            .from(photoBucket)
             .createSignedUrl(path, 3600);
           if (!signedError && signed?.signedUrl) row.photo_url = signed.signedUrl;
         }
