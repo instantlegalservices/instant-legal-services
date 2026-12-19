@@ -30,9 +30,9 @@ async function request(body, headers = {}) {
   const under = await context.readJsonBodyLimited(await request(JSON.stringify({ data: "x".repeat(limit - 256) })));
   assert.equal(under.ok, true, "body below limit must parse");
 
-  const exactPayload = JSON.stringify({ data: "x".repeat(limit - 32) });
+  const exactPayload = JSON.stringify({ data: "x".repeat(limit - Buffer.byteLength(JSON.stringify({ data: "" })) ) });
   const exact = await context.readJsonBodyLimited(await request(exactPayload, { "content-length": String(Buffer.byteLength(exactPayload)) }));
-  assert.equal(exact.ok, true, "body at or below actual byte limit must parse");
+  assert.equal(exact.ok, true, "body exactly at the byte limit must parse");
 
   const overPayload = JSON.stringify({ data: "x".repeat(limit + 128) });
   const over = await context.readJsonBodyLimited(await request(overPayload));
