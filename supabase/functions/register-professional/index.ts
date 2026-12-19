@@ -110,6 +110,7 @@ Deno.serve(async(req)=>{
   let admin=null;
   let createdUserId=null;
   let uploadedPhotoPath=null;
+  let photoUploadSucceeded=false;
   let registrationSucceeded=false;
 
   try{
@@ -255,6 +256,7 @@ Deno.serve(async(req)=>{
         createdUserId=null;
         return json({ok:false,message:"Profile photo could not be uploaded. Please try again.",code:"PHOTO_UPLOAD_ERROR"},502);
       }
+      photoUploadSucceeded=true;
     }
 
     const {data:inserted,error:insertError}=await admin
@@ -313,7 +315,7 @@ Deno.serve(async(req)=>{
     }
     return json({ok:false,message:"Registration could not be completed right now. Please try again.",code:"SERVICE_ERROR"},500);
   }finally{
-    if(admin && uploadedPhotoPath && !registrationSucceeded){
+    if(admin && uploadedPhotoPath && photoUploadSucceeded && !registrationSucceeded){
       await enqueuePhotoCleanup(admin, uploadedPhotoPath, "professional_registration_attempt");
     }
   }
