@@ -225,7 +225,8 @@ window.ILS = (() => {
         status,
         public_profile,
         created_at,
-        professional_type
+        professional_type,
+        photo_storage_path
       `);
 
     if (id) {
@@ -286,6 +287,16 @@ window.ILS = (() => {
     }
 
     let rows = data || [];
+
+    rows = await Promise.all(rows.map(async row => {
+      if (row.photo_storage_path && !row.photo_url && !row.profile_photo_url) {
+        const { data: signed, error: signedError } = await client.storage
+          .from("advocate-photo-pending")
+          .createSignedUrl(row.photo_storage_path, 3600);
+        if (!signedError && signed?.signedUrl) row.photo_url = signed.signedUrl;
+      }
+      return row;
+    }));
 
     if (featured && rows.length > limit) {
 
@@ -829,7 +840,7 @@ window.ILS = (() => {
       <div class="profile-grid">
 
         <div class="profile-item">
-          <small>Enrollment</small>
+          <small>${a.professional_type === "advocate" ? "Enrollment" : "Membership / Registration"}</small>
           <strong>
             ${esc(
               a.enrollment_number ||
@@ -839,7 +850,7 @@ window.ILS = (() => {
         </div>
 
         <div class="profile-item">
-          <small>State Bar Council</small>
+          <small>${a.professional_type === "advocate" ? "State Bar Council" : "Professional Body"}</small>
           <strong>
             ${esc(
               a.state_bar_council ||
