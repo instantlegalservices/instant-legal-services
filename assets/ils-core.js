@@ -890,12 +890,9 @@ window.ILS = (() => {
           <small>${a.professional_type === "advocate" ? "Court / Jurisdiction" : "Specialization / Services"}</small>
           <strong>
             ${esc(
-              court ||
-              (
-                district
-                  ? a.district_court
-                  : "Not specified"
-              )
+              a.professional_type === "advocate"
+                ? (court || (district ? a.district_court : "Not specified"))
+                : (a.primary_practice_area || "Not specified")
             )}
           </strong>
         </div>
