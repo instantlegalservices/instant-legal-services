@@ -123,6 +123,13 @@ window.ILS_TOOLS = (() => {
     'official-route-guidance':'official-route-guidance',
     'digital-form-assistance':'digital-form-assistance',
     'ils-enquiry-fee-199':'ils-enquiry-fee-199',
+    'ils_notice_dispute_standard':'ils_notice_dispute_standard',
+    'ils_notice_dispute_priority':'ils_notice_dispute_priority',
+    'ils_agreement_audit':'ils_agreement_audit',
+    'ils_agreement_audit_rewrite':'ils_agreement_audit_rewrite',
+    'ils_business_starter':'ils_business_starter',
+    'ils_business_growth':'ils_business_growth',
+    'ils_business_scale':'ils_business_scale',
   };
 
   async function createOrder(slug, details, toolRunId=null, onPaid=null, options={}){
