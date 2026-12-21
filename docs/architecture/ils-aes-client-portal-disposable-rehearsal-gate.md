@@ -138,3 +138,29 @@ This is meaningful disposable CI evidence for the tested migration and browser c
 5. Production drift: the previously observed deployed Production function definitions still require a separate, approved deployment plan and live compatibility evidence.
 
 **Gate:** CI PASS for current test suite; Production remediation HOLD. Do not merge solely on this result. Keep PR #472 Draft until independent review, concurrency/document-upload coverage, CI on final head and owner release approval are complete.
+
+
+## 12. Concurrent rate-limit regression — 2026-12-22
+
+The existing GitHub-hosted workflow completed successfully on run #828, head commit `64179c00e92b547ab9a9384948a551d2fbf2805f`:
+- Both `business-compliance-enquiry` and `notification-recipient-routing` jobs completed successfully.
+- New multi-session script `scripts/test-private-client-portal-concurrency.sh` launched ten independent PostgreSQL client sessions concurrently against the synthetic fixture.
+- Test asserted exactly five accepted messages, five rejected messages, and five persisted client messages within the rolling five-minute window.
+- The new concurrency step completed successfully.
+- Existing SQL security, static contract, business enquiry browser regression and first-touch attribution browser regression also passed.
+
+This closes the isolated concurrency test gap for the tested fixture/function definition. It does not prove live Production behavior or clear Production drift.
+
+## 13. Document upload compatibility audit
+
+A separate source audit is recorded in `docs/architecture/ils-aes-client-document-upload-compatibility-audit.md`.
+
+Findings:
+1. Client document list/download requests send only `client_id` and `document_id`, while the Edge Function requires the private access token + registered mobile to identify token-only clients. This is a client compatibility blocker.
+2. The document Edge Function's token expiry check allows NULL expiry to pass, unlike the hardened SQL portal RPCs which require a non-NULL future expiry.
+3. The Edge Function enforces 15 MiB and non-empty file checks but lacks server-side MIME/extension/signature allowlisting.
+4. All uploaded documents are currently inserted with `client_visible: true`; this disclosure policy requires owner confirmation before any change.
+
+No runtime source was changed. No synthetic upload test was added that would falsely treat the current broken client list/download contract as success.
+
+**Updated gate:** Isolated concurrency regression PASS. Document Upload Compatibility HOLD pending narrowly scoped runtime remediation and disposable end-to-end round-trip tests. Production remediation remains HOLD. Keep PR #472 Draft and Unmerged.
