@@ -541,6 +541,8 @@ document.addEventListener("DOMContentLoaded",()=>{
      ["Amount involved (INR)",document.getElementById("gstNoticeAmount").value.trim()]
     ].filter(([,value])=>value).map(([label,value])=>label+": "+value).join(" | "):"";
     const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+(gstNoticeDetails?"GST notice details: "+gstNoticeDetails+" | ":"")+baseBrief;
+   const isClientServiceInquiry=Boolean(intakeService);
+   const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
    if(intakeService==="package-enquiry"&&selectedServicePackage){
     const packageAmount=Number(packageCheckoutAmounts[packageParam]||0);
     if(!packageAmount)throw new Error("This package is not configured for checkout.");
@@ -564,8 +566,6 @@ document.addEventListener("DOMContentLoaded",()=>{
     },{resumeCheckout:true,forceQr:true,autoPay:true,expectedAmount:packageAmount,paymentContainerId:"marriagePaymentStatus"});
     return;
    }
-   const isClientServiceInquiry=Boolean(intakeService);
-   const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
    // Standard callback enquiries and selected business plans remain free. A direct business/GST service enquiry without a selected plan uses the linked ₹299 UPI checkout, like other paid Popular Assistance enquiries.
    const isMarriagePaid=intakeService==="marriage-services";
    const popularAssistancePaidServices=["legal-drafting","money-recovery","traffic-challan","consumer-banking-disputes","cyber-fraud-assistance","matrimonial-family","property-documentation","income-tax-itr","business-compliance"];
