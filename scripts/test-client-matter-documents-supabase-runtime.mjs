@@ -30,7 +30,7 @@ form.set("action", "upload");
 form.set("client_id", String(valid.client_id));
 form.set("access_token", valid.access_token);
 form.set("mobile", valid.mobile);
-form.set("file", new Blob(["%PDF-1.4\nSynthetic ILS E2E document\n%%EOF"], { type: "application/pdf" }), "synthetic-e2e.pdf");
+form.set("file", new Blob(["%PDF-1.4\\nSynthetic ILS E2E document\\n%%EOF"], { type: "application/pdf" }), "synthetic-e2e.pdf");
 const uploadResponse = await fetch(endpoint, { method: "POST", headers, body: form });
 const uploaded = await uploadResponse.json();
 assert.equal(uploadResponse.status, 200, "synthetic client upload should succeed");
@@ -48,7 +48,11 @@ assert.ok(document.signed_url, "listed document should have a short-lived signed
 const download = await postJson({ ...valid, action: "download", document_id: uploaded.document_id });
 assert.equal(download.response.status, 200, "own-matter download should succeed");
 assert.equal(download.body.ok, true);
-const fileResponse = await fetch(download.body.signed_url);
+// Supabase signs URLs with its internal Docker hostname (kong). The runner must
+// fetch the identical path/query through the host-published local API endpoint.
+const signedUrl = new URL(download.body.signed_url);
+const localSignedUrl = new URL(signedUrl.pathname + signedUrl.search, apiUrl);
+const fileResponse = await fetch(localSignedUrl);
 assert.equal(fileResponse.status, 200, "signed Storage URL should return the object");
 const bytes = new Uint8Array(await fileResponse.arrayBuffer());
 assert.equal(new TextDecoder().decode(bytes.slice(0, 8)), "%PDF-1.4", "downloaded object should match the uploaded synthetic PDF");
