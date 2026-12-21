@@ -48,7 +48,7 @@ try {
     const notice = await page.locator("#selectedPackageNotice").innerText();
     assert.ok(notice.includes("₹" + pkg.amount.toLocaleString("en-IN")), "one-time amount should be displayed for " + pkg.slug);
     assert.ok(notice.includes(pkg.exclusion), "package exclusions should be disclosed for " + pkg.slug);
-    assert.ok(notice.includes("court filing") || notice.includes("Government fees") || notice.includes("Non-NIL return"), "scope boundary should be visible for " + pkg.slug);
+    assert.ok(notice.includes("court filing") || notice.includes("Government fees") || notice.includes("Non-NIL return") || notice.includes("Government Udyam registration is free"), "scope boundary should be visible for " + pkg.slug);
     if (pkg.slug === "ils_gst_registration_12m_nil") {
       assert.ok(notice.includes("NIL filing is allowed only"), "GST package must disclose NIL eligibility");
       assert.ok(notice.includes("GST authorities"), "GST package must disclose authority-controlled approval");
