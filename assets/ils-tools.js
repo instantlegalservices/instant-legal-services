@@ -131,6 +131,7 @@ window.ILS_TOOLS = (() => {
     'ils_business_growth':'ils_business_growth',
     'ils_business_scale':'ils_business_scale',
     'ils_gst_registration_12m_nil':'ils_gst_registration_12m_nil',
+    'ils_udyam_guidance_499':'ils_udyam_guidance_499',
   };
 
   async function createOrder(slug, details, toolRunId=null, onPaid=null, options={}){
