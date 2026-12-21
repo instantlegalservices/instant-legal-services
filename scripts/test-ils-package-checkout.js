@@ -9,7 +9,8 @@ const packages = [
   { slug: "ils_agreement_audit_rewrite", amount: 2499, name: "Smart Agreement Audit & Redlined Rewrite", exclusion: "Negotiation" },
   { slug: "ils_business_starter", amount: 1499, name: "Business Launch & Compliance Starter — Tier A", exclusion: "Government fees" },
   { slug: "ils_business_growth", amount: 3999, name: "Business Launch & Compliance Starter — Tier B", exclusion: "Government fees" },
-  { slug: "ils_business_scale", amount: 5499, name: "Business Launch & Compliance Starter — Tier C", exclusion: "Government fees" }
+  { slug: "ils_business_scale", amount: 5499, name: "Business Launch & Compliance Starter — Tier C", exclusion: "Government fees" },
+  { slug: "ils_gst_registration_12m_nil", amount: 2799, name: "GST Registration + 12 Months NIL Returns", exclusion: "Non-NIL return preparation/filing" }
 ];
 
 const browser = await chromium.launch({ headless: true });
@@ -46,7 +47,11 @@ try {
     const notice = await page.locator("#selectedPackageNotice").innerText();
     assert.ok(notice.includes("₹" + pkg.amount.toLocaleString("en-IN")), "one-time amount should be displayed for " + pkg.slug);
     assert.ok(notice.includes(pkg.exclusion), "package exclusions should be disclosed for " + pkg.slug);
-    assert.ok(notice.includes("court filing") || notice.includes("Government fees"), "legal scope boundary should be visible for " + pkg.slug);
+    assert.ok(notice.includes("court filing") || notice.includes("Government fees") || notice.includes("Non-NIL return"), "scope boundary should be visible for " + pkg.slug);
+    if (pkg.slug === "ils_gst_registration_12m_nil") {
+      assert.ok(notice.includes("NIL filing is allowed only"), "GST package must disclose NIL eligibility");
+      assert.ok(notice.includes("GST authorities"), "GST package must disclose authority-controlled approval");
+    }
 
     await page.locator("#name").fill("ILS Package QA Customer");
     await page.locator("#mobile").fill("9876543210");
@@ -90,7 +95,7 @@ try {
   }
 
   assert.deepEqual(pageErrors, [], "package journeys must not produce JavaScript errors");
-  console.log("PASS all seven package forms hand off CRM -> exact-price order -> existing UPI payment UI.");
+  console.log("PASS all eight package forms hand off CRM -> exact-price order -> existing UPI payment UI.");
 } finally {
   await browser.close();
 }
