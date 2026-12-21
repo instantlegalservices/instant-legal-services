@@ -15,6 +15,13 @@ assert.ok(professionalPortal.includes('action:"download",client_id:Number(target
   "token-only client document downloads must forward access credentials in the POST body");
 assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,
   "client portal must pass its in-memory verified access context to document operations");
+assert.match(source, /const ALLOWED_DOCUMENT_TYPES:[\\s\\S]*?pdf:[\\s\\S]*?jpg:[\\s\\S]*?jpeg:[\\s\\S]*?png:[\\s\\S]*?doc:[\\s\\S]*?docx:/,
+  "server-side document allowlist must match supported PDF, image and Office document types");
+assert.match(source, /async function validateDocumentFile\\(file: File\\): Promise<string \\| null>[\\s\\S]*?file\\.type[\\s\\S]*?signatureValid[\\s\\S]*?return signatureValid \\? expected\\.mime : null;/,
+  "uploads must validate declared MIME and actual file signatures before storage");
+assert.match(source, /const validatedMimeType = await validateDocumentFile\\(file\\);[\\s\\S]*?if \\(!validatedMimeType\\)[\\s\\S]*?contentType: validatedMimeType[\\s\\S]*?mime_type: validatedMimeType/,
+  "accepted files must use server-derived MIME and invalid files must be rejected");
+
 assert.match(source, /async function isAdmin\(user: any\)[\s\S]*?if \(!user\?\.id\) return false[\s\S]*?from\("ils_admin_users"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?return !error && !!data/,
   "admin document access must be bound to an explicitly configured auth user ID");
 assert.doesNotMatch(source, /user\?\.email\s*===\s*["']fahat29@gmail\.com["']/,
