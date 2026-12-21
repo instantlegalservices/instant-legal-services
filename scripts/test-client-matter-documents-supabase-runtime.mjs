@@ -56,6 +56,22 @@ assert.equal(uploadResponse.status, 200, "synthetic client upload should succeed
 assert.equal(uploaded.ok, true, "synthetic client upload should be accepted");
 assert.ok(uploaded.document_id, "upload should persist a document record");
 
+const additionalValidFixtures = [
+  { name: "synthetic.jpg", mime: "image/jpeg", bytes: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]) },
+  { name: "synthetic.png", mime: "image/png", bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
+  { name: "synthetic.doc", mime: "application/msword", bytes: Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) },
+  { name: "synthetic.docx", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes: Buffer.from("UEsDBBQAAAAAAHmclV3y7KMrjAAAAIwAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDxUeXBlcyB4bWxucz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3BhY2thZ2UvMjAwNi9jb250ZW50LXR5cGVzIj48RGVmYXVsdCBFeHRlbnNpb249InhtbCIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3htbCIvPjwvVHlwZXM+UEsDBBQAAAAAAHmclV1M12HDaQAAAGkAAAARAAAAd29yZC9kb2N1bWVudC54bWw8dzpkb2N1bWVudCB4bWxuczp3PSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvd29yZHByb2Nlc3NpbmdtbC8yMDA2L21haW4iPjx3OmJvZHkvPjwvdzpkb2N1bWVudD5QSwECFAMUAAAAAAB5nJVd8uyjK4wAAACMAAAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUAxQAAAAAAHmclV1M12HDaQAAAGkAAAARAAAAAAAAAAAAAACAAb0AAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAgACAIAAAABVAQAAAAA=", "base64") }
+];
+const additionalUploaded = [];
+for (const fixture of additionalValidFixtures) {
+  const response = await uploadFixture(fixture.name, fixture.mime, fixture.bytes);
+  const result = await response.json();
+  assert.equal(response.status, 200, fixture.name + " should be accepted");
+  assert.equal(result.ok, true, fixture.name + " should upload successfully");
+  assert.ok(result.document_id, fixture.name + " should create a document record");
+  additionalUploaded.push({ ...fixture, documentId: result.document_id });
+}
+
 const listed = await postJson({ ...valid, action: "list" });
 assert.equal(listed.response.status, 200, "client list should succeed");
 assert.equal(listed.body.ok, true);
@@ -63,6 +79,11 @@ const document = listed.body.documents.find((item) => item.id === uploaded.docum
 assert.ok(document, "uploaded document should appear in the owning client's list");
 assert.equal(document.client_visible, true);
 assert.ok(document.signed_url, "listed document should have a short-lived signed URL");
+for (const fixture of additionalUploaded) {
+  const listedFixture = listed.body.documents.find((item) => item.id === fixture.documentId);
+  assert.ok(listedFixture, fixture.name + " should appear in the owning client's list");
+  assert.equal(listedFixture.mime_type, fixture.mime, fixture.name + " should store the canonical server-derived MIME type");
+}
 
 const download = await postJson({ ...valid, action: "download", document_id: uploaded.document_id });
 assert.equal(download.response.status, 200, "own-matter download should succeed");
