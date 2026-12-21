@@ -25,6 +25,23 @@ await expectDenied({ ...valid, mobile: "9000000099", action: "list" }, "wrong mo
 await expectDenied({ client_id: 91003, access_token: "synthetic-expired-token", mobile: "9000000003", action: "list" }, "expired token");
 await expectDenied({ client_id: 91004, access_token: "synthetic-null-expiry-token", mobile: "9000000004", action: "list" }, "null expiry");
 
+async function uploadFixture(filename, mimeType, bytes) {
+  const fixture = new FormData();
+  fixture.set("action", "upload");
+  fixture.set("client_id", String(valid.client_id));
+  fixture.set("access_token", valid.access_token);
+  fixture.set("mobile", valid.mobile);
+  fixture.set("file", new Blob([bytes], { type: mimeType }), filename);
+  return fetch(endpoint, { method: "POST", headers, body: fixture });
+}
+
+const unsupportedType = await uploadFixture("synthetic.exe", "application/pdf", "%PDF-1.4\nnot an allowed extension");
+assert.equal(unsupportedType.status, 415, "unsupported file extensions must be rejected");
+const spoofedPdf = await uploadFixture("spoofed.pdf", "application/pdf", "this is not a PDF file");
+assert.equal(spoofedPdf.status, 415, "PDF extension and MIME must not bypass signature validation");
+const mismatchedMime = await uploadFixture("mismatched.pdf", "text/plain", "%PDF-1.4\nvalid-looking header");
+assert.equal(mismatchedMime.status, 415, "a mismatched declared MIME type must be rejected");
+
 const form = new FormData();
 form.set("action", "upload");
 form.set("client_id", String(valid.client_id));
