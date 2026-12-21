@@ -34,5 +34,5 @@ values
   (91999, 91002, 'other-matter.pdf', '91002/never-uploaded-other-matter.pdf', 'client', 'Synthetic Client Two', 'application/pdf', 16, true);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('client-matter-documents', 'client-matter-documents', false, 15728640, array['application/pdf'])
+values ('client-matter-documents', 'client-matter-documents', false, 15728640, array['application/pdf', 'image/jpeg', 'image/png', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
 on conflict (id) do nothing;
