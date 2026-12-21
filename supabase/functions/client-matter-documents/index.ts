@@ -243,7 +243,26 @@ Deno.serve(async (req) => {
       const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, await file.arrayBuffer(), { contentType: validatedMimeType, upsert: false });
       if (uploadError) return json({ ok: false, message: "Storage upload failed: " + uploadError.message }, 500);
       const { data: inserted, error: dbError } = await supabaseAdmin.from("client_matter_documents").insert({ lead_id: targetClient.id, file_name: file.name, storage_path: storagePath, uploaded_by_role: uploaderRole, uploaded_by_name: uploaderName, mime_type: validatedMimeType, file_size: file.size, client_visible: true }).select("id").single();
-      if (dbError) { await supabaseAdmin.storage.from(BUCKET).remove([storagePath]); return json({ ok: false, message: "Document record failed: " + dbError.message }, 500); }
+      if (dbError) {
+        let cleanupErrorMessage: string | null = null;
+        try {
+          const { error: cleanupError } = await supabaseAdmin.storage.from(BUCKET).remove([storagePath]);
+          if (cleanupError) cleanupErrorMessage = cleanupError.message;
+        } catch (cleanupError) {
+          cleanupErrorMessage = cleanupError instanceof Error ? cleanupError.message : "Unknown Storage cleanup error";
+        }
+        if (cleanupErrorMessage) {
+          console.error("Client matter document cleanup failed after database insert error", {
+            clientId: targetClient.id,
+            cleanupError: cleanupErrorMessage
+          });
+          return json({
+            ok: false,
+            message: "Document record failed and temporary file cleanup could not be confirmed. Please contact support."
+          }, 500);
+        }
+        return json({ ok: false, message: "Document record failed: " + dbError.message }, 500);
+      }
       return json({ ok: true, message: "Document uploaded successfully.", document_id: inserted.id });
     }
 
