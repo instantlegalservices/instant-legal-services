@@ -56,7 +56,7 @@ try {
     }
     if (pkg.slug === "ils_udyam_guidance_499") {
       assert.ok(notice.includes("Government Udyam registration is free"), "Udyam package must disclose free government registration");
-      assert.ok(notice.includes("Government Udyam registration is free") && notice.includes("₹499 covers a general ILS information consultation only"), "Udyam checkout must state free government registration and consultation-only scope");
+      assert.ok(notice.includes("Government Udyam registration is free") && notice.includes("This ₹499 is only for a general ILS information consultation"), "Udyam checkout must state free government registration and consultation-only scope");
     }
 
     await page.locator("#name").fill("ILS Package QA Customer");
