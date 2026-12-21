@@ -38,7 +38,8 @@ BEGIN
     ('ils_agreement_audit_rewrite','Smart Agreement Audit & Redlined Rewrite',2499.00,'Review of up to eight agreement pages with redlined rewrite; no negotiation, execution, stamp duty, registration or litigation.'),
     ('ils_business_starter','Business Launch & Compliance Starter — Tier A',1499.00,'One-time starter coordination fee only; monthly support is separately agreed and not auto-debited.'),
     ('ils_business_growth','Business Launch & Compliance Starter — Tier B',3999.00,'One-time growth coordination fee only; monthly support is separately agreed and not auto-debited.'),
-    ('ils_business_scale','Business Launch & Compliance Starter — Tier C',5499.00,'One-time scale coordination fee only; monthly support is separately agreed and not auto-debited.')
+    ('ils_business_scale','Business Launch & Compliance Starter — Tier C',5499.00,'One-time scale coordination fee only; monthly support is separately agreed and not auto-debited.'),
+    ('ils_gst_registration_12m_nil','GST Registration + 12 Months NIL Returns',2799.00,'One GSTIN and one State registration assistance plus up to 12 months of eligible NIL GSTR-1 and GSTR-3B filings for a normal taxpayer; non-NIL periods and additional services excluded.')
   ) AS packages(slug,name,amount,description)
   LOOP
     SELECT id INTO v_service_id FROM public.services WHERE slug=item.slug ORDER BY created_at ASC LIMIT 1;
