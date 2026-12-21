@@ -139,7 +139,19 @@ The existence of source tests does not mean these tests were executed against Pr
 6. Independently review the diff, rollback path and release gate.
 7. Only then request separate, explicit Production approval. No autonomous migration/deployment.
 
-## 7. Gate and non-actions
+
+
+## 8. EXECUTE ACL recheck
+
+A further read-only inspection of the Production function ACLs found:
+- `get_client_assigned_advocate`: explicit EXECUTE grants to anon, authenticated and service_role; no PUBLIC EXECUTE entry.
+- `get_client_portal`: PUBLIC EXECUTE is present, in addition to explicit anon/authenticated/service_role grants.
+- `send_client_portal_message`: PUBLIC EXECUTE is present, in addition to explicit anon/authenticated/service_role grants.
+- Both photo helper functions: PUBLIC EXECUTE revoked; explicit anon/authenticated/service_role grants only.
+
+The portal and message RPCs are intentionally anonymous-client endpoints, but PUBLIC EXECUTE is broader than the named-role contract. The source hardening migration currently does not explicitly revoke PUBLIC for these two functions. This is a least-privilege review item: do not revoke it in Production without confirming PostgREST role behavior, all callers and a disposable test. A future migration could explicitly revoke PUBLIC while retaining the required anon/authenticated/service_role grants, but that remains a design proposal only.
+
+## 9. Gate and non-actions
 
 **Gate: P1 Production Client Portal RPC drift confirmed; remediation HOLD pending disposable E2E and owner approval.**
 
