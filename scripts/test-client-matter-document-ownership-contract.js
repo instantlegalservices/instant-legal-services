@@ -15,6 +15,17 @@ assert.ok(professionalPortal.includes('action:"download",client_id:Number(target
   "token-only client document downloads must forward access credentials in the POST body");
 assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,
   "client portal must pass its in-memory verified access context to document operations");
+assert.ok(source.includes("const ALLOWED_DOCUMENT_TYPES:") && ["pdf:", "jpg:", "jpeg:", "png:", "doc:", "docx:"].every((key) => source.includes(key)),
+  "server-side document allowlist must match supported PDF, image and Office document types");
+assert.ok(source.includes("async function validateDocumentFile(file: File): Promise<string | null>") && source.includes("file.type") && source.includes("signatureValid") && source.includes("return signatureValid ? expected.mime : null;"),
+  "uploads must validate declared MIME and actual file signatures before storage");
+assert.ok(source.includes("const validatedMimeType = await validateDocumentFile(file);") && source.includes("if (!validatedMimeType)") && source.includes("contentType: validatedMimeType") && source.includes("mime_type: validatedMimeType"),
+  "accepted files must use server-derived MIME and invalid files must be rejected");
+
+assert.ok(source.includes("function hasDocxPackage(bytes: Uint8Array): boolean"),
+  "DOCX validation must inspect the ZIP package structure");
+assert.ok(source.includes("0x06054b50") && source.includes("0x02014b50") && source.includes("0x04034b50") && source.includes('"word/document.xml"'),
+  "DOCX validation must check ZIP end record, central directory and required Word document entries");
 assert.match(source, /async function isAdmin\(user: any\)[\s\S]*?if \(!user\?\.id\) return false[\s\S]*?from\("ils_admin_users"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?return !error && !!data/,
   "admin document access must be bound to an explicitly configured auth user ID");
 assert.doesNotMatch(source, /user\?\.email\s*===\s*["']fahat29@gmail\.com["']/,

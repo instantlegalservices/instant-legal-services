@@ -5,6 +5,74 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
 const BUCKET = "client-matter-documents";
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
+const ALLOWED_DOCUMENT_TYPES: Record<string, { mime: string; acceptedMimeTypes: string[] }> = {
+  pdf: { mime: "application/pdf", acceptedMimeTypes: ["application/pdf", "application/octet-stream"] },
+  jpg: { mime: "image/jpeg", acceptedMimeTypes: ["image/jpeg", "application/octet-stream"] },
+  jpeg: { mime: "image/jpeg", acceptedMimeTypes: ["image/jpeg", "application/octet-stream"] },
+  png: { mime: "image/png", acceptedMimeTypes: ["image/png", "application/octet-stream"] },
+  doc: { mime: "application/msword", acceptedMimeTypes: ["application/msword", "application/octet-stream"] },
+  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", acceptedMimeTypes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip", "application/octet-stream"] }
+};
+
+function hasDocxPackage(bytes: Uint8Array): boolean {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const minimumEndRecord = 22;
+  const searchStart = Math.max(0, bytes.length - 65557);
+  let endRecordOffset = -1;
+  for (let offset = bytes.length - minimumEndRecord; offset >= searchStart; offset--) {
+    if (view.getUint32(offset, true) === 0x06054b50) {
+      endRecordOffset = offset;
+      break;
+    }
+  }
+  if (endRecordOffset < 0) return false;
+  const entryCount = view.getUint16(endRecordOffset + 10, true);
+  const centralDirectorySize = view.getUint32(endRecordOffset + 12, true);
+  const centralDirectoryOffset = view.getUint32(endRecordOffset + 16, true);
+  if (centralDirectoryOffset + centralDirectorySize > endRecordOffset) return false;
+
+  const requiredEntries = new Set(["[Content_Types].xml", "word/document.xml"]);
+  let offset = centralDirectoryOffset;
+  for (let index = 0; index < entryCount; index++) {
+    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) return false;
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localHeaderOffset = view.getUint32(offset + 42, true);
+    const nextOffset = offset + 46 + nameLength + extraLength + commentLength;
+    if (nextOffset > centralDirectoryOffset + centralDirectorySize || localHeaderOffset + 30 > bytes.length) return false;
+    if (view.getUint32(localHeaderOffset, true) !== 0x04034b50) return false;
+    const entryName = new TextDecoder().decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+    requiredEntries.delete(entryName);
+    offset = nextOffset;
+  }
+  return requiredEntries.size === 0 && offset === centralDirectoryOffset + centralDirectorySize;
+}
+
+async function validateDocumentFile(file: File): Promise<string | null> {
+  const extension = file.name.split(".").pop()?.toLowerCase() || "";
+  const expected = ALLOWED_DOCUMENT_TYPES[extension];
+  if (!expected) return null;
+  if (file.type && !expected.acceptedMimeTypes.includes(file.type.toLowerCase())) return null;
+
+  const bytes = new Uint8Array(await file.slice(0, extension === "docx" ? file.size : 16).arrayBuffer());
+  const startsWith = (...signature: number[]) => signature.every((value, index) => bytes[index] === value);
+  let signatureValid = false;
+
+  if (extension === "pdf") {
+    signatureValid = new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
+  } else if (extension === "jpg" || extension === "jpeg") {
+    signatureValid = startsWith(0xff, 0xd8, 0xff);
+  } else if (extension === "png") {
+    signatureValid = startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  } else if (extension === "doc") {
+    signatureValid = startsWith(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1);
+  } else if (extension === "docx") {
+    signatureValid = startsWith(0x50, 0x4b, 0x03, 0x04) && hasDocxPackage(bytes);
+  }
+
+  return signatureValid ? expected.mime : null;
+}
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -162,6 +230,8 @@ Deno.serve(async (req) => {
       if (!file) return json({ ok: false, message: "Please select a document." }, 400);
       if (file.size > MAX_FILE_SIZE) return json({ ok: false, message: "Maximum file size is 15 MB." }, 400);
       if (file.size <= 0) return json({ ok: false, message: "Invalid empty file." }, 400);
+      const validatedMimeType = await validateDocumentFile(file);
+      if (!validatedMimeType) return json({ ok: false, message: "Unsupported or invalid document. Upload a valid PDF, JPG, JPEG, PNG, DOC or DOCX file." }, 415);
       let uploaderRole = "client", uploaderName = targetClient.client_name || "Client";
       if (adminAccess) { uploaderRole = "admin"; uploaderName = "Instant Legal Services"; }
       else if (advocateAccess) {
@@ -170,9 +240,9 @@ Deno.serve(async (req) => {
       }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 150);
       const storagePath = `${targetClient.id}/${crypto.randomUUID()}-${safeName}`;
-      const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, await file.arrayBuffer(), { contentType: file.type || "application/octet-stream", upsert: false });
+      const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, await file.arrayBuffer(), { contentType: validatedMimeType, upsert: false });
       if (uploadError) return json({ ok: false, message: "Storage upload failed: " + uploadError.message }, 500);
-      const { data: inserted, error: dbError } = await supabaseAdmin.from("client_matter_documents").insert({ lead_id: targetClient.id, file_name: file.name, storage_path: storagePath, uploaded_by_role: uploaderRole, uploaded_by_name: uploaderName, mime_type: file.type || "application/octet-stream", file_size: file.size, client_visible: true }).select("id").single();
+      const { data: inserted, error: dbError } = await supabaseAdmin.from("client_matter_documents").insert({ lead_id: targetClient.id, file_name: file.name, storage_path: storagePath, uploaded_by_role: uploaderRole, uploaded_by_name: uploaderName, mime_type: validatedMimeType, file_size: file.size, client_visible: true }).select("id").single();
       if (dbError) { await supabaseAdmin.storage.from(BUCKET).remove([storagePath]); return json({ ok: false, message: "Document record failed: " + dbError.message }, 500); }
       return json({ ok: true, message: "Document uploaded successfully.", document_id: inserted.id });
     }
