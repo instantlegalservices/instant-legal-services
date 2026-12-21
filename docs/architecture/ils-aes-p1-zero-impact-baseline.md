@@ -18,7 +18,7 @@ No existing working ILS chain or function may be modified, redeployed, reconfigu
 
 ## Observed CI evidence for ILS-AES PR #472
 
-At the time of this inspection, the exact head commit had no status-check records and no workflow runs returned for either `pull_request` or `push` event queries. This is not a passing CI result. CI status is therefore UNVERIFIED / HOLD. Do not infer that checks passed, and do not merge this PR on the basis of absent checks.
+The latest read-only query for the exact head commit returned one completed `pull_request` run named `Validate Advocate SEO Lifecycle` with conclusion `success`; the `push` query returned no runs and the combined commit-status endpoint returned no status records. This existing workflow's success is not evidence that ILS-AES-specific isolation, regression, or safety checks ran. CI for the ILS-AES acceptance criteria therefore remains UNVERIFIED / HOLD. Do not infer that the required checks passed, and do not merge this PR on the basis of an unrelated or insufficient workflow result.
 
 ## Protected boundaries
 
@@ -27,6 +27,10 @@ At the time of this inspection, the exact head commit had no status-check record
 - Do not edit existing workflow files, repository settings, branch protections, secrets, or environment configuration.
 - Do not rebase, force-push, close, merge, or retarget existing PRs.
 - ILS-AES changes remain confined to its own branch and PR.
+- The AI Engineer must not edit, refactor, replace, instrument, reconfigure, redeploy, restart, or otherwise touch an existing working chain/function merely to simplify its own task or architecture.
+- No new parallel production chain may be created as a workaround for understanding or repairing an existing chain. First map the existing chain read-only; if a change is genuinely required, isolate the proposal and obtain explicit operator approval before touching any existing runtime path.
+- Agent permissions must be deny-by-default: no Production credentials, no Supabase mutation/deployment capability, no repository settings or workflow writes, and no write access to unrelated branches/PRs. Tool-level enforcement must be verified before agent execution; a written policy alone is insufficient.
+- If the scope, dependency graph, or blast radius is uncertain, the agent must stop and request human review rather than experiment.
 
 ### Supabase
 - No SQL execution, migration application, schema changes, RLS/policy/function/view changes, storage operations, Auth configuration changes, Edge Function deployment, secret changes, or scheduled-job changes.
@@ -45,8 +49,8 @@ At the time of this inspection, the exact head commit had no status-check record
 | Existing architecture baseline | PASS (read-only) | README and selected security script inspected |
 | Environment health baseline | PASS (read-only) | Production and TEST reported ACTIVE_HEALTHY |
 | Existing PR collision awareness | PASS | Open PR inventory inspected; independent workstreams remain untouched |
-| CI verification for #472 | HOLD | No status records or workflow runs returned for exact head |
-| Workflow inventory and branch protection verification | NOT VERIFIED | Available connector did not expose a repository tree/workflow inventory or branch-protection read |
+| CI verification for #472 | HOLD | One existing Advocate SEO lifecycle run succeeded, but no combined status records or ILS-AES-specific checks were verified |
+| Workflow inventory and branch protection verification | NOT VERIFIED | Available connector exposed commit workflow-run lookup but not complete workflow inventory or branch-protection read |
 | Automated regression baseline | NOT RUN | No local checkout or safe isolated test runner established in this pass |
 | Runtime mutation safety | PASS | No runtime writes, deployments, migrations, or function invocations performed |
 
@@ -56,6 +60,8 @@ At the time of this inspection, the exact head commit had no status-check record
 2. Establish a disposable, isolated test runner that cannot access Production credentials or endpoints.
 3. Define baseline tests for the existing critical journeys from the repository's current test suites; do not create replacement journeys.
 4. Validate the agent workspace can only write to its own branch and cannot call Supabase mutation/deployment tools.
+5. Enforce the no-touch rule at tool/credential level: existing runtime chains and functions are read-only to agents; no agent can create a parallel production chain, change an existing contract, or alter unrelated PRs without a separate explicit approval.
+6. Require a documented dependency map and blast-radius review before any proposal that might touch an existing working chain.
 5. Require independent verification and an explicit operator approval before expanding capabilities.
 
 ## Stop conditions
