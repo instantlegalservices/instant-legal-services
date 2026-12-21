@@ -14,6 +14,41 @@ const ALLOWED_DOCUMENT_TYPES: Record<string, { mime: string; acceptedMimeTypes: 
   docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", acceptedMimeTypes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip", "application/octet-stream"] }
 };
 
+function hasDocxPackage(bytes: Uint8Array): boolean {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const minimumEndRecord = 22;
+  const searchStart = Math.max(0, bytes.length - 65557);
+  let endRecordOffset = -1;
+  for (let offset = bytes.length - minimumEndRecord; offset >= searchStart; offset--) {
+    if (view.getUint32(offset, true) === 0x06054b50) {
+      endRecordOffset = offset;
+      break;
+    }
+  }
+  if (endRecordOffset < 0) return false;
+  const entryCount = view.getUint16(endRecordOffset + 10, true);
+  const centralDirectorySize = view.getUint32(endRecordOffset + 12, true);
+  const centralDirectoryOffset = view.getUint32(endRecordOffset + 16, true);
+  if (centralDirectoryOffset + centralDirectorySize > endRecordOffset) return false;
+
+  const requiredEntries = new Set(["[Content_Types].xml", "word/document.xml"]);
+  let offset = centralDirectoryOffset;
+  for (let index = 0; index < entryCount; index++) {
+    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) return false;
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localHeaderOffset = view.getUint32(offset + 42, true);
+    const nextOffset = offset + 46 + nameLength + extraLength + commentLength;
+    if (nextOffset > centralDirectoryOffset + centralDirectorySize || localHeaderOffset + 30 > bytes.length) return false;
+    if (view.getUint32(localHeaderOffset, true) !== 0x04034b50) return false;
+    const entryName = new TextDecoder().decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+    requiredEntries.delete(entryName);
+    offset = nextOffset;
+  }
+  return requiredEntries.size === 0 && offset === centralDirectoryOffset + centralDirectorySize;
+}
+
 async function validateDocumentFile(file: File): Promise<string | null> {
   const extension = file.name.split(".").pop()?.toLowerCase() || "";
   const expected = ALLOWED_DOCUMENT_TYPES[extension];
@@ -33,9 +68,7 @@ async function validateDocumentFile(file: File): Promise<string | null> {
   } else if (extension === "doc") {
     signatureValid = startsWith(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1);
   } else if (extension === "docx") {
-    const zipHeader = startsWith(0x50, 0x4b, 0x03, 0x04);
-    const archiveText = new TextDecoder("latin1").decode(bytes);
-    signatureValid = zipHeader && archiveText.includes("[Content_Types].xml") && archiveText.includes("word/document.xml");
+    signatureValid = startsWith(0x50, 0x4b, 0x03, 0x04) && hasDocxPackage(bytes);
   }
 
   return signatureValid ? expected.mime : null;
