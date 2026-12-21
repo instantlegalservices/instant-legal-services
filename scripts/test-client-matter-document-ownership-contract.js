@@ -9,7 +9,7 @@ assert.match(source, /const expiresAt = data\.client_access_expires_at \? Date\.
   "private document access must reject missing, invalid, and expired access-link expiry values");
 assert.match(professionalPortal, /async function loadMatterDocuments\(targetId,clientMode,clientAuth=null\)[\s\S]*?access_token:clientAuth\?\.access_token[\s\S]*?mobile:clientAuth\?\.mobile[\s\S]*?action:"list"/,
   "token-only client document listing must forward access credentials in the POST body");
-assert.match(professionalPortal, /action:"download",client_id:Number\(targetId\),document_id:Number\(b\.dataset\.docId\),\.\.\.\(clientMode\?\{access_token:clientAuth\?\.access_token,mobile:clientAuth\?\.mobile\}:\{\}\)\)/,
+assert.ok(professionalPortal.includes('action:"download",client_id:Number(targetId),document_id:Number(b.dataset.docId),...(clientMode?{access_token:clientAuth?.access_token,mobile:clientAuth?.mobile}:{})'),
   "token-only client document downloads must forward access credentials in the POST body");
 assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,
   "client portal must pass its in-memory verified access context to document operations");
