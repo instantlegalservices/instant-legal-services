@@ -5,10 +5,14 @@ const source = fs.readFileSync("supabase/functions/client-matter-documents/index
 const customerPortal = fs.readFileSync("customer-portal.html", "utf8");
 const professionalPortal = fs.readFileSync("portal.html", "utf8");
 
-assert.match(source, /const expiresAt = data\.client_access_expires_at \? Date\.parse\(data\.client_access_expires_at\) : Number\.NaN;[\s\S]*?if \(!Number\.isFinite\(expiresAt\) \|\| expiresAt <= Date\.now\(\)\) return null;/,\n  "private document access must reject missing, invalid, and expired access-link expiry values");
-assert.match(professionalPortal, /async function loadMatterDocuments\(targetId,clientMode,clientAuth=null\)[\s\S]*?access_token:clientAuth\?\.access_token[\s\S]*?mobile:clientAuth\?\.mobile[\s\S]*?action:"list"/,\n  "token-only client document listing must forward access credentials in the POST body");
-assert.match(professionalPortal, /action:"download",client_id:Number\(targetId\),document_id:Number\(b\.dataset\.docId\),\.\.\.\(clientMode\?\{access_token:clientAuth\?\.access_token,mobile:clientAuth\?\.mobile\}:\{\}\)\)/,\n  "token-only client document downloads must forward access credentials in the POST body");
-assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,\n  "client portal must pass its in-memory verified access context to document operations");
+assert.match(source, /const expiresAt = data\.client_access_expires_at \? Date\.parse\(data\.client_access_expires_at\) : Number\.NaN;[\s\S]*?if \(!Number\.isFinite\(expiresAt\) \|\| expiresAt <= Date\.now\(\)\) return null;/,
+  "private document access must reject missing, invalid, and expired access-link expiry values");
+assert.match(professionalPortal, /async function loadMatterDocuments\(targetId,clientMode,clientAuth=null\)[\s\S]*?access_token:clientAuth\?\.access_token[\s\S]*?mobile:clientAuth\?\.mobile[\s\S]*?action:"list"/,
+  "token-only client document listing must forward access credentials in the POST body");
+assert.match(professionalPortal, /action:"download",client_id:Number\(targetId\),document_id:Number\(b\.dataset\.docId\),\.\.\.\(clientMode\?\{access_token:clientAuth\?\.access_token,mobile:clientAuth\?\.mobile\}:\{\}\)\)/,
+  "token-only client document downloads must forward access credentials in the POST body");
+assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,
+  "client portal must pass its in-memory verified access context to document operations");
 assert.match(source, /async function isAdmin\(user: any\)[\s\S]*?if \(!user\?\.id\) return false[\s\S]*?from\("ils_admin_users"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?return !error && !!data/,
   "admin document access must be bound to an explicitly configured auth user ID");
 assert.doesNotMatch(source, /user\?\.email\s*===\s*["']fahat29@gmail\.com["']/,
