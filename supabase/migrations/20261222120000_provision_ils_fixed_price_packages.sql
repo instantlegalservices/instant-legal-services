@@ -40,7 +40,7 @@ BEGIN
     ('ils_business_growth','Business Launch & Compliance Starter — Tier B',3999.00,'One-time growth coordination fee only; monthly support is separately agreed and not auto-debited.'),
     ('ils_business_scale','Business Launch & Compliance Starter — Tier C',5499.00,'One-time scale coordination fee only; monthly support is separately agreed and not auto-debited.'),
     ('ils_gst_registration_12m_nil','GST Registration + 12 Months NIL Returns',2799.00,'One GSTIN and one State registration assistance plus up to 12 months of eligible NIL GSTR-1 and GSTR-3B filings for a normal taxpayer; non-NIL periods and additional services excluded.'),
-    ('ils_udyam_guidance_499','MSME / Udyam Registration Guidance',499.00,'One-time advisory fee for eligibility review, NIC activity-code guidance, pre-submission checklist and guided information session. Udyam registration is free; customer independently completes and submits on the official government portal. No private filing, OTP handling or approval guarantee.')
+    ('ils_udyam_guidance_499','MSME / Udyam Registration Guidance',499.00,'One-time consultation on MSME classification criteria, enterprise eligibility and general Udyam process information. No application preparation, filing, submission, portal operation, OTP handling or certificate issuance. Government Udyam registration is free and the applicant acts independently.')
   ) AS packages(slug,name,amount,description)
   LOOP
     SELECT id INTO v_service_id FROM public.services WHERE slug=item.slug ORDER BY created_at ASC LIMIT 1;
