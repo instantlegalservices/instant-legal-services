@@ -7,7 +7,7 @@ const professionalPortal = fs.readFileSync("portal.html", "utf8");
 
 assert.match(source, /const expiresAt = data\.client_access_expires_at \? Date\.parse\(data\.client_access_expires_at\) : Number\.NaN;[\s\S]*?if \(!Number\.isFinite\(expiresAt\) \|\| expiresAt <= Date\.now\(\)\) return null;/,
   "private document access must reject missing, invalid, and expired access-link expiry values");
-assert.ok(professionalPortal.includes('!/^\\\\d{10}$/.test(authBody.mobile||"")'),
+assert.ok(professionalPortal.includes('!/^\\d{10}$/.test(authBody.mobile||"")'),
   "client document mobile guard must accept exactly ten numeric digits");
 assert.match(professionalPortal, /async function loadMatterDocuments\(targetId,clientMode,clientAuth=null\)[\s\S]*?access_token:clientAuth\?\.access_token[\s\S]*?mobile:clientAuth\?\.mobile[\s\S]*?action:"list"/,
   "token-only client document listing must forward access credentials in the POST body");
