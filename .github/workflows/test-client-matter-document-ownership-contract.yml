@@ -75,7 +75,7 @@ jobs:
           import fs from 'node:fs';
           import crypto from 'node:crypto';
           import { execFileSync } from 'node:child_process';
-          const ids = execFileSync('docker', ['ps', '-q'], { encoding: 'utf8' }).trim().split(/\\s+/).filter(Boolean);
+          const ids = execFileSync('docker', ['ps', '-q'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
           let secret = '';
           for (const id of ids) {
             const raw = execFileSync('docker', ['inspect', id], { encoding: 'utf8' });
@@ -97,7 +97,7 @@ jobs:
             `DOCUMENT_FUNCTION_URL=${apiUrl}/functions/v1/client-matter-documents`,
             'DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres'
           ];
-          fs.writeFileSync('/tmp/ils-document-runtime.env', lines.join('\\n')+'\\n', {mode:0o600});
+          fs.writeFileSync('/tmp/ils-document-runtime.env', lines.join('\n')+'\n', {mode:0o600});
           NODE
       - name: Create minimal synthetic matter and Storage fixtures
         shell: bash
