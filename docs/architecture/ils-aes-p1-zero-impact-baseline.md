@@ -42,6 +42,20 @@ The latest read-only query for the exact head commit returned one completed `pul
 - No real customer data, legal documents, payment credentials, access tokens, or secrets may enter agent prompts, test fixtures, logs, or artifacts.
 - No background monitor or automation is considered active merely because its architecture has been documented.
 
+## Read-only workflow inventory findings (partial)
+
+A targeted GitHub code search surfaced existing workflow files, and five were inspected on `main`. This is a sample, not a complete authoritative inventory; code-search results were capped and the connector does not expose a complete workflow-list endpoint in this session.
+
+- `.github/workflows/deploy-pages.yml`: pushes to the `github-pages` environment and requests `pages: write` and `id-token: write`. This is a deployment path and is strictly outside AI-agent permissions.
+- `.github/workflows/generate-seo-pages.yml`: scheduled, manually dispatchable and main-push triggered; requests `contents: write`, uses repository secrets, commits generated SEO output and pushes. This is a repository mutation path and must not be modified or invoked by ILS-AES.
+- `.github/workflows/encrypted-production-backup.yml`: manual dispatch has a `production-backup` job that reads Production database/Storage credentials and creates an encrypted backup. It is sensitive Production infrastructure and must remain unavailable to AI agents.
+- `.github/workflows/validate-advocate-seo-lifecycle.yml`: read-only contents permission and synthetic local fixture tests; one observed run for an earlier ILS-AES PR commit succeeded, but that does not establish ILS-AES safety acceptance.
+- `.github/workflows/test-upi-payment-ledger.yml`: tests a TEST-only UPI ledger SQL contract; no payment or Supabase environment access was established from the inspected workflow text.
+
+**Mandatory agent boundary:** AI agents must not edit, dispatch, rerun, cancel, or alter any existing workflow, including the workflows listed above. They must not receive GitHub Actions write permission, repository secrets, environment approvals, Pages deployment permission, or Production backup credentials. Existing workflows are protected infrastructure. Any future AI-AES-specific CI must be separately reviewed and proven isolated before it is enabled; do not add it by modifying existing workflow files.
+
+**Branch protection:** still NOT VERIFIED. Repository metadata confirms the linked GitHub connection has broad repository permissions, but this does not reveal branch-protection rules. Broad connector permissions must not be interpreted as permission for an AI agent. A human owner must verify branch protection and the exact allowed branch write boundary using GitHub's repository settings.
+
 ## P1 gate results
 
 | Gate | Result | Reason |
@@ -50,7 +64,7 @@ The latest read-only query for the exact head commit returned one completed `pul
 | Environment health baseline | PASS (read-only) | Production and TEST reported ACTIVE_HEALTHY |
 | Existing PR collision awareness | PASS | Open PR inventory inspected; independent workstreams remain untouched |
 | CI verification for #472 | HOLD | One existing Advocate SEO lifecycle run succeeded, but no combined status records or ILS-AES-specific checks were verified |
-| Workflow inventory and branch protection verification | NOT VERIFIED | Available connector exposed commit workflow-run lookup but not complete workflow inventory or branch-protection read |
+| Workflow inventory and branch protection verification | PARTIAL / NOT VERIFIED | Five existing workflows inspected; inventory is incomplete and branch protection remains unreadable through the available connector |
 | Automated regression baseline | NOT RUN | No local checkout or safe isolated test runner established in this pass |
 | Runtime mutation safety | PASS | No runtime writes, deployments, migrations, or function invocations performed |
 
