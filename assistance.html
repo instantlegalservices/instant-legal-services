@@ -70,7 +70,7 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 </div></div></div></section>
 
 <section id="standardHelp" class="page-hero"><div class="wrap"><span class="eyebrow">Legal Assistance</span><h1>Submit a Legal Requirement</h1><p>For legal/professional matters, provide only the basic information needed to understand the matter and jurisdiction. Do not submit unnecessary sensitive information in this public form.</p></div></section>
-<section id="standardFormSection" class="section alt"><div class="wrap"><form id="assistForm" class="card form-card">
+<section id="standardFormSection" class="section alt"><div class="wrap"><div id="selectedPackageNotice" class="notice hide" role="status" style="margin-bottom:14px;border:1px solid rgba(215,168,79,.45)"></div><form id="assistForm" class="card form-card">
 <div class="form-row"><div><label for="name">Name</label><input id="name" aria-label="Name" required maxlength="100"></div><div><label for="mobile">10-digit mobile</label><input id="mobile" aria-label="10-digit mobile number" inputmode="numeric" maxlength="10" required></div></div>
 <div class="form-row"><div><label for="state">State</label><input id="state" aria-label="State" required maxlength="80"></div><div><label for="city">District / City</label><input id="city" aria-label="District or city" required maxlength="100"></div></div>
 <div id="businessFields" class="hide"><label for="businessType">Business type</label><select id="businessType"><option value="">Select business type</option><option>Retail shop</option><option>Kirana / FMCG / Grocery</option><option>Showroom / General Retail</option><option>Wholesale / Trading</option><option>Distributor / C&amp;F Agent</option><option>E-commerce / Marketplace Seller</option><option>Manufacturer</option><option>Factory / Workshop</option><option>Import / Export</option><option>Restaurant / Food Business</option><option>Hospital / Clinic</option><option>Diagnostic Lab / Pharmacy</option><option>Professional / Freelancer</option><option>Service / Consultancy</option><option>Contractor / Construction</option><option>Real Estate / Property</option><option>Education / Training</option><option>NGO / Trust / Society</option><option>Other</option></select></div>
@@ -101,6 +101,12 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 "use strict";
 (function(){
 const params=new URLSearchParams(location.search);
+ if(service==="package-enquiry" && selectedServicePackage){
+  const notice=document.getElementById("selectedPackageNotice");
+  if(notice){notice.classList.remove("hide");const strong=document.createElement("strong");strong.textContent="Selected package: "+selectedServicePackage.name;const detail=document.createElement("p");detail.textContent="Published price: "+selectedServicePackage.price+". "+selectedServicePackage.scope+" This is a callback enquiry only; no ₹299 fee or package payment is collected here. Final scope and terms are confirmed separately.";notice.replaceChildren(strong,detail);}
+  const matterField=document.getElementById("matter");if(matterField)matterField.value="Other";
+  const briefField=document.getElementById("brief");if(briefField)briefField.value="I would like to discuss the selected ILS package: "+selectedServicePackage.name+". Please contact me to confirm eligibility, documents, exclusions, timeline and final engagement terms.";
+ }
 const mode=params.get("mode");
 const problem=params.get("problem")||"";
 const route=params.get("route")||"";
@@ -119,6 +125,17 @@ const industryParam=params.get("industry")||"";
  const packageEstimate=/^\d{1,7}$/.test(packageEstimateRaw)?Number(packageEstimateRaw):null;
 
  const businessPlans={"shopkeeper-starter":"Shopkeeper Starter","retailer-plus":"Retailer Plus","wholesaler-compliance":"Wholesaler Compliance","manufacturer-support":"Manufacturer Support","hospital-clinic-support":"Hospital & Clinic Support","custom-business-plan":"Custom Business Plan"};
+ const packageParam=params.get("package")||"";
+ const servicePackages={
+ "ils_notice_dispute_standard":{name:"Instant Notice & Dispute Desk — Standard",price:"₹999",scope:"One custom legal notice draft or notice reply; PDF and editable copy; filing checklist; one minor revision within 48 hours; target turnaround 48 hours."},
+ "ils_notice_dispute_priority":{name:"Instant Notice & Dispute Desk — Priority",price:"₹1,499",scope:"One custom legal notice draft or notice reply; PDF and editable copy; filing checklist; one minor revision within 48 hours; target turnaround 24 hours after complete documents."},
+ "ils_agreement_audit":{name:"Smart Agreement & Risk Audit — Audit",price:"₹1,499",scope:"One agreement up to 8 pages; Hindi/English red-flag report; safer-clause recommendations; 15-minute walkthrough; target turnaround 48–72 hours."},
+ "ils_agreement_audit_rewrite":{name:"Smart Agreement & Risk Audit — Audit + Rewrite",price:"₹2,499",scope:"One agreement up to 8 pages; Hindi/English risk report; redlined rewrite; 15-minute walkthrough; target turnaround 48–72 hours."},
+ "ils_business_starter":{name:"Business Launch & Compliance Starter — Tier A",price:"₹1,499 one-time + ₹999/month",scope:"Sole-proprietorship launch coordination, GST registration coordination where eligible, Udyam/basic compliance checklist and monthly GSTR-1/3B coordination."},
+ "ils_business_growth":{name:"Business Launch & Compliance Starter — Tier B",price:"₹3,999 one-time + ₹1,499/month",scope:"LLP formation coordination, one standard founder/vendor agreement and monthly bookkeeping within agreed limits."},
+ "ils_business_scale":{name:"Business Launch & Compliance Starter — Tier C",price:"₹5,499 one-time + ₹1,999/month",scope:"Private limited incorporation coordination, NDA and offer-letter templates, monthly GST and bookkeeping support within agreed limits."}
+ };
+ const selectedServicePackage=service==="package-enquiry"?(servicePackages[packageParam]||null):null;
  const selectedBusinessPlan=service==="business-compliance"?(businessPlans[planParam]||""):"";
  const catalogueOffers={"GST Registration \u2013 Launch Offer":{code:"gst-registration-launch",displayedPrice:999,period:"one_time"},"Private Limited Company Registration \u2013 Launch Offer":{code:"private-limited-launch",displayedPrice:3999,period:"one_time"},"LLP Registration \u2013 Launch Offer":{code:"llp-registration-launch",displayedPrice:2499,period:"one_time"},"GST Return Filing \u2013 Launch Offer":{code:"gst-return-filing-launch",displayedPrice:399,period:"per_return"},"Bookkeeping \u2013 Launch Offer":{code:"bookkeeping-launch",displayedPrice:1499,period:"monthly"}};
 const serviceIntake={
@@ -492,7 +509,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    const isAdvocateContact=Boolean(advocateId);
    const businessType=intakeService==="business-compliance"?(document.getElementById("businessType").value||""):"";
    const packageCycleLabel=packageCycle==="annual"?"Annual prepaid":packageCycle==="monthly"?"Monthly":packageCycle==="one_time"?"One-time project":"";
-   const packageSummary=selectedBusinessPlan==="Custom Business Plan"?[
+   const legacyPackageSummary=selectedBusinessPlan==="Custom Business Plan"?[
     packageCycleLabel?"Billing preference: "+packageCycleLabel:"",
     packageIndustry?"Business profile: "+packageIndustry:"",
     packageInvoices?"Monthly invoice volume band: "+packageInvoices:"",
@@ -500,6 +517,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     packageModules.length?"Selected package modules: "+packageModules.join(", "):"",
     packageEstimate!==null&&packageCycle!=="one_time"?"Indicative package estimate: ₹"+packageEstimate+(packageCycle==="annual"?" / year":" / month"):""
    ].filter(Boolean).join(" | "):"";
+   const packageSummary=[legacyPackageSummary,selectedServicePackage?("Selected ILS package: "+selectedServicePackage.name+" | Published package price: "+selectedServicePackage.price+" | Scope requested: "+selectedServicePackage.scope+" | Lead type: callback request; no payment collected at enquiry stage"):""].filter(Boolean).join(" | ");
    const offerBalance=catalogueOffer?Math.max(0,catalogueOffer.displayedPrice-299):null;
    const offerSummary=catalogueOffer?"Catalogue offer: "+catalogueOffer.code+" | Published ILS service fee: INR "+catalogueOffer.displayedPrice+(catalogueOffer.period==="monthly"?" / month":catalogueOffer.period==="per_return"?" / return":"")+" | INR 299 advance is included in the published fee, not additional | first applicable balance after advance: INR "+offerBalance+" | ":"";
    // Keep acquisition attribution in the existing CRM brief field; store campaign tags and referrer host only, never full referrer URLs or user query strings.
