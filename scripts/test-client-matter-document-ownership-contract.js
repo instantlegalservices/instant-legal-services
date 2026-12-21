@@ -65,6 +65,13 @@ assert.match(source, /clientAccess \|\| authenticatedClientAccess\) && document\
   "customer download must reject documents not marked client-visible");
 assert.match(source, /document\.lead_id !== targetClient\.id/,
   "download must reject cross-matter document IDs");
+assert.match(source, /const \{ error: cleanupError \} = await supabaseAdmin\.storage\.from\(BUCKET\)\.remove\(\[storagePath\]\)/,
+  "failed database inserts must inspect the Storage cleanup result");
+assert.match(source, /if \(cleanupErrorMessage\) \{[\s\S]*?console\.error\([\s\S]*?temporary file cleanup could not be confirmed/,
+  "failed Storage cleanup must be logged server-side and reported without exposing the storage path");
+assert.match(source, /catch \(cleanupError\) \{[\s\S]*?cleanupErrorMessage = cleanupError instanceof Error/,
+  "unexpected Storage cleanup exceptions must also be captured");
+
 
 assert.match(customerPortal, /sb\.functions\.invoke\("client-matter-documents",\{body:\{action:"download",client_id:Number\(d\.requirement_id\),document_id:Number\(d\.id\)\}\}\)/,
   "customer portal must request downloads through the authenticated document Edge Function using the RPC-provided matter ID");
