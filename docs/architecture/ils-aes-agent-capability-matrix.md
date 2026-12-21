@@ -103,3 +103,24 @@ This work does not change application runtime, Supabase, Edge Functions, migrati
 ## 10. Acceptance rule
 
 ILS-AES may move from design to isolated implementation only after the human owner supplies or configures a dedicated least-privilege workspace and all enforcement tests above pass. Passing this gate does not authorize Production changes. Production changes always require a separate explicit approval for the exact target, diff, tests, and rollback plan.
+
+
+## 11. Independent credential-boundary verification (2026-12-22)
+
+The authenticated GitHub connector profile was read and its username was `instantlegalservices`. A separate collaborator-permission query for that same username on the canonical repository returned `admin`.
+
+This independently confirms that the connected identity is an administrator on the canonical ILS repository. It is therefore categorically unsuitable for direct use by autonomous implementation agents under this policy.
+
+Consequences:
+- Do not pass this connector identity, token, session, or delegated authority into any agent, runner, subprocess, or external automation.
+- Do not attempt to simulate isolation by limiting agent prompts, branch names, file paths, or tool instructions while retaining this broad identity.
+- Do not use the current canonical-repository connector for autonomous writes.
+- Continue read-only observation only; agent write activation remains HOLD until a distinct credential is proven to have no canonical-repository access.
+
+This is an identity-level permission check, not a test of a newly provisioned least-privilege credential. No such credential currently exists or was tested.
+
+## 12. Updated gate result
+
+**HOLD — confirmed admin credential boundary failure.**
+
+The current connected identity has canonical repository admin permission. This is stronger evidence than a repository metadata hint alone. No attempt was made to reduce permissions, change repository settings, create credentials, or provision infrastructure.
