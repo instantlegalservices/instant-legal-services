@@ -41,6 +41,8 @@ const spoofedPdf = await uploadFixture("spoofed.pdf", "application/pdf", "this i
 assert.equal(spoofedPdf.status, 415, "PDF extension and MIME must not bypass signature validation");
 const mismatchedMime = await uploadFixture("mismatched.pdf", "text/plain", "%PDF-1.4\nvalid-looking header");
 assert.equal(mismatchedMime.status, 415, "a mismatched declared MIME type must be rejected");
+const spoofedDocx = await uploadFixture("spoofed.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK\\u0003\\u0004 [Content_Types].xml word/document.xml");
+assert.equal(spoofedDocx.status, 415, "DOCX name strings without a valid ZIP central directory must be rejected");
 
 const form = new FormData();
 form.set("action", "upload");
