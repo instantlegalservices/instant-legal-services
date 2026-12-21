@@ -87,3 +87,25 @@ Alternative: provide a separately managed disposable PostgreSQL 16 connection/ru
 **Gate: HOLD — rehearsal execution cannot safely start until an isolated PostgreSQL target is approved and available.**
 
 No Supabase branch/project was created. No TEST or Production SQL was executed for this rehearsal. No customer or professional records were read or written. No migrations, RPCs, permissions, Edge Functions, source runtime, payments, pricing or unrelated PRs were changed.
+
+
+## 8. No-cost execution path discovered
+
+The repository already defines a GitHub Actions workflow:
+`.github/workflows/test-business-compliance-enquiry.yml`.
+
+It provisions a job-scoped PostgreSQL 16 service container on the GitHub-hosted runner, executes the business-compliance fixture, applies the client portal hardening/reconciliation migrations through `scripts/test-private-client-portal-rpcs.sql`, runs the Node static contract test, and then runs browser regressions. This is a no-new-Supabase-project route and is preferable to creating a paid Supabase branch.
+
+However:
+- The workflow's pull-request path filter does not include `docs/**`, so this documentation-only PR does not trigger it.
+- The workflow contains a `workflow_dispatch` trigger, but no workflow-dispatch action is available through the current connected GitHub tools in this session.
+- The local execution container has Node/Python but no `psql`, PostgreSQL server, Docker, Podman or PostgreSQL Python driver.
+- The workflow references `scripts/test-business-compliance-postgres.sql`; the GitHub file lookup returned 404 and repository code search found references to that path but not the file itself. Treat the workflow as not yet proven runnable until that fixture path is verified on the PR head.
+- The current private portal SQL test checks only `v_result #>> '{advocate,mobile}'` when assignment contact is disabled. It does not assert the same suppression in every `advocates[]` item.
+- Existing SQL tests do not cover null expiry, wrong mobile/token response minimization, unapproved advocate filtering, whitespace-only messages, concurrent sends, or full RPC ACL behavior.
+
+## 9. Revised no-cost gate
+
+Use the existing GitHub-hosted PostgreSQL 16 workflow only after its fixture dependency is resolved and its run is observable. Do not create a Supabase branch, alter the workflow path filters, or run SQL against shared TEST/Production merely to force execution.
+
+Until then, the rehearsal remains HOLD. Static source review and test-gap documentation are the only safe no-cost work completed in this step.
