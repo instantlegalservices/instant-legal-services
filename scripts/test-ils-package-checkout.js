@@ -72,7 +72,21 @@ try {
       window.__events = [];
     });
     await page.locator("#assistForm button[type=submit]").click();
-    await page.waitForFunction(() => window.__orderCalls?.length === 1, null, { timeout: 10000 });
+    try {
+      await page.waitForFunction(() => window.__orderCalls?.length === 1, null, { timeout: 10000 });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        url: location.href,
+        packageNotice: document.getElementById("selectedPackageNotice")?.innerText || "",
+        paymentStatus: document.getElementById("marriagePaymentStatus")?.innerText || "",
+        leadCount: window.__submittedLeads?.length || 0,
+        orderCount: window.__orderCalls?.length || 0,
+        events: window.__events || [],
+        submitDisabled: document.querySelector("#assistForm button[type=submit]")?.disabled,
+        formValidity: document.getElementById("assistForm")?.checkValidity()
+      }));
+      throw new Error("Package checkout did not reach createOrder for " + pkg.slug + ": " + JSON.stringify(diagnostic) + "; " + error.message + "; pageErrors=" + JSON.stringify(pageErrors));
+    }
 
     const captured = await page.evaluate(() => ({
       lead: window.__submittedLeads[0],
