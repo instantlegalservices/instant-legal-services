@@ -1,6 +1,7 @@
 -- Execute the private client portal RPC hardening migration against the
 -- disposable PostgreSQL fixture created by test-business-compliance-postgres.sql.
 -- This test database contains synthetic records only.
+-- The separate test-private-client-portal-concurrency.sh runs after this fixture and verifies parallel sends.
 ALTER TABLE public.advocate_registrations
   ADD COLUMN IF NOT EXISTS advocate_name text,
   ADD COLUMN IF NOT EXISTS district_court text,
