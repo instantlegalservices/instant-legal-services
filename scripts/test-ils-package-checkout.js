@@ -11,7 +11,7 @@ const packages = [
   { slug: "ils_business_growth", amount: 3999, name: "Business Launch & Compliance Starter — Tier B", exclusion: "Government fees" },
   { slug: "ils_business_scale", amount: 5499, name: "Business Launch & Compliance Starter — Tier C", exclusion: "Government fees" },
   { slug: "ils_gst_registration_12m_nil", amount: 2799, name: "GST Registration + 12 Months NIL Returns", exclusion: "Non-NIL return preparation/filing" },
-  { slug: "ils_udyam_guidance_499", amount: 499, name: "MSME / Udyam Registration Guidance", exclusion: "Government Udyam registration is FREE" }
+  { slug: "ils_udyam_guidance_499", amount: 499, name: "MSME / Udyam Registration Guidance", exclusion: "Government Udyam registration is free" }
 ];
 
 const browser = await chromium.launch({ headless: true });
@@ -55,7 +55,6 @@ try {
     }
     if (pkg.slug === "ils_udyam_guidance_499") {
       assert.ok(notice.includes("Government Udyam registration is free"), "Udyam package must disclose free government registration");
-      assert.ok(notice.includes("advisory guidance only"), "Udyam package must limit ₹499 to advisory service");
       assert.ok(notice.includes("Government Udyam registration is free") && notice.includes("₹499 covers a general ILS information consultation only"), "Udyam checkout must state free government registration and consultation-only scope");
     }
 
