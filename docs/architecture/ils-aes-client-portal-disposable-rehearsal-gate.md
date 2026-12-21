@@ -109,3 +109,32 @@ However:
 Use the existing GitHub-hosted PostgreSQL 16 workflow only after its fixture dependency is resolved and its run is observable. Do not create a Supabase branch, alter the workflow path filters, or run SQL against shared TEST/Production merely to force execution.
 
 Until then, the rehearsal remains HOLD. Static source review and test augmentation are complete. The augmented SQL test is now on the PR head and matches the existing workflow's path filter; execution evidence is still pending.
+
+
+## 10. No-cost CI execution evidence — 2026-12-22
+
+The existing GitHub-hosted workflow ran successfully on the PR head commit `91115fd66c6ec90306df4f24895ff6dbdada0447` (run #824):
+- Disposable PostgreSQL 16 service container initialized and torn down.
+- CRM security migrations executed successfully.
+- Targeted customer notification migration executed successfully.
+- Private Client Portal hardening/reconciliation SQL and expanded negative tests executed successfully.
+- Static Client Portal security contract passed.
+- Anonymous lead privilege allowlist passed.
+- Admin CRM and Client Portal migration checks passed.
+- Business enquiry Playwright browser regression passed.
+- First-touch attribution browser regression passed.
+- Separate notification-recipient-routing PostgreSQL job passed.
+- Both jobs in the Business Compliance Enquiry E2E workflow completed with success.
+- Advocate SEO Lifecycle workflow #1881 completed with success.
+
+This is meaningful disposable CI evidence for the tested migration and browser contracts. It is not a production deployment, live portal E2E, concurrency test, document-upload E2E, or Production database proof.
+
+## 11. Remaining blockers after CI success
+
+1. Concurrent message sends: the SQL test is sequential. Add a separate-session concurrency test to verify the row lock enforces no more than five accepted messages in the five-minute window.
+2. Document upload compatibility: no complete authenticated/anonymous upload workflow E2E was executed.
+3. Response minimization and pagination: portal message/progress/document list caps remain a design review item.
+4. ACL policy: PUBLIC EXECUTE decision remains separate; named-role access checks do not prove PUBLIC revocation and no ACL change was made.
+5. Production drift: the previously observed deployed Production function definitions still require a separate, approved deployment plan and live compatibility evidence.
+
+**Gate:** CI PASS for current test suite; Production remediation HOLD. Do not merge solely on this result. Keep PR #472 Draft until independent review, concurrency/document-upload coverage, CI on final head and owner release approval are complete.
