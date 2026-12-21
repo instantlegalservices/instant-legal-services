@@ -20,6 +20,19 @@ This document is a design baseline, not authorization to change Production or to
 6. Production database migrations, Edge Function deployments, secrets, auth/RLS changes, payment changes, destructive operations, and customer-data actions require a human approval gate.
 7. No agent may read or expose secrets, private customer/legal documents, access tokens, payment credentials, or personal data beyond the minimum approved task scope.
 
+## Non-negotiable no-touch rule for existing working chains
+
+ILS-AES is not authorized to alter an existing ILS working chain or function merely because a change appears cleaner, faster, easier to test, or architecturally preferable.
+
+- Existing working chains/functions are read-only to all AI agents by default. This includes source files, caller contracts, APIs/RPCs, database objects, triggers, Edge Functions, scheduled jobs, secrets, configuration, workflow definitions, payment/UPI, CRM, professional/advocate, notification, GST, judgment and government-route flows.
+- No agent may refactor, replace, instrument, wrap, migrate, restart, redeploy, reconfigure, disable, or delete an existing working component without a separately approved change request.
+- No agent may create a parallel Production chain, duplicate backend, alternate payment route, replacement identity flow, or shadow workflow as a workaround.
+- First perform read-only dependency mapping: callers, data contracts, role/RLS assumptions, downstream consumers, scheduled triggers, environment binding and rollback dependencies.
+- If an existing chain truly needs a change, the agent may prepare a proposal and isolated patch only after explicit operator approval of the exact scope, target, tests and rollback plan. Production changes remain separately approval-gated.
+- Tool permissions must enforce these boundaries: no Production credentials, no Supabase mutation/deployment tools, no GitHub Actions write/dispatch permission, no repository settings access, and no write access to unrelated branches or PRs.
+- Any uncertainty about impact, ownership, target environment or blast radius is a hard stop. The agent must preserve evidence and request human review.
+- A successful test or an AI confidence score does not grant permission to touch a protected chain.
+
 ## Target architecture
 
 ### Layer A — Signal collection
