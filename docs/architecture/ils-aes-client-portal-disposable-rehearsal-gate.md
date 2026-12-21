@@ -100,12 +100,12 @@ However:
 - The workflow's pull-request path filter does not include `docs/**`, so this documentation-only PR does not trigger it.
 - The workflow contains a `workflow_dispatch` trigger, but no workflow-dispatch action is available through the current connected GitHub tools in this session.
 - The local execution container has Node/Python but no `psql`, PostgreSQL server, Docker, Podman or PostgreSQL Python driver.
-- The workflow references `scripts/test-business-compliance-postgres.sql`; the GitHub file lookup returned 404 and repository code search found references to that path but not the file itself. Treat the workflow as not yet proven runnable until that fixture path is verified on the PR head.
-- The current private portal SQL test checks only `v_result #>> '{advocate,mobile}'` when assignment contact is disabled. It does not assert the same suppression in every `advocates[]` item.
-- Existing SQL tests do not cover null expiry, wrong mobile/token response minimization, unapproved advocate filtering, whitespace-only messages, concurrent sends, or full RPC ACL behavior.
+- The referenced `scripts/test-business-compliance-postgres.sql` fixture was subsequently verified in the repository directory listing and raw file endpoint; the earlier individual file lookup failure was a retrieval-path issue, not a missing file.
+- The private portal SQL test was extended in this PR to assert assignment-level mobile suppression in both `advocate` and `advocates[]`, wrong mobile/token response minimization, null expiry, unapproved advocate filtering, whitespace-only message rejection, and intended named-role RPC execute access.
+- Concurrent sends still require a multi-session test and remain uncovered. Full PUBLIC ACL policy remains a separate design/compatibility decision; this test does not revoke or assert removal of PUBLIC EXECUTE.
 
 ## 9. Revised no-cost gate
 
 Use the existing GitHub-hosted PostgreSQL 16 workflow only after its fixture dependency is resolved and its run is observable. Do not create a Supabase branch, alter the workflow path filters, or run SQL against shared TEST/Production merely to force execution.
 
-Until then, the rehearsal remains HOLD. Static source review and test-gap documentation are the only safe no-cost work completed in this step.
+Until then, the rehearsal remains HOLD. Static source review and test augmentation are complete. The augmented SQL test is now on the PR head and matches the existing workflow's path filter; execution evidence is still pending.
