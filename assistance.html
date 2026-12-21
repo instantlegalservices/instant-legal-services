@@ -101,12 +101,6 @@ if(window.supabase && !window.supabaseClient){window.supabaseClient=window.supab
 "use strict";
 (function(){
 const params=new URLSearchParams(location.search);
- if(service==="package-enquiry" && selectedServicePackage){
-  const notice=document.getElementById("selectedPackageNotice");
-  if(notice){notice.classList.remove("hide");const strong=document.createElement("strong");strong.textContent="Selected package: "+selectedServicePackage.name;const detail=document.createElement("p");detail.textContent="Published price: "+selectedServicePackage.price+". "+selectedServicePackage.scope+" This is a callback enquiry only; no ₹299 fee or package payment is collected here. Final scope and terms are confirmed separately.";notice.replaceChildren(strong,detail);}
-  const matterField=document.getElementById("matter");if(matterField)matterField.value="Other";
-  const briefField=document.getElementById("brief");if(briefField)briefField.value="I would like to discuss the selected ILS package: "+selectedServicePackage.name+". Please contact me to confirm eligibility, documents, exclusions, timeline and final engagement terms.";
- }
 const mode=params.get("mode");
 const problem=params.get("problem")||"";
 const route=params.get("route")||"";
@@ -136,6 +130,12 @@ const industryParam=params.get("industry")||"";
  "ils_business_scale":{name:"Business Launch & Compliance Starter — Tier C",price:"₹5,499 one-time + ₹1,999/month",scope:"Private limited incorporation coordination, NDA and offer-letter templates, monthly GST and bookkeeping support within agreed limits."}
  };
  const selectedServicePackage=service==="package-enquiry"?(servicePackages[packageParam]||null):null;
+ if(selectedServicePackage){
+  const notice=document.getElementById("selectedPackageNotice");
+  if(notice){notice.classList.remove("hide");const strong=document.createElement("strong");strong.textContent="Selected package: "+selectedServicePackage.name;const detail=document.createElement("p");detail.textContent="Published price: "+selectedServicePackage.price+". "+selectedServicePackage.scope+" This is a callback enquiry only; no ₹299 fee or package payment is collected here. Final scope and terms are confirmed separately.";notice.replaceChildren(strong,detail);}
+  const matterField=document.getElementById("matter");if(matterField)matterField.value="Other";
+  const briefField=document.getElementById("brief");if(briefField)briefField.value="I would like to discuss the selected ILS package: "+selectedServicePackage.name+". Please contact me to confirm eligibility, documents, exclusions, timeline and final engagement terms.";
+ }
  const selectedBusinessPlan=service==="business-compliance"?(businessPlans[planParam]||""):"";
  const catalogueOffers={"GST Registration \u2013 Launch Offer":{code:"gst-registration-launch",displayedPrice:999,period:"one_time"},"Private Limited Company Registration \u2013 Launch Offer":{code:"private-limited-launch",displayedPrice:3999,period:"one_time"},"LLP Registration \u2013 Launch Offer":{code:"llp-registration-launch",displayedPrice:2499,period:"one_time"},"GST Return Filing \u2013 Launch Offer":{code:"gst-return-filing-launch",displayedPrice:399,period:"per_return"},"Bookkeeping \u2013 Launch Offer":{code:"bookkeeping-launch",displayedPrice:1499,period:"monthly"}};
 const serviceIntake={
