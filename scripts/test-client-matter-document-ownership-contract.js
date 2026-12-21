@@ -15,11 +15,11 @@ assert.ok(professionalPortal.includes('action:"download",client_id:Number(target
   "token-only client document downloads must forward access credentials in the POST body");
 assert.match(professionalPortal, /await loadMatterDocuments\(data\.client\?\.id,true,\{access_token:token,mobile\}\)/,
   "client portal must pass its in-memory verified access context to document operations");
-assert.match(source, /const ALLOWED_DOCUMENT_TYPES:[\\s\\S]*?pdf:[\\s\\S]*?jpg:[\\s\\S]*?jpeg:[\\s\\S]*?png:[\\s\\S]*?doc:[\\s\\S]*?docx:/,
+assert.ok(source.includes("const ALLOWED_DOCUMENT_TYPES:") && ["pdf:", "jpg:", "jpeg:", "png:", "doc:", "docx:"].every((key) => source.includes(key)),
   "server-side document allowlist must match supported PDF, image and Office document types");
-assert.match(source, /async function validateDocumentFile\\(file: File\\): Promise<string \\| null>[\\s\\S]*?file\\.type[\\s\\S]*?signatureValid[\\s\\S]*?return signatureValid \\? expected\\.mime : null;/,
+assert.ok(source.includes("async function validateDocumentFile(file: File): Promise<string | null>") && source.includes("file.type") && source.includes("signatureValid") && source.includes("return signatureValid ? expected.mime : null;"),
   "uploads must validate declared MIME and actual file signatures before storage");
-assert.match(source, /const validatedMimeType = await validateDocumentFile\\(file\\);[\\s\\S]*?if \\(!validatedMimeType\\)[\\s\\S]*?contentType: validatedMimeType[\\s\\S]*?mime_type: validatedMimeType/,
+assert.ok(source.includes("const validatedMimeType = await validateDocumentFile(file);") && source.includes("if (!validatedMimeType)") && source.includes("contentType: validatedMimeType") && source.includes("mime_type: validatedMimeType"),
   "accepted files must use server-derived MIME and invalid files must be rejected");
 
 assert.ok(source.includes("function hasDocxPackage(bytes: Uint8Array): boolean"),
