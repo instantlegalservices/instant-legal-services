@@ -130,11 +130,13 @@ const industryParam=params.get("industry")||"";
  "ils_business_scale":{name:"Business Launch & Compliance Starter — Tier C",price:"₹5,499 one-time + ₹1,999/month",scope:"Private limited incorporation coordination, NDA and offer-letter templates, monthly GST and bookkeeping support within agreed limits."}
  };
  const selectedServicePackage=service==="package-enquiry"?(servicePackages[packageParam]||null):null;
+ const packageCheckoutAmounts={ils_notice_dispute_standard:999,ils_notice_dispute_priority:1499,ils_agreement_audit:1499,ils_agreement_audit_rewrite:2499,ils_business_starter:1499,ils_business_growth:3999,ils_business_scale:5499};
+ if(selectedServicePackage){selectedServicePackage.checkoutPrice="₹"+Number(packageCheckoutAmounts[packageParam]||0).toLocaleString("en-IN");selectedServicePackage.exclusion=packageParam.startsWith("ils_notice_dispute_")?"Court appearance, court filing, representation, hearings, litigation and service of notice are not included.":packageParam.startsWith("ils_agreement_")?"Negotiation, execution, stamp duty, registration, litigation and representation are not included.":"Government fees, DSC, statutory filings, audit, certification and work beyond the written scope are not included."; }
  if(selectedServicePackage){
   const notice=document.getElementById("selectedPackageNotice");
-  if(notice){notice.classList.remove("hide");const strong=document.createElement("strong");strong.textContent="Selected package: "+selectedServicePackage.name;const detail=document.createElement("p");detail.textContent="Published price: "+selectedServicePackage.price+". "+selectedServicePackage.scope+" This is a callback enquiry only; no ₹299 fee or package payment is collected here. Final scope and terms are confirmed separately.";notice.replaceChildren(strong,detail);}
+  if(notice){notice.classList.remove("hide");const strong=document.createElement("strong");strong.textContent="Selected package: "+selectedServicePackage.name;const detail=document.createElement("p");detail.textContent="Package payment due now: "+selectedServicePackage.checkoutPrice+". "+selectedServicePackage.scope+" "+selectedServicePackage.exclusion+" Monthly support, where listed, is separate and is not auto-debited.";const warning=document.createElement("p");warning.textContent="Important: Only the deliverables expressly listed for this package are included. Court appearance, court filing/representation, hearings, litigation, government fees and any additional work are excluded unless separately agreed in writing and paid.";notice.replaceChildren(strong,detail,warning);}
   const matterField=document.getElementById("matter");if(matterField)matterField.value="Other";
-  const briefField=document.getElementById("brief");if(briefField)briefField.value="I would like to discuss the selected ILS package: "+selectedServicePackage.name+". Please contact me to confirm eligibility, documents, exclusions, timeline and final engagement terms.";
+  const briefField=document.getElementById("brief");if(briefField)briefField.value="I would like to discuss the selected ILS package: "+selectedServicePackage.name+". I want to purchase this package at the published one-time fee. I understand only the listed deliverables are included; court appearance, court filing/representation, hearings, litigation and additional work are excluded unless separately agreed in writing.";
  }
  const selectedBusinessPlan=service==="business-compliance"?(businessPlans[planParam]||""):"";
  const catalogueOffers={"GST Registration \u2013 Launch Offer":{code:"gst-registration-launch",displayedPrice:999,period:"one_time"},"Private Limited Company Registration \u2013 Launch Offer":{code:"private-limited-launch",displayedPrice:3999,period:"one_time"},"LLP Registration \u2013 Launch Offer":{code:"llp-registration-launch",displayedPrice:2499,period:"one_time"},"GST Return Filing \u2013 Launch Offer":{code:"gst-return-filing-launch",displayedPrice:399,period:"per_return"},"Bookkeeping \u2013 Launch Offer":{code:"bookkeeping-launch",displayedPrice:1499,period:"monthly"}};
@@ -539,6 +541,29 @@ document.addEventListener("DOMContentLoaded",()=>{
      ["Amount involved (INR)",document.getElementById("gstNoticeAmount").value.trim()]
     ].filter(([,value])=>value).map(([label,value])=>label+": "+value).join(" | "):"";
     const finalBrief=sourceAttribution+" | "+(businessType?"Business type: "+businessType+" | ":"")+(selectedBusinessPlan?"Selected business plan: "+selectedBusinessPlan+" | ":"")+(packageSummary?packageSummary+" | ":"")+(selectedOption?"Selected service: "+selectedOption+" | ":"")+offerSummary+(gstNoticeDetails?"GST notice details: "+gstNoticeDetails+" | ":"")+baseBrief;
+   if(intakeService==="package-enquiry"&&selectedServicePackage){
+    const packageAmount=Number(packageCheckoutAmounts[packageParam]||0);
+    if(!packageAmount)throw new Error("This package is not configured for checkout.");
+    const checkoutIntentId=getOrCreateCheckoutIntentId(packageParam);
+    const packageDetails={checkout_intent_id:checkoutIntentId,mode:"ils-fixed-package-order",intake_source:"ils-package-catalogue",package_slug:packageParam,package_name:selectedServicePackage.name,package_price_inr:packageAmount,package_scope:selectedServicePackage.scope,package_exclusions:selectedServicePackage.exclusion,monthly_support_separate:true,automatic_debit:false,...inquiryPayload,brief:finalBrief.slice(0,3000)};
+    checkoutStarted=true;
+    const modal=document.getElementById("marriagePaymentModal");
+    document.getElementById("marriagePaymentTitle").textContent="Pay ₹"+packageAmount.toLocaleString("en-IN")+" for "+selectedServicePackage.name;
+    modal.querySelector("p").textContent="The full one-time package fee is payable now by UPI. Your order is confirmed only after payment proof is independently verified. Monthly support, if applicable, is separate and no automatic debit is enabled. Read the scope and exclusions above before paying.";
+    modal.hidden=false;document.body.style.overflow="hidden";
+    const paymentStatus=document.getElementById("marriagePaymentStatus");
+    paymentStatus.className="status";paymentStatus.textContent="Saving your package enquiry and preparing the exact-price order…";
+    await ILS.submitRequirement({...inquiryPayload,checkout_intent_id:checkoutIntentId});
+    paymentStatus.textContent="Opening UPI payment for ₹"+packageAmount.toLocaleString("en-IN")+"…";
+    await window.ILS_TOOLS.createOrder(packageParam,packageDetails,null,function(result){
+      if(result?.ok===true&&result?.order_id){
+       paymentStatus.className="status ok";
+       paymentStatus.textContent="Payment verified. Your ILS package order "+(result.order_number||"")+" is confirmed. Keep this order reference.";
+       const submitButton=form.querySelector('button[type="submit"]');if(submitButton)submitButton.disabled=true;
+      }
+    },{resumeCheckout:true,forceQr:true,autoPay:true,expectedAmount:packageAmount,paymentContainerId:"marriagePaymentStatus"});
+    return;
+   }
    const isClientServiceInquiry=Boolean(intakeService);
    const inquiryPayload={name:document.getElementById("name").value.trim(),mobile,state:document.getElementById("state").value.trim(),city:document.getElementById("city").value.trim(),matter:document.getElementById("matter").value,brief:finalBrief};
    // Standard callback enquiries and selected business plans remain free. A direct business/GST service enquiry without a selected plan uses the linked ₹299 UPI checkout, like other paid Popular Assistance enquiries.
