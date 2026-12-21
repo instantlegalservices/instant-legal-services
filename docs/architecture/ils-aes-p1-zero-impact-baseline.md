@@ -76,7 +76,8 @@ A targeted GitHub code search surfaced existing workflow files, and five were in
 4. Validate the agent workspace can only write to its own branch and cannot call Supabase mutation/deployment tools.
 5. Enforce the no-touch rule at tool/credential level: existing runtime chains and functions are read-only to agents; no agent can create a parallel production chain, change an existing contract, or alter unrelated PRs without a separate explicit approval.
 6. Require a documented dependency map and blast-radius review before any proposal that might touch an existing working chain.
-5. Require independent verification and an explicit operator approval before expanding capabilities.
+7. Require independent verification and an explicit operator approval before expanding capabilities.
+8. Have the repository owner verify branch protection, required checks, bypass actors, environment reviewers, and workflow permissions directly in GitHub settings.
 
 ## Stop conditions
 
