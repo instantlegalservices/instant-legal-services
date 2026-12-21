@@ -76,7 +76,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
     ["Bookkeeping","₹1,999/month","₹1,499/month","Bookkeeping – Launch Offer"]
    ];
    for(const [name,regular,offer,option] of expectedOffers){
-    const card=page.locator(".ils-offer-card").filter({hasText:name});
+    const card=page.locator(".ils-offer-card").filter({has:page.locator(".ils-offer-card h3").getByText(name,{exact:true})});
     if(await card.count()!==1||(await card.locator("del").innerText())!==regular||(await card.locator("strong").innerText())!==offer)throw new Error("Offer price or regular fee mismatch: "+name);
     const href=await card.locator("a").getAttribute("href");
     if(!href.includes("service=business-compliance")||!decodeURIComponent(href).includes(option))throw new Error("Offer CTA does not preserve service selection: "+name);
