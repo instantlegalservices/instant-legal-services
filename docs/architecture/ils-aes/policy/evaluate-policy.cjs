@@ -129,8 +129,10 @@ function evaluatePolicy(input) {
   if (task.environment !== runtime.environment || !policy.enabledEnvironments.includes(runtime.environment)) {
     return fail('DENY', REASON.ENVIRONMENT_NOT_ENABLED, task, runtime, policy);
   }
-  if (runtime.orchestratorIdentityTrusted !== true || typeof runtime.orchestratorIdentity !== 'string' ||
-      runtime.sourceRevision !== task.source_revision || !Array.isArray(policy.allowedSourceRevisions) ||
+  if (runtime.orchestratorIdentityTrusted !== true || typeof runtime.orchestratorIdentity !== 'string') {
+    return fail('DENY', REASON.IDENTITY_UNTRUSTED, task, runtime, policy);
+  }
+  if (runtime.sourceRevision !== task.source_revision || !Array.isArray(policy.allowedSourceRevisions) ||
       !policy.allowedSourceRevisions.includes(task.source_revision)) {
     return fail('DENY', REASON.SOURCE_REVISION_MISMATCH, task, runtime, policy);
   }
