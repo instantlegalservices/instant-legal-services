@@ -174,6 +174,20 @@ test('forbidden data classification is DENY', () => {
   assert.equal(d.outcome, 'DENY');
   assert.equal(d.reason_codes[0], REASON.DATA_CLASSIFICATION_FORBIDDEN);
 });
+test('missing or null data classification is DENY rather than implicit synthetic', () => {
+  for (const value of [undefined, null]) {
+    const d = decide(i => { i.task.data_classification = value; });
+    assert.equal(d.outcome, 'DENY');
+    assert.equal(d.reason_codes[0], REASON.DATA_CLASSIFICATION_FORBIDDEN);
+    assert.deepEqual(d.authorized_operations, []);
+  }
+});
+test('non-string task operation is DENY without throwing', () => {
+  const d = decide(i => { i.task.operations = ['read', null]; });
+  assert.equal(d.outcome, 'DENY');
+  assert.equal(d.reason_codes[0], REASON.OPERATION_FORBIDDEN);
+  assert.deepEqual(d.authorized_operations, []);
+});
 test('untrusted network policy is HOLD', () => {
   const d = decide(i => { i.policy = { ...i.policy, network: 'allowlisted_read_only' }; });
   assert.equal(d.outcome, 'HOLD');
