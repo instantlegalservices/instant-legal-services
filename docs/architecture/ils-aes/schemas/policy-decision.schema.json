@@ -30,8 +30,29 @@
     "expires_at": { "type": "string", "format": "date-time" }
   },
   "allOf": [
-    { "if": { "properties": { "outcome": { "const": "DENY" } } }, "then": { "properties": { "authorized_operations": { "maxItems": 0 } } } },
-    { "if": { "properties": { "outcome": { "const": "HOLD" } } }, "then": { "properties": { "authorized_operations": { "maxItems": 0 }, "human_approval_required": { "const": true } } } },
-    { "if": { "properties": { "constraints": { "properties": { "environment": { "const": "production" } }, "required": ["environment"] } } }, "then": { "properties": { "human_approval_required": { "const": true } } } }
+    {
+      "if": { "properties": { "outcome": { "const": "ALLOW" } }, "required": ["outcome"] },
+      "then": { "properties": { "authorized_operations": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "outcome": { "const": "DENY" } }, "required": ["outcome"] },
+      "then": { "properties": { "authorized_operations": { "maxItems": 0 } } }
+    },
+    {
+      "if": { "properties": { "outcome": { "const": "HOLD" } }, "required": ["outcome"] },
+      "then": { "properties": { "authorized_operations": { "maxItems": 0 }, "human_approval_required": { "const": true } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "constraints": {
+            "properties": { "environment": { "const": "production" } },
+            "required": ["environment"]
+          }
+        },
+        "required": ["constraints"]
+      },
+      "then": { "properties": { "human_approval_required": { "const": true } } }
+    }
   ]
 }
