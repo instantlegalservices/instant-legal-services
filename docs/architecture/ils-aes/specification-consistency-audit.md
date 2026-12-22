@@ -280,3 +280,35 @@ Post-update checks:
 - Evidence schema requires at least one artifact and at least one evidence reference per check.
 
 These are targeted structural checks only, not JSON Schema validation. Identity distinctness is represented by different synthetic references in the fixture; trusted principal/session/credential separation still requires runtime verification.
+
+
+## 9. Path canonicalization design reconciliation (2026-12-22)
+
+### Changes made
+
+1. Added `path-canonicalization-security-contract.md` defining a narrow initial path grammar, strict rejection rules, canonicalization sequence, workspace containment, link/race policy, segment-aware allow/deny semantics, evidence binding and 25 positive/negative test cases.
+2. Updated `deterministic-policy-evaluator-spec.md` to point to the detailed path contract and prohibit raw prefix/one-time realpath checks.
+3. Updated `task-contract.schema.json` descriptions to clarify that path patterns are preliminary lexical filters, not authorization or containment proof.
+4. Updated `schema-validation-test-matrix.md` with path lexical, filesystem containment, TOCTOU and zero-side-effect test requirements.
+
+### Verification performed
+
+- New path contract and updated documents were fetched from the branch.
+- Updated Task Contract schema was parsed as JSON.
+- No executable path resolver, filesystem adapter or runtime tests were added or run.
+- No real filesystem, canonical repository, network, credentials, TEST/Production or existing ILS working chain was accessed or modified.
+- Symlink/junction/TOCTOU properties remain design requirements only; they are not proven by this documentation change.
+
+### F-05 status
+
+**DESIGN CONTRACT ADDED — IMPLEMENTATION AND RUNTIME PROOF PENDING.** The initial prototype remains restricted to an in-memory virtual filesystem. A platform that cannot prove race-resistant containment must not enable filesystem-backed operations.
+
+### Gate result
+
+- F-05 path canonicalization: **DESIGN SPECIFIED — NOT IMPLEMENTED / NOT VERIFIED**
+- G0 schema validation: **NOT PASSED**
+- G1 policy evaluator/state machine: **NOT STARTED**
+- G2 orchestration simulator: **NOT STARTED**
+- Autonomous AI execution: **NOT ACTIVE**
+
+Next safe step: inspect the current synthetic task fixture against the clarified path contract and schema, then reconcile only fixture/test-design gaps. Runtime implementation remains blocked pending separate test-only approval.
