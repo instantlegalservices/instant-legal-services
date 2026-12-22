@@ -701,7 +701,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         Date.parse(envelope.issued_at) > Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
-    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return hold('APPROVAL_KEY_UNTRUSTED');
     const key = keyRegistry[envelope.key_id];
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
