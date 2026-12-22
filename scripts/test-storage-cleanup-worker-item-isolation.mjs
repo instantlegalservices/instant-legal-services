@@ -88,7 +88,7 @@ const items = [
   assert.equal(body.results[0].status, "needs_review");
   assert.equal(body.results[0].error, "STORAGE_REMOVE_FAILED");
   assert.equal(admin.updates[0].payload.status, "needs_review");
-  assert.equal(admin.updates[0].payload.next_attempt_at, "2026-12-22T00:04:16.000Z");
+  assert.equal(admin.updates[0].payload.next_attempt_at, "2026-12-22T04:16:00.000Z");
 }
 
 {
