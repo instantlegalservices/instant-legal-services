@@ -426,7 +426,10 @@ test('same policy sequence is idempotent only for the exact same version and dig
     policy: { ...f.bundle.policy, network: 'restricted' },
     policy_sha256: policyDigest({ ...f.bundle.policy, network: 'restricted' })
   }, f.pair.privateKey);
-  const conflict = verifyPolicyBundle(JSON.stringify(conflictingBundle), f.context, f.keyRegistry);
+  const conflict = verifyPolicyBundle(JSON.stringify(conflictingBundle), {
+    ...f.context,
+    expectedDigest: conflictingBundle.policy_sha256
+  }, f.keyRegistry);
   assert.equal(conflict.verified, true);
   assert.equal(ledger.advance(conflict).reason, 'POLICY_SEQUENCE_CONFLICT');
 });
