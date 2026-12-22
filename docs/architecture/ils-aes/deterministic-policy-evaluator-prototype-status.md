@@ -38,6 +38,12 @@ This is **not a complete trusted adapter**: it does not establish the provenance
 
 A design-only adapter contract is now recorded in `trusted-input-and-approval-verification-adapter-contract.md`. It specifies independent task validation and canonical digesting, signed approval-envelope verification, key-purpose and approver-role checks, revocation/replay controls, runtime attestations, and decision-to-action revalidation. It is not an implementation and creates no signing key, approval service, identity provider, credential or runtime authority. The evaluator's plain input booleans and approval object remain caller-supplied test data, not trusted proof.
 
+## Signed policy integrity prototype — offline only
+
+The trusted-input module now exposes `policyDigest` and `verifyPolicyBundle`. The verifier parses duplicate-key-safe JSON, recomputes the canonical policy SHA-256, binds policy ID/version and optional expected digest, checks the exact Ed25519 key purpose/status/validity window, and verifies a signature over the complete unsigned bundle metadata. Returned policy snapshots are deeply frozen. Synthetic tests cover content tampering, signature tampering, wrong version/digest, expiry, wrong-purpose/revoked keys, duplicate JSON keys, and signing-key rotation (old revoked key rejected; new active key accepted).
+
+The verifier still receives its key registry and expected policy binding from its caller. It does not establish trust-root provenance, external revocation freshness, trusted time, anti-rollback state, secure key custody or cross-process policy pinning. It is not a production trust boundary or execution permission.
+
 ## Latest offline CI evidence
 
 At candidate revision `71f8fbb73c17a67884149bc2cee5eff01d78b459`, the offline workflow completed successfully: 77 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17575347174` (ZIP SHA-256 `01ef4d0a0aa63347429dc571e5483e55c3eb9f23fb007e51e31d27bde1dff9ce`). This evidence covers synthetic tests only and does not establish trusted external identity, durable replay protection, key custody, revocation authority, or runtime safety.
