@@ -151,7 +151,10 @@ test('policy path escape is DENY', () => {
   assert.equal(d.reason_codes[0], REASON.PATH_OUTSIDE_POLICY);
 });
 test('deny rule overrides overlapping allow path', () => {
-  const d = decide(i => { i.task.scope.allowed_paths = ['docs/architecture/ils-aes']; });
+  const d = decide(i => {
+    i.task.scope.allowed_paths = ['docs/architecture/ils-aes'];
+    i.task.scope.denied_paths.push('docs/architecture/ils-aes/private');
+  });
   assert.equal(d.outcome, 'DENY');
   assert.equal(d.reason_codes[0], REASON.PATH_DENIED);
 });
