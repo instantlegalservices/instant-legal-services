@@ -53,7 +53,8 @@ jobs:
           mkdir -p artifacts
           umask 022
           sudo unshare --net --mount-proc -- env \
-            EVIDENCE_OUT="$GITHUB_WORKSPACE/artifacts/ils-aes-schema-validation-evidence.json" \
+            EVIDENCE_OUT="$GITHUB_WORKSPACE/artifacts/ils-aes-schema-validation-evidence.json" \\
+            PATH="$PATH" \\
             node docs/architecture/ils-aes/scripts/validate-json-schemas.cjs
 
       - name: Upload machine-readable validation evidence
