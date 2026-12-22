@@ -6,7 +6,7 @@ Schema dialect: JSON Schema Draft 2020-12
 
 ## 1. Purpose
 
-Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. The isolated AES validator harness uses Ajv 8.20.0 and ajv-formats 3.0.1, pinned by exact versions and SHA-512 integrity in `validator/package-lock.json`. The dedicated offline CI workflow passed for candidate SHA `37c485d2674e31e667ef3fcaf13c176dfd6f6107` (run `51079416811`). G0 remains HOLD pending independent review of the raw evidence artifact.
+Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. The isolated AES validator harness uses Ajv 8.20.0 and ajv-formats 3.0.1, pinned by exact versions and SHA-512 integrity in `validator/package-lock.json`. The dedicated offline CI workflow has produced successful exact-SHA runs. The matching run and evidence artifact for the latest PR head are authoritative; the evidence embeds the tested candidate SHA. G0 remains HOLD pending independent review of the raw evidence artifact.
 
 ## 2. Schemas under test
 
@@ -118,7 +118,7 @@ G0 schema validation can pass only when:
 
 ## 9. Current evidence status
 
-- Candidate SHA `37c485d2674e31e667ef3fcaf13c176dfd6f6107` passed workflow run `51079416811`.
+- Successful exact-SHA workflow runs are recorded in the PR checks; confirm the latest run's head SHA matches the current PR head before treating its result as current.
 - Ajv 8.20.0 and ajv-formats 3.0.1 were installed from the exact lockfile using `npm ci --ignore-scripts`.
 - All four schemas passed Draft 2020-12 meta-schema validation; all four matching positive fixtures passed.
 - The harness reported 42 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
