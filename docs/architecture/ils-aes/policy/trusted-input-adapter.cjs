@@ -376,6 +376,110 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
   return Object.freeze({ createClient, historySnapshot });
 }
 
+
+const syntheticWitnessAuthorityState = new WeakMap();
+
+function createSyntheticRestartWitness(initialState) {
+  if (!initialState || typeof initialState !== 'object' || Array.isArray(initialState)) {
+    throw new Error('SYNTHETIC_WITNESS_BOOTSTRAP_INVALID');
+  }
+  const current = new Map();
+  for (const [id, row] of Object.entries(initialState)) {
+    if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
+        (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
+      throw new Error('SYNTHETIC_WITNESS_STATE_INVALID');
+    }
+    current.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
+  }
+  const authority = Object.freeze({ kind: 'synthetic-independent-witness' });
+  syntheticWitnessAuthorityState.set(authority, { current, clientEpochs: new Map() });
+  return authority;
+}
+
+function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority } = {}) {
+  const anchor = syntheticWitnessAuthorityState.get(witnessAuthority);
+  if (!anchor || !initialState || typeof initialState !== 'object' || Array.isArray(initialState)) {
+    throw new Error('SYNTHETIC_WITNESS_AUTHORITY_REQUIRED');
+  }
+  const state = new Map();
+  for (const [id, row] of Object.entries(initialState)) {
+    if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
+        (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
+      throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+    }
+    state.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
+  }
+  if (state.size !== anchor.current.size || [...state.keys()].some(id => !anchor.current.has(id) ||
+      canonicalize(state.get(id)) !== canonicalize(anchor.current.get(id)))) {
+    throw new Error('SYNTHETIC_RESTORE_WITNESS_MISMATCH');
+  }
+  let queue = Promise.resolve();
+  let history = [];
+  const serialized = async work => {
+    const prior = queue;
+    let release;
+    queue = new Promise(resolve => { release = resolve; });
+    await prior;
+    try { return await work(); } finally { release(); }
+  };
+  async function advance(clientId, epoch, verified, expected, key) {
+    return serialized(() => {
+      if (anchor.clientEpochs.get(clientId) !== epoch) return Object.freeze({ accepted: false, reason: 'POLICY_CLIENT_FENCED' });
+      if (!verified || !verifiedPolicyAttestations.has(verified) ||
+          !Number.isSafeInteger(expected) || expected < 0 || typeof key !== 'string' || !key) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
+      }
+      const id = verified.policyId;
+      const row = state.get(id);
+      const trusted = anchor.current.get(id);
+      if (!row || !trusted || canonicalize(row) !== canonicalize(trusted)) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      if (row.sequence !== expected) return Object.freeze({ accepted: false, reason: 'POLICY_CAS_CONFLICT' });
+      if (verified.policySequence !== row.sequence + 1) {
+        return Object.freeze({ accepted: false, reason: verified.policySequence <= row.sequence ? 'POLICY_ROLLBACK_REJECTED' : 'POLICY_SEQUENCE_GAP' });
+      }
+      const next = Object.freeze({ sequence: verified.policySequence, version: verified.policyVersion, digest: verified.policySha256 });
+      const previousHash = history.length ? history[history.length - 1].entryHash : '0'.repeat(64);
+      const body = { policyId: id, previous: row, next, idempotencyKey: key, previousHash };
+      const entryHash = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
+      const entry = Object.freeze({ ...body, entryHash });
+      state.set(id, next);
+      anchor.current.set(id, next);
+      history = [...history, entry];
+      return Object.freeze({ accepted: true, current: Object.freeze({ policyId: id, ...next }), entryHash });
+    });
+  }
+  async function read(clientId, epoch, id) {
+    return serialized(() => {
+      if (anchor.clientEpochs.get(clientId) !== epoch) return Object.freeze({ available: false, reason: 'POLICY_CLIENT_FENCED' });
+      const row = state.get(id);
+      const trusted = anchor.current.get(id);
+      if (!row || !trusted || canonicalize(row) !== canonicalize(trusted)) {
+        return Object.freeze({ available: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      return Object.freeze({ available: true, current: Object.freeze({ policyId: id, ...row }) });
+    });
+  }
+  function createClient(clientId) {
+    if (typeof clientId !== 'string' || !clientId) throw new Error('SYNTHETIC_CLIENT_ID_REQUIRED');
+    const epoch = (anchor.clientEpochs.get(clientId) || 0) + 1;
+    anchor.clientEpochs.set(clientId, epoch);
+    return Object.freeze({
+      clientId, epoch,
+      advance: (verified, expected, key) => advance(clientId, epoch, verified, expected, key),
+      read: id => read(clientId, epoch, id)
+    });
+  }
+  async function snapshot() {
+    return serialized(() => Object.freeze({
+      state: Object.freeze(Object.fromEntries([...state.entries()].map(([id, row]) => [id, Object.freeze({ ...row })]))),
+      history: Object.freeze([...history])
+    }));
+  }
+  return Object.freeze({ createClient, snapshot });
+}
+
 function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
   if (!snapshot || typeof snapshot !== 'object' || !snapshot.state ||
       !Array.isArray(snapshot.history) || !witnessState || typeof witnessState !== 'object') {
@@ -703,4 +807,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
