@@ -60,9 +60,15 @@ An isolated single-process harness, `createSyntheticTransactionalPolicyLedger`, 
 
 This is deliberately **not durable storage**: it uses process memory, a single-process promise queue and an in-memory synthetic witness. It does not prove database serializability, cross-process locking, independent witness atomicity, crash persistence, backup-restore protection, tamper-evident storage, real transaction rollback or service recovery. The failpoints simulate outcomes; they are not process-kill or storage-crash tests. No filesystem, database, migration, external service, credential or runtime path was introduced. This harness is test-only evidence for control-flow semantics, not a production anti-rollback control.
 
+## Synthetic client fencing — not distributed fencing
+
+The shared in-memory coordinator now assigns a monotonically increasing local epoch per client identity. Creating a replacement client with the same identity fences the older client from subsequent reads and writes; unrelated client identities remain valid. Tests cover stale-client rejection and client-epoch isolation.
+
+This is a process-local simulation only. Epoch state is volatile and shared only within one coordinator instance. It does not protect against another process, host, restored snapshot, coordinator restart, compromised identity, or stale network request crossing a real service boundary. A production fencing token must be authenticated, monotonic across restarts, durably checked by the storage authority on every mutation, and anchored independently against rollback. No such external authority is implemented here.
+
 ## Latest offline CI evidence
 
-At candidate revision `2d1330610e4b60a3253e07db79d2399b10dedeb6`, workflow run [51127459307](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51127459307) completed successfully: 105 tests passed, 0 failed, and network interception count was 0. The workflow completed schema validation and uploaded artifact `17577050692` (ZIP SHA-256 `0e634d8042ef0121cb531ddf8ba23070b2aac1b8ae743bd430f00866e23fa7ff`). This evidence covers offline synthetic tests only and does not establish durable storage, independent witness integrity, cross-process atomicity, trusted external identity, key custody, revocation authority, or runtime safety.
+At candidate revision `32e96d64318886e7c58820a4a42720bd7c8e8683`, workflow run [51128444024](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51128444024) completed successfully: 113 tests passed, 0 failed, and network interception count was 0. The workflow uploaded artifact `17577810087` (ZIP SHA-256 `2b0540aaed9c107afe263070811125ffb8b858eac1767ef6934ec3e697964344`). This validates only the offline synthetic suite, not real multi-process fencing, durable witness checkpoints, process restart recovery, or production storage guarantees.
 
 ## Gate
 
