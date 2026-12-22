@@ -280,25 +280,38 @@ function installNetworkTripwires() {
   const modules = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dns'];
   for (const name of modules) {
     const mod = require(name);
-    for (const key of ['request', 'get', 'connect', 'lookup', 'resolve', 'resolve4', 'resolve6']) {
-      if (typeof mod[key] === 'function') {
-        const original = mod[key];
-        try {
-          mod[key] = function blockedNetworkAttempt() {
-            evidence.networkAttempts += 1;
-            throw new Error('Network access prohibited in AES schema validator');
-          };
-          if (mod[key] === original) throw new Error('Unable to install network tripwire for ' + name + '.' + key);
-        } catch (error) {
-          if (error.message.includes('Unable to install')) throw error;
-        }
+    for (const key of ['request', 'get', 'connect', 'createConnection', 'lookup', 'resolve', 'resolve4', 'resolve6']) {
+      if (typeof mod[key] !== 'function') continue;
+      const original = mod[key];
+      const blocked = function blockedNetworkAttempt() {
+        evidence.networkAttempts += 1;
+        throw new Error('Network access prohibited in AES schema validator');
+      };
+      try {
+        mod[key] = blocked;
+      } catch (error) {
+        throw new Error('Unable to install network tripwire for ' + name + '.' + key + ': ' + error.message);
+      }
+      if (mod[key] !== blocked || mod[key] === original) {
+        throw new Error('Unable to verify network tripwire for ' + name + '.' + key);
       }
     }
   }
-  globalThis.fetch = async () => {
+  if (typeof globalThis.fetch !== 'function') {
+    throw new Error('Expected Node.js fetch API is unavailable; network tripwire cannot be verified');
+  }
+  const blockedFetch = async function blockedFetchAttempt() {
     evidence.networkAttempts += 1;
     throw new Error('Network access prohibited in AES schema validator');
   };
+  try {
+    globalThis.fetch = blockedFetch;
+  } catch (error) {
+    throw new Error('Unable to install fetch network tripwire: ' + error.message);
+  }
+  if (globalThis.fetch !== blockedFetch) {
+    throw new Error('Unable to verify fetch network tripwire');
+  }
 }
 function main() {
   record('CANDIDATE-SHA-BOUND', /^[0-9a-f]{40}$/.test(evidence.candidateSha || ''), 'candidate SHA=' + evidence.candidateSha);
