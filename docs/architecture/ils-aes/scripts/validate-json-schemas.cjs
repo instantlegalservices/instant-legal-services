@@ -102,11 +102,25 @@ function assertInvalid(validate, data, label) {
   const ok = validate(data);
   record(label, !ok, ok ? 'unexpectedly accepted' : JSON.stringify(validate.errors));
 }
-function negativeCases(validators, fixtures) {
+function negativeCases(validators, fixtures, schemas) {
   const task = validators['task-contract'];
   let d;
-  d = clone(fixtures['task-contract']); delete d.task_id;
-  assertInvalid(task, d, 'TASK-NEG-REQUIRED');
+  for (const field of schemas['task-contract'].required) {
+    d = clone(fixtures['task-contract']); delete d[field];
+    assertInvalid(task, d, 'TASK-NEG-REQUIRED-' + field.toUpperCase());
+  }
+  d = clone(fixtures['task-contract']); d.scope.unexpected = true;
+  assertInvalid(task, d, 'TASK-NEG-UNKNOWN-NESTED-PROPERTY');
+  d = clone(fixtures['task-contract']); d.source_revision = 'abc';
+  assertInvalid(task, d, 'TASK-NEG-SOURCE-REVISION');
+  d = clone(fixtures['task-contract']); d.operations.push('deploy_production');
+  assertInvalid(task, d, 'TASK-NEG-UNKNOWN-OPERATION');
+  d = clone(fixtures['task-contract']); d.scope.allowed_paths = [];
+  assertInvalid(task, d, 'TASK-NEG-EMPTY-ALLOWED-PATHS');
+  d = clone(fixtures['task-contract']); d.budget.max_model_calls = 0;
+  assertInvalid(task, d, 'TASK-NEG-BUDGET-ZERO');
+  d = clone(fixtures['task-contract']); delete d.rollback_plan;
+  assertInvalid(task, d, 'TASK-NEG-MISSING-ROLLBACK-PLAN');
   d = clone(fixtures['task-contract']); d.unapproved = true;
   assertInvalid(task, d, 'TASK-NEG-UNKNOWN-PROPERTY');
   d = clone(fixtures['task-contract']); d.task_id = 'bad';
@@ -135,14 +149,28 @@ function negativeCases(validators, fixtures) {
   assertInvalid(policy, d, 'POLICY-NEG-PRODUCTION-AUTONOMOUS-ALLOW');
   d = clone(fixtures['policy-decision']); d.evaluated_at = 'not-a-date';
   assertInvalid(policy, d, 'POLICY-NEG-DATE-TIME');
+  d = clone(fixtures['policy-decision']); d.reason_codes = [];
+  assertInvalid(policy, d, 'POLICY-NEG-EMPTY-REASON-CODES');
+  d = clone(fixtures['policy-decision']); d.authorized_operations.push('deploy_production');
+  assertInvalid(policy, d, 'POLICY-NEG-UNKNOWN-OPERATION');
+  d = clone(fixtures['policy-decision']); d.task_id = 'invalid';
+  assertInvalid(policy, d, 'POLICY-NEG-TASK-ID');
+  d = clone(fixtures['policy-decision']); d.outcome = 'HOLD'; d.human_approval_required = true;
+  assertInvalid(policy, d, 'POLICY-NEG-HOLD-WITH-AUTHORIZED-OPERATIONS');
 
   const manifest = validators['evidence-manifest'];
   d = clone(fixtures['evidence-manifest']); d.environment = 'production';
   assertInvalid(manifest, d, 'EVIDENCE-NEG-PRODUCTION');
+  d = clone(fixtures['evidence-manifest']); delete d.artifacts[0].sha256;
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-MISSING-ARTIFACT-HASH');
   d = clone(fixtures['evidence-manifest']); d.artifacts[0].sha256 = 'xyz';
   assertInvalid(manifest, d, 'EVIDENCE-NEG-MALFORMED-SHA256');
+  d = clone(fixtures['evidence-manifest']); delete d.redaction_attestation;
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-MISSING-REDACTION-ATTESTATION');
   d = clone(fixtures['evidence-manifest']); d.redaction_attestation.secrets_absent = false;
   assertInvalid(manifest, d, 'EVIDENCE-NEG-SECRETS-ATTESTATION');
+  d = clone(fixtures['evidence-manifest']); d.redaction_attestation.customer_data_absent = false;
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-CUSTOMER-DATA-ATTESTATION');
   d = clone(fixtures['evidence-manifest']); d.artifacts[0].created_at = '2026-02-30T25:61:00Z';
   assertInvalid(manifest, d, 'EVIDENCE-NEG-DATE-TIME');
   d = clone(fixtures['evidence-manifest']); d.artifacts = [];
@@ -163,6 +191,8 @@ function negativeCases(validators, fixtures) {
   assertInvalid(reviewer, d, 'REVIEW-NEG-REVISION-SHA');
   d = clone(fixtures['reviewer-report']); d.reviewed_at = 'not-a-date';
   assertInvalid(reviewer, d, 'REVIEW-NEG-DATE-TIME');
+  d = clone(fixtures['reviewer-report']); delete d.checks_reviewed;
+  assertInvalid(reviewer, d, 'REVIEW-NEG-MISSING-CHECKS-REVIEWED');
 }
 function crossDocumentChecks(fixtures) {
   const names = ['task-contract', 'policy-decision', 'evidence-manifest', 'reviewer-report'];
@@ -174,9 +204,18 @@ function crossDocumentChecks(fixtures) {
     assert.equal(policy.constraints.environment, task.environment, 'policy/task environment mismatch');
     const allowed = new Set(task.scope.allowed_paths);
     for (const p of policy.constraints.allowed_paths) assert.ok(allowed.has(p), 'policy path outside task scope: ' + p);
+    const taskOperations = new Set(task.operations);
+    for (const op of policy.authorized_operations) assert.ok(taskOperations.has(op), 'policy operation outside task contract: ' + op);
     assert.equal(manifest.source_revision, task.source_revision, 'evidence source revision mismatch');
     assert.equal(reviewer.reviewed_revision, task.source_revision, 'reviewed revision mismatch');
     assert.notEqual(reviewer.reviewer_identity_ref, reviewer.implementer_identity_ref, 'reviewer and implementer identity collision');
+    const checkNames = manifest.checks.map(x => x.name);
+    assert.equal(new Set(checkNames).size, checkNames.length, 'duplicate check names');
+    const requiredChecks = task.verification.required_checks;
+    for (const name of requiredChecks) assert.ok(checkNames.includes(name), 'required check missing from evidence manifest: ' + name);
+    const reviewedChecks = new Set(reviewer.checks_reviewed);
+    for (const name of requiredChecks) assert.ok(reviewedChecks.has(name), 'required check missing from reviewer report: ' + name);
+    assert.ok(manifest.checks.every(x => x.status === 'passed'), 'failed, skipped or blocked required check cannot pass orchestration');
     const ids = manifest.artifacts.map(a => a.artifact_id);
     assert.equal(new Set(ids).size, ids.length, 'duplicate artifact IDs');
     for (const check of manifest.checks) {
@@ -193,7 +232,11 @@ function crossDocumentChecks(fixtures) {
     ['XDOC-NEG-MISSING-EVIDENCE-REFERENCE', set => { set['evidence-manifest'].checks[0].evidence_artifact_ids = ['missing-artifact']; }],
     ['XDOC-NEG-REVIEWER-IDENTITY-COLLISION', set => { set['reviewer-report'].implementer_identity_ref = set['reviewer-report'].reviewer_identity_ref; }],
     ['XDOC-NEG-REVIEWED-REVISION-MISMATCH', set => { set['reviewer-report'].reviewed_revision = '0'.repeat(40); }],
-    ['XDOC-NEG-DUPLICATE-ARTIFACT-ID', set => { set['evidence-manifest'].artifacts.push(clone(set['evidence-manifest'].artifacts[0])); }]
+    ['XDOC-NEG-DUPLICATE-ARTIFACT-ID', set => { set['evidence-manifest'].artifacts.push(clone(set['evidence-manifest'].artifacts[0])); }],
+    ['XDOC-NEG-DUPLICATE-CHECK-NAME', set => { set['evidence-manifest'].checks[1].name = set['evidence-manifest'].checks[0].name; }],
+    ['XDOC-NEG-MISSING-REQUIRED-CHECK', set => { set['evidence-manifest'].checks = set['evidence-manifest'].checks.slice(0, 1); }],
+    ['XDOC-NEG-NONPASSING-REQUIRED-CHECK', set => { set['evidence-manifest'].checks[0].status = 'failed'; }],
+    ['XDOC-NEG-UNAUTHORIZED-POLICY-OPERATION', set => { set['policy-decision'].authorized_operations = ['create_file']; }]
   ];
   for (const [id, mutate] of mutations) {
     const set = Object.fromEntries(names.map(n => [n, clone(fixtures[n])]));
@@ -244,7 +287,7 @@ function installNetworkTripwires() {
 function main() {
   record('CANDIDATE-SHA-BOUND', /^[0-9a-f]{40}$/.test(evidence.candidateSha || ''), 'candidate SHA=' + evidence.candidateSha);
   installNetworkTripwires();
-  const { validators } = compileAll();
+  const { validators, schemas } = compileAll();
   const fixtures = {};
   for (const name of SCHEMA_NAMES) {
     const file = fixturePath(name);
@@ -253,7 +296,7 @@ function main() {
     evidence.fixtures[name] = { path: path.relative(process.cwd(), file), sha256: sha256(bytes) };
     assertValid(validators[name], fixtures[name], 'POSITIVE-' + name.toUpperCase());
   }
-  negativeCases(validators, fixtures);
+  negativeCases(validators, fixtures, schemas);
   formatSelfTests();
   crossDocumentChecks(fixtures);
   record('NETWORK-TRIPWIRES-NO-ATTEMPTS', evidence.networkAttempts === 0, 'intercepted network API attempt count=' + evidence.networkAttempts);
