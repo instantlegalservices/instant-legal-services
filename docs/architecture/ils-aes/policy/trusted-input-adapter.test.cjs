@@ -775,6 +775,9 @@ function signedCheckpointFixture() {
     policyId: payload.policy_id,
     expectedSequence: 7,
     minimumSequence: 7,
+    expectedVersion: payload.version,
+    expectedDigest: payload.digest,
+    expectedEpoch: payload.epoch,
     expectedPreviousCheckpointHash: payload.previous_checkpoint_hash,
     now: '2026-12-22T18:05:00Z'
   };
@@ -839,6 +842,37 @@ test('checkpoint previous-hash mismatch is rejected', () => {
   }, f.keyRegistry);
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'CHECKPOINT_CHAIN_MISMATCH');
+});
+
+test('checkpoint policy version or digest must match the authoritative expected state', () => {
+  const f = signedCheckpointFixture();
+  const wrongVersion = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedVersion: '1.6.9'
+  }, f.keyRegistry);
+  assert.equal(wrongVersion.verified, false);
+  assert.equal(wrongVersion.reason, 'CHECKPOINT_STATE_MISMATCH');
+  const wrongDigest = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedDigest: '8'.repeat(64)
+  }, f.keyRegistry);
+  assert.equal(wrongDigest.verified, false);
+  assert.equal(wrongDigest.reason, 'CHECKPOINT_STATE_MISMATCH');
+});
+
+test('checkpoint epoch must match the authoritative witness epoch', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedEpoch: 4
+  }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_EPOCH_MISMATCH');
+});
+
+test('checkpoint verification fails closed when expected state is missing', () => {
+  const f = signedCheckpointFixture();
+  const { expectedDigest, ...incomplete } = f.context;
+  const result = verifySyntheticSignedCheckpoint(f.envelope, incomplete, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_EXPECTED_STATE_INVALID');
 });
 
 test('checkpoint witness or policy substitution is rejected', () => {
