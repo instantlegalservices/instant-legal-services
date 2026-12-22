@@ -72,6 +72,14 @@ The latest synthetic harness adds `createSyntheticRestartWitness` and `createSyn
 
 The word “restart” here means **coordinator-instance recreation inside the same Node.js process only**. The witness state is held in a module-private `WeakMap`; it is volatile memory, not a durable or external security domain, not cryptographically authenticated, and not rollback-proof across an actual process restart. The recovery snapshot in this simulation carries current policy state only; this restart test does not demonstrate restoration of transition history or idempotency records. These tests must not be described as durable recovery, distributed fencing, or an independent witness service.
 
+## Synthetic signed checkpoint verifier — offline only
+
+The trusted-input adapter now contains `createSyntheticSignedCheckpoint` and `verifySyntheticSignedCheckpoint`. The signed payload binds checkpoint ID, witness ID, policy ID, sequence, policy version/digest, witness epoch, previous-checkpoint hash and issuance time. Verification checks the Ed25519 signature, exact witness/policy scope, expected sequence and minimum sequence, previous-hash continuity, issuance time, and signing-key purpose/status/validity. A module-private WeakSet marks verifier-produced attestations so a copied public object does not retain verification provenance.
+
+Tests were added for a valid signature, payload tampering, a different signing key, stale sequence, replay against an advanced expected sequence, previous-hash mismatch, witness substitution, wrong-purpose/revoked key, and forged attestation copies. The test keys are ephemeral and generated in the test process only.
+
+This is a **synthetic verifier**, not a live checkpoint authority. Its key registry, expected sequence, previous hash, time and witness identity are caller-supplied context. It does not establish trust-root provenance, durable replay storage, distributed atomicity, external witness independence, secure key custody, trusted time, or durable checkpoint persistence. The replay test demonstrates rejection only when the caller supplies an advanced expected sequence; no durable replay ledger is implemented. No production key, service, database or runtime integration was added.
+
 ## Latest offline CI evidence
 
 At candidate code/test revision `b865490f9bffc713ee845678f3392d8ebffcbdce`, workflow run [51134014866](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51134014866) completed successfully: **117 tests passed, 0 failed**, and network interception count was **0**. The workflow uploaded artifact `17580550271` (ZIP SHA-256 `67258641093f43c83731839c99b5d2812771e9a33a66faf40238d6aeb08fda80`). The test job ran in a network-disabled namespace. This validates only the offline synthetic suite; it does not validate a real independent witness, durable storage, actual process restart recovery, cross-host fencing, or production security guarantees.
