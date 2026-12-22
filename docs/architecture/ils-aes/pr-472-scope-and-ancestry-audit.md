@@ -64,7 +64,7 @@ Before any cleanup:
 
 At final recheck:
 - PR state: OPEN, Draft, not merged.
-- Changed files: 43.
+- Changed files: 44.
 - Commits ahead of merge base: 78.
 - Branch behind main: 1.
 - Compare status: diverged.
@@ -72,7 +72,7 @@ At final recheck:
 - Latest head SHA: `d94586eb279178f0f774c3bac193fbc84def323a`.
 - Latest-SHA `pull_request` workflow runs: none found.
 
-The final recheck includes the scope-audit and commit-ancestry documents; current PR metadata is recorded in the latest verification below.
+The final recheck includes the scope-audit and commit-ancestry documents; latest PR metadata reports 44 changed files.
 
 ## 6. Safety boundaries
 
@@ -94,7 +94,7 @@ This audit is read-only. It does not:
 - G1/G2: **NOT STARTED**
 - Autonomous AI execution: **NOT ACTIVE**
 
-Next safe engineering action is a read-only commit-to-file ancestry map and dependency check. A clean AES-only branch/PR should be proposed only after that map is reviewed and its creation is explicitly approved. No merge should occur until the AES-only diff, exact-SHA CI and independent review are complete.
+Commit-to-file ancestry and bounded cross-document reference inspection are now recorded in the companion commit-ancestry map. Next safe action is to prepare a proposed AES-only retained-file manifest and verify its references before seeking approval for a clean branch/PR. No merge should occur until the AES-only diff, exact-SHA CI and independent review are complete.
 
 
 ## 8. Reclassification after cross-document inspection
