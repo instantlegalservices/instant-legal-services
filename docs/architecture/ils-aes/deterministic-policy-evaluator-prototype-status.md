@@ -8,7 +8,7 @@ The prototype is a pure JavaScript decision function in `policy/evaluate-policy.
 
 ## Initial allowlist
 
-The test policy permits only these non-mutating operations: `read`, `analyze`, `run_unit_tests` and `run_static_checks`. Paths are checked against narrow ASCII relative-path rules, policy allow roots and deny rules. Network is fixed to `deny_all`. The only supported workspace mode is an in-memory synthetic workspace.
+The evaluator enforces a hard-coded initial cap on these non-mutating operations: `read`, `analyze`, `run_unit_tests` and `run_static_checks`; a policy configuration cannot expand that set. Paths are checked against narrow ASCII relative-path rules, policy allow roots and deny rules. Network is fixed to `deny_all`. The only supported workspace mode is an in-memory synthetic workspace.
 
 Production and production-release tasks always return `HOLD`. Mutation operations, including file writes and PR creation, are outside the initial policy allowlist. A task cannot widen policy paths, operations, environment or budgets. Missing trust facts, policy uncertainty, workspace uncertainty, unavailable lock/evidence or missing approval fail closed.
 
