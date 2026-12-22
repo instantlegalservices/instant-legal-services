@@ -126,12 +126,16 @@ function evaluatePolicy(input) {
     return fail('HOLD', REASON.POLICY_UNTRUSTED, task, runtime, policy);
   }
   if (!policy || typeof policy.version !== 'string' || !policy.version ||
-      !Array.isArray(policy.enabledEnvironments) || !Array.isArray(policy.allowedOperations) ||
-      !Array.isArray(policy.allowedPaths) || !Array.isArray(policy.deniedPaths) ||
-      !Array.isArray(policy.allowedDataClassifications) || !policy.budgets ||
-      typeof policy.budgets !== 'object' || Array.isArray(policy.budgets) || policy.network !== 'deny_all' ||
+      !Array.isArray(policy.enabledEnvironments) || !Array.isArray(policy.allowedSourceRevisions) ||
+      !Array.isArray(policy.allowedOperations) || !Array.isArray(policy.allowedPaths) ||
+      !Array.isArray(policy.deniedPaths) || !Array.isArray(policy.allowedDataClassifications) ||
+      (policy.approvalRequiredOperations !== undefined && !Array.isArray(policy.approvalRequiredOperations)) ||
+      !policy.budgets || typeof policy.budgets !== 'object' || Array.isArray(policy.budgets) ||
+      policy.network !== 'deny_all' ||
       ['enabledEnvironments', 'allowedSourceRevisions', 'allowedOperations', 'allowedPaths', 'deniedPaths', 'allowedDataClassifications']
         .some(k => policy[k].some(v => typeof v !== 'string' || v.length === 0)) ||
+      (Array.isArray(policy.approvalRequiredOperations) &&
+        policy.approvalRequiredOperations.some(v => typeof v !== 'string' || v.length === 0)) ||
       !Number.isInteger(policy.maxPathLength) || policy.maxPathLength < 1 || policy.maxPathLength > 240 ||
       !Number.isInteger(policy.maxPathDepth) || policy.maxPathDepth < 1 || policy.maxPathDepth > 16 ||
       !Number.isInteger(policy.maxParallelTasks) || policy.maxParallelTasks < 1 || policy.maxParallelTasks > 16) {
