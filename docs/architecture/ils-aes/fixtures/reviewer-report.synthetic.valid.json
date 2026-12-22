@@ -6,8 +6,12 @@
   "independence_check": true,
   "reviewed_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
   "findings": [],
-  "checks_reviewed": ["schema-json-parse", "synthetic-policy-tests"],
+  "checks_reviewed": [
+    "schema-json-parse",
+    "synthetic-policy-tests"
+  ],
   "recommendation": "approve_for_next_gate",
-  "human_acceptance": false,
-  "reviewed_at": "2026-12-22T12:02:00Z"
+  "reviewed_at": "2026-12-22T12:02:00Z",
+  "reviewer_identity_ref": "synthetic-reviewer-principal",
+  "implementer_identity_ref": "synthetic-implementer-principal"
 }
