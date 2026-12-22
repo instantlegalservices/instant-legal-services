@@ -192,8 +192,8 @@ function evaluatePolicy(input) {
         !INITIAL_AUTONOMOUS_OPERATIONS.has(op) || !policy.allowedOperations.includes(op))) {
     return fail('DENY', REASON.OPERATION_FORBIDDEN, task, runtime, policy);
   }
-  const classification = task.data_classification || 'synthetic';
-  if (!DATA_CLASSES.has(classification) || !policy.allowedDataClassifications.includes(classification)) {
+  const classification = task.data_classification;
+  if (typeof classification !== 'string' || !DATA_CLASSES.has(classification) || !policy.allowedDataClassifications.includes(classification)) {
     return fail('DENY', REASON.DATA_CLASSIFICATION_FORBIDDEN, task, runtime, policy);
   }
   if (policy.network !== 'deny_all') return fail('DENY', REASON.NETWORK_NOT_DENIED, task, runtime, policy);
