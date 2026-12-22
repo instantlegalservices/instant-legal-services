@@ -33,6 +33,7 @@ const CONFIG = Object.freeze({
 });
 const evidence = {
   status: 'RUNNING',
+  candidateSha: process.env.CANDIDATE_SHA || null,
   runtime: process.version,
   validator: requireFromValidator('ajv/package.json').version,
   formats: requireFromValidator('ajv-formats/package.json').version,
@@ -241,6 +242,7 @@ function installNetworkTripwires() {
   };
 }
 function main() {
+  record('CANDIDATE-SHA-BOUND', /^[0-9a-f]{40}$/.test(evidence.candidateSha || ''), 'candidate SHA=' + evidence.candidateSha);
   installNetworkTripwires();
   const { validators } = compileAll();
   const fixtures = {};
