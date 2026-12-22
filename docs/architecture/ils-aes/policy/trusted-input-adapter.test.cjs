@@ -801,6 +801,25 @@ test('checkpoint payload tampering is rejected by signature verification', () =>
   assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
 });
 
+test('checkpoint envelope rejects unsigned extension fields', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint({
+    ...f.envelope, unsigned_metadata: 'not covered by signature'
+  }, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_ENVELOPE_INVALID');
+});
+
+test('checkpoint key registry does not resolve inherited properties', () => {
+  const f = signedCheckpointFixture();
+  const registry = Object.create({
+    'ephemeral-checkpoint-key': f.keyRegistry['ephemeral-checkpoint-key']
+  });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
 test('checkpoint key identifier is cryptographically bound to the signed envelope', () => {
   const f = signedCheckpointFixture();
   const substituted = {
