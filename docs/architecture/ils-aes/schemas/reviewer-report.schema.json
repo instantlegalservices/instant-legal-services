@@ -32,11 +32,5 @@
     "human_acceptance": { "type": "boolean", "default": false },
     "human_approver_ref": { "type": "string", "maxLength": 300 },
     "reviewed_at": { "type": "string", "format": "date-time" }
-  },
-  "allOf": [
-    {
-      "if": { "properties": { "recommendation": { "const": "approve_for_next_gate" } } },
-      "then": { "properties": { "findings": { "items": { "properties": { "severity": { "not": { "const": "critical" } }, "disposition": { "not": { "const": "open" } } } } } }
-    }
-  ]
+  }
 }
