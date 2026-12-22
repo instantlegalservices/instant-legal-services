@@ -30,7 +30,7 @@ function baseInput() {
   return {
     contractValidated: true,
     task: JSON.parse(JSON.stringify(taskFixture)),
-    policy,
+    policy: JSON.parse(JSON.stringify(policy)),
     runtime: {
       now: '2026-12-22T12:00:00Z',
       environment: 'synthetic',
