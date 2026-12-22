@@ -142,3 +142,11 @@ test('malformed signature encoding is rejected', () => {
   const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
   assert.equal(result.verified, false);
 });
+
+test('unresolved or unauthorized approver role is rejected', () => {
+  const f = fixture();
+  f.context.approverAuthorizations = [];
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
