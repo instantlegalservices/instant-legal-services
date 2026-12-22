@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://instantlegalservices.in/schemas/ils-aes/policy-decision.schema.json",
+  "$comment": "Conditional object and array types are explicit for strict Draft 2020-12 validator interoperability.",
   "title": "ILS-AES Policy Decision",
   "description": "Machine-readable result from an external deterministic policy evaluator. A model cannot create or modify this decision. Production decisions are always HOLD and never authorize autonomous operations.",
   "type": "object",
