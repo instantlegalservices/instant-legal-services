@@ -701,6 +701,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         Date.parse(envelope.issued_at) > Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
+    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
     const key = keyRegistry[envelope.key_id];
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
@@ -847,8 +848,11 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
         !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
       return reject('CHECKPOINT_INPUT_INVALID');
     }
-    if (envelope.algorithm !== 'Ed25519' || typeof envelope.key_id !== 'string' ||
-        typeof envelope.signature !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.signature)) {
+    if (Object.keys(envelope).length !== 4 ||
+        !['algorithm', 'key_id', 'payload', 'signature'].every(key => Object.hasOwn(envelope, key)) ||
+        envelope.algorithm !== 'Ed25519' || typeof envelope.key_id !== 'string' ||
+        !envelope.key_id || typeof envelope.signature !== 'string' ||
+        !/^[A-Za-z0-9_-]+$/.test(envelope.signature)) {
       return reject('CHECKPOINT_ENVELOPE_INVALID');
     }
     const payload = envelope.payload;
