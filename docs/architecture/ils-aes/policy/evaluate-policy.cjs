@@ -10,6 +10,7 @@ const ALLOWED_OPERATIONS = new Set([
   'run_unit_tests', 'run_static_checks', 'open_pull_request'
 ]);
 const MUTATION_OPERATIONS = new Set(['create_file', 'update_file', 'open_pull_request']);
+const INITIAL_AUTONOMOUS_OPERATIONS = new Set(['read', 'analyze', 'run_unit_tests', 'run_static_checks']);
 const APPROVAL_CLASSES = new Set(['read_only', 'isolated_change', 'pull_request', 'test_deployment', 'production_release']);
 const DATA_CLASSES = new Set(['public', 'synthetic', 'internal_metadata']);
 const REASON = Object.freeze({
@@ -161,7 +162,8 @@ function evaluatePolicy(input) {
   }
 
   if (!Array.isArray(task.operations) || task.operations.length === 0 ||
-      task.operations.some(op => !ALLOWED_OPERATIONS.has(op) || !policy.allowedOperations.includes(op))) {
+      task.operations.some(op => !ALLOWED_OPERATIONS.has(op) ||
+        !INITIAL_AUTONOMOUS_OPERATIONS.has(op) || !policy.allowedOperations.includes(op))) {
     return fail('DENY', REASON.OPERATION_FORBIDDEN, task, runtime, policy);
   }
   const classification = task.data_classification || 'synthetic';
