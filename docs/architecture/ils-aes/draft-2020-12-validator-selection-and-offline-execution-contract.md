@@ -15,7 +15,7 @@ Implementation decision and verified CI evidence:
 - Dependencies are isolated under `docs/architecture/ils-aes/validator/`; the root application dependency graph is unchanged.
 - The dedicated workflow runs with read-only repository permissions, installs with `npm ci --ignore-scripts`, and runs validation inside a Linux network namespace.
 - The dedicated workflow emits an evidence artifact for each tested candidate SHA; that artifact is the authoritative exact-SHA record.
-- Successful exact-SHA runs have reported 42 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. The current PR check must remain green for its latest head, and independent review remains pending, so G0 remains HOLD.
+- Successful exact-SHA runs have reported 79 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. The current PR check must remain green for its latest head, and independent review remains pending, so G0 remains HOLD.
 
 This is an inventory of the inspected branch tree, not a claim that no developer machine or CI image has any validator installed.
 
