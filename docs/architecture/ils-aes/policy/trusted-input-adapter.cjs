@@ -6,6 +6,10 @@ const crypto = require('node:crypto');
 
 const APPROVAL_PURPOSE = 'ils-aes-human-approval';
 const SIGNATURE_ALGORITHM = 'Ed25519';
+// Module-private provenance marker: callers cannot forge a verified result by
+// constructing an object with matching public fields. Still test-only because
+// the key registry and identity mapping are supplied by the caller.
+const verifiedApprovalAttestations = new WeakSet();
 
 function assertValidUnicode(value) {
   for (let i = 0; i < value.length; i += 1) {
@@ -144,8 +148,11 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
       'resource_scope', 'decision', 'issued_at', 'expires_at', 'nonce', 'signature'];
     if (required.some(k => !Object.hasOwn(envelope, k))) return hold('APPROVAL_FIELDS_MISSING');
     if (envelope.schema_version !== '1.0.0' || envelope.algorithm !== SIGNATURE_ALGORITHM ||
-        envelope.decision !== 'APPROVE' || typeof envelope.approval_id !== 'string' ||
-        typeof envelope.key_id !== 'string' || typeof envelope.nonce !== 'string' ||
+        envelope.decision !== 'APPROVE' || typeof envelope.approval_id !== 'string' || !envelope.approval_id ||
+        typeof envelope.approver_principal_id !== 'string' || !envelope.approver_principal_id ||
+        typeof envelope.approver_role !== 'string' || !envelope.approver_role ||
+        typeof envelope.key_id !== 'string' || !envelope.key_id ||
+        typeof envelope.nonce !== 'string' || !envelope.nonce ||
         !/^[a-f0-9]{64}$/.test(envelope.task_sha256) ||
         !Array.isArray(envelope.operations) || envelope.operations.length === 0 ||
         envelope.operations.some(x => typeof x !== 'string') ||
@@ -177,7 +184,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
     if (signature.length !== 64 || signature.toString('base64url') !== envelope.signature) return hold('APPROVAL_SIGNATURE_FORMAT_INVALID');
     const ok = crypto.verify(null, Buffer.from(canonicalize(unsigned), 'utf8'), key.publicKeyPem, signature);
     if (!ok) return hold('APPROVAL_SIGNATURE_INVALID');
-    return Object.freeze({
+    const attestation = Object.freeze({
       verified: true,
       approvalId: envelope.approval_id,
       approverPrincipalId: envelope.approver_principal_id,
@@ -193,6 +200,8 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
       resourceScope: envelope.resource_scope,
       verification: 'signature_and_static_scope_only'
     });
+    verifiedApprovalAttestations.add(attestation);
+    return attestation;
   } catch (error) {
     return hold(error && typeof error.message === 'string' ? error.message : 'APPROVAL_VERIFICATION_ERROR');
   }
@@ -208,8 +217,7 @@ function createSyntheticApprovalLedger() {
     return typeof now === 'string' && Number.isFinite(Date.parse(now));
   }
   function consume(verified, now) {
-    if (!verified || verified.verified !== true ||
-        verified.verification !== 'signature_and_static_scope_only' ||
+    if (!verified || !verifiedApprovalAttestations.has(verified) ||
         typeof verified.approvalId !== 'string' || !verified.approvalId ||
         typeof verified.nonce !== 'string' || !verified.nonce ||
         !validNow(now) || !validNow(verified.expiresAt)) {
@@ -237,8 +245,7 @@ function createSyntheticApprovalLedger() {
     return Object.freeze({ revoked: true, approvalId });
   }
   function checkUse(verified, context) {
-    if (!verified || verified.verified !== true ||
-        verified.verification !== 'signature_and_static_scope_only' ||
+    if (!verified || !verifiedApprovalAttestations.has(verified) ||
         !context || !validNow(context.now) || !validNow(verified.expiresAt)) {
       return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
     }
