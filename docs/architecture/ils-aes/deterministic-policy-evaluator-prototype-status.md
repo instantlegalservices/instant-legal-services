@@ -44,6 +44,12 @@ The trusted-input module now exposes `policyDigest` and `verifyPolicyBundle`. Th
 
 The verifier still receives its key registry and expected policy binding from its caller. It does not establish trust-root provenance, external revocation freshness, trusted time, anti-rollback state, secure key custody or cross-process policy pinning. It is not a production trust boundary or execution permission.
 
+## Policy anti-rollback prototype — offline only
+
+Signed policy bundles now carry a signed positive `policy_sequence`. Verification can enforce a caller-pinned `minimumSequence`. A separate `createSyntheticPolicyVersionLedger` test double tracks the highest accepted sequence per policy ID, rejects lower sequences, rejects same-sequence digest/version conflicts, and treats an exact same-sequence/version/digest repeat as idempotent. Tests cover monotonic advancement, stale signed bundle rejection, rollback attempts, sequence conflicts, forged attestation copies, initial sequence floors and policy-ID isolation.
+
+This ledger is process-local, volatile and non-distributed. It does not provide durable monotonic state, trusted bootstrap/floor provenance, cross-process compare-and-swap, atomic distributed updates, or protection against storage rollback. A caller-supplied minimum sequence is not itself a trusted anti-rollback anchor. No policy state is persisted and no runtime enforcement is enabled.
+
 ## Latest offline CI evidence
 
 At candidate revision `71f8fbb73c17a67884149bc2cee5eff01d78b459`, the offline workflow completed successfully: 77 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17575347174` (ZIP SHA-256 `01ef4d0a0aa63347429dc571e5483e55c3eb9f23fb007e51e31d27bde1dff9ce`). This evidence covers synthetic tests only and does not establish trusted external identity, durable replay protection, key custody, revocation authority, or runtime safety.
