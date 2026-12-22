@@ -889,8 +889,12 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
       return reject('CHECKPOINT_CHAIN_MISMATCH');
     }
     if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+        !Number.isSafeInteger(context.maximumAgeMs) || context.maximumAgeMs < 1 ||
         Date.parse(payload.issued_at) > Date.parse(context.now)) {
       return reject('CHECKPOINT_TIME_INVALID');
+    }
+    if (Date.parse(context.now) - Date.parse(payload.issued_at) > context.maximumAgeMs) {
+      return reject('CHECKPOINT_EXPIRED');
     }
     const key = keyRegistry[envelope.key_id];
     if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
