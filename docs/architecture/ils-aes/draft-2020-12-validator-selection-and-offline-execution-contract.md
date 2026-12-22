@@ -62,7 +62,7 @@ Before G0 execution, the selected validator configuration must:
 9. Avoid executing custom code, extensions or format handlers that access filesystem/network.
 10. Run with no credentials and synthetic fixture data only.
 
-The implementation must fail closed if the network namespace cannot be created or if any test is skipped, failed or unverifiable. A passing local JSON parse is not a G0 pass.
+The implementation must fail closed if the network namespace cannot be created or if any test is skipped, failed or unverifiable. The machine-readable evidence binds its results to the exact candidate commit SHA supplied by the pull-request event. A passing local JSON parse is not a G0 pass.
 
 ## 5. Test execution sequence
 
