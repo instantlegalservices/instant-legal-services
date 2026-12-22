@@ -1,12 +1,12 @@
 # ILS-AES JSON Schema Validation Test Matrix
 
-Status: TEST DESIGN — NOT EXECUTED WITH A JSON SCHEMA VALIDATOR
+Status: IMPLEMENTED IN ISOLATED CANDIDATE — DRAFT 2020-12 CI EXECUTION PENDING
 Related PR: #472
 Schema dialect: JSON Schema Draft 2020-12
 
 ## 1. Purpose
 
-Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. A standards-compliant Draft 2020-12 validator must validate every fixture against its corresponding schema before G0 can pass.
+Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. The isolated AES validator harness uses Ajv 8.20.0 and ajv-formats 3.0.1, pinned by exact versions and SHA-512 integrity in `validator/package-lock.json`. G0 remains HOLD until the dedicated offline CI workflow passes for the exact candidate SHA and an independent reviewer inspects the evidence artifact.
 
 ## 2. Schemas under test
 
@@ -132,3 +132,17 @@ The dedicated [Cross-Document Integrity Test Plan](cross-document-integrity-test
 ## 11. Validator selection contract
 
 The [Draft 2020-12 Validator Selection and Offline Execution Contract](draft-2020-12-validator-selection-and-offline-execution-contract.md) records the read-only dependency inventory, candidate validator families, required offline configuration, format assertions, negative self-tests and G0 acceptance evidence. No validator is currently selected or executed; this section does not authorize a dependency or workflow change.
+
+
+## 12. Implemented validator harness coverage
+
+The isolated harness in `scripts/validate-json-schemas.cjs` executes:
+- Draft 2020-12 meta-schema validation for all four schemas using Ajv's bundled meta-schema.
+- Positive validation of all four synthetic fixtures.
+- Schema-level negative cases for required fields, unknown properties, identifiers, paths, budgets, enums, conditionals, date-time values, SHA-256 shape, production restrictions, redaction attestations and reviewer approval constraints.
+- Format assertion self-tests with valid and invalid RFC 3339 date-time vectors.
+- Draft 7 dialect rejection and fail-closed unknown remote `$ref` test.
+- Deterministic cross-document checks for task IDs, environment, allowed paths, source/review revisions, reviewer identity separation and evidence artifact references.
+- Machine-readable evidence containing runtime/package versions, configuration hash, schema/fixture SHA-256 values, test IDs, outcomes and intercepted network-attempt count.
+
+The dedicated workflow installs dependencies before validation, then runs the harness inside a Linux network namespace with no network access. Failure to create the namespace fails the job. The harness does not call a remote schema loader and does not have credentials or write permissions.
