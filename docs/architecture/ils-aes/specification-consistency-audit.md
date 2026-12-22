@@ -266,3 +266,17 @@ The next safe step is to reconcile reviewer/human-approval provenance and eviden
 - Autonomous AI execution: **NOT ACTIVE**
 
 Next safe work: inspect schema fixtures against the changed reviewer/evidence schemas and update only synthetic fixtures/documentation as needed. No executable implementation until separately approved.
+
+
+### Synthetic fixture alignment
+
+The existing reviewer fixture was stale after the reviewer schema change. Updated `fixtures/reviewer-report.synthetic.valid.json` to remove the model-asserted `human_acceptance` field and include distinct synthetic reviewer/implementer identity references.
+
+Post-update checks:
+- Reviewer and evidence fixtures parse as JSON.
+- Reviewer fixture contains every schema-required field.
+- Reviewer fixture contains no human-acceptance field.
+- Evidence fixture contains at least one artifact and each referenced artifact ID resolves exactly once.
+- Evidence schema requires at least one artifact and at least one evidence reference per check.
+
+These are targeted structural checks only, not JSON Schema validation. Identity distinctness is represented by different synthetic references in the fixture; trusted principal/session/credential separation still requires runtime verification.
