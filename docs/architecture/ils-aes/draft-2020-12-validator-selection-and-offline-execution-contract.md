@@ -131,3 +131,8 @@ Current gate status:
 ## 9. Explicit non-actions
 
 This validator implementation does not activate an autonomous agent, access credentials, connect to Supabase, modify Production, merge PR #472 or alter existing ILS application/runtime dependencies. The validator workflow is read-only and uses synthetic fixtures only.
+
+
+## 10. Revalidation after workflow hardening
+
+The workflow's GitHub Actions references were subsequently changed from mutable major-version tags to exact commit-SHA pins in candidate commit `cc6dff9c75d3b93318fa0c486a54da5a87a0517b`. The previously recorded successful run predates that workflow-only change and therefore does not verify the pinned workflow revision. The candidate remains HOLD until the dedicated workflow completes successfully against a head that includes the pin change and its machine-readable evidence is retained. This distinction prevents an earlier green run from being represented as verification of later CI configuration.
