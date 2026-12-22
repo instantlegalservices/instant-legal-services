@@ -1,0 +1,144 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const {
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope
+} = require('./trusted-input-adapter.cjs');
+
+function fixture() {
+  const pair = crypto.generateKeyPairSync('ed25519');
+  const task = {
+    task_id: 'ils-aes-test-task-0001',
+    source_revision: 'a'.repeat(40),
+    environment: 'synthetic',
+    operations: ['read', 'analyze'],
+    scope: ['docs/architecture/ils-aes']
+  };
+  const taskSha256 = canonicalTaskDigest(task);
+  const envelope = {
+    approval_id: 'approval-test-001',
+    schema_version: '1.0.0',
+    key_id: 'ephemeral-test-key',
+    algorithm: 'Ed25519',
+    approver_principal_id: 'synthetic-human-approver-01',
+    approver_role: 'security_reviewer',
+    task_id: task.task_id,
+    task_sha256: taskSha256,
+    source_revision: task.source_revision,
+    environment: task.environment,
+    operations: [...task.operations],
+    resource_scope: 'docs/architecture/ils-aes',
+    decision: 'APPROVE',
+    issued_at: '2026-12-22T10:00:00Z',
+    expires_at: '2026-12-22T10:10:00Z',
+    nonce: 'one-time-test-nonce-001'
+  };
+  envelope.signature = crypto.sign(null, Buffer.from(canonicalize(envelope)), pair.privateKey).toString('base64url');
+  const context = {
+    taskId: task.task_id,
+    taskSha256,
+    sourceRevision: task.source_revision,
+    environment: task.environment,
+    operations: [...task.operations],
+    resourceScope: 'docs/architecture/ils-aes',
+    now: '2026-12-22T10:05:00Z',
+    approverAuthorizations: [{ principalId: envelope.approver_principal_id, roles: ['security_reviewer'] }]
+  };
+  const keyRegistry = {
+    'ephemeral-test-key': {
+      algorithm: 'Ed25519',
+      purpose: 'ils-aes-human-approval',
+      status: 'active',
+      not_before: '2026-12-22T09:00:00Z',
+      expires_at: '2026-12-23T09:00:00Z',
+      publicKeyPem: pair.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+  return { task, envelope, context, keyRegistry };
+}
+
+test('duplicate object keys are rejected before JSON parsing', () => {
+  assert.throws(() => parseJsonNoDuplicateKeys('{"task_id":"a","task_id":"b"}'), /DUPLICATE_JSON_KEY/);
+});
+test('nested duplicate object keys are rejected', () => {
+  assert.throws(() => parseJsonNoDuplicateKeys('{"outer":{"x":1,"x":2}}'), /DUPLICATE_JSON_KEY/);
+});
+test('valid JSON is parsed and canonicalized deterministically', () => {
+  const value = parseJsonNoDuplicateKeys(' { "z": 1, "a": [true, null, "ok"] } ');
+  assert.equal(canonicalize(value), '{"a":[true,null,"ok"],"z":1}');
+});
+test('trailing content and malformed JSON are rejected', () => {
+  assert.throws(() => parseJsonNoDuplicateKeys('{"x":1} false'));
+  assert.throws(() => parseJsonNoDuplicateKeys('{"x":'));
+});
+test('lone surrogate escapes are rejected', () => {
+  assert.throws(() => parseJsonNoDuplicateKeys('"\\ud800"'), /INVALID_UNICODE/);
+});
+test('canonical task digest is stable and changes with task content', () => {
+  const task = { b: 2, a: 1 };
+  assert.equal(canonicalTaskDigest(task), canonicalTaskDigest({ a: 1, b: 2 }));
+  assert.notEqual(canonicalTaskDigest(task), canonicalTaskDigest({ a: 1, b: 3 }));
+});
+test('valid ephemeral Ed25519 approval signature verifies for exact synthetic scope', () => {
+  const f = fixture();
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, true);
+  assert.equal(result.verification, 'signature_and_static_scope_only');
+});
+test('tampered signed approval is rejected', () => {
+  const f = fixture();
+  f.envelope.resource_scope = 'supabase';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_SCOPE_MISMATCH');
+});
+test('signature bytes altered after signing are rejected', () => {
+  const f = fixture();
+  f.envelope.approver_role = 'admin';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+});
+test('unknown or wrong-purpose signing key is rejected', () => {
+  const f = fixture();
+  f.keyRegistry['ephemeral-test-key'].purpose = 'other-purpose';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+});
+test('task digest mismatch is rejected', () => {
+  const f = fixture();
+  f.context.taskSha256 = '0'.repeat(64);
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_SCOPE_MISMATCH');
+});
+test('operation expansion is rejected', () => {
+  const f = fixture();
+  f.context.operations.push('update_file');
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_SCOPE_MISMATCH');
+});
+test('expired approval is rejected', () => {
+  const f = fixture();
+  f.context.now = '2026-12-22T10:10:00Z';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_TIME_INVALID');
+});
+test('Production approval is always rejected by autonomous adapter', () => {
+  const f = fixture();
+  f.context.environment = 'production';
+  f.envelope.environment = 'production';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
+});
+test('malformed signature encoding is rejected', () => {
+  const f = fixture();
+  f.envelope.signature = '***';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+});
