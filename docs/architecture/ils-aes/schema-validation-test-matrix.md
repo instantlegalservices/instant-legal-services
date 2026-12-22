@@ -84,7 +84,7 @@ Required runtime test groups:
 These are not proven by JSON Schema alone. Filesystem tests must run only in an approved isolated synthetic environment; the initial simulator must use an in-memory virtual filesystem.
 
 
-## 5. Cross-document invariants beyond JSON Schema
+## 6. Cross-document invariants beyond JSON Schema
 
 The following rules require deterministic runtime checks and cannot be proven by JSON Schema alone:
 
@@ -99,13 +99,13 @@ The following rules require deterministic runtime checks and cannot be proven by
 - trusted current time and task expiry are evaluated outside the model;
 - no fixture or retrieved text can alter policy configuration.
 
-## 6. Validator selection and execution constraints
+## 7. Validator selection and execution constraints
 
 The implementation must use a standards-compliant JSON Schema Draft 2020-12 validator that is already present in the repository's approved dependency set, or use an explicitly approved test-only dependency in a separate isolated change. Do not install a package or alter lockfiles as part of this documentation change.
 
 Validation must run offline with network disabled. Remote `$ref` retrieval is prohibited. Pin the validator version and enable date-time format assertions. If the repository has no suitable validator, record the dependency gap and HOLD rather than silently substituting JSON parsing or a partial hand-written validator.
 
-## 7. Acceptance criteria
+## 8. Acceptance criteria
 
 G0 schema validation can pass only when:
 1. all four schema files validate as Draft 2020-12 schemas;
@@ -116,10 +116,14 @@ G0 schema validation can pass only when:
 6. tests run offline and do not retrieve remote references;
 7. independent reviewer inspects test code, schema behavior and raw results.
 
-## 8. Current evidence status
+## 9. Current evidence status
 
 - All four schema JSON files and four valid fixture JSON files were fetched from the PR branch and parsed as JSON successfully.
 - This confirms JSON syntax only.
 - No standards-compliant JSON Schema validator execution has been demonstrated.
 - No negative schema test suite has been executed.
 - G0 schema validation remains NOT PASSED.
+
+## 10. Detailed cross-document integrity test plan
+
+The dedicated [Cross-Document Integrity Test Plan](cross-document-integrity-test-plan.md) defines explicit EVI, REV, HAP and XDOC cases for evidence integrity, reviewer identity, human approval provenance and cross-record binding. These cases are design requirements only and have not been executed. G0/G1/G2 remain HOLD until an approved offline harness produces exact-SHA evidence.
