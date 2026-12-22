@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - ai/ils-autonomous-engineering-foundation-20261222
+      - ai/ils-aes-validator-integrated-candidate-20261222
     paths:
       - "docs/architecture/ils-aes/*.md"
       - "docs/architecture/ils-aes/schemas/**"
