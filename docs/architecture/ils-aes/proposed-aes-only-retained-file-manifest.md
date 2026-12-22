@@ -80,7 +80,22 @@ These files belong to separate payment/revenue/client-portal audit or test work 
 - Preserve the workflow in the excluded set and do not resolve the overlap by editing either PR as part of AES extraction.
 - The overlap confirms that this workflow must be handled through its separate package/business-compliance change chain.
 
-## 5. Extraction constraints
+## 5. Dependency findings from retained-file inspection
+
+Read-only inspection of all 29 proposed retained paths found two unresolved extraction dependencies:
+
+1. **Validator workflow has three files missing from the PR #472 branch tip.** The retained workflow references:
+   - `docs/architecture/ils-aes/scripts/validate-json-schemas.cjs`
+   - `docs/architecture/ils-aes/validator/package-lock.json`
+   - `docs/architecture/ils-aes/validator/package.json`
+
+   Each path was checked against the PR #472 branch and returned NOT_FOUND. PR #481 adds these three files and updates the shared workflow. Therefore the 79-check validator result is evidence for PR #481's exact head, not for the current PR #472 branch tip. Any clean candidate must explicitly incorporate and verify the complete validator dependency set; do not claim PR #472 is independently validator-green.
+
+2. **PR-hygiene documents link to excluded paths.** The retained commit-ancestry map and scope/ancestry audit contain relative references to the 17 excluded paths. These references are useful as audit evidence but would become broken relative links if those targets are omitted from a clean candidate. Before extraction, either keep these records outside the product candidate as PR-only evidence, or replace their relative references with immutable historical GitHub links and verify each destination. Do not silently retain broken links.
+
+The agent-capability matrix and schema-validation matrix also contain wildcard or relative references that need explicit resolution against the final candidate tree. A textual path scan is not a substitute for checking all Markdown link targets and workflow inputs.
+
+## 6. Extraction constraints
 
 1. Do not apply this manifest by deleting files from PR #472.
 2. Do not reset, rebase, force-push or rewrite the existing branch.
@@ -90,13 +105,13 @@ These files belong to separate payment/revenue/client-portal audit or test work 
 6. Verify every relative link, schema/fixture pairing and referenced contract in the retained set.
 7. Compare the complete candidate diff against `main`; independently review it and run required exact-SHA CI before any merge decision.
 
-## 6. Open questions before extraction
+## 7. Open questions before extraction
 
 - Whether the PR hygiene audit documents should remain in the eventual product docs or be moved to PR-only evidence.
 - Whether the current main architecture doc needs a small cross-reference update to the model and workspace contracts.
 - Whether any external PR/branch already carries the excluded portal test/workflow commits; this requires a separate read-only open-PR comparison before extraction.
 - Whether the candidate should be a clean replacement PR or a new PR that supersedes #472. Do not close #472 until a verified replacement exists.
 
-## 7. Gate
+## 8. Gate
 
 **Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement.
