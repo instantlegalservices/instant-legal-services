@@ -127,3 +127,8 @@ G0 schema validation can pass only when:
 ## 10. Detailed cross-document integrity test plan
 
 The dedicated [Cross-Document Integrity Test Plan](cross-document-integrity-test-plan.md) defines explicit EVI, REV, HAP and XDOC cases for evidence integrity, reviewer identity, human approval provenance and cross-record binding. These cases are design requirements only and have not been executed. G0/G1/G2 remain HOLD until an approved offline harness produces exact-SHA evidence.
+
+
+## 11. Validator selection contract
+
+The [Draft 2020-12 Validator Selection and Offline Execution Contract](draft-2020-12-validator-selection-and-offline-execution-contract.md) records the read-only dependency inventory, candidate validator families, required offline configuration, format assertions, negative self-tests and G0 acceptance evidence. No validator is currently selected or executed; this section does not authorize a dependency or workflow change.
