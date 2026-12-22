@@ -327,3 +327,26 @@ test('malformed approval object is HOLD with zero authorized operations', () => 
   assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
   assert.deepEqual(d.authorized_operations, []);
 });
+
+test('approval cannot bind when runtime contract digest is missing', () => {
+  const input = approvedInput();
+  delete input.runtime.taskContractSha256;
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('approval with extra operations is rejected as overbroad', () => {
+  const input = approvedInput();
+  input.runtime.approval.operations.push('create_file');
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('duplicate task operations are rejected without partial authorization', () => {
+  const d = decide(i => { i.task.operations.push(i.task.operations[0]); });
+  assert.equal(d.outcome, 'DENY');
+  assert.equal(d.reason_codes[0], REASON.OPERATION_FORBIDDEN);
+  assert.deepEqual(d.authorized_operations, []);
+});
