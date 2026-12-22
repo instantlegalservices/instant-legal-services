@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://instantlegalservices.in/schemas/ils-aes/policy-decision.schema.json",
   "title": "ILS-AES Policy Decision",
-  "description": "Machine-readable result from an external deterministic policy evaluator. A model cannot create or modify this decision.",
+  "description": "Machine-readable result from an external deterministic policy evaluator. A model cannot create or modify this decision. Production decisions are always HOLD and never authorize autonomous operations.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "decision_id", "task_id", "outcome", "evaluated_at", "policy_version", "reason_codes", "authorized_operations", "constraints", "human_approval_required"],
@@ -52,7 +52,13 @@
         },
         "required": ["constraints"]
       },
-      "then": { "properties": { "human_approval_required": { "const": true } } }
+      "then": {
+        "properties": {
+          "outcome": { "const": "HOLD" },
+          "authorized_operations": { "maxItems": 0 },
+          "human_approval_required": { "const": true }
+        }
+      }
     }
   ]
 }
