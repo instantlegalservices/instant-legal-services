@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -458,4 +458,108 @@ test('policy ledger isolates sequence state by policy id', () => {
   assert.equal(second.verified, true);
   assert.equal(ledger.snapshot('ils-aes-other-policy').sequence, 0);
   assert.equal(ledger.advance(second).accepted, true);
+});
+
+function transactionalPolicyFixture() {
+  const f = policyFixture();
+  f.bundle.policy_version = '1.1.0';
+  f.bundle.policy_sequence = 2;
+  f.bundle.policy_sha256 = policyDigest(f.bundle.policy);
+  f.bundle = signPolicyBundle(f.bundle, f.pair.privateKey);
+  f.context.expectedVersion = '1.1.0';
+  f.context.expectedDigest = f.bundle.policy_sha256;
+  const verified = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(verified.verified, true);
+  const base = { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) };
+  const ledger = createSyntheticTransactionalPolicyLedger({
+    initialState: { [f.bundle.policy_id]: base },
+    witnessState: { [f.bundle.policy_id]: base }
+  });
+  return { ...f, verified, ledger, base };
+}
+test('synthetic transactional ledger serializes competing CAS advances; exactly one wins', async () => {
+  const f = transactionalPolicyFixture();
+  const results = await Promise.all([
+    f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'race-a' }),
+    f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'race-b' })
+  ]);
+  assert.equal(results.filter(x => x.accepted).length, 1);
+  assert.equal(results.filter(x => x.reason === 'POLICY_CAS_CONFLICT').length, 1);
+  assert.equal((await f.ledger.read(f.bundle.policy_id)).current.sequence, 2);
+  assert.equal((await f.ledger.historySnapshot()).length, 1);
+});
+test('concurrent identical idempotent retries create one transition', async () => {
+  const f = transactionalPolicyFixture();
+  const results = await Promise.all(Array.from({ length: 20 }, () =>
+    f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'same-request' })));
+  assert.equal(results.every(x => x.accepted), true);
+  assert.equal(results.filter(x => x.idempotent === false).length, 1);
+  assert.equal((await f.ledger.historySnapshot()).length, 1);
+});
+test('reusing an idempotency key with a different policy digest is rejected', async () => {
+  const f = transactionalPolicyFixture();
+  const first = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'fixed-key' });
+  assert.equal(first.accepted, true);
+  const altered = signPolicyBundle({
+    ...f.bundle,
+    policy: { ...f.bundle.policy, network: 'restricted' },
+    policy_sha256: policyDigest({ ...f.bundle.policy, network: 'restricted' })
+  }, f.pair.privateKey);
+  const other = verifyPolicyBundle(JSON.stringify(altered), {
+    ...f.context, expectedDigest: altered.policy_sha256
+  }, f.keyRegistry);
+  assert.equal(other.verified, true);
+  const conflict = await f.ledger.advance({ verified: other, expectedCurrentSequence: 1, idempotencyKey: 'fixed-key' });
+  assert.equal(conflict.reason, 'POLICY_IDEMPOTENCY_CONFLICT');
+});
+test('pre-commit crash injection leaves current state and history unchanged', async () => {
+  const f = transactionalPolicyFixture();
+  f.ledger.setFault('failBeforeCommit', true);
+  const result = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'crash-before' });
+  assert.equal(result.reason, 'POLICY_TRANSACTION_ABORTED');
+  assert.equal((await f.ledger.read(f.bundle.policy_id)).current.sequence, 1);
+  assert.equal((await f.ledger.historySnapshot()).length, 0);
+});
+test('audit failure aborts the whole synthetic transaction', async () => {
+  const f = transactionalPolicyFixture();
+  f.ledger.setFault('auditUnavailable', true);
+  const result = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'audit-fail' });
+  assert.equal(result.reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
+  assert.equal((await f.ledger.read(f.bundle.policy_id)).current.sequence, 1);
+  assert.equal((await f.ledger.historySnapshot()).length, 0);
+});
+test('witness outage fails closed for both read and advance', async () => {
+  const f = transactionalPolicyFixture();
+  f.ledger.setFault('witnessUnavailable', true);
+  assert.equal((await f.ledger.read(f.bundle.policy_id)).reason, 'POLICY_WITNESS_UNAVAILABLE');
+  const result = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'witness-down' });
+  assert.equal(result.reason, 'POLICY_WITNESS_UNAVAILABLE');
+});
+test('unknown response after commit is reconciled by retrying the same idempotency key', async () => {
+  const f = transactionalPolicyFixture();
+  f.ledger.setFault('loseResponseAfterCommit', true);
+  const first = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'lost-response' });
+  assert.equal(first.reason, 'POLICY_STATE_UNKNOWN');
+  const retry = await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'lost-response' });
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal((await f.ledger.historySnapshot()).length, 1);
+});
+test('sequence gaps are rejected without changing the ledger', async () => {
+  const f = transactionalPolicyFixture();
+  const gapBundle = signPolicyBundle({ ...f.bundle, policy_sequence: 3 }, f.pair.privateKey);
+  const gap = verifyPolicyBundle(JSON.stringify(gapBundle), {
+    ...f.context, minimumSequence: 3
+  }, f.keyRegistry);
+  assert.equal(gap.verified, true);
+  const result = await f.ledger.advance({ verified: gap, expectedCurrentSequence: 1, idempotencyKey: 'gap' });
+  assert.equal(result.reason, 'POLICY_SEQUENCE_GAP');
+  assert.equal((await f.ledger.read(f.bundle.policy_id)).current.sequence, 1);
+});
+test('synthetic ledger refuses bootstrap when ledger and witness disagree', () => {
+  const base = { sequence: 2, version: '1.1.0', digest: 'a'.repeat(64) };
+  const lower = { sequence: 1, version: '1.0.0', digest: 'b'.repeat(64) };
+  assert.throws(() => createSyntheticTransactionalPolicyLedger({
+    initialState: { policy: base }, witnessState: { policy: lower }
+  }), /SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH/);
 });
