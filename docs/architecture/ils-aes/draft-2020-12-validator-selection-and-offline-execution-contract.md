@@ -1,9 +1,9 @@
 # ILS-AES Draft 2020-12 Validator Selection and Offline Execution Contract
 
-Status: VALIDATOR DESIGN — NO VALIDATOR SELECTED OR EXECUTED
+Status: IMPLEMENTED IN ISOLATED CANDIDATE — CI EXECUTION AND INDEPENDENT REVIEW PENDING
 Related PR: #472
 Scope: four synthetic ILS-AES JSON contract schemas and fixtures
-Decision authority: explicit human approval is required before introducing a dependency, editing lockfiles, adding a workflow or executing a new validator in CI.
+Decision authority: explicit human approval received for the isolated test-only dependency, lockfile, validator harness and dedicated CI workflow. Approval does not authorize merging, deployment, runtime activation or Production access.
 
 ## 1. Current inventory and decision
 
@@ -35,7 +35,7 @@ Each schema declares JSON Schema Draft 2020-12. Their current schema documents d
 
 ## 3. Candidate validator families — not yet approved
 
-Two possible implementation families may be evaluated only after repository/runtime inventory and explicit approval:
+The approved implementation uses the JavaScript validator family because the repository's existing CI already uses Node.js 20. The Python alternative was not introduced.
 
 ### Option A — JavaScript validator
 A validator release that explicitly supports Draft 2020-12, with its exact package version and integrity hash pinned. If date-time format assertion requires an additional formats package, that package must also be pinned and its behavior tested. The test must confirm the 2020-12 dialect is active, not silently run an older draft.
@@ -62,7 +62,7 @@ Before G0 execution, the selected validator configuration must:
 9. Avoid executing custom code, extensions or format handlers that access filesystem/network.
 10. Run with no credentials and synthetic fixture data only.
 
-A validator that cannot meet any requirement must not be used for G0.
+The implementation must fail closed if the network namespace cannot be created or if any test is skipped, failed or unverifiable. A passing local JSON parse is not a G0 pass.
 
 ## 5. Test execution sequence
 
