@@ -156,6 +156,9 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         envelope.source_revision !== context.sourceRevision || envelope.environment !== context.environment ||
         canonicalize([...envelope.operations].sort()) !== canonicalize([...context.operations].sort()) ||
         envelope.resource_scope !== context.resourceScope) return hold('APPROVAL_SCOPE_MISMATCH');
+    if (!Array.isArray(context.approverAuthorizations) ||
+        !context.approverAuthorizations.some(a => a && a.principalId === envelope.approver_principal_id &&
+          Array.isArray(a.roles) && a.roles.includes(envelope.approver_role))) return hold('APPROVER_NOT_AUTHORIZED');
     if (context.environment === 'production') return hold('PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
     if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
         !Number.isFinite(Date.parse(envelope.issued_at)) || !Number.isFinite(Date.parse(envelope.expires_at)) ||
