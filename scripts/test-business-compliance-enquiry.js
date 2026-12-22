@@ -263,6 +263,11 @@ try {
     assert.equal(call[1].intake_source, "ils-universal-service-form");
     assert.equal(call[4].forceQr, true, "launch offer must retain UPI QR checkout");
     assert.equal(call[4].autoPay, true, "launch offer must hand off to the existing payment flow");
+    const checkoutTitle = await page.locator("#marriagePaymentTitle").textContent();
+    const checkoutCopy = await page.locator("#marriagePaymentModal p").textContent();
+    assert.ok(checkoutTitle.includes("₹299 offer advance payment"), "launch offer checkout must identify the ₹299 included advance");
+    assert.ok(checkoutCopy.includes("Pay now: ₹299 advance") && checkoutCopy.includes("Remaining balance after this credit: ₹" + (offer.price - 299).toLocaleString("en-IN")), "launch offer checkout must show the correct included advance and remaining balance");
+    assert.ok(!checkoutCopy.includes("₹19"), "launch offer checkout must not display the unrelated ₹19 guided-route price");
   }
   console.log("PASS: all five homepage launch offers preserve selection, displayed fee and billing period through the ₹299 UPI enquiry handoff.");
 
