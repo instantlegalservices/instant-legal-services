@@ -801,6 +801,23 @@ test('checkpoint payload tampering is rejected by signature verification', () =>
   assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
 });
 
+test('checkpoint key identifier is cryptographically bound to the signed envelope', () => {
+  const f = signedCheckpointFixture();
+  const substituted = {
+    ...f.envelope,
+    key_id: 'unregistered-substitute-key'
+  };
+  const registry = {
+    ...f.keyRegistry,
+    'unregistered-substitute-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key']
+    }
+  };
+  const result = verifySyntheticSignedCheckpoint(substituted, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
+});
+
 test('checkpoint signed by a different key is rejected', () => {
   const f = signedCheckpointFixture();
   const wrongRegistry = {
