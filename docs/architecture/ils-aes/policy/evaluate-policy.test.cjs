@@ -226,6 +226,36 @@ test('approval with mismatched task binding is HOLD', () => {
   assert.equal(d.outcome, 'HOLD');
   assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
 });
+test('impossible calendar date is rejected as untrusted time', () => {
+  const d = decide(i => { i.runtime.now = '2026-02-30T12:00:00Z'; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.TRUST_FACTS_MISSING);
+});
+test('invalid timezone offset is rejected as untrusted time', () => {
+  const d = decide(i => { i.runtime.now = '2026-12-22T12:00:00+15:00'; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.TRUST_FACTS_MISSING);
+});
+test('malformed policy array entries fail closed', () => {
+  const d = decide(i => { i.policy.allowedPaths.push({ root: 'docs' }); });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+});
+test('out-of-range policy path limits fail closed', () => {
+  const d = decide(i => { i.policy.maxPathDepth = -1; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+});
+test('non-positive policy budget fails closed', () => {
+  const d = decide(i => { i.policy.budgets.max_runtime_seconds = 0; });
+  assert.equal(d.outcome, 'DENY');
+  assert.equal(d.reason_codes[0], REASON.BUDGET_EXCEEDED);
+});
+test('policy concurrency limit must be a positive bounded integer', () => {
+  const d = decide(i => { i.policy.maxParallelTasks = 0; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+});
 test('mutation remains blocked by hard initial cap even if trusted policy lists it', () => {
   const d = decide(i => {
     i.task.approval_class = 'isolated_change';
