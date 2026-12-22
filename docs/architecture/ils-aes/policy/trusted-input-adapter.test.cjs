@@ -779,7 +779,8 @@ function signedCheckpointFixture() {
     expectedDigest: payload.digest,
     expectedEpoch: payload.epoch,
     expectedPreviousCheckpointHash: payload.previous_checkpoint_hash,
-    now: '2026-12-22T18:05:00Z'
+    now: '2026-12-22T18:05:00Z',
+    maximumAgeMs: 10 * 60 * 1000
   };
   return { signer, other, payload, envelope, keyRegistry, context };
 }
@@ -833,6 +834,23 @@ test('replaying an already accepted checkpoint is rejected by advanced sequence 
   }, f.keyRegistry);
   assert.equal(replay.verified, false);
   assert.equal(replay.reason, 'CHECKPOINT_STALE_OR_REPLAYED');
+});
+
+test('expired checkpoint is rejected even when signature and chain context are valid', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, now: '2026-12-22T18:20:00Z', maximumAgeMs: 5 * 60 * 1000
+  }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_EXPIRED');
+});
+
+test('checkpoint time policy fails closed when maximum age is missing', () => {
+  const f = signedCheckpointFixture();
+  const { maximumAgeMs, ...incomplete } = f.context;
+  const result = verifySyntheticSignedCheckpoint(f.envelope, incomplete, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_TIME_INVALID');
 });
 
 test('checkpoint previous-hash mismatch is rejected', () => {
