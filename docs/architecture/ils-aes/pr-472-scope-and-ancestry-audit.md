@@ -8,7 +8,7 @@ Base: main
 
 ## 1. Executive result
 
-PR #472 is not an AES-only change set. The current comparison against main contains 42 changed files, including 21 paths outside the narrow autonomous-engineering foundation scope: one existing workflow, two private client portal test files and 18 separate ILS security/payment/revenue/client-portal audit documents.
+PR #472 is not an AES-only change set. The current comparison against main contains 42 changed files, including 19 paths outside the narrow autonomous-engineering foundation scope: one existing workflow, two private client portal test files and 16 separate ILS security/payment/revenue/client-portal audit documents.
 
 The PR also contains 76 commits ahead of the merge base and is one commit behind current main. The compare endpoint reports the branch as diverged. The PR is Draft, currently not mergeable, unmerged, and no pull_request workflow run was found for the latest head SHA.
 
@@ -42,11 +42,11 @@ The PR also contains 76 commits ahead of the merge base and is one commit behind
 - `docs/architecture/ils-aes-disposable-workspace-security-blueprint.md`
 - `docs/architecture/ils-autonomous-ai-engineering-system.md` is in-scope AES architecture, not part of the out-of-scope count.
 
-The exact list above contains 16 separate audit documents plus two additional AES-adjacent baseline/security documents and the autonomous-model contract, for 18 documentation paths outside the narrow foundation package. Naming under an `ils-aes-` prefix does not by itself make payment or client-portal audits part of the autonomous runtime foundation.
+The exact list above contains 16 separate audit documents plus two additional AES-adjacent baseline/security documents and the autonomous-model contract, for 16 documentation paths outside the narrow foundation package. Naming under an `ils-aes-` prefix does not by itself make payment or client-portal audits part of the autonomous runtime foundation.
 
 ## 3. In-scope AES foundation paths
 
-The remaining 21 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
+The remaining 23 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
 
 The scope classification is based on changed paths and commit messages. It does not establish semantic correctness or test completion.
 
@@ -88,7 +88,7 @@ This audit is read-only. It does not:
 
 ## 7. Gate result and next action
 
-- PR scope purity: **FAIL — 21 out-of-scope paths present**
+- PR scope purity: **FAIL — 19 out-of-scope paths present**
 - Commit ancestry isolation: **NOT ESTABLISHED**
 - PR mergeability: **FALSE**
 - Latest-SHA CI evidence: **NONE FOUND**
