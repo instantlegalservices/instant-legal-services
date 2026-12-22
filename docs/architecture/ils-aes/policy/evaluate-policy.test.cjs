@@ -174,7 +174,7 @@ test('forbidden data classification is DENY', () => {
   assert.equal(d.outcome, 'DENY');
   assert.equal(d.reason_codes[0], REASON.DATA_CLASSIFICATION_FORBIDDEN);
 });
-test('network exception is DENY', () => {
+test('untrusted network policy is HOLD', () => {
   const d = decide(i => { i.policy = { ...i.policy, network: 'allowlisted_read_only' }; });
   assert.equal(d.outcome, 'HOLD');
   assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
@@ -226,10 +226,11 @@ test('approval with mismatched task binding is HOLD', () => {
   assert.equal(d.outcome, 'HOLD');
   assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
 });
-test('mutation remains blocked by initial policy allowlist even with approval record', () => {
+test('mutation remains blocked by hard initial cap even if trusted policy lists it', () => {
   const d = decide(i => {
     i.task.approval_class = 'isolated_change';
     i.task.operations = ['create_file'];
+    i.policy.allowedOperations.push('create_file');
     i.runtime.taskContractSha256 = 'a'.repeat(64);
     i.runtime.approval = {
       trusted: true, revoked: false, decision: 'APPROVE', approverAuthorized: true,
