@@ -361,3 +361,38 @@ This is a bounded inventory result, not proof that no validator exists in every 
 - G0 Draft 2020-12 validation: **NOT PASSED**
 - G1/G2 runtime implementation: **NOT STARTED**
 - Autonomous AI execution: **NOT ACTIVE**
+
+
+## 12. Draft 2020-12 validator strategy and fixture alignment (2026-12-22)
+
+### Changes made
+
+1. Added `draft-2020-12-validator-selection-and-offline-execution-contract.md` defining validator requirements, candidate families (not selected), local meta-schema handling, no-network policy, format assertions, positive/negative execution sequence and G0 evidence.
+2. Updated `schema-validation-test-matrix.md` to link the validator contract.
+3. Corrected the policy-decision synthetic fixture's allowed path to remove a trailing slash, aligning it with the strict canonical path grammar.
+
+### Read-only inspection
+
+- Recursive branch-tree inventory found no standard package/dependency manifest or lockfile among the expected Node, Python, Rust, Go and PHP names.
+- The same inventory found no existing ILS-AES JSON Schema validator script or dedicated schema-validation workflow. A public-schema privilege test workflow is unrelated.
+- Four schema files and four positive fixtures were fetched and JSON-parsed. Their Draft 2020-12 validity and fixture/schema compatibility were not tested.
+- Schema documents use Draft 2020-12 declarations and currently contain no `$ref` entries. Their absolute `$id` values must not trigger remote retrieval.
+
+### Verification boundary
+
+- Policy fixture path correction was fetched and inspected.
+- No validator was selected, installed or executed.
+- No dependency, lockfile, workflow, runner, credential or infrastructure was changed.
+- No network access by a validator was attempted; no runtime network-denial evidence exists.
+- No TEST/Production access or existing ILS working chain was modified.
+
+### Gate status
+
+- Validator strategy: **DOCUMENTED — NO VALIDATOR SELECTED**
+- G0 schema validation: **NOT PASSED**
+- F-09: **OPEN — approved validator and exact-SHA execution pending**
+- F-05/F-06/F-07: **DESIGN / TEST PLAN PRESENT — RUNTIME NOT VERIFIED**
+- G1/G2: **NOT STARTED**
+- Autonomous AI execution: **NOT ACTIVE**
+
+Next safe step: independently review the 41-file PR scope and its ancestry/dependencies before any executable test-only change is considered. No new test dependency or CI workflow should be added without explicit approval.
