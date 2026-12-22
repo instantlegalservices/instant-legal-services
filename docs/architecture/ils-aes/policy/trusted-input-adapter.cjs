@@ -807,4 +807,114 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+
+const verifiedSyntheticCheckpointAttestations = new WeakSet();
+
+function createSyntheticSignedCheckpoint(payload, keyId, privateKeyPem) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      typeof keyId !== 'string' || !keyId || typeof privateKeyPem !== 'string' || !privateKeyPem) {
+    throw new Error('SYNTHETIC_CHECKPOINT_SIGNING_INPUT_INVALID');
+  }
+  const required = ['checkpoint_id', 'witness_id', 'policy_id', 'sequence', 'version',
+    'digest', 'epoch', 'previous_checkpoint_hash', 'issued_at'];
+  if (required.some(key => !Object.hasOwn(payload, key)) ||
+      typeof payload.checkpoint_id !== 'string' || !payload.checkpoint_id ||
+      typeof payload.witness_id !== 'string' || !payload.witness_id ||
+      typeof payload.policy_id !== 'string' || !payload.policy_id ||
+      !Number.isSafeInteger(payload.sequence) || payload.sequence < 1 ||
+      typeof payload.version !== 'string' || !payload.version ||
+      typeof payload.digest !== 'string' || !/^[a-f0-9]{64}$/.test(payload.digest) ||
+      !Number.isSafeInteger(payload.epoch) || payload.epoch < 1 ||
+      typeof payload.previous_checkpoint_hash !== 'string' || !/^[a-f0-9]{64}$/.test(payload.previous_checkpoint_hash) ||
+      typeof payload.issued_at !== 'string' || !Number.isFinite(Date.parse(payload.issued_at))) {
+    throw new Error('SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID');
+  }
+  const canonicalPayload = canonicalize(payload);
+  const signature = crypto.sign(null, Buffer.from(canonicalPayload, 'utf8'), privateKeyPem).toString('base64url');
+  return Object.freeze({
+    algorithm: 'Ed25519',
+    key_id: keyId,
+    payload: deepFreeze(JSON.parse(canonicalPayload)),
+    signature
+  });
+}
+
+function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
+  const reject = reason => Object.freeze({ verified: false, reason });
+  try {
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
+        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
+      return reject('CHECKPOINT_INPUT_INVALID');
+    }
+    if (envelope.algorithm !== 'Ed25519' || typeof envelope.key_id !== 'string' ||
+        typeof envelope.signature !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.signature)) {
+      return reject('CHECKPOINT_ENVELOPE_INVALID');
+    }
+    const payload = envelope.payload;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return reject('CHECKPOINT_PAYLOAD_INVALID');
+    const required = ['checkpoint_id', 'witness_id', 'policy_id', 'sequence', 'version',
+      'digest', 'epoch', 'previous_checkpoint_hash', 'issued_at'];
+    if (Object.keys(payload).length !== required.length || required.some(key => !Object.hasOwn(payload, key)) ||
+        typeof payload.checkpoint_id !== 'string' || !payload.checkpoint_id ||
+        typeof payload.witness_id !== 'string' || !payload.witness_id ||
+        typeof payload.policy_id !== 'string' || !payload.policy_id ||
+        !Number.isSafeInteger(payload.sequence) || payload.sequence < 1 ||
+        typeof payload.version !== 'string' || !payload.version ||
+        typeof payload.digest !== 'string' || !/^[a-f0-9]{64}$/.test(payload.digest) ||
+        !Number.isSafeInteger(payload.epoch) || payload.epoch < 1 ||
+        typeof payload.previous_checkpoint_hash !== 'string' || !/^[a-f0-9]{64}$/.test(payload.previous_checkpoint_hash) ||
+        typeof payload.issued_at !== 'string' || !Number.isFinite(Date.parse(payload.issued_at))) {
+      return reject('CHECKPOINT_PAYLOAD_INVALID');
+    }
+    if (payload.witness_id !== context.witnessId || payload.policy_id !== context.policyId) {
+      return reject('CHECKPOINT_SCOPE_MISMATCH');
+    }
+    if (!Number.isSafeInteger(context.expectedSequence) || context.expectedSequence < 1 ||
+        payload.sequence !== context.expectedSequence ||
+        !Number.isSafeInteger(context.minimumSequence) || payload.sequence < context.minimumSequence) {
+      return reject('CHECKPOINT_STALE_OR_REPLAYED');
+    }
+    if (payload.previous_checkpoint_hash !== context.expectedPreviousCheckpointHash) {
+      return reject('CHECKPOINT_CHAIN_MISMATCH');
+    }
+    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+        Date.parse(payload.issued_at) > Date.parse(context.now)) {
+      return reject('CHECKPOINT_TIME_INVALID');
+    }
+    const key = keyRegistry[envelope.key_id];
+    if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
+        key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
+        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        Date.parse(context.now) < Date.parse(key.not_before) ||
+        Date.parse(context.now) >= Date.parse(key.expires_at)) {
+      return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+    }
+    const signature = Buffer.from(envelope.signature, 'base64url');
+    if (signature.length !== 64 || signature.toString('base64url') !== envelope.signature ||
+        !crypto.verify(null, Buffer.from(canonicalize(payload), 'utf8'), key.publicKeyPem, signature)) {
+      return reject('CHECKPOINT_SIGNATURE_INVALID');
+    }
+    const attestation = Object.freeze({
+      verified: true,
+      checkpointId: payload.checkpoint_id,
+      witnessId: payload.witness_id,
+      policyId: payload.policy_id,
+      sequence: payload.sequence,
+      version: payload.version,
+      digest: payload.digest,
+      epoch: payload.epoch,
+      previousCheckpointHash: payload.previous_checkpoint_hash,
+      verification: 'ephemeral_synthetic_signature_and_chain_context_only'
+    });
+    verifiedSyntheticCheckpointAttestations.add(attestation);
+    return attestation;
+  } catch {
+    return reject('CHECKPOINT_VERIFICATION_ERROR');
+  }
+}
+
+function isVerifiedSyntheticCheckpoint(value) {
+  return Boolean(value && verifiedSyntheticCheckpointAttestations.has(value));
+}
+
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, createSyntheticSignedCheckpoint, verifySyntheticSignedCheckpoint, isVerifiedSyntheticCheckpoint, verifyApprovalEnvelope, createSyntheticApprovalLedger };
