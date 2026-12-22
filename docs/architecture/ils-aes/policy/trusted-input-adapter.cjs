@@ -275,6 +275,101 @@ function createSyntheticPolicyVersionLedger(initialFloors = {}) {
 
 
 
+
+function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessState } = {}) {
+  if (!initialState || typeof initialState !== 'object' || Array.isArray(initialState) ||
+      !witnessState || typeof witnessState !== 'object' || Array.isArray(witnessState)) {
+    throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
+  }
+  const state = new Map();
+  const witness = new Map();
+  for (const [id, row] of Object.entries(initialState)) {
+    if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
+        (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
+      throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+    }
+    state.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
+  }
+  for (const [id, row] of Object.entries(witnessState)) {
+    if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
+        (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
+      throw new Error('SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
+    }
+    witness.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
+  }
+  if (state.size !== witness.size || [...state.keys()].some(id => !witness.has(id) ||
+      canonicalize(state.get(id)) !== canonicalize(witness.get(id)))) {
+    throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH');
+  }
+  let queue = Promise.resolve();
+  let history = [];
+  const serialized = async work => {
+    const prior = queue;
+    let release;
+    queue = new Promise(resolve => { release = resolve; });
+    await prior;
+    try { return await work(); } finally { release(); }
+  };
+  async function advance(verified, expectedCurrentSequence, idempotencyKey) {
+    return serialized(() => {
+      if (!verified || !verifiedPolicyAttestations.has(verified) ||
+          !Number.isSafeInteger(expectedCurrentSequence) || expectedCurrentSequence < 0 ||
+          typeof idempotencyKey !== 'string' || !idempotencyKey) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
+      }
+      const id = verified.policyId;
+      const row = state.get(id);
+      const anchor = witness.get(id);
+      if (!row || !anchor || canonicalize(row) !== canonicalize(anchor)) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      if (row.sequence !== expectedCurrentSequence) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_CAS_CONFLICT', currentSequence: row.sequence });
+      }
+      if (verified.policySequence <= row.sequence) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_ROLLBACK_REJECTED' });
+      }
+      if (verified.policySequence !== row.sequence + 1) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_SEQUENCE_GAP' });
+      }
+      const next = Object.freeze({
+        sequence: verified.policySequence, version: verified.policyVersion, digest: verified.policySha256
+      });
+      const prevHash = history.length ? history[history.length - 1].entryHash : '0'.repeat(64);
+      const body = { policyId: id, previousSequence: row.sequence, next, idempotencyKey, previousHash: prevHash };
+      const entryHash = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
+      const entry = Object.freeze({ ...body, entryHash });
+      // Shared in-memory coordinator models a single linearizable CAS point only.
+      state.set(id, next);
+      witness.set(id, next);
+      history = [...history, entry];
+      return Object.freeze({ accepted: true, current: Object.freeze({ policyId: id, ...next }), entryHash });
+    });
+  }
+  async function read(id) {
+    return serialized(() => {
+      const row = state.get(id);
+      const anchor = witness.get(id);
+      if (!row || !anchor || canonicalize(row) !== canonicalize(anchor)) {
+        return Object.freeze({ available: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      return Object.freeze({ available: true, current: Object.freeze({ policyId: id, ...row }) });
+    });
+  }
+  function createClient(clientId) {
+    if (typeof clientId !== 'string' || !clientId) throw new Error('SYNTHETIC_CLIENT_ID_REQUIRED');
+    return Object.freeze({
+      clientId,
+      advance: (verified, expected, key) => advance(verified, expected, key),
+      read: id => read(id)
+    });
+  }
+  async function historySnapshot() {
+    return serialized(() => Object.freeze([...history]));
+  }
+  return Object.freeze({ createClient, historySnapshot });
+}
+
 function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
   if (!snapshot || typeof snapshot !== 'object' || !snapshot.state ||
       !Array.isArray(snapshot.history) || !witnessState || typeof witnessState !== 'object') {
@@ -602,4 +697,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
