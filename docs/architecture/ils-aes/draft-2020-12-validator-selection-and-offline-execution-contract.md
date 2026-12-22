@@ -15,7 +15,7 @@ Implementation decision and verified CI evidence:
 - Dependencies are isolated under `docs/architecture/ils-aes/validator/`; the root application dependency graph is unchanged.
 - The dedicated workflow runs with read-only repository permissions, installs with `npm ci --ignore-scripts`, and runs validation inside a Linux network namespace.
 - The dedicated workflow emits an evidence artifact for each tested candidate SHA; that artifact is the authoritative exact-SHA record.
-- Successful exact-SHA runs have reported 42 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. The current PR check must remain green for its latest head, and independent review remains pending, so G0 remains HOLD.
+- Successful exact-SHA runs have reported 79 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. The current PR check must remain green for its latest head, and independent review remains pending, so G0 remains HOLD.
 
 This is an inventory of the inspected branch tree, not a claim that no developer machine or CI image has any validator installed.
 
@@ -122,7 +122,7 @@ G0 may be marked PASSED only after all of the following are available for the sa
 - independent reviewer approves the evidence.
 
 Current gate status:
-- G0 schema validation: CI checks PASSED on exact candidate revisions; verify the latest PR head's matching workflow run and evidence artifact. Final G0 acceptance remains HOLD pending independent reviewer approval and review of retained raw evidence.
+- G0 schema validation: CI checks PASSED for the latest PR head `12bc2414f2086f8540a2ea19d60b08e5d13599b3` in run `51080612973` (79 checks). Evidence artifact digest and exact-SHA binding are recorded in the PR checks; independent reviewer approval remains pending. Final G0 acceptance remains HOLD pending independent reviewer approval and review of retained raw evidence.
 - F-09 validator selection and execution: IMPLEMENTED and exact-SHA CI PASSED.
 - F-05/F-06/F-07 runtime tests: NOT VERIFIED by this schema-only harness.
 - G1/G2 implementation: NOT STARTED.
