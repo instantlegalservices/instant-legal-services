@@ -1,0 +1,91 @@
+# Proposed AES-Only Retained-File Manifest
+
+Status: PROPOSAL ONLY — NOT APPLIED
+PR: #472
+Branch reviewed: `ai/ils-autonomous-engineering-foundation-20261222`
+Purpose: define a reviewable file-level scope for a future clean ILS-AES foundation candidate.
+
+## 1. Proposed retained files (27)
+
+These files form the proposed autonomous engineering foundation, including core architecture, agent boundaries, synthetic runtime contracts, schemas, fixtures, test plans and audit trail. The two PR scope/ancestry audit documents are retained as PR hygiene evidence and can be removed from the final product documentation after the clean candidate is independently verified.
+
+- `docs/architecture/ils-aes-agent-capability-matrix.md`
+- `docs/architecture/ils-aes-autonomous-model-execution-contract.md`
+- `docs/architecture/ils-aes-disposable-workspace-security-blueprint.md`
+- `docs/architecture/ils-aes/autonomous-ai-completion-and-verification-gates.md`
+- `docs/architecture/ils-aes/autonomous-runtime-component-integration-contract.md`
+- `docs/architecture/ils-aes/cross-document-integrity-test-plan.md`
+- `docs/architecture/ils-aes/deterministic-policy-evaluator-and-task-state-machine.md`
+- `docs/architecture/ils-aes/deterministic-policy-evaluator-spec.md`
+- `docs/architecture/ils-aes/draft-2020-12-validator-selection-and-offline-execution-contract.md`
+- `docs/architecture/ils-aes/fixtures/evidence-manifest.synthetic.valid.json`
+- `docs/architecture/ils-aes/fixtures/policy-decision.synthetic.valid.json`
+- `docs/architecture/ils-aes/fixtures/reviewer-report.synthetic.valid.json`
+- `docs/architecture/ils-aes/fixtures/task-contract.synthetic.valid.json`
+- `docs/architecture/ils-aes/human-approval-and-evidence-integrity-contract.md`
+- `docs/architecture/ils-aes/model-routing-memory-and-reviewer-governance-spec.md`
+- `docs/architecture/ils-aes/path-canonicalization-security-contract.md`
+- `docs/architecture/ils-aes/pr-472-commit-ancestry-map.md`
+- `docs/architecture/ils-aes/pr-472-scope-and-ancestry-audit.md`
+- `docs/architecture/ils-aes/schema-validation-test-matrix.md`
+- `docs/architecture/ils-aes/schemas/evidence-manifest.schema.json`
+- `docs/architecture/ils-aes/schemas/policy-decision.schema.json`
+- `docs/architecture/ils-aes/schemas/reviewer-report.schema.json`
+- `docs/architecture/ils-aes/schemas/task-contract.schema.json`
+- `docs/architecture/ils-aes/specification-consistency-audit.md`
+- `docs/architecture/ils-aes/synthetic-orchestration-simulator-spec.md`
+- `docs/architecture/ils-aes/task-state-machine-spec.md`
+- `docs/architecture/ils-autonomous-ai-engineering-system.md`
+
+## 2. Proposed excluded files (17)
+
+These files belong to separate payment/revenue/client-portal audit or test work and should not be included in the narrow AES foundation candidate. Exclusion here means exclude from the candidate, not delete or revert from the current branch or any other PR.
+
+- `.github/workflows/test-business-compliance-enquiry.yml`
+- `docs/architecture/ils-aes-aggregate-revenue-evidence-contract.md`
+- `docs/architecture/ils-aes-anonymous-client-portal-rpc-security-audit.md`
+- `docs/architecture/ils-aes-client-document-upload-compatibility-audit.md`
+- `docs/architecture/ils-aes-client-portal-disposable-rehearsal-gate.md`
+- `docs/architecture/ils-aes-p1-zero-impact-baseline.md`
+- `docs/architecture/ils-aes-payment-order-flow-read-only-source-map.md`
+- `docs/architecture/ils-aes-production-payment-configuration-revenue-evidence-audit.md`
+- `docs/architecture/ils-aes-production-test-payment-deployment-parity.md`
+- `docs/architecture/ils-aes-public-directory-security-recheck.md`
+- `docs/architecture/ils-aes-refund-reversal-read-only-source-map.md`
+- `docs/architecture/ils-aes-security-advisor-triage-public-views-rpcs.md`
+- `docs/architecture/ils-aes-security-and-revenue-protection-framework.md`
+- `docs/architecture/ils-aes-security-revenue-baseline-verification-plan.md`
+- `docs/architecture/ils-aes-upi-only-frontend-reachability-map.md`
+- `scripts/test-private-client-portal-concurrency.sh`
+- `scripts/test-private-client-portal-rpcs.sql`
+
+## 3. Completeness and classification
+
+- Retained list: 27 paths.
+- Excluded list: 17 paths.
+- Total paths accounted for: 44.
+- This manifest is based on the PR changed-file inventory at the time of preparation.
+- The model-execution contract and disposable-workspace blueprint are retained because they define core AES model and workspace safety boundaries.
+- The P1 zero-impact baseline and payment/security/revenue/client-portal audits are excluded from this narrow foundation candidate, even when their filenames contain `ils-aes`.
+- The existing workflow and two private portal test files are explicitly excluded as a coherent separate test sequence; do not modify them as part of AES extraction.
+
+## 4. Extraction constraints
+
+1. Do not apply this manifest by deleting files from PR #472.
+2. Do not reset, rebase, force-push or rewrite the existing branch.
+3. Do not cherry-pick a contiguous suffix: the linear history contains both in-scope and out-of-scope commits interleaved with foundational documents.
+4. If a clean candidate is approved, create it from the verified merge-base using a curated file-level snapshot or carefully selected commits on a separate branch.
+5. Preserve all existing ILS working chains and the unrelated portal test/workflow work.
+6. Verify every relative link, schema/fixture pairing and referenced contract in the retained set.
+7. Compare the complete candidate diff against `main`; independently review it and run required exact-SHA CI before any merge decision.
+
+## 5. Open questions before extraction
+
+- Whether the PR hygiene audit documents should remain in the eventual product docs or be moved to PR-only evidence.
+- Whether the current main architecture doc needs a small cross-reference update to the model and workspace contracts.
+- Whether any external PR/branch already carries the excluded portal test/workflow commits; this requires a separate read-only open-PR comparison before extraction.
+- Whether the candidate should be a clean replacement PR or a new PR that supersedes #472. Do not close #472 until a verified replacement exists.
+
+## 6. Gate
+
+**Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement.
