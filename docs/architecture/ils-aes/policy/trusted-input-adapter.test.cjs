@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -265,6 +265,7 @@ function policyFixture() {
     policy,
     policy_id: 'ils-aes-synthetic-policy',
     policy_version: '1.0.0',
+    policy_sequence: 1,
     policy_sha256: policyDigest(policy),
     key_id: 'ephemeral-policy-key-v1',
     algorithm: 'Ed25519',
@@ -381,4 +382,77 @@ test('verified policy snapshot is deeply frozen', () => {
   assert.equal(result.verified, true);
   assert.equal(Object.isFrozen(result.policy), true);
   assert.equal(Object.isFrozen(result.policy.allowed_operations), true);
+});
+
+test('policy sequence must be a positive safe integer', () => {
+  const f = policyFixture();
+  f.bundle.policy_sequence = 0;
+  f.bundle = signPolicyBundle(f.bundle, f.pair.privateKey);
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_FORMAT_INVALID');
+});
+test('minimum trusted policy sequence rejects a stale signed bundle', () => {
+  const f = policyFixture();
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, minimumSequence: 2 }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_VERSION_OR_BINDING_MISMATCH');
+});
+test('policy ledger advances monotonically and rejects rollback', () => {
+  const f = policyFixture();
+  const ledger = createSyntheticPolicyVersionLedger({ [f.bundle.policy_id]: 0 });
+  const v1 = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(ledger.advance(v1).accepted, true);
+  assert.equal(ledger.snapshot(f.bundle.policy_id).sequence, 1);
+  const newerBundle = signPolicyBundle({ ...f.bundle, policy_version: '1.1.0', policy_sequence: 2 }, f.pair.privateKey);
+  const v2 = verifyPolicyBundle(JSON.stringify(newerBundle), {
+    ...f.context, expectedVersion: '1.1.0', minimumSequence: 2
+  }, f.keyRegistry);
+  assert.equal(v2.verified, true);
+  assert.equal(ledger.advance(v2).highestSequence, 2);
+  assert.equal(ledger.advance(v1).reason, 'POLICY_ROLLBACK_REJECTED');
+  assert.equal(ledger.check(v1).reason, 'POLICY_ROLLBACK_REJECTED');
+});
+test('same policy sequence is idempotent only for the exact same version and digest', () => {
+  const f = policyFixture();
+  const ledger = createSyntheticPolicyVersionLedger();
+  const verified = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(ledger.advance(verified).accepted, true);
+  const again = ledger.advance(verified);
+  assert.equal(again.accepted, true);
+  assert.equal(again.idempotent, true);
+  const conflictingBundle = signPolicyBundle({
+    ...f.bundle,
+    policy: { ...f.bundle.policy, network: 'restricted' },
+    policy_sha256: policyDigest({ ...f.bundle.policy, network: 'restricted' })
+  }, f.pair.privateKey);
+  const conflict = verifyPolicyBundle(JSON.stringify(conflictingBundle), f.context, f.keyRegistry);
+  assert.equal(conflict.verified, true);
+  assert.equal(ledger.advance(conflict).reason, 'POLICY_SEQUENCE_CONFLICT');
+});
+test('policy ledger rejects a forged copy of a verified attestation', () => {
+  const f = policyFixture();
+  const verified = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  const ledger = createSyntheticPolicyVersionLedger();
+  assert.equal(ledger.advance({ ...verified }).reason, 'POLICY_LEDGER_INPUT_INVALID');
+});
+test('policy ledger initial floor prevents rollback below pre-established sequence', () => {
+  const f = policyFixture();
+  const ledger = createSyntheticPolicyVersionLedger({ [f.bundle.policy_id]: 4 });
+  const verified = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(ledger.advance(verified).reason, 'POLICY_ROLLBACK_REJECTED');
+  assert.equal(ledger.snapshot(f.bundle.policy_id).sequence, 4);
+});
+test('policy ledger isolates sequence state by policy id', () => {
+  const f = policyFixture();
+  const ledger = createSyntheticPolicyVersionLedger();
+  const first = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(ledger.advance(first).accepted, true);
+  const secondBundle = signPolicyBundle({ ...f.bundle, policy_id: 'ils-aes-other-policy' }, f.pair.privateKey);
+  const second = verifyPolicyBundle(JSON.stringify(secondBundle), {
+    ...f.context, policyId: 'ils-aes-other-policy'
+  }, f.keyRegistry);
+  assert.equal(second.verified, true);
+  assert.equal(ledger.snapshot('ils-aes-other-policy').sequence, 0);
+  assert.equal(ledger.advance(second).accepted, true);
 });
