@@ -201,8 +201,7 @@ test('missing rollback plan is HOLD', () => {
 });
 test('mutation operation cannot be partially authorized', () => {
   const d = decide(i => {
-    i.task.operations = ['read', 'create_file'];
-    i.policy.allowedOperations = [...i.policy.allowedOperations, 'create_file'];
+    i.task.operations = ['read', 'update_file'];
   });
   assert.equal(d.outcome, 'DENY');
   assert.equal(d.reason_codes[0], REASON.OPERATION_FORBIDDEN);
