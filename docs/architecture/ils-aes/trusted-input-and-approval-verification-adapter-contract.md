@@ -53,7 +53,7 @@ A future human approval envelope MUST include at least:
 - issuer/key ID and signature algorithm identifier;
 - authenticated approver principal ID and authorized role/scope;
 - task ID and adapter-computed canonical task SHA-256;
-- candidate/source revision SHA-1? No: use exact Git SHA-1 or SHA-256 representation matching the repository object format and record the object format explicitly;
+- candidate/source revision digest using the exact repository object format (record whether the repository uses SHA-1 or SHA-256);
 - exact environment, target resource, operation set and canonical path/resource scope;
 - APPROVE or REJECT decision and bounded reason/ticket reference;
 - issued-at, not-before (if used), expires-at and maximum validity;
