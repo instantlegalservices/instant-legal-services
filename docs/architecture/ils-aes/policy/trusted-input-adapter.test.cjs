@@ -232,3 +232,23 @@ test('empty approval identity, role, id or nonce is rejected', () => {
     assert.equal(result.reason, 'APPROVAL_FORMAT_INVALID', field);
   }
 });
+
+test('signing-key revocation blocks consumption of a valid approval', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  ledger.revokeKey(verified.keyId);
+  assert.equal(ledger.consume(verified, f.context.now).reason, 'APPROVAL_REVOKED');
+});
+test('signing-key revocation after consumption blocks subsequent use', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  ledger.revokeKey(verified.keyId);
+  assert.equal(ledger.checkUse(verified, f.context).reason, 'APPROVAL_REVOKED');
+});
+test('empty signing-key revocation reference is rejected', () => {
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.revokeKey('').reason, 'REVOCATION_KEY_ID_INVALID');
+});
