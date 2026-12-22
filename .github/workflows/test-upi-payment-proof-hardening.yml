@@ -1,0 +1,19 @@
+name: UPI Payment Proof Hardening Contract
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261212193000_harden_upi_payment_proof_production.sql"
+      - "scripts/test-upi-payment-proof-hardening.sql"
+      - "scripts/test-upi-payment-proof-hardening-contract.js"
+      - ".github/workflows/test-upi-payment-proof-hardening.yml"
+  workflow_dispatch:
+jobs:
+  upi-proof-hardening-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify UPI payment proof security contract
+        run: node scripts/test-upi-payment-proof-hardening-contract.js
