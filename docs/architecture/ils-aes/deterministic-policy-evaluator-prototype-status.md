@@ -82,7 +82,10 @@ This is a **synthetic verifier**, not a live checkpoint authority. Its key regis
 
 ## Latest offline CI evidence
 
-At candidate code/test revision `b865490f9bffc713ee845678f3392d8ebffcbdce`, workflow run [51134014866](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51134014866) completed successfully: **117 tests passed, 0 failed**, and network interception count was **0**. The workflow uploaded artifact `17580550271` (ZIP SHA-256 `67258641093f43c83731839c99b5d2812771e9a33a66faf40238d6aeb08fda80`). The test job ran in a network-disabled namespace. This validates only the offline synthetic suite; it does not validate a real independent witness, durable storage, actual process restart recovery, cross-host fencing, or production security guarantees.
+At candidate code/test revision `4b5fa3d98647b2ef12d68a44d84a469ba7fa177d`, workflow run [51138310432](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51138310432) completed successfully: **126 tests passed, 0 failed**, and network interception count was **0**. The job ran the policy, schema, negative, format and cross-document suites inside a network-disabled namespace. Uploaded artifact: `17580697606`; ZIP SHA-256: `e4a94d5732956488c2f4de97f630a951eb51caf52f949e84b29591c15ddda5cc`.
+
+This run validates the signed-checkpoint test additions at the exact code/test revision above. The subsequent status-document-only commit does not change the tested code. Passing offline tests do not establish independent witness provenance, durable replay protection, real process restart recovery, distributed fencing, secure key custody, or production readiness.
+
 
 ## Gate
 
