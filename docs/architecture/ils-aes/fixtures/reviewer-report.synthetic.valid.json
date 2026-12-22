@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "task_id": "ils-aes-synthetic-schema-check-001",
+  "review_id": "review-synthetic-001",
+  "reviewer_role": "independent_code_reviewer",
+  "independence_check": true,
+  "reviewed_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
+  "findings": [],
+  "checks_reviewed": ["schema-json-parse", "synthetic-policy-tests"],
+  "recommendation": "approve_for_next_gate",
+  "human_acceptance": false,
+  "reviewed_at": "2026-12-22T12:02:00Z"
+}
