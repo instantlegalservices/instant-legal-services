@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -562,4 +562,50 @@ test('synthetic ledger refuses bootstrap when ledger and witness disagree', () =
   assert.throws(() => createSyntheticTransactionalPolicyLedger({
     initialState: { policy: base }, witnessState: { policy: lower }
   }), /SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH/);
+});
+
+test('synthetic append-only history detects a modified transition record', async () => {
+  const f = transactionalPolicyFixture();
+  await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'history-integrity' });
+  assert.equal((await f.ledger.verifyHistory()).valid, true);
+  const snapshot = await f.ledger.exportSnapshot();
+  const tampered = {
+    ...snapshot,
+    history: snapshot.history.map((entry, index) => index === 0
+      ? { ...entry, next: { ...entry.next, sequence: 99 } }
+      : entry)
+  };
+  const witness = {
+    [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    }
+  };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(tampered, witness).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
+});
+test('snapshot verification rejects an older restored backup against a newer witness', async () => {
+  const f = transactionalPolicyFixture();
+  const staleSnapshot = await f.ledger.exportSnapshot();
+  const newerWitness = {
+    [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    }
+  };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(staleSnapshot, newerWitness).reason, 'POLICY_ROLLBACK_REJECTED');
+  assert.throws(() => createSyntheticTransactionalPolicyLedger({
+    initialState: staleSnapshot.state,
+    witnessState: newerWitness
+  }), /SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH/);
+});
+test('current synthetic snapshot verifies against matching witness and history head', async () => {
+  const f = transactionalPolicyFixture();
+  await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'snapshot-ok' });
+  const snapshot = await f.ledger.exportSnapshot();
+  const witness = {
+    [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    }
+  };
+  const result = verifySyntheticPolicyLedgerSnapshot(snapshot, witness);
+  assert.equal(result.valid, true);
+  assert.equal(result.historyEntries, 1);
 });
