@@ -901,6 +901,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
     if (Date.parse(context.now) - Date.parse(payload.issued_at) > context.maximumAgeMs) {
       return reject('CHECKPOINT_EXPIRED');
     }
+    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
     const key = keyRegistry[envelope.key_id];
     if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
