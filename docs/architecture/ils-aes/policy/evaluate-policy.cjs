@@ -183,6 +183,7 @@ function evaluatePolicy(input) {
   }
 
   if (!Array.isArray(task.operations) || task.operations.length === 0 ||
+      new Set(task.operations).size !== task.operations.length ||
       task.operations.some(op => !ALLOWED_OPERATIONS.has(op) ||
         !INITIAL_AUTONOMOUS_OPERATIONS.has(op) || !policy.allowedOperations.includes(op))) {
     return fail('DENY', REASON.OPERATION_FORBIDDEN, task, runtime, policy);
@@ -214,9 +215,12 @@ function evaluatePolicy(input) {
     const approvalExpiry = a && typeof a === 'object' && !Array.isArray(a) ? isoMillis(a.expires_at) : null;
     const validApproval = a && typeof a === 'object' && !Array.isArray(a) && a.trusted === true && a.revoked === false && a.decision === 'APPROVE' &&
       a.approverAuthorized === true && a.task_id === task.task_id &&
+      typeof runtime.taskContractSha256 === 'string' && /^[a-f0-9]{64}$/.test(runtime.taskContractSha256) &&
+      typeof a.task_contract_sha256 === 'string' && /^[a-f0-9]{64}$/.test(a.task_contract_sha256) &&
       a.task_contract_sha256 === runtime.taskContractSha256 &&
       a.source_revision === task.source_revision && a.environment === runtime.environment &&
-      Array.isArray(a.operations) && task.operations.every(op => a.operations.includes(op)) &&
+      Array.isArray(a.operations) && a.operations.length === task.operations.length &&
+      new Set(a.operations).size === a.operations.length && task.operations.every(op => a.operations.includes(op)) &&
       approvalExpiry !== null && approvalExpiry > now;
     if (!validApproval) return fail('HOLD', a ? REASON.APPROVAL_INVALID : REASON.APPROVAL_REQUIRED, task, runtime, policy);
   }
