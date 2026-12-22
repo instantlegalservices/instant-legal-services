@@ -98,7 +98,7 @@ This audit is read-only. No commits were cherry-picked, reset, rebased, reverted
 - Latest-SHA CI: **NO PULL_REQUEST RUN FOUND**
 - Merge: **NOT AUTHORIZED / NOT PERFORMED**
 
-Next safe step: inspect cross-document references and decide the scope classification of the autonomous-model execution contract and disposable-workspace blueprint. Only after that should a clean candidate manifest be proposed.
+Next safe step: prepare a proposed AES-only retained-file manifest and verify every internal reference against it. Do not create or rewrite a branch until the proposed manifest is independently reviewed and explicitly approved.
 
 
 ## 7. Cross-document reference inspection
