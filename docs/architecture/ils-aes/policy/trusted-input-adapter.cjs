@@ -830,7 +830,8 @@ function createSyntheticSignedCheckpoint(payload, keyId, privateKeyPem) {
     throw new Error('SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID');
   }
   const canonicalPayload = canonicalize(payload);
-  const signature = crypto.sign(null, Buffer.from(canonicalPayload, 'utf8'), privateKeyPem).toString('base64url');
+  const signedMessage = canonicalize({ domain: 'ILS-AES-SYNTHETIC-CHECKPOINT-V1', key_id: keyId, payload });
+  const signature = crypto.sign(null, Buffer.from(signedMessage, 'utf8'), privateKeyPem).toString('base64url');
   return Object.freeze({
     algorithm: 'Ed25519',
     key_id: keyId,
@@ -906,7 +907,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
     }
     const signature = Buffer.from(envelope.signature, 'base64url');
     if (signature.length !== 64 || signature.toString('base64url') !== envelope.signature ||
-        !crypto.verify(null, Buffer.from(canonicalize(payload), 'utf8'), key.publicKeyPem, signature)) {
+        !crypto.verify(null, Buffer.from(canonicalize({ domain: 'ILS-AES-SYNTHETIC-CHECKPOINT-V1', key_id: envelope.key_id, payload }), 'utf8'), key.publicKeyPem, signature)) {
       return reject('CHECKPOINT_SIGNATURE_INVALID');
     }
     const attestation = Object.freeze({
