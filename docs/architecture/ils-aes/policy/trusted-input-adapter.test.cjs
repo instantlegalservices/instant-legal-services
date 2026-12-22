@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -682,4 +682,61 @@ test('client epochs are isolated by client identity', async () => {
   const workerARead = await workerA.read(f.bundle.policy_id);
   assert.equal(workerARead.available, true);
   assert.equal(workerARead.current.sequence, 2);
+});
+
+test('restart-aware witness rejects restoring a stale pre-advance snapshot', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const coordinator = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const staleSnapshot = await coordinator.snapshot();
+  const client = coordinator.createClient('restart-worker');
+  assert.equal((await client.advance(f.verified, 1, 'advance-before-restart')).accepted, true);
+  assert.throws(() => createSyntheticRestartAwareCoordinator({
+    initialState: staleSnapshot.state, witnessAuthority: witness
+  }), /SYNTHETIC_RESTORE_WITNESS_MISMATCH/);
+});
+test('restart-aware witness fences old clients after coordinator recreation', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const first = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const oldClient = first.createClient('restart-worker');
+  const accepted = await oldClient.advance(f.verified, 1, 'advance-before-restart');
+  assert.equal(accepted.accepted, true);
+  const recovered = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    } }, witnessAuthority: witness
+  });
+  const newClient = recovered.createClient('restart-worker');
+  assert.ok(newClient.epoch > oldClient.epoch);
+  assert.equal((await oldClient.read(f.bundle.policy_id)).reason, 'POLICY_CLIENT_FENCED');
+  assert.equal((await oldClient.advance(f.verified, 1, 'old-worker-replay')).reason, 'POLICY_CLIENT_FENCED');
+  const current = await newClient.read(f.bundle.policy_id);
+  assert.equal(current.available, true);
+  assert.equal(current.current.sequence, 2);
+});
+test('restart-aware coordinator rejects a forged witness authority object', () => {
+  const base = { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) };
+  assert.throws(() => createSyntheticRestartAwareCoordinator({
+    initialState: { policy: base }, witnessAuthority: { kind: 'synthetic-independent-witness' }
+  }), /SYNTHETIC_WITNESS_AUTHORITY_REQUIRED/);
+});
+test('restart-aware witness is separate from coordinator state across instances', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const a = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const worker = a.createClient('worker-A');
+  assert.equal((await worker.advance(f.verified, 1, 'first-advance')).accepted, true);
+  const snap = await a.snapshot();
+  const b = createSyntheticRestartAwareCoordinator({
+    initialState: snap.state, witnessAuthority: witness
+  });
+  const reader = b.createClient('worker-B');
+  assert.equal((await reader.read(f.bundle.policy_id)).current.sequence, 2);
 });
