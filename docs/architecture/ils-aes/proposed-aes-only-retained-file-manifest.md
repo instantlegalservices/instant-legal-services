@@ -5,10 +5,11 @@ PR: #472
 Branch reviewed: `ai/ils-autonomous-engineering-foundation-20261222`
 Purpose: define a reviewable file-level scope for a future clean ILS-AES foundation candidate.
 
-## 1. Proposed retained files (27)
+## 1. Proposed retained files (29)
 
 These files form the proposed autonomous engineering foundation, including core architecture, agent boundaries, synthetic runtime contracts, schemas, fixtures, test plans and audit trail. The two PR scope/ancestry audit documents are retained as PR hygiene evidence and can be removed from the final product documentation after the clean candidate is independently verified.
 
+- `.github/workflows/ils-aes-draft2020-schema-validation.yml`
 - `docs/architecture/ils-aes-agent-capability-matrix.md`
 - `docs/architecture/ils-aes-autonomous-model-execution-contract.md`
 - `docs/architecture/ils-aes-disposable-workspace-security-blueprint.md`
@@ -27,6 +28,7 @@ These files form the proposed autonomous engineering foundation, including core 
 - `docs/architecture/ils-aes/path-canonicalization-security-contract.md`
 - `docs/architecture/ils-aes/pr-472-commit-ancestry-map.md`
 - `docs/architecture/ils-aes/pr-472-scope-and-ancestry-audit.md`
+- `docs/architecture/ils-aes/proposed-aes-only-retained-file-manifest.md`
 - `docs/architecture/ils-aes/schema-validation-test-matrix.md`
 - `docs/architecture/ils-aes/schemas/evidence-manifest.schema.json`
 - `docs/architecture/ils-aes/schemas/policy-decision.schema.json`
@@ -61,15 +63,24 @@ These files belong to separate payment/revenue/client-portal audit or test work 
 
 ## 3. Completeness and classification
 
-- Retained list: 27 paths.
+- Retained list: 29 paths.
 - Excluded list: 17 paths.
-- Total paths accounted for: 44.
-- This manifest is based on the PR changed-file inventory at the time of preparation.
+- Total paths accounted for: 46.
+- Inventory rechecked against GitHub PR #472 changed filenames on 2026-12-22.
+- The AES Draft 2020-12 validator workflow is retained as an AES-only CI path.
+- This manifest includes its own path because it is part of the current PR changed-file inventory.
 - The model-execution contract and disposable-workspace blueprint are retained because they define core AES model and workspace safety boundaries.
 - The P1 zero-impact baseline and payment/security/revenue/client-portal audits are excluded from this narrow foundation candidate, even when their filenames contain `ils-aes`.
 - The existing workflow and two private portal test files are explicitly excluded as a coherent separate test sequence; do not modify them as part of AES extraction.
 
-## 4. Extraction constraints
+## 4. Cross-PR overlap check
+
+- PR #477 also changes `.github/workflows/test-business-compliance-enquiry.yml`.
+- This is the only exact path overlap between the current PR #472 and PR #477 changed-file inventories.
+- Preserve the workflow in the excluded set and do not resolve the overlap by editing either PR as part of AES extraction.
+- The overlap confirms that this workflow must be handled through its separate package/business-compliance change chain.
+
+## 5. Extraction constraints
 
 1. Do not apply this manifest by deleting files from PR #472.
 2. Do not reset, rebase, force-push or rewrite the existing branch.
@@ -79,13 +90,13 @@ These files belong to separate payment/revenue/client-portal audit or test work 
 6. Verify every relative link, schema/fixture pairing and referenced contract in the retained set.
 7. Compare the complete candidate diff against `main`; independently review it and run required exact-SHA CI before any merge decision.
 
-## 5. Open questions before extraction
+## 6. Open questions before extraction
 
 - Whether the PR hygiene audit documents should remain in the eventual product docs or be moved to PR-only evidence.
 - Whether the current main architecture doc needs a small cross-reference update to the model and workspace contracts.
 - Whether any external PR/branch already carries the excluded portal test/workflow commits; this requires a separate read-only open-PR comparison before extraction.
 - Whether the candidate should be a clean replacement PR or a new PR that supersedes #472. Do not close #472 until a verified replacement exists.
 
-## 6. Gate
+## 7. Gate
 
 **Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement.
