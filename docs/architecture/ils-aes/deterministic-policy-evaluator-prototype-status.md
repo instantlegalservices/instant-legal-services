@@ -26,6 +26,12 @@ The suite runs inside the same network-disabled namespace as the existing Draft 
 - It must not be connected to a runner, canonical repository, TEST/Production, credentials, databases, payments, deployment, or external messaging.
 - The path checks are lexical only. The prototype intentionally supports in-memory synthetic evaluation and does not grant filesystem access.
 
+## Offline trusted-input primitives — prototype only
+
+A separate Node.js built-in-crypto module, `policy/trusted-input-adapter.cjs`, has been added with tests for duplicate-key-rejecting JSON parsing, deterministic canonical JSON/task SHA-256, and Ed25519 signed-envelope verification against an explicitly supplied synthetic key registry. It also checks exact task/revision/environment/operation/resource bindings and an explicitly supplied approver-role authorization mapping. Tests use ephemeral generated keys only.
+
+This is **not a complete trusted adapter**: it does not establish the provenance of the key registry or approver mapping, does not provide atomic nonce/replay storage, revocation service, trusted clock, identity provider, secure key custody, authenticated process boundary, or action gateway. Its `verified` result is therefore a signature-and-static-scope test result only, not execution authorization. Production is explicitly rejected. No key or identity data is provisioned.
+
 ## Trusted-input boundary design
 
 A design-only adapter contract is now recorded in `trusted-input-and-approval-verification-adapter-contract.md`. It specifies independent task validation and canonical digesting, signed approval-envelope verification, key-purpose and approver-role checks, revocation/replay controls, runtime attestations, and decision-to-action revalidation. It is not an implementation and creates no signing key, approval service, identity provider, credential or runtime authority. The evaluator's plain input booleans and approval object remain caller-supplied test data, not trusted proof.
