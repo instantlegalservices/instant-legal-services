@@ -48,6 +48,21 @@ function stable(value) {
 }
 function isoMillis(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return null;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const hour = Number(value.slice(11, 13));
+  const minute = Number(value.slice(14, 16));
+  const second = Number(value.slice(17, 19));
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day ||
+      hour > 23 || minute > 59 || second > 59) return null;
+  const zone = value.match(/([+-])(\\d{2}):(\\d{2})$/);
+  if (zone) {
+    const zh = Number(zone[2]);
+    const zm = Number(zone[3]);
+    if (zh > 14 || zm > 59 || (zh === 14 && zm !== 0)) return null;
+  }
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
 }
@@ -113,7 +128,12 @@ function evaluatePolicy(input) {
       !Array.isArray(policy.enabledEnvironments) || !Array.isArray(policy.allowedOperations) ||
       !Array.isArray(policy.allowedPaths) || !Array.isArray(policy.deniedPaths) ||
       !Array.isArray(policy.allowedDataClassifications) || !policy.budgets ||
-      typeof policy.budgets !== 'object' || policy.network !== 'deny_all') {
+      typeof policy.budgets !== 'object' || Array.isArray(policy.budgets) || policy.network !== 'deny_all' ||
+      ['enabledEnvironments', 'allowedSourceRevisions', 'allowedOperations', 'allowedPaths', 'deniedPaths', 'allowedDataClassifications']
+        .some(k => policy[k].some(v => typeof v !== 'string' || v.length === 0)) ||
+      !Number.isInteger(policy.maxPathLength) || policy.maxPathLength < 1 || policy.maxPathLength > 240 ||
+      !Number.isInteger(policy.maxPathDepth) || policy.maxPathDepth < 1 || policy.maxPathDepth > 16 ||
+      !Number.isInteger(policy.maxParallelTasks) || policy.maxParallelTasks < 1 || policy.maxParallelTasks > 16) {
     return fail('HOLD', REASON.POLICY_INVALID, task, runtime, policy);
   }
   const now = isoMillis(runtime.now);
@@ -175,7 +195,7 @@ function evaluatePolicy(input) {
   const b = task.budget;
   const pb = policy.budgets;
   if (!b || ['max_model_calls', 'max_runtime_seconds', 'max_changed_files', 'max_diff_lines'].some(k =>
-    !Number.isInteger(b[k]) || !Number.isInteger(pb[k]) || b[k] < 1 || b[k] > pb[k])) {
+    !Number.isSafeInteger(b[k]) || !Number.isSafeInteger(pb[k]) || b[k] < 1 || pb[k] < 1 || b[k] > pb[k])) {
     return fail('DENY', REASON.BUDGET_EXCEEDED, task, runtime, policy);
   }
   if (!task.concurrency || !Number.isInteger(task.concurrency.max_parallel_tasks) ||
