@@ -32,5 +32,35 @@
     "human_acceptance": { "type": "boolean", "default": false },
     "human_approver_ref": { "type": "string", "maxLength": 300 },
     "reviewed_at": { "type": "string", "format": "date-time" }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "recommendation": { "const": "approve_for_next_gate" } },
+        "required": ["recommendation"]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "items": {
+              "allOf": [
+                {
+                  "not": {
+                    "properties": { "severity": { "enum": ["critical", "high"] } },
+                    "required": ["severity"]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": { "disposition": { "const": "open" } },
+                    "required": ["disposition"]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
 }
