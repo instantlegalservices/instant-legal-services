@@ -212,6 +212,7 @@ function createSyntheticApprovalLedger() {
   const consumedApprovalIds = new Set();
   const consumedNonces = new Set();
   const revokedApprovalIds = new Set();
+  const revokedKeyIds = new Set();
 
   function validNow(now) {
     return typeof now === 'string' && Number.isFinite(Date.parse(now));
@@ -226,7 +227,7 @@ function createSyntheticApprovalLedger() {
     if (Date.parse(verified.expiresAt) <= Date.parse(now)) {
       return Object.freeze({ accepted: false, reason: 'APPROVAL_EXPIRED' });
     }
-    if (revokedApprovalIds.has(verified.approvalId)) {
+    if (revokedApprovalIds.has(verified.approvalId) || revokedKeyIds.has(verified.keyId)) {
       return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOKED' });
     }
     if (consumedApprovalIds.has(verified.approvalId) || consumedNonces.has(verified.nonce)) {
@@ -244,12 +245,19 @@ function createSyntheticApprovalLedger() {
     revokedApprovalIds.add(approvalId);
     return Object.freeze({ revoked: true, approvalId });
   }
+  function revokeKey(keyId) {
+    if (typeof keyId !== 'string' || !keyId) {
+      return Object.freeze({ revoked: false, reason: 'REVOCATION_KEY_ID_INVALID' });
+    }
+    revokedKeyIds.add(keyId);
+    return Object.freeze({ revoked: true, keyId });
+  }
   function checkUse(verified, context) {
     if (!verified || !verifiedApprovalAttestations.has(verified) ||
         !context || !validNow(context.now) || !validNow(verified.expiresAt)) {
       return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
     }
-    if (revokedApprovalIds.has(verified.approvalId)) {
+    if (revokedApprovalIds.has(verified.approvalId) || revokedKeyIds.has(verified.keyId)) {
       return Object.freeze({ allowed: false, reason: 'APPROVAL_REVOKED' });
     }
     if (Date.parse(verified.expiresAt) <= Date.parse(context.now)) {
@@ -267,7 +275,7 @@ function createSyntheticApprovalLedger() {
     }
     return Object.freeze({ allowed: true, approvalId: verified.approvalId });
   }
-  return Object.freeze({ consume, revoke, checkUse });
+  return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
 module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope, createSyntheticApprovalLedger };
