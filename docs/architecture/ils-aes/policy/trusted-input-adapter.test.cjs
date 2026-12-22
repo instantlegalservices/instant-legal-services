@@ -108,6 +108,23 @@ test('unknown or wrong-purpose signing key is rejected', () => {
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
 });
+
+test('missing approval signing key returns stable untrusted-key reason', () => {
+  const f = fixture();
+  const result = verifyApprovalEnvelope(f.envelope, f.context, {});
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+});
+
+test('approval key registry does not resolve inherited properties', () => {
+  const f = fixture();
+  const registry = Object.create({
+    'ephemeral-test-key': f.keyRegistry['ephemeral-test-key']
+  });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+});
 test('task digest mismatch is rejected', () => {
   const f = fixture();
   f.context.taskSha256 = '0'.repeat(64);
