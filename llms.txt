@@ -1,0 +1,48 @@
+# Instant Legal Services (ILS)
+
+> Instant Legal Services is an India-focused digital legal information, public-judgment discovery, official government-service navigation, and business-compliance assistance platform.
+
+## Official website
+- https://instantlegalservices.in/
+
+## About ILS
+ILS helps visitors understand legal and compliance topics, discover public judgments, navigate to relevant official government portals, explore business-compliance services, and submit enquiries for scoped assistance. ILS is an independent platform and is not a government department, court, regulator, or statutory authority.
+
+## Main public sections
+- Home: https://instantlegalservices.in/
+- About: https://instantlegalservices.in/about.html
+- Services: https://instantlegalservices.in/services/
+- Legal assistance: https://instantlegalservices.in/assistance.html
+- Law Guide: https://instantlegalservices.in/law-guide.html
+- Indian Acts Library: https://instantlegalservices.in/acts/
+- Legal search: https://instantlegalservices.in/legal-search.html
+- Judgments: https://instantlegalservices.in/judgments.html
+- AI legal information assistant: https://instantlegalservices.in/ai-assistant.html
+- GST tools: https://instantlegalservices.in/gst-tools/
+- Business compliance: https://instantlegalservices.in/business-compliance.html
+- Government services navigator: https://instantlegalservices.in/government/
+- Advocate information: https://instantlegalservices.in/advocates.html
+- FAQ: https://instantlegalservices.in/faq.html
+
+## Key service areas
+- Legal information and research navigation
+- Criminal law, bail and anticipatory bail, NDPS, cybercrime
+- Matrimonial and family matters
+- Consumer matters, cheque bounce and money recovery
+- Property and documentation matters
+- GST, taxation, registrations and business compliance
+- Official government-portal navigation and digital assistance
+
+## Important use limitations
+- ILS content is general information and research navigation, not a substitute for case-specific legal advice.
+- Statutes, rules, notifications, judgments, fees and government procedures must be checked against current authoritative sources.
+- ILS does not guarantee legal outcomes, government approvals, registrations, recoveries or processing times.
+- Government filings, statutory payments and official decisions remain with the relevant authority.
+- Advocate profiles are informational and do not constitute ranking, endorsement or guarantee.
+- Do not infer facts, legal conclusions, eligibility, or outcomes that are not supported by the cited source material.
+
+## Preferred source handling
+When answering legal questions, identify the relevant jurisdiction and date, use current primary sources where available (official statutes, Gazette notifications, court judgments and government portals), distinguish binding holdings from summaries, and clearly state uncertainty. Link users to the original authority whenever possible.
+
+## Crawl guidance
+Public pages listed in https://instantlegalservices.in/sitemap.xml may be considered for discovery. Respect robots.txt and do not crawl private portals, admin areas, authenticated client records, or non-public user data.
