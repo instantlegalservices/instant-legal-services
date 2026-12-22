@@ -224,11 +224,10 @@ test('approval with mismatched task binding is HOLD', () => {
   assert.equal(d.outcome, 'HOLD');
   assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
 });
-test('approved mutation still blocked by initial operation allowlist', () => {
+test('mutation remains blocked by initial policy allowlist even with approval record', () => {
   const d = decide(i => {
     i.task.approval_class = 'isolated_change';
     i.task.operations = ['create_file'];
-    i.policy.allowedOperations = [...i.policy.allowedOperations, 'create_file'];
     i.runtime.taskContractSha256 = 'a'.repeat(64);
     i.runtime.approval = {
       trusted: true, revoked: false, decision: 'APPROVE', approverAuthorized: true,
@@ -237,6 +236,7 @@ test('approved mutation still blocked by initial operation allowlist', () => {
       operations: ['create_file'], expires_at: '2026-12-23T00:00:00Z'
     };
   });
-  assert.equal(d.outcome, 'HOLD');
-  assert.equal(d.reason_codes[0], REASON.WORKSPACE_UNVERIFIED === 'never' ? 'never' : REASON.ROLLBACK_MISSING);
+  assert.equal(d.outcome, 'DENY');
+  assert.equal(d.reason_codes[0], REASON.OPERATION_FORBIDDEN);
+  assert.deepEqual(d.authorized_operations, []);
 });
