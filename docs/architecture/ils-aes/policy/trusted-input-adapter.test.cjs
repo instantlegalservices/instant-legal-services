@@ -208,3 +208,20 @@ test('unverified caller object cannot be consumed', () => {
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.consume({ verified: true, approvalId: 'x', nonce: 'n' }, '2026-12-22T10:05:00Z').reason, 'LEDGER_INPUT_INVALID');
 });
+
+test('copying public fields from a verified attestation does not forge provenance', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const forgedCopy = { ...verified };
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(forgedCopy, f.context.now).reason, 'LEDGER_INPUT_INVALID');
+});
+test('empty approval identity, role, id or nonce is rejected', () => {
+  for (const field of ['approval_id', 'approver_principal_id', 'approver_role', 'nonce']) {
+    const f = fixture();
+    f.envelope[field] = '';
+    const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+    assert.equal(result.verified, false, field);
+    assert.equal(result.reason, 'APPROVAL_FORMAT_INVALID', field);
+  }
+});
