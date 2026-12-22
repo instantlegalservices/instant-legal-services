@@ -346,3 +346,18 @@ The new plan defines expected outcomes and stable reason-code candidates, but no
 - Autonomous AI execution: NOT ACTIVE.
 
 Next safe step: inspect the existing repository dependency manifests and lockfiles read-only to determine whether a Draft 2020-12 validator is already available. No dependency installation or lockfile edit is authorized by this inspection.
+
+
+## 11. Read-only validator dependency inventory (2026-12-22)
+
+A recursive Git tree inspection of branch `ai/ils-autonomous-engineering-foundation-20261222` at the then-current branch head found no standard dependency manifest or lockfile among the expected names: `package.json`, npm/pnpm/yarn lockfiles, `pyproject.toml`, `requirements*.txt`, `poetry.lock`, `Cargo.toml`, `go.mod` or `composer.json`.
+
+This is a bounded inventory result, not proof that no validator exists in every environment or workflow image. No runtime environment was inspected, no package was installed, and no workflow was modified. A repository-provided Draft 2020-12 validator therefore remains unverified; selecting a tool or introducing a dependency requires a separate explicit approval and isolated plan.
+
+### Updated gate status
+
+- Cross-document integrity test plan: **DOCUMENTED — NOT EXECUTED**
+- Validator dependency inventory: **NO STANDARD MANIFEST/LOCKFILE FOUND IN BRANCH TREE**
+- G0 Draft 2020-12 validation: **NOT PASSED**
+- G1/G2 runtime implementation: **NOT STARTED**
+- Autonomous AI execution: **NOT ACTIVE**
