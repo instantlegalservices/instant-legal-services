@@ -52,7 +52,7 @@ This ledger is process-local, volatile and non-distributed. It does not provide 
 
 ## Latest offline CI evidence
 
-At candidate revision `71f8fbb73c17a67884149bc2cee5eff01d78b459`, the offline workflow completed successfully: 77 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17575347174` (ZIP SHA-256 `01ef4d0a0aa63347429dc571e5483e55c3eb9f23fb007e51e31d27bde1dff9ce`). This evidence covers synthetic tests only and does not establish trusted external identity, durable replay protection, key custody, revocation authority, or runtime safety.
+At candidate revision `cff83cd6513718d142b4524c5548b83b40043a99`, workflow run [51126286329](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51126286329) completed successfully: 96 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17577140028` (ZIP SHA-256 `0dbfdab793b294e333f0d1dc39446a1190f8f9caeabd570f0cc4b409d4381e5d`). This evidence covers synthetic tests only and does not establish trusted external identity, durable anti-rollback/replay protection, key custody, revocation authority, or runtime safety.
 
 ## Gate
 
