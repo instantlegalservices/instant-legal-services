@@ -303,6 +303,7 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
   }
   let queue = Promise.resolve();
   let history = [];
+  const clientEpochs = new Map();
   const serialized = async work => {
     const prior = queue;
     let release;
@@ -310,8 +311,9 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
     await prior;
     try { return await work(); } finally { release(); }
   };
-  async function advance(verified, expectedCurrentSequence, idempotencyKey) {
+  async function advance(clientId, epoch, verified, expectedCurrentSequence, idempotencyKey) {
     return serialized(() => {
+      if (clientEpochs.get(clientId) !== epoch) return Object.freeze({ accepted: false, reason: 'POLICY_CLIENT_FENCED' });
       if (!verified || !verifiedPolicyAttestations.has(verified) ||
           !Number.isSafeInteger(expectedCurrentSequence) || expectedCurrentSequence < 0 ||
           typeof idempotencyKey !== 'string' || !idempotencyKey) {
@@ -346,8 +348,9 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
       return Object.freeze({ accepted: true, current: Object.freeze({ policyId: id, ...next }), entryHash });
     });
   }
-  async function read(id) {
+  async function read(clientId, epoch, id) {
     return serialized(() => {
+      if (clientEpochs.get(clientId) !== epoch) return Object.freeze({ available: false, reason: 'POLICY_CLIENT_FENCED' });
       const row = state.get(id);
       const anchor = witness.get(id);
       if (!row || !anchor || canonicalize(row) !== canonicalize(anchor)) {
@@ -358,10 +361,13 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
   }
   function createClient(clientId) {
     if (typeof clientId !== 'string' || !clientId) throw new Error('SYNTHETIC_CLIENT_ID_REQUIRED');
+    const epoch = (clientEpochs.get(clientId) || 0) + 1;
+    clientEpochs.set(clientId, epoch);
     return Object.freeze({
       clientId,
-      advance: (verified, expected, key) => advance(verified, expected, key),
-      read: id => read(id)
+      epoch,
+      advance: (verified, expected, key) => advance(clientId, epoch, verified, expected, key),
+      read: id => read(clientId, epoch, id)
     });
   }
   async function historySnapshot() {
