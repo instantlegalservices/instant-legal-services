@@ -1,0 +1,66 @@
+name: ILS-AES Draft 2020-12 Schema Validation
+
+on:
+  pull_request:
+    branches:
+      - ai/ils-autonomous-engineering-foundation-20261222
+    paths:
+      - "docs/architecture/ils-aes/schemas/**"
+      - "docs/architecture/ils-aes/fixtures/**"
+      - "docs/architecture/ils-aes/scripts/validate-json-schemas.cjs"
+      - "docs/architecture/ils-aes/validator/**"
+      - ".github/workflows/ils-aes-draft2020-schema-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ils-aes-draft2020-schema-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate AES schemas and synthetic contracts (offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up isolated Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: docs/architecture/ils-aes/validator/package-lock.json
+
+      - name: Install exact locked test dependencies (network required only for package acquisition)
+        run: npm ci --prefix docs/architecture/ils-aes/validator --ignore-scripts --no-audit --no-fund
+
+      - name: Verify locked dependency versions
+        working-directory: docs/architecture/ils-aes/validator
+        run: |
+          node -e "const p=require('./node_modules/ajv/package.json'); if(p.version!=='8.20.0') process.exit(1)"
+          node -e "const p=require('./node_modules/ajv-formats/package.json'); if(p.version!=='3.0.1') process.exit(1)"
+
+      - name: Run schema, negative, format and cross-document suites with network namespace disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          umask 022
+          sudo unshare --net --mount-proc -- env \
+            EVIDENCE_OUT="$GITHUB_WORKSPACE/artifacts/ils-aes-schema-validation-evidence.json" \
+            node docs/architecture/ils-aes/scripts/validate-json-schemas.cjs
+
+      - name: Upload machine-readable validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ils-aes-draft2020-schema-validation-evidence
+          path: artifacts/ils-aes-schema-validation-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
