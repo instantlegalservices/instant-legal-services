@@ -5,49 +5,159 @@
   "description": "Provenance index for task inputs, changes, checks and outputs. Evidence must not contain secrets or customer/legal case data.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "task_id", "source_revision", "created_at", "environment", "artifacts", "checks", "redaction_attestation"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "source_revision",
+    "created_at",
+    "environment",
+    "artifacts",
+    "checks",
+    "redaction_attestation"
+  ],
   "properties": {
-    "schema_version": { "const": "1.0.0" },
-    "task_id": { "type": "string", "pattern": "^ils-aes-[a-z0-9][a-z0-9-]{5,63}$" },
-    "source_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
-    "created_at": { "type": "string", "format": "date-time" },
-    "environment": { "enum": ["synthetic", "disposable_workspace", "test"] },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^ils-aes-[a-z0-9][a-z0-9-]{5,63}$"
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "environment": {
+      "enum": [
+        "synthetic",
+        "disposable_workspace",
+        "test"
+      ]
+    },
     "artifacts": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["artifact_id", "kind", "uri", "sha256", "producer", "created_at"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "artifact_id",
+          "kind",
+          "uri",
+          "sha256",
+          "producer",
+          "created_at"
+        ],
         "properties": {
-          "artifact_id": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "kind": { "enum": ["input_snapshot", "diff", "test_log", "static_check", "review_report", "policy_decision", "build_output"] },
-          "uri": { "type": "string", "minLength": 1, "maxLength": 500 },
-          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-          "producer": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "created_at": { "type": "string", "format": "date-time" }
+          "artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "enum": [
+              "input_snapshot",
+              "diff",
+              "test_log",
+              "static_check",
+              "review_report",
+              "policy_decision",
+              "build_output"
+            ]
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "producer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "minItems": 1,
+      "description": "At least one artifact is required. Artifact ID uniqueness, referenced-ID existence, hash verification and candidate binding are enforced by cross-document runtime validation."
     },
     "checks": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["name", "status", "evidence_artifact_ids"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "status",
+          "evidence_artifact_ids"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
-          "status": { "enum": ["passed", "failed", "skipped", "blocked"] },
-          "evidence_artifact_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
-          "details": { "type": "string", "maxLength": 2000 }
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "blocked"
+            ]
+          },
+          "evidence_artifact_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "description": "Each reference must resolve to exactly one artifact in this manifest; enforced by cross-document runtime validation."
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 2000
+          }
         }
       }
     },
     "redaction_attestation": {
-      "type": "object", "additionalProperties": false,
-      "required": ["secrets_absent", "customer_data_absent", "reviewed_by", "reviewed_at"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secrets_absent",
+        "customer_data_absent",
+        "reviewed_by",
+        "reviewed_at"
+      ],
       "properties": {
-        "secrets_absent": { "const": true },
-        "customer_data_absent": { "const": true },
-        "reviewed_by": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "reviewed_at": { "type": "string", "format": "date-time" }
+        "secrets_absent": {
+          "const": true
+        },
+        "customer_data_absent": {
+          "const": true
+        },
+        "reviewed_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     }
   }
