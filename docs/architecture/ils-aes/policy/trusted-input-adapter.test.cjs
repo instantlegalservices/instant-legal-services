@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -251,4 +251,134 @@ test('signing-key revocation after consumption blocks subsequent use', () => {
 test('empty signing-key revocation reference is rejected', () => {
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.revokeKey('').reason, 'REVOCATION_KEY_ID_INVALID');
+});
+
+function policyFixture() {
+  const pair = crypto.generateKeyPairSync('ed25519');
+  const policy = {
+    policy_id: 'ils-aes-synthetic-policy',
+    allowed_operations: ['read', 'analyze'],
+    network: 'deny_all',
+    environments: ['synthetic']
+  };
+  const bundle = {
+    policy,
+    policy_id: 'ils-aes-synthetic-policy',
+    policy_version: '1.0.0',
+    policy_sha256: policyDigest(policy),
+    key_id: 'ephemeral-policy-key-v1',
+    algorithm: 'Ed25519',
+    issued_at: '2026-12-22T10:00:00Z',
+    expires_at: '2026-12-22T11:00:00Z'
+  };
+  bundle.signature = crypto.sign(null, Buffer.from(canonicalize(bundle)), pair.privateKey).toString('base64url');
+  const context = {
+    policyId: bundle.policy_id,
+    expectedVersion: bundle.policy_version,
+    expectedDigest: bundle.policy_sha256,
+    now: '2026-12-22T10:30:00Z'
+  };
+  const keyRegistry = {
+    'ephemeral-policy-key-v1': {
+      algorithm: 'Ed25519',
+      purpose: 'ils-aes-policy-signing',
+      status: 'active',
+      not_before: '2026-12-22T09:00:00Z',
+      expires_at: '2026-12-23T09:00:00Z',
+      publicKeyPem: pair.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+  return { pair, bundle, context, keyRegistry };
+}
+function signPolicyBundle(bundle, privateKey) {
+  const unsigned = Object.fromEntries(Object.entries(bundle).filter(([key]) => key !== 'signature'));
+  return {
+    ...bundle,
+    signature: crypto.sign(null, Buffer.from(canonicalize(unsigned)), privateKey).toString('base64url')
+  };
+}
+
+test('valid signed policy bundle verifies digest, version and Ed25519 signature', () => {
+  const f = policyFixture();
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(result.verified, true);
+  assert.equal(result.verification, 'signature_digest_version_and_static_time_only');
+  assert.equal(result.policySha256, f.bundle.policy_sha256);
+});
+test('policy object tampering without digest update is rejected', () => {
+  const f = policyFixture();
+  f.bundle.policy.network = 'allow_all';
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_DIGEST_MISMATCH');
+});
+test('policy signature tampering is rejected', () => {
+  const f = policyFixture();
+  f.bundle.signature = Buffer.alloc(64, 7).toString('base64url');
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_SIGNATURE_INVALID');
+});
+test('wrong policy version or expected digest is rejected', () => {
+  const f = policyFixture();
+  const version = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, expectedVersion: '2.0.0' }, f.keyRegistry);
+  assert.equal(version.reason, 'POLICY_VERSION_OR_BINDING_MISMATCH');
+  const digest = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, expectedDigest: '0'.repeat(64) }, f.keyRegistry);
+  assert.equal(digest.reason, 'POLICY_VERSION_OR_BINDING_MISMATCH');
+});
+test('expired policy bundle is rejected', () => {
+  const f = policyFixture();
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, now: '2026-12-22T11:00:00Z' }, f.keyRegistry);
+  assert.equal(result.reason, 'POLICY_TIME_INVALID');
+});
+test('wrong-purpose or revoked policy signing key is rejected', () => {
+  const f = policyFixture();
+  f.keyRegistry['ephemeral-policy-key-v1'].purpose = 'ils-aes-human-approval';
+  const wrongPurpose = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(wrongPurpose.reason, 'POLICY_KEY_UNTRUSTED');
+  f.keyRegistry['ephemeral-policy-key-v1'].purpose = 'ils-aes-policy-signing';
+  f.keyRegistry['ephemeral-policy-key-v1'].status = 'revoked';
+  const revoked = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(revoked.reason, 'POLICY_KEY_UNTRUSTED');
+});
+test('policy key rotation accepts the new key and rejects the revoked old key', () => {
+  const f = policyFixture();
+  const newPair = crypto.generateKeyPairSync('ed25519');
+  const rotated = {
+    ...f.bundle,
+    key_id: 'ephemeral-policy-key-v2'
+  };
+  const newBundle = signPolicyBundle(rotated, newPair.privateKey);
+  const registry = {
+    ...f.keyRegistry,
+    'ephemeral-policy-key-v1': { ...f.keyRegistry['ephemeral-policy-key-v1'], status: 'revoked' },
+    'ephemeral-policy-key-v2': {
+      algorithm: 'Ed25519',
+      purpose: 'ils-aes-policy-signing',
+      status: 'active',
+      not_before: '2026-12-22T10:00:00Z',
+      expires_at: '2026-12-24T10:00:00Z',
+      publicKeyPem: newPair.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+  const oldRejected = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, registry);
+  assert.equal(oldRejected.reason, 'POLICY_KEY_UNTRUSTED');
+  const newContext = { ...f.context, expectedVersion: newBundle.policy_version, expectedDigest: newBundle.policy_sha256 };
+  const newAccepted = verifyPolicyBundle(JSON.stringify(newBundle), newContext, registry);
+  assert.equal(newAccepted.verified, true);
+  assert.equal(newAccepted.keyId, 'ephemeral-policy-key-v2');
+});
+test('duplicate keys in policy bundle JSON are rejected', () => {
+  const f = policyFixture();
+  const source = JSON.stringify(f.bundle).replace('"policy_version":"1.0.0"', '"policy_version":"1.0.0","policy_version":"9.9.9"');
+  const result = verifyPolicyBundle(source, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'DUPLICATE_JSON_KEY');
+});
+test('verified policy snapshot is deeply frozen', () => {
+  const f = policyFixture();
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+  assert.equal(result.verified, true);
+  assert.equal(Object.isFrozen(result.policy), true);
+  assert.equal(Object.isFrozen(result.policy.allowed_operations), true);
 });
