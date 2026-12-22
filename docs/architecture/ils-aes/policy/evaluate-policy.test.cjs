@@ -241,6 +241,24 @@ test('malformed policy array entries fail closed', () => {
   assert.equal(d.outcome, 'HOLD');
   assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
 });
+test('missing allowed source revision array fails closed without throwing', () => {
+  const d = decide(i => { delete i.policy.allowedSourceRevisions; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('malformed approval-required operation policy fails closed', () => {
+  const d = decide(i => { i.policy.approvalRequiredOperations = { operation: 'update_file' }; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('empty or non-string approval-required operation entries fail closed', () => {
+  const d = decide(i => { i.policy.approvalRequiredOperations = ['']; });
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.POLICY_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
 test('out-of-range policy path limits fail closed', () => {
   const d = decide(i => { i.policy.maxPathDepth = -1; });
   assert.equal(d.outcome, 'HOLD');
