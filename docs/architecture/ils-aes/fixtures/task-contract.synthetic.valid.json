@@ -5,13 +5,28 @@
   "source_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
   "environment": "synthetic",
   "scope": {
-    "allowed_paths": ["docs/architecture/ils-aes/fixtures/"],
-    "denied_paths": [".env", "supabase/", "production-config/"]
+    "allowed_paths": [
+      "docs/architecture/ils-aes/fixtures"
+    ],
+    "denied_paths": [
+      ".env",
+      "supabase",
+      "production-config"
+    ]
   },
-  "operations": ["read", "analyze", "run_unit_tests"],
-  "evidence_refs": ["fixture://synthetic/task-input-001"],
+  "operations": [
+    "read",
+    "analyze",
+    "run_unit_tests"
+  ],
+  "evidence_refs": [
+    "fixture://synthetic/task-input-001"
+  ],
   "verification": {
-    "required_checks": ["schema-validation", "synthetic-policy-tests"],
+    "required_checks": [
+      "schema-validation",
+      "synthetic-policy-tests"
+    ],
     "independent_review": true
   },
   "budget": {
