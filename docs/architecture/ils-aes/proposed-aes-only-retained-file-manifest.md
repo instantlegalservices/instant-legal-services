@@ -89,11 +89,13 @@ Read-only inspection of all 29 proposed retained paths found two unresolved extr
    - `docs/architecture/ils-aes/validator/package-lock.json`
    - `docs/architecture/ils-aes/validator/package.json`
 
-   Each path was checked against the PR #472 branch and returned NOT_FOUND. PR #481 adds these three files and updates the shared workflow. Therefore the 79-check validator result is evidence for PR #481's exact head, not for the current PR #472 branch tip. Any clean candidate must explicitly incorporate and verify the complete validator dependency set; do not claim PR #472 is independently validator-green.
+   Each path was checked against the PR #472 branch and returned NOT_FOUND. PR #481 adds these three files and updates shared schema/fixture files. PR #481 head is `720ee191dc1a4f25424a42dd40313ce173b30517`; its exact-SHA workflow run `51080777077` passed 79 checks. At the latest API recheck PR #481 is OPEN/Draft, mergeable state `clean`, with no requested reviewers or review comments. The green run is evidence for PR #481's exact head only, not for PR #472's current head. The PR #472 branch does contain the earlier workflow file, but not its validator script or isolated package files. Any clean candidate must explicitly incorporate and re-run the complete validator dependency set on its own exact SHA; do not claim PR #472 is independently validator-green.
 
 2. **PR-hygiene documents link to excluded paths.** The retained commit-ancestry map and scope/ancestry audit contain relative references to the 17 excluded paths. These references are useful as audit evidence but would become broken relative links if those targets are omitted from a clean candidate. Before extraction, either keep these records outside the product candidate as PR-only evidence, or replace their relative references with immutable historical GitHub links and verify each destination. Do not silently retain broken links.
 
 The agent-capability matrix and schema-validation matrix also contain wildcard or relative references that need explicit resolution against the final candidate tree. A textual path scan is not a substitute for checking all Markdown link targets and workflow inputs.
+
+The validator PR and foundation PR are not the same candidate: PR #481 is a separate 10-file Draft PR based on the AES foundation branch. Its 7 overlapping paths modify existing foundation files, while 3 validator implementation/package paths are additional. Do not assume that the current #472 head inherits PR #481's exact-SHA CI evidence.
 
 ## 6. Extraction constraints
 
@@ -114,4 +116,4 @@ The agent-capability matrix and schema-validation matrix also contain wildcard o
 
 ## 8. Gate
 
-**Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement. Candidate extraction readiness: HOLD — validator dependencies and historical relative-link handling remain unresolved.
+**Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement. Candidate extraction readiness: HOLD — validator dependencies must be integrated and rerun on a new exact candidate SHA; historical relative-link handling remains unresolved.
