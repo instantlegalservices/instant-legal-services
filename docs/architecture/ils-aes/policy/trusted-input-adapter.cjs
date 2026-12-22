@@ -5,11 +5,13 @@
 const crypto = require('node:crypto');
 
 const APPROVAL_PURPOSE = 'ils-aes-human-approval';
+const POLICY_PURPOSE = 'ils-aes-policy-signing';
 const SIGNATURE_ALGORITHM = 'Ed25519';
 // Module-private provenance marker: callers cannot forge a verified result by
 // constructing an object with matching public fields. Still test-only because
 // the key registry and identity mapping are supplied by the caller.
 const verifiedApprovalAttestations = new WeakSet();
+const verifiedPolicyAttestations = new WeakSet();
 
 function assertValidUnicode(value) {
   for (let i = 0; i < value.length; i += 1) {
@@ -134,6 +136,89 @@ function canonicalize(value) {
 function canonicalTaskDigest(task) {
   const bytes = Buffer.from(canonicalize(task), 'utf8');
   return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+
+function policyDigest(policy) {
+  return crypto.createHash('sha256').update(Buffer.from(canonicalize(policy), 'utf8')).digest('hex');
+}
+
+function verifyPolicyBundle(source, context, keyRegistry) {
+  const hold = reason => Object.freeze({ verified: false, reason });
+  try {
+    if (typeof source !== 'string' || !context || typeof context !== 'object' ||
+        !keyRegistry || typeof keyRegistry !== 'object') return hold('POLICY_INPUT_INVALID');
+    const bundle = parseJsonNoDuplicateKeys(source);
+    if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle) ||
+        !bundle.policy || typeof bundle.policy !== 'object' || Array.isArray(bundle.policy)) {
+      return hold('POLICY_BUNDLE_INVALID');
+    }
+    const required = ['policy_id', 'policy_version', 'policy_sha256', 'key_id',
+      'algorithm', 'issued_at', 'expires_at', 'signature'];
+    if (required.some(k => !Object.hasOwn(bundle, k))) return hold('POLICY_FIELDS_MISSING');
+    if (typeof bundle.policy_id !== 'string' || !bundle.policy_id ||
+        typeof bundle.policy_version !== 'string' || !bundle.policy_version ||
+        !/^[a-f0-9]{64}$/.test(bundle.policy_sha256) ||
+        typeof bundle.key_id !== 'string' || !bundle.key_id ||
+        bundle.algorithm !== SIGNATURE_ALGORITHM ||
+        typeof bundle.signature !== 'string' || !/^[A-Za-z0-9_-]+$/.test(bundle.signature)) {
+      return hold('POLICY_FORMAT_INVALID');
+    }
+    const digest = policyDigest(bundle.policy);
+    if (digest !== bundle.policy_sha256) return hold('POLICY_DIGEST_MISMATCH');
+    if (bundle.policy_id !== context.policyId ||
+        bundle.policy_version !== context.expectedVersion ||
+        (context.expectedDigest !== undefined && bundle.policy_sha256 !== context.expectedDigest)) {
+      return hold('POLICY_VERSION_OR_BINDING_MISMATCH');
+    }
+    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+        !Number.isFinite(Date.parse(bundle.issued_at)) ||
+        !Number.isFinite(Date.parse(bundle.expires_at)) ||
+        Date.parse(bundle.issued_at) > Date.parse(context.now) ||
+        Date.parse(bundle.expires_at) <= Date.parse(context.now) ||
+        Date.parse(bundle.expires_at) <= Date.parse(bundle.issued_at)) {
+      return hold('POLICY_TIME_INVALID');
+    }
+    if (!Object.hasOwn(keyRegistry, bundle.key_id)) return hold('POLICY_KEY_UNTRUSTED');
+    const key = keyRegistry[bundle.key_id];
+    if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
+        key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
+        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        Date.parse(context.now) < Date.parse(key.not_before) ||
+        Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('POLICY_KEY_UNTRUSTED');
+    const unsigned = Object.create(null);
+    for (const k of Object.keys(bundle)) if (k !== 'signature') unsigned[k] = bundle[k];
+    const signature = Buffer.from(bundle.signature, 'base64url');
+    if (signature.length !== 64 || signature.toString('base64url') !== bundle.signature) {
+      return hold('POLICY_SIGNATURE_FORMAT_INVALID');
+    }
+    if (!crypto.verify(null, Buffer.from(canonicalize(unsigned), 'utf8'), key.publicKeyPem, signature)) {
+      return hold('POLICY_SIGNATURE_INVALID');
+    }
+    const policy = deepFreeze(JSON.parse(canonicalize(bundle.policy)));
+    const attestation = Object.freeze({
+      verified: true,
+      policyId: bundle.policy_id,
+      policyVersion: bundle.policy_version,
+      policySha256: bundle.policy_sha256,
+      keyId: bundle.key_id,
+      expiresAt: bundle.expires_at,
+      policy,
+      verification: 'signature_digest_version_and_static_time_only'
+    });
+    verifiedPolicyAttestations.add(attestation);
+    return attestation;
+  } catch (error) {
+    return hold(error && typeof error.message === 'string' ? error.message : 'POLICY_VERIFICATION_ERROR');
+  }
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 function verifyApprovalEnvelope(envelope, context, keyRegistry) {
@@ -278,4 +363,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, verifyApprovalEnvelope, createSyntheticApprovalLedger };
