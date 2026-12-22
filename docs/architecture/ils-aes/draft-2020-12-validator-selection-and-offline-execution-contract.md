@@ -14,8 +14,8 @@ Implementation decision and verified CI evidence:
 - Direct and transitive packages are exact-version and SHA-512 integrity-pinned in the dedicated AES-only `validator/package-lock.json`.
 - Dependencies are isolated under `docs/architecture/ils-aes/validator/`; the root application dependency graph is unchanged.
 - The dedicated workflow runs with read-only repository permissions, installs with `npm ci --ignore-scripts`, and runs validation inside a Linux network namespace.
-- Successful exact-SHA run: `51079416811`; candidate SHA: `37c485d2674e31e667ef3fcaf13c176dfd6f6107`.
-- CI evidence reports 42 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. Independent review remains pending, so G0 remains HOLD.
+- The dedicated workflow emits an evidence artifact for each tested candidate SHA; that artifact is the authoritative exact-SHA record.
+- Successful exact-SHA runs have reported 42 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. The current PR check must remain green for its latest head, and independent review remains pending, so G0 remains HOLD.
 
 This is an inventory of the inspected branch tree, not a claim that no developer machine or CI image has any validator installed.
 
@@ -122,7 +122,7 @@ G0 may be marked PASSED only after all of the following are available for the sa
 - independent reviewer approves the evidence.
 
 Current gate status:
-- G0 schema validation: CI checks PASSED for candidate SHA `37c485d2674e31e667ef3fcaf13c176dfd6f6107`; final G0 acceptance remains HOLD pending independent reviewer approval and review of retained raw evidence.
+- G0 schema validation: CI checks PASSED on exact candidate revisions; verify the latest PR head's matching workflow run and evidence artifact. Final G0 acceptance remains HOLD pending independent reviewer approval and review of retained raw evidence.
 - F-09 validator selection and execution: IMPLEMENTED and exact-SHA CI PASSED.
 - F-05/F-06/F-07 runtime tests: NOT VERIFIED by this schema-only harness.
 - G1/G2 implementation: NOT STARTED.
