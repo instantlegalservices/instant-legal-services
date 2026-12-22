@@ -73,3 +73,17 @@ A live catalog snapshot is evidence of the resulting state, not proof of the ori
 2. If a historical export exists, inspect it offline for the original DDL and migration metadata before treating it as provenance.
 3. Separately preserve a current schema-only dump using the Supabase CLI if desired; label it as a current-state snapshot, not as the missing historical migration chain.
 4. If no historical export exists, document the provenance gap as unresolved and plan a separately reviewed reconstruction from catalog evidence. Do not restore or overwrite either live project to perform this investigation.
+
+
+## Exact GitHub migration-path history check — 2026-12-22
+
+A further read-only check queried the GitHub commit-history endpoint for each exact path corresponding to the first core schema, task RPC, Bareilly passport seed, and route-verification snapshot migration identifiers listed above:
+
+- `supabase/migrations/20260906182446_gov_navigator_core_schema_v1.sql`
+- `supabase/migrations/20260906184516_gov_task_creation_rpc_v1.sql`
+- `supabase/migrations/20260906191516_gov_seed_up_bareilly_pilot_passports_v2.sql`
+- `supabase/migrations/20260906192116_gov_route_verification_snapshot_v1.sql`
+
+GitHub returned an empty commit-history result for all four exact paths. This confirms that no commit history for those exact file paths is visible in the connected repository. It does **not** establish that the files never existed in a Supabase project, another repository, an unconnected archive, or under different filenames.
+
+No files were recovered and no migration was created or applied as part of this check. The recovery path therefore remains unchanged: obtain an owner-retained historical export or backup, or separately authorize a clearly labelled reconstruction from catalog evidence.
