@@ -10,6 +10,7 @@ on:
       - "docs/architecture/ils-aes/schemas/**"
       - "docs/architecture/ils-aes/fixtures/**"
       - "docs/architecture/ils-aes/scripts/validate-json-schemas.cjs"
+      - "docs/architecture/ils-aes/policy/**"
       - "docs/architecture/ils-aes/validator/**"
       - ".github/workflows/ils-aes-draft2020-schema-validation.yml"
   workflow_dispatch:
