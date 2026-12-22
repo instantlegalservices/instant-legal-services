@@ -74,4 +74,37 @@ const items = [
   assert.equal(admin.removed.length, 2);
 }
 
+
+
+{
+  const terminalItems = [
+    { id: "queue-terminal", bucket_id: "client-matter-documents", object_path: "100/terminal.pdf", attempts: 8 }
+  ];
+  const admin = makeAdmin(terminalItems, { returnRemoveError: new Set(["100/terminal.pdf"]) });
+  const handler = createStorageCleanupHandler(admin, "synthetic-worker-token", fixedNow);
+  const response = await handler(request());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.results[0].status, "needs_review");
+  assert.equal(body.results[0].error, "STORAGE_REMOVE_FAILED");
+  assert.equal(admin.updates[0].payload.status, "needs_review");
+  assert.equal(admin.updates[0].payload.next_attempt_at, "2026-12-22T00:04:16.000Z");
+}
+
+{
+  const unsafeItems = [
+    { id: "queue-unsafe", bucket_id: "client-matter-documents", object_path: "100/../private.pdf", attempts: 1 },
+    { id: "queue-safe-next", bucket_id: "client-matter-documents", object_path: "100/safe.pdf", attempts: 1 }
+  ];
+  const admin = makeAdmin(unsafeItems);
+  const handler = createStorageCleanupHandler(admin, "synthetic-worker-token", fixedNow);
+  const response = await handler(request());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.results.map((item) => item.status), ["needs_review", "completed"]);
+  assert.equal(body.results[0].error, "UNSAFE_STORAGE_PATH");
+  assert.equal(admin.removed.length, 1);
+  assert.equal(admin.removed[0].path, "100/safe.pdf");
+}
+
 console.log("STORAGE_CLEANUP_WORKER_ITEM_ISOLATION=PASS");
