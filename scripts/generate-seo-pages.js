@@ -740,6 +740,31 @@ function pageTemplate({
   content="Instant Legal Services"
 >
 
+<meta
+  property="og:image"
+  content="${SITE_URL}/assets/ils-logo.jpg"
+>
+<meta
+  property="og:image:alt"
+  content="Instant Legal Services logo"
+>
+<meta
+  name="twitter:card"
+  content="summary"
+>
+<meta
+  name="twitter:title"
+  content="${escapeHtml(title)}"
+>
+<meta
+  name="twitter:description"
+  content="${escapeHtml(description)}"
+>
+<meta
+  name="twitter:image"
+  content="${SITE_URL}/assets/ils-logo.jpg"
+>
+
 <script type="application/ld+json">
 ${safeJsonLd(schema)}
 </script>
