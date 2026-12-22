@@ -312,3 +312,8 @@ These are targeted structural checks only, not JSON Schema validation. Identity 
 - Autonomous AI execution: **NOT ACTIVE**
 
 Next safe step: inspect the current synthetic task fixture against the clarified path contract and schema, then reconcile only fixture/test-design gaps. Runtime implementation remains blocked pending separate test-only approval.
+
+
+### Synthetic task fixture alignment
+
+Inspection found that the existing synthetic task fixture used trailing slashes in allowed/denied path entries, which conflicts with the new narrow grammar. Updated those entries to canonical relative directory names without trailing separators. JSON parsing and structural inspection passed; this is not full schema or runtime validation.
