@@ -1,0 +1,13 @@
+{
+  "name": "ils-aes-draft2020-validator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated offline Draft 2020-12 validator for synthetic ILS-AES contracts",
+  "engines": {
+    "node": ">=20 <21"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}
