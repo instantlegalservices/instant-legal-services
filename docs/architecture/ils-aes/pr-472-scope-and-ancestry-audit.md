@@ -38,8 +38,6 @@ The PR also contains 76 commits ahead of the merge base and is one commit behind
 - `docs/architecture/ils-aes-security-and-revenue-protection-framework.md`
 - `docs/architecture/ils-aes-security-revenue-baseline-verification-plan.md`
 - `docs/architecture/ils-aes-upi-only-frontend-reachability-map.md`
-- `docs/architecture/ils-aes-autonomous-model-execution-contract.md`
-- `docs/architecture/ils-aes-disposable-workspace-security-blueprint.md`
 - `docs/architecture/ils-autonomous-ai-engineering-system.md` is in-scope AES architecture, not part of the out-of-scope count.
 
 The exact list above contains 16 separate audit documents plus two additional AES-adjacent baseline/security documents and the autonomous-model contract, for 16 documentation paths outside the narrow foundation package. Naming under an `ils-aes-` prefix does not by itself make payment or client-portal audits part of the autonomous runtime foundation.
