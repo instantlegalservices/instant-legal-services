@@ -40,7 +40,7 @@
     },
     {
       "if": { "properties": { "outcome": { "const": "HOLD" } }, "required": ["outcome"] },
-      "then": { "properties": { "authorized_operations": { "maxItems": 0 }, "human_approval_required": { "const": true } } }
+      "then": { "properties": { "authorized_operations": { "type": "array", "maxItems": 0 }, "human_approval_required": { "const": true } } }
     },
     {
       "if": {
@@ -55,7 +55,7 @@
       "then": {
         "properties": {
           "outcome": { "const": "HOLD" },
-          "authorized_operations": { "maxItems": 0 },
+          "authorized_operations": { "type": "array", "maxItems": 0 },
           "human_approval_required": { "const": true }
         }
       }
