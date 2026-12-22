@@ -136,3 +136,19 @@ This validator implementation does not activate an autonomous agent, access cred
 ## 10. Revalidation after workflow hardening
 
 The workflow's GitHub Actions references were subsequently changed from mutable major-version tags to exact commit-SHA pins in candidate commit `cc6dff9c75d3b93318fa0c486a54da5a87a0517b`. The previously recorded successful run predates that workflow-only change and therefore does not verify the pinned workflow revision. The candidate remains HOLD until the dedicated workflow completes successfully against a head that includes the pin change and its machine-readable evidence is retained. This distinction prevents an earlier green run from being represented as verification of later CI configuration.
+
+
+## 11. Exact-SHA verification after immutable action pinning
+
+The immutable-SHA-pinned workflow completed successfully on candidate commit `7fe310d63dbbfdc4be3058c4bfa3cbc2d6f03352`.
+
+- Workflow run: [51142370024](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51142370024)
+- Result: SUCCESS; all workflow steps completed.
+- Machine-readable evidence artifact ID: `17580349922`
+- Artifact name: `ils-aes-draft2020-schema-validation-evidence`
+- Downloaded artifact ZIP SHA-256: `274b43532c7be46332cee59a64b1853b78579daf17cbeacc715730489e1a753b`
+- Evidence status: `PASS`; 79 tests passed, 0 failed; network API attempts: 0.
+- Runtime: Node.js `v20.20.2`; Ajv `8.20.0`; ajv-formats `3.0.1`.
+- Evidence records hashes for all four schemas, all four synthetic fixtures, and the validator configuration.
+
+This closes the previously documented CI revalidation gap for the immutable action pin change. It does not close independent review, G0 human acceptance, or any runtime security gate. The artifact and evidence JSON must be reviewed independently before G0 can be accepted.
