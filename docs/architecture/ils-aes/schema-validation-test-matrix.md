@@ -118,10 +118,10 @@ G0 schema validation can pass only when:
 
 ## 9. Current evidence status
 
-- Successful exact-SHA workflow runs are recorded in the PR checks; confirm the latest run's head SHA matches the current PR head before treating its result as current.
+- The latest PR head `12bc2414f2086f8540a2ea19d60b08e5d13599b3` passed exact-SHA workflow run `51080612973` with 79 checks.
 - Ajv 8.20.0 and ajv-formats 3.0.1 were installed from the exact lockfile using `npm ci --ignore-scripts`.
 - All four schemas passed Draft 2020-12 meta-schema validation; all four matching positive fixtures passed.
-- The harness reported 42 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
+- The harness reported 79 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
 - The evidence report records candidate SHA, runtime/package versions, configuration hash, schema/fixture SHA-256 values and test IDs.
 - G0 CI checks are PASSED; final G0 acceptance remains HOLD pending independent reviewer approval and raw evidence review.
 
