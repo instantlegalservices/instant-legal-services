@@ -119,6 +119,8 @@ function negativeCases(validators, fixtures, schemas) {
   assertInvalid(task, d, 'TASK-NEG-EMPTY-ALLOWED-PATHS');
   d = clone(fixtures['task-contract']); d.budget.max_model_calls = 0;
   assertInvalid(task, d, 'TASK-NEG-BUDGET-ZERO');
+  d = clone(fixtures['task-contract']); d.budget.max_model_calls = -1;
+  assertInvalid(task, d, 'TASK-NEG-BUDGET-NEGATIVE');
   d = clone(fixtures['task-contract']); delete d.rollback_plan;
   assertInvalid(task, d, 'TASK-NEG-MISSING-ROLLBACK-PLAN');
   d = clone(fixtures['task-contract']); d.unapproved = true;
@@ -175,6 +177,8 @@ function negativeCases(validators, fixtures, schemas) {
   assertInvalid(manifest, d, 'EVIDENCE-NEG-DATE-TIME');
   d = clone(fixtures['evidence-manifest']); d.artifacts = [];
   assertInvalid(manifest, d, 'EVIDENCE-NEG-NO-ARTIFACTS');
+  d = clone(fixtures['evidence-manifest']); d.checks = [];
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-NO-CHECKS');
 
   const reviewer = validators['reviewer-report'];
   d = clone(fixtures['reviewer-report']); d.independence_check = false;
@@ -235,7 +239,9 @@ function crossDocumentChecks(fixtures) {
     ['XDOC-NEG-DUPLICATE-ARTIFACT-ID', set => { set['evidence-manifest'].artifacts.push(clone(set['evidence-manifest'].artifacts[0])); }],
     ['XDOC-NEG-DUPLICATE-CHECK-NAME', set => { set['evidence-manifest'].checks[1].name = set['evidence-manifest'].checks[0].name; }],
     ['XDOC-NEG-MISSING-REQUIRED-CHECK', set => { set['evidence-manifest'].checks = set['evidence-manifest'].checks.slice(0, 1); }],
-    ['XDOC-NEG-NONPASSING-REQUIRED-CHECK', set => { set['evidence-manifest'].checks[0].status = 'failed'; }],
+    ['XDOC-NEG-FAILED-REQUIRED-CHECK', set => { set['evidence-manifest'].checks[0].status = 'failed'; }],
+    ['XDOC-NEG-BLOCKED-REQUIRED-CHECK', set => { set['evidence-manifest'].checks[0].status = 'blocked'; }],
+    ['XDOC-NEG-SKIPPED-REQUIRED-CHECK', set => { set['evidence-manifest'].checks[0].status = 'skipped'; }],
     ['XDOC-NEG-UNAUTHORIZED-POLICY-OPERATION', set => { set['policy-decision'].authorized_operations = ['create_file']; }]
   ];
   for (const [id, mutate] of mutations) {
