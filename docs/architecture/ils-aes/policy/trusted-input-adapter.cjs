@@ -274,6 +274,40 @@ function createSyntheticPolicyVersionLedger(initialFloors = {}) {
 }
 
 
+
+function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
+  if (!snapshot || typeof snapshot !== 'object' || !snapshot.state ||
+      !Array.isArray(snapshot.history) || !witnessState || typeof witnessState !== 'object') {
+    return Object.freeze({ valid: false, reason: 'POLICY_SNAPSHOT_INVALID' });
+  }
+  const stateIds = Object.keys(snapshot.state).sort();
+  const witnessIds = Object.keys(witnessState).sort();
+  if (canonicalize(stateIds) !== canonicalize(witnessIds)) {
+    return Object.freeze({ valid: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+  }
+  for (const id of stateIds) {
+    if (canonicalize(snapshot.state[id]) !== canonicalize(witnessState[id])) {
+      return Object.freeze({ valid: false, reason: 'POLICY_ROLLBACK_REJECTED' });
+    }
+  }
+  let previousHash = '0'.repeat(64);
+  for (const entry of snapshot.history) {
+    if (!entry || typeof entry !== 'object' || typeof entry.entryHash !== 'string') {
+      return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+    }
+    const { entryHash, ...body } = entry;
+    const expected = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
+    if (body.previousHash !== previousHash || entryHash !== expected) {
+      return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+    }
+    previousHash = entryHash;
+  }
+  if (snapshot.historyHead !== previousHash) {
+    return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+  }
+  return Object.freeze({ valid: true, historyEntries: snapshot.history.length, historyHead: previousHash });
+}
+
 function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, faults = {} } = {}) {
   if (!initialState || typeof initialState !== 'object' || Array.isArray(initialState) ||
       !witnessState || typeof witnessState !== 'object' || Array.isArray(witnessState)) {
@@ -355,9 +389,10 @@ function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, 
       if (faultState.auditUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
       if (faultState.failBeforeCommit) return Object.freeze({ accepted: false, reason: 'POLICY_TRANSACTION_ABORTED' });
       const checkpoint = 'synthetic-checkpoint-' + (history.length + 1);
-      const nextHistory = [...history, Object.freeze({
-        checkpoint, previous: tuple(policyId, existing), next: proposed, idempotencyKey
-      })];
+      const previousHash = history.length ? history[history.length - 1].entryHash : '0'.repeat(64);
+      const entryBody = { checkpoint, previous: tuple(policyId, existing), next: proposed, idempotencyKey, previousHash };
+      const entryHash = crypto.createHash('sha256').update(canonicalize(entryBody)).digest('hex');
+      const nextHistory = [...history, Object.freeze({ ...entryBody, entryHash })];
       const nextIdempotency = new Map(idempotency);
       nextIdempotency.set(idempotencyKey, Object.freeze({ proposed, expectedCurrentSequence, checkpoint }));
       // One in-process state swap models an atomic transaction; it is not durable or cross-process.
@@ -387,13 +422,34 @@ function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, 
   async function historySnapshot() {
     return serialized(() => Object.freeze([...history]));
   }
+  async function verifyHistory() {
+    return serialized(() => {
+      let previousHash = '0'.repeat(64);
+      for (const entry of history) {
+        const { entryHash, ...body } = entry;
+        const expected = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
+        if (body.previousHash !== previousHash || entryHash !== expected) {
+          return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+        }
+        previousHash = entryHash;
+      }
+      return Object.freeze({ valid: true, entries: history.length, head: previousHash });
+    });
+  }
+  async function exportSnapshot() {
+    return serialized(() => Object.freeze({
+      state: Object.freeze(Object.fromEntries([...current.entries()].map(([id, row]) => [id, Object.freeze({ ...row })]))),
+      history: Object.freeze([...history]),
+      historyHead: history.length ? history[history.length - 1].entryHash : '0'.repeat(64)
+    }));
+  }
   function setFault(name, enabled) {
     if (!['witnessUnavailable', 'ledgerUnavailable', 'auditUnavailable', 'failBeforeCommit', 'loseResponseAfterCommit'].includes(name) ||
         typeof enabled !== 'boolean') return Object.freeze({ accepted: false, reason: 'FAULT_NAME_INVALID' });
     faultState[name] = enabled;
     return Object.freeze({ accepted: true });
   }
-  return Object.freeze({ advance, read, historySnapshot, setFault });
+  return Object.freeze({ advance, read, historySnapshot, verifyHistory, exportSnapshot, setFault });
 }
 
 function deepFreeze(value) {
@@ -546,4 +602,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope, createSyntheticApprovalLedger };
