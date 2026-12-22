@@ -212,3 +212,57 @@ A documentation/schema-only reconciliation was committed after the findings abov
 - Autonomous AI execution: **NOT ACTIVE**
 
 The next safe step is to reconcile reviewer/human-approval provenance and evidence-manifest integrity at the design level, then repeat the audit. Executable implementation remains blocked pending the separate test-only approval and approved offline validator approach.
+
+
+## 8. Reviewer provenance and evidence integrity reconciliation (2026-12-22)
+
+### Changes made
+
+1. Updated `schemas/reviewer-report.schema.json`:
+   - Removed `human_acceptance` and `human_approver_ref` from the machine reviewer report.
+   - Added required opaque `reviewer_identity_ref` and `implementer_identity_ref`.
+   - These references are not self-authenticating; runtime must resolve them and prove distinct principals, sessions and tool contexts.
+2. Updated `schemas/evidence-manifest.schema.json`:
+   - Requires at least one artifact.
+   - Requires every check to reference at least one artifact ID.
+   - Added explicit descriptions that artifact-ID uniqueness, reference resolution, hash verification and candidate binding require cross-document runtime validation.
+3. Added `human-approval-and-evidence-integrity-contract.md`:
+   - Separates machine reviewer report, trusted human approval record and evidence manifest.
+   - Defines exact task/hash/target/operation/expiry/revocation binding for human approval.
+   - Defines reviewer independence, immutable candidate and evidence integrity rules.
+   - Adds 20 negative test scenarios.
+
+### Verification performed
+
+- Updated reviewer and evidence schemas were fetched and JSON-parsed.
+- Selected structural changes were inspected in the fetched JSON.
+- New contract was fetched from the branch and checked for all three record types and negative test requirements.
+- No standards-compliant JSON Schema validator or runtime test suite was executed.
+- No approval service, identity provider, signing key, evidence store, dependency, workflow, credential or infrastructure was created.
+- No TEST/Production access or existing ILS working chain was changed.
+
+### Finding status
+
+| Finding | Current status |
+|---|---|
+| F-01 Production decision ambiguity | DESIGN RESOLVED; validator/runtime proof pending |
+| F-02 Lifecycle vocabulary divergence | DOCUMENTATION RESOLVED; runtime proof pending |
+| F-03 Production evidence boundary | DESIGN CLARIFIED; human release record remains external |
+| F-04 Prototype operation scope | DESIGN CLARIFIED; runtime deny proof pending |
+| F-05 Path canonicalization | OPEN — requires dedicated implementation tests |
+| F-06 Evidence integrity | DESIGN CONTRACT ADDED; runtime cross-reference/hash tests pending |
+| F-07 Reviewer/human acceptance provenance | DESIGN CONTRACT ADDED; trusted identity and approval verification pending |
+| F-08 Retry/terminal transition conflict | DOCUMENTATION RESOLVED; runtime proof pending |
+| F-09 Standards-compliant schema validation | OPEN — validator approval and execution pending |
+
+### Gate result
+
+- Reviewer/human approval design: **DOCUMENTED — runtime NOT VERIFIED**
+- Evidence integrity design: **DOCUMENTED — runtime NOT VERIFIED**
+- Specification consistency: **PARTIALLY RECONCILED — HOLD**
+- G0 schema validation: **NOT PASSED**
+- G1 policy evaluator/state machine: **NOT STARTED**
+- G2 orchestration simulator: **NOT STARTED**
+- Autonomous AI execution: **NOT ACTIVE**
+
+Next safe work: inspect schema fixtures against the changed reviewer/evidence schemas and update only synthetic fixtures/documentation as needed. No executable implementation until separately approved.
