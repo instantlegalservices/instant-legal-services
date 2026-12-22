@@ -257,14 +257,24 @@ function formatSelfTests() {
   const dateTime = ajv.compile({ $schema: DIALECT, type: 'string', format: 'date-time' });
   assertValid(dateTime, '2026-12-22T12:00:00Z', 'FORMAT-POSITIVE-RFC3339');
   assertInvalid(dateTime, '2026-02-30T25:61:00Z', 'FORMAT-NEGATIVE-INVALID-DATE');
-  const wrongDialect = { $schema: 'http://json-schema.org/draft-07/schema#', type: 'string' };
-  let rejected = false;
-  try { ajv.compile(wrongDialect); } catch (_) { rejected = true; }
-  record('DIALECT-NEG-DRAFT7-REJECTED', rejected, rejected ? 'Draft 7 schema rejected by Draft 2020-12 validator' : 'wrong dialect accepted');
-  const remote = { $schema: DIALECT, $ref: 'https://example.invalid/ils-aes/remote-schema.json' };
-  rejected = false;
-  try { ajv.compile(remote); } catch (_) { rejected = true; }
-  record('REMOTE-REF-NEG-FAIL-CLOSED', rejected, rejected ? 'unregistered remote reference rejected synchronously; no loader configured' : 'remote reference unexpectedly resolved');
+  const wrongDialects = [
+    ['DIALECT-NEG-DRAFT7-REJECTED', 'http://json-schema.org/draft-07/schema#'],
+    ['DIALECT-NEG-DRAFT2019-09-REJECTED', 'https://json-schema.org/draft/2019-09/schema']
+  ];
+  for (const [id, dialect] of wrongDialects) {
+    let rejected = false;
+    try { ajv.compile({ $schema: dialect, type: 'string' }); } catch (_) { rejected = true; }
+    record(id, rejected, rejected ? 'non-2020-12 dialect rejected by Draft 2020-12 validator' : 'wrong dialect accepted');
+  }
+  const remoteRefs = [
+    ['REMOTE-REF-NEG-HTTPS-FAIL-CLOSED', 'https://example.invalid/ils-aes/remote-schema.json'],
+    ['REMOTE-REF-NEG-HTTP-FAIL-CLOSED', 'http://example.invalid/ils-aes/remote-schema.json']
+  ];
+  for (const [id, ref] of remoteRefs) {
+    let rejected = false;
+    try { ajv.compile({ $schema: DIALECT, $ref: ref }); } catch (_) { rejected = true; }
+    record(id, rejected, rejected ? 'unregistered remote reference rejected synchronously; no loader configured' : 'remote reference unexpectedly resolved');
+  }
 }
 function installNetworkTripwires() {
   const modules = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dns'];
