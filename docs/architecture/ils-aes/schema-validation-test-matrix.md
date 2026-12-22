@@ -1,12 +1,12 @@
 # ILS-AES JSON Schema Validation Test Matrix
 
-Status: TEST DESIGN — NOT EXECUTED WITH A JSON SCHEMA VALIDATOR
+Status: EXACT-SHA DRAFT 2020-12 CI PASSED — INDEPENDENT REVIEW PENDING
 Related PR: #472
 Schema dialect: JSON Schema Draft 2020-12
 
 ## 1. Purpose
 
-Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. A standards-compliant Draft 2020-12 validator must validate every fixture against its corresponding schema before G0 can pass.
+Define positive and negative test vectors for the four ILS-AES contract schemas. JSON parsing is not JSON Schema validation. The isolated AES validator harness uses Ajv 8.20.0 and ajv-formats 3.0.1, pinned by exact versions and SHA-512 integrity in `validator/package-lock.json`. The dedicated offline CI workflow has produced successful exact-SHA runs. The matching run and evidence artifact for the latest PR head are authoritative; the evidence embeds the tested candidate SHA. G0 remains HOLD pending independent review of the raw evidence artifact.
 
 ## 2. Schemas under test
 
@@ -92,7 +92,7 @@ The following rules require deterministic runtime checks and cannot be proven by
 - policy decision is bound to the exact task-contract hash and source revision;
 - authorized paths are a subset of task allowed paths and exclude denied paths after canonicalization;
 - evidence artifact IDs referenced by checks exist exactly once;
-- candidate SHA in verifier output equals reviewer report revision and evidence manifest;
+- validator evidence candidate SHA equals the workflow's PR head SHA, while task, evidence and reviewer records bind to the same synthetic source revision;
 - reviewer identity/session is distinct from implementer;
 - approval references correspond to trusted external approval records;
 - lease is current, unrevoked and bound to the same task hash;
@@ -101,9 +101,9 @@ The following rules require deterministic runtime checks and cannot be proven by
 
 ## 7. Validator selection and execution constraints
 
-The implementation must use a standards-compliant JSON Schema Draft 2020-12 validator that is already present in the repository's approved dependency set, or use an explicitly approved test-only dependency in a separate isolated change. Do not install a package or alter lockfiles as part of this documentation change.
+The implementation uses the explicitly approved, isolated test-only dependency set: Ajv 8.20.0 and ajv-formats 3.0.1, with all direct/transitive versions and SHA-512 integrity values pinned in `validator/package-lock.json`. The root application dependency graph is unchanged.
 
-Validation must run offline with network disabled. Remote `$ref` retrieval is prohibited. Pin the validator version and enable date-time format assertions. If the repository has no suitable validator, record the dependency gap and HOLD rather than silently substituting JSON parsing or a partial hand-written validator.
+Validation runs inside a Linux network namespace with no network access. Remote `$ref` retrieval is prohibited. Date-time format assertions are enabled and verified by positive/negative vectors. The workflow fails if the network namespace cannot be created.
 
 ## 8. Acceptance criteria
 
@@ -118,17 +118,32 @@ G0 schema validation can pass only when:
 
 ## 9. Current evidence status
 
-- All four schema JSON files and four valid fixture JSON files were fetched from the PR branch and parsed as JSON successfully.
-- This confirms JSON syntax only.
-- No standards-compliant JSON Schema validator execution has been demonstrated.
-- No negative schema test suite has been executed.
-- G0 schema validation remains NOT PASSED.
+- Successful exact-SHA workflow runs are recorded in the PR checks; confirm the latest run's head SHA matches the current PR head before treating its result as current.
+- Ajv 8.20.0 and ajv-formats 3.0.1 were installed from the exact lockfile using `npm ci --ignore-scripts`.
+- All four schemas passed Draft 2020-12 meta-schema validation; all four matching positive fixtures passed.
+- The harness reported 79 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
+- The evidence report records candidate SHA, runtime/package versions, configuration hash, schema/fixture SHA-256 values and test IDs.
+- G0 CI checks are PASSED; final G0 acceptance remains HOLD pending independent reviewer approval and raw evidence review.
 
 ## 10. Detailed cross-document integrity test plan
 
-The dedicated [Cross-Document Integrity Test Plan](cross-document-integrity-test-plan.md) defines explicit EVI, REV, HAP and XDOC cases for evidence integrity, reviewer identity, human approval provenance and cross-record binding. These cases are design requirements only and have not been executed. G0/G1/G2 remain HOLD until an approved offline harness produces exact-SHA evidence.
+The dedicated [Cross-Document Integrity Test Plan](cross-document-integrity-test-plan.md) defines broader EVI, REV, HAP and XDOC requirements. This validator harness executes a bounded XDOC subset (task IDs, environment, allowed paths, revisions, reviewer/implementer identity separation, evidence references and duplicate artifact IDs). The remaining EVI/REV/HAP provenance, lease, approval-record and trusted-time tests remain design-only and are not proven by this schema CI run.
 
 
 ## 11. Validator selection contract
 
-The [Draft 2020-12 Validator Selection and Offline Execution Contract](draft-2020-12-validator-selection-and-offline-execution-contract.md) records the read-only dependency inventory, candidate validator families, required offline configuration, format assertions, negative self-tests and G0 acceptance evidence. No validator is currently selected or executed; this section does not authorize a dependency or workflow change.
+The [Draft 2020-12 Validator Selection and Offline Execution Contract](draft-2020-12-validator-selection-and-offline-execution-contract.md) records the selected Ajv implementation, exact dependency pins, offline configuration, format assertions, negative self-tests and current G0 evidence/review status.
+
+
+## 12. Implemented validator harness coverage
+
+The isolated harness in `scripts/validate-json-schemas.cjs` executes:
+- Draft 2020-12 meta-schema validation for all four schemas using Ajv's bundled meta-schema.
+- Positive validation of all four synthetic fixtures.
+- Schema-level negative cases for required fields, unknown properties, identifiers, paths, budgets, enums, conditionals, date-time values, SHA-256 shape, production restrictions, redaction attestations and reviewer approval constraints.
+- Format assertion self-tests with valid and invalid RFC 3339 date-time vectors.
+- Draft 7 dialect rejection and fail-closed unknown remote `$ref` test.
+- Deterministic cross-document checks for task IDs, environment, allowed paths, source/review revisions, reviewer identity separation and evidence artifact references.
+- Machine-readable evidence containing the exact candidate SHA, runtime/package versions, configuration hash, schema/fixture SHA-256 values, test IDs, outcomes and intercepted network-attempt count.
+
+The dedicated workflow installs dependencies before validation, then runs the harness inside a Linux network namespace with no network access. Failure to create the namespace fails the job. The harness does not call a remote schema loader and does not have credentials or write permissions.

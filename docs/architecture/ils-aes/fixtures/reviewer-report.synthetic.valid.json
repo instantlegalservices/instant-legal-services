@@ -7,7 +7,7 @@
   "reviewed_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
   "findings": [],
   "checks_reviewed": [
-    "schema-json-parse",
+    "schema-validation",
     "synthetic-policy-tests"
   ],
   "recommendation": "approve_for_next_gate",
