@@ -652,3 +652,34 @@ test('shared synthetic coordinator rejects a stale client expected sequence', as
   const stale = await b.advance(f.verified, 1, 'client-B');
   assert.equal(stale.reason, 'POLICY_CAS_CONFLICT');
 });
+
+test('recreating a client id fences the stale client from reads and writes', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const stale = coordinator.createClient('worker-7');
+  const replacement = coordinator.createClient('worker-7');
+  assert.ok(replacement.epoch > stale.epoch);
+  const staleRead = await stale.read(f.bundle.policy_id);
+  assert.equal(staleRead.reason, 'POLICY_CLIENT_FENCED');
+  const staleWrite = await stale.advance(f.verified, 1, 'stale-worker-write');
+  assert.equal(staleWrite.reason, 'POLICY_CLIENT_FENCED');
+  const accepted = await replacement.advance(f.verified, 1, 'replacement-worker-write');
+  assert.equal(accepted.accepted, true);
+});
+test('client epochs are isolated by client identity', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const workerA = coordinator.createClient('worker-A');
+  const workerB = coordinator.createClient('worker-B');
+  const result = await workerB.advance(f.verified, 1, 'worker-B-advance');
+  assert.equal(result.accepted, true);
+  const workerARead = await workerA.read(f.bundle.policy_id);
+  assert.equal(workerARead.available, true);
+  assert.equal(workerARead.current.sequence, 2);
+});
