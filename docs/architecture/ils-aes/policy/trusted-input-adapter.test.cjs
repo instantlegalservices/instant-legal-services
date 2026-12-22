@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -608,4 +608,47 @@ test('current synthetic snapshot verifies against matching witness and history h
   const result = verifySyntheticPolicyLedgerSnapshot(snapshot, witness);
   assert.equal(result.valid, true);
   assert.equal(result.historyEntries, 1);
+});
+
+test('independent synthetic ledger clients share one CAS winner', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const clientA = coordinator.createClient('client-A');
+  const clientB = coordinator.createClient('client-B');
+  assert.notEqual(clientA, clientB);
+  const results = await Promise.all([
+    clientA.advance(f.verified, 1, 'client-A-advance'),
+    clientB.advance(f.verified, 1, 'client-B-advance')
+  ]);
+  assert.equal(results.filter(x => x.accepted).length, 1);
+  assert.equal(results.filter(x => x.reason === 'POLICY_CAS_CONFLICT').length, 1);
+  assert.equal((await clientA.read(f.bundle.policy_id)).current.sequence, 2);
+  assert.equal((await clientB.read(f.bundle.policy_id)).current.sequence, 2);
+  assert.equal((await coordinator.historySnapshot()).length, 1);
+});
+test('shared synthetic coordinator rejects forged attestation from another client', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const client = coordinator.createClient('client-A');
+  const forged = { ...f.verified };
+  const result = await client.advance(forged, 1, 'forged-client-attempt');
+  assert.equal(result.reason, 'POLICY_LEDGER_INPUT_INVALID');
+});
+test('shared synthetic coordinator rejects a stale client expected sequence', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const a = coordinator.createClient('client-A');
+  const b = coordinator.createClient('client-B');
+  assert.equal((await a.advance(f.verified, 1, 'client-A')).accepted, true);
+  const stale = await b.advance(f.verified, 1, 'client-B');
+  assert.equal(stale.reason, 'POLICY_CAS_CONFLICT');
 });
