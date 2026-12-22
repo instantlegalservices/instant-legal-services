@@ -66,9 +66,15 @@ The shared in-memory coordinator now assigns a monotonically increasing local ep
 
 This is a process-local simulation only. Epoch state is volatile and shared only within one coordinator instance. It does not protect against another process, host, restored snapshot, coordinator restart, compromised identity, or stale network request crossing a real service boundary. A production fencing token must be authenticated, monotonic across restarts, durably checked by the storage authority on every mutation, and anchored independently against rollback. No such external authority is implemented here.
 
+## Restart-aware witness simulation — still process-local
+
+The latest synthetic harness adds `createSyntheticRestartWitness` and `createSyntheticRestartAwareCoordinator`. It keeps a module-private witness state separate from coordinator instances, rejects a stale pre-advance snapshot after the witness advances, and increments client epochs so an old client is fenced when a coordinator instance is recreated. Tests also reject a forged witness-authority object and verify that a matching current snapshot can seed a replacement coordinator.
+
+The word “restart” here means **coordinator-instance recreation inside the same Node.js process only**. The witness state is held in a module-private `WeakMap`; it is volatile memory, not a durable or external security domain, not cryptographically authenticated, and not rollback-proof across an actual process restart. The recovery snapshot in this simulation carries current policy state only; this restart test does not demonstrate restoration of transition history or idempotency records. These tests must not be described as durable recovery, distributed fencing, or an independent witness service.
+
 ## Latest offline CI evidence
 
-At candidate revision `32e96d64318886e7c58820a4a42720bd7c8e8683`, workflow run [51128444024](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51128444024) completed successfully: 113 tests passed, 0 failed, and network interception count was 0. The workflow uploaded artifact `17577810087` (ZIP SHA-256 `2b0540aaed9c107afe263070811125ffb8b858eac1767ef6934ec3e697964344`). This validates only the offline synthetic suite, not real multi-process fencing, durable witness checkpoints, process restart recovery, or production storage guarantees.
+At candidate code/test revision `b865490f9bffc713ee845678f3392d8ebffcbdce`, workflow run [51134014866](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51134014866) completed successfully: **117 tests passed, 0 failed**, and network interception count was **0**. The workflow uploaded artifact `17580550271` (ZIP SHA-256 `67258641093f43c83731839c99b5d2812771e9a33a66faf40238d6aeb08fda80`). The test job ran in a network-disabled namespace. This validates only the offline synthetic suite; it does not validate a real independent witness, durable storage, actual process restart recovery, cross-host fencing, or production security guarantees.
 
 ## Gate
 
