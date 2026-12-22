@@ -57,7 +57,7 @@ function fixture() {
       publicKeyPem: pair.publicKey.export({ type: 'spki', format: 'pem' })
     }
   };
-  return { task, envelope, context, keyRegistry };
+  return { task, envelope, context, keyRegistry, pair };
 }
 
 test('duplicate object keys are rejected before JSON parsing', () => {
@@ -168,12 +168,19 @@ test('concurrent replay attempts allow exactly one process-local consume', async
   assert.equal(results.filter(x => x.accepted).length, 1);
   assert.equal(results.filter(x => x.reason === 'APPROVAL_REPLAY').length, 31);
 });
-test('nonce reuse across different approval ids is rejected', () => {
+test('nonce reuse across different signed approval ids is rejected', () => {
+  const f = fixture();
   const ledger = createSyntheticApprovalLedger();
-  const first = { verified: true, verification: 'signature_and_static_scope_only', approvalId: 'a1', nonce: 'shared', expiresAt: '2026-12-22T10:10:00Z' };
-  const second = { ...first, approvalId: 'a2' };
-  assert.equal(ledger.consume(first, '2026-12-22T10:05:00Z').accepted, true);
-  assert.equal(ledger.consume(second, '2026-12-22T10:05:00Z').reason, 'APPROVAL_REPLAY');
+  const first = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const secondEnvelope = { ...f.envelope, approval_id: 'approval-test-002' };
+  secondEnvelope.signature = crypto.sign(null, Buffer.from(canonicalize(
+    Object.fromEntries(Object.entries(secondEnvelope).filter(([key]) => key !== 'signature'))
+  )), f.pair.privateKey).toString('base64url');
+  const second = verifyApprovalEnvelope(secondEnvelope, f.context, f.keyRegistry);
+  assert.equal(first.verified, true);
+  assert.equal(second.verified, true);
+  assert.equal(ledger.consume(first, f.context.now).accepted, true);
+  assert.equal(ledger.consume(second, f.context.now).reason, 'APPROVAL_REPLAY');
 });
 test('revocation blocks consumption and later use', () => {
   const f = fixture();
