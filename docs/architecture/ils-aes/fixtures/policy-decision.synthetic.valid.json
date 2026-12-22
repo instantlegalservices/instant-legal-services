@@ -5,11 +5,20 @@
   "outcome": "ALLOW",
   "evaluated_at": "2026-12-22T12:00:00Z",
   "policy_version": "synthetic-policy-1.0.0",
-  "reason_codes": ["SYNTHETIC_SCOPE_MATCH", "READ_ONLY_OPERATION"],
-  "authorized_operations": ["read", "analyze", "run_unit_tests"],
+  "reason_codes": [
+    "SYNTHETIC_SCOPE_MATCH",
+    "READ_ONLY_OPERATION"
+  ],
+  "authorized_operations": [
+    "read",
+    "analyze",
+    "run_unit_tests"
+  ],
   "constraints": {
     "environment": "synthetic",
-    "allowed_paths": ["docs/architecture/ils-aes/fixtures/"],
+    "allowed_paths": [
+      "docs/architecture/ils-aes/fixtures"
+    ],
     "network": "deny_all",
     "max_runtime_seconds": 180
   },
