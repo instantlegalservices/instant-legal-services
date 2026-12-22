@@ -5,6 +5,7 @@ on:
     branches:
       - ai/ils-autonomous-engineering-foundation-20261222
     paths:
+      - "docs/architecture/ils-aes/*.md"
       - "docs/architecture/ils-aes/schemas/**"
       - "docs/architecture/ils-aes/fixtures/**"
       - "docs/architecture/ils-aes/scripts/validate-json-schemas.cjs"
