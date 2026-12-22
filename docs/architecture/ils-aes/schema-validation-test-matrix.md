@@ -92,7 +92,7 @@ The following rules require deterministic runtime checks and cannot be proven by
 - policy decision is bound to the exact task-contract hash and source revision;
 - authorized paths are a subset of task allowed paths and exclude denied paths after canonicalization;
 - evidence artifact IDs referenced by checks exist exactly once;
-- candidate SHA in verifier output equals reviewer report revision and evidence manifest;
+- validator evidence candidate SHA equals the workflow's PR head SHA, while task, evidence and reviewer records bind to the same synthetic source revision;
 - reviewer identity/session is distinct from implementer;
 - approval references correspond to trusted external approval records;
 - lease is current, unrevoked and bound to the same task hash;
@@ -121,7 +121,7 @@ G0 schema validation can pass only when:
 - Successful exact-SHA workflow runs are recorded in the PR checks; confirm the latest run's head SHA matches the current PR head before treating its result as current.
 - Ajv 8.20.0 and ajv-formats 3.0.1 were installed from the exact lockfile using `npm ci --ignore-scripts`.
 - All four schemas passed Draft 2020-12 meta-schema validation; all four matching positive fixtures passed.
-- The harness reported 42 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
+- The harness reported 79 passing checks covering schema negatives, RFC 3339 format assertions, Draft 7 rejection, remote-reference fail-closed behavior, cross-document integrity and network isolation.
 - The evidence report records candidate SHA, runtime/package versions, configuration hash, schema/fixture SHA-256 values and test IDs.
 - G0 CI checks are PASSED; final G0 acceptance remains HOLD pending independent reviewer approval and raw evidence review.
 
