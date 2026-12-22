@@ -56,8 +56,11 @@ No partial authorization: if any requested operation is not permitted, the evalu
 
 ## 6. Path normalization contract
 
-Before matching paths: decode once using strict UTF-8; reject NUL and control characters; convert separators to the platform's canonical separator; reject absolute paths, drive prefixes, UNC paths, empty segments, `.` and `..` segments; resolve symlinks within the disposable workspace and reject any resolution outside its root. Compare canonical paths against exact allow/deny rules. Deny rules take precedence over allow rules. Prefix matching must be segment-aware, never raw string-prefix matching.
+The detailed path security contract is defined in [Path Canonicalization and Workspace Containment Contract](path-canonicalization-security-contract.md). This section is a summary, not a weaker alternative.
 
+The initial prototype accepts only strict UTF-8 relative paths using a narrow ASCII segment grammar and forward slashes. Reject absolute, drive, UNC/device, backslash, empty, dot/dot-dot, percent-encoded, control, Unicode-lookalike, reserved-device-name and over-limit paths; do not repair or silently normalize ambiguous input.
+
+A trusted workspace adapter must resolve paths beneath a task-private workspace root, reject symlinks/junctions/mounts/reparse points and verify containment at operation time. Deny rules precede allow rules; matching is segment-aware. Raw string-prefix checks and one-time realpath checks are insufficient. If race-resistant containment cannot be established, disable filesystem-backed operations and use the in-memory simulator only.
 ## 7. Output and audit
 
 Return a Policy Decision conforming to `schemas/policy-decision.schema.json`. Include stable reason codes, exact authorized operations, policy version, trusted evaluation time, and bounded constraints. Log the decision ID, task ID, source revision, policy version, outcome, and evidence references. Do not log secrets, raw customer data, prompts containing sensitive data, or unrestricted file contents.
