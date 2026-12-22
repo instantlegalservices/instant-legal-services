@@ -37,8 +37,8 @@ DECLARE
   v_payment_29 uuid;
   v_payment_220 uuid;
   v_crm_status text;
-  v_utr_29 text := 'ILS-CHALLAN-SYNTHETIC-UTR-29-'||replace(gen_random_uuid()::text,'-','');
-  v_utr_220 text := 'ILS-CHALLAN-SYNTHETIC-UTR-220-'||replace(gen_random_uuid()::text,'-','');
+  v_utr_29 text := 'CHL29'||replace(gen_random_uuid()::text,'-','');
+  v_utr_220 text := 'CHL220'||replace(gen_random_uuid()::text,'-','');
 BEGIN
   BEGIN
     SELECT user_id INTO v_admin
