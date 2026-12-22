@@ -166,3 +166,49 @@ This audit did not:
 - Autonomous AI execution: **NOT ACTIVE**
 
 The next engineering change should reconcile the policy/state-machine documents without changing runtime code, then repeat this audit against the exact resulting commit.
+
+
+## 7. Follow-up reconciliation (2026-12-22)
+
+A documentation/schema-only reconciliation was committed after the findings above.
+
+### Changes made
+
+1. **F-01 — Production boundary:** updated `schemas/policy-decision.schema.json` so that when `constraints.environment=production`, the decision must have `outcome=HOLD`, an empty `authorized_operations` array, and `human_approval_required=true`. The evaluator spec continues to prohibit Production ALLOW. This is a schema-level constraint; it has not yet been tested with a standards-compliant validator or runtime evaluator.
+2. **F-02 / F-08 — Canonical lifecycle:** updated `deterministic-policy-evaluator-and-task-state-machine.md` to make `task-state-machine-spec.md` authoritative. The canonical states are RECEIVED, NORMALIZED, TRIAGED, PLANNED, AUTHORIZED, WORKSPACE_READY, IMPLEMENTING, VERIFYING, REVIEWING and DELIVERABLE, with the terminal states defined in that specification. FAILED→PLANNED is explicitly prohibited; terminal retry requires a new task ID. The two bounded non-terminal repair transitions remain governed by the canonical state-machine specification.
+3. **F-03 — Production evidence:** clarified that autonomous evidence manifests cannot target Production; human-only Production release evidence is external to the autonomous evidence manifest.
+4. **F-04 — Initial prototype operations:** clarified that create/update operations are in-memory simulation only and open_pull_request is denied in the initial prototype.
+5. **F-05 through F-09:** remain open and require implementation-level tests, schema design work or approved validator execution as specified above.
+
+### Verification performed
+
+- Updated policy-decision schema was fetched from the branch and parsed as JSON successfully.
+- The fetched schema contains the Production conditional requiring HOLD, zero authorized operations and human approval.
+- Updated combined policy/lifecycle document was fetched and checked for the Production HOLD rule, canonical state sequence, prohibition on FAILED→PLANNED and initial prototype PR denial.
+- These checks confirm file retrieval, JSON syntax and presence of selected text only. They do NOT establish JSON Schema Draft 2020-12 validity or behavior.
+- No standards-compliant validator, negative test suite, policy evaluator or state-machine implementation was run.
+- No workflow, dependency, credential, runner, infrastructure, Supabase project, Production service or existing ILS working chain was changed.
+
+### Updated finding status
+
+| Finding | Status after reconciliation |
+|---|---|
+| F-01 Production decision ambiguity | DESIGN RESOLVED; validator/runtime proof pending |
+| F-02 Lifecycle vocabulary divergence | DOCUMENTATION RESOLVED by canonical reference; runtime proof pending |
+| F-03 Production evidence boundary | DESIGN CLARIFIED; external human evidence contract still pending |
+| F-04 Prototype operation scope | DESIGN CLARIFIED; runtime deny proof pending |
+| F-05 Path canonicalization | OPEN |
+| F-06 Evidence integrity | OPEN |
+| F-07 Reviewer/human acceptance provenance | OPEN |
+| F-08 Retry/terminal transition conflict | DOCUMENTATION RESOLVED by canonical reference; runtime proof pending |
+| F-09 Standards-compliant schema validation | OPEN |
+
+### Gate result
+
+- Specification consistency: **PARTIALLY RECONCILED — HOLD**
+- G0 schema validation: **NOT PASSED**
+- G1 policy evaluator/state machine: **NOT STARTED**
+- G2 orchestration simulator: **NOT STARTED**
+- Autonomous AI execution: **NOT ACTIVE**
+
+The next safe step is to reconcile reviewer/human-approval provenance and evidence-manifest integrity at the design level, then repeat the audit. Executable implementation remains blocked pending the separate test-only approval and approved offline validator approach.
