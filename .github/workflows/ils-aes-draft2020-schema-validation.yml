@@ -55,6 +55,7 @@ jobs:
           NODE_BIN="$(command -v node)"
           sudo unshare --net --mount-proc -- env \
             EVIDENCE_OUT="$GITHUB_WORKSPACE/artifacts/ils-aes-schema-validation-evidence.json" \
+            CANDIDATE_SHA="${{ github.event.pull_request.head.sha || github.sha }}" \
             "$NODE_BIN" docs/architecture/ils-aes/scripts/validate-json-schemas.cjs
 
       - name: Upload machine-readable validation evidence
