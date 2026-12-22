@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, verifyApprovalEnvelope,
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, createSyntheticSignedCheckpoint, verifySyntheticSignedCheckpoint, isVerifiedSyntheticCheckpoint, verifyApprovalEnvelope,
   createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
@@ -739,4 +739,135 @@ test('restart-aware witness is separate from coordinator state across instances'
   });
   const reader = b.createClient('worker-B');
   assert.equal((await reader.read(f.bundle.policy_id)).current.sequence, 2);
+});
+
+
+function signedCheckpointFixture() {
+  const signer = crypto.generateKeyPairSync('ed25519');
+  const other = crypto.generateKeyPairSync('ed25519');
+  const payload = {
+    checkpoint_id: 'checkpoint-test-0007',
+    witness_id: 'synthetic-witness-A',
+    policy_id: 'ils-aes-policy',
+    sequence: 7,
+    version: '1.7.0',
+    digest: '7'.repeat(64),
+    epoch: 3,
+    previous_checkpoint_hash: '6'.repeat(64),
+    issued_at: '2026-12-22T18:00:00Z'
+  };
+  const envelope = createSyntheticSignedCheckpoint(
+    payload, 'ephemeral-checkpoint-key',
+    signer.privateKey.export({ type: 'pkcs8', format: 'pem' })
+  );
+  const keyRegistry = {
+    'ephemeral-checkpoint-key': {
+      algorithm: 'Ed25519',
+      purpose: 'ils-aes-policy-checkpoint',
+      status: 'active',
+      not_before: '2026-12-22T17:00:00Z',
+      expires_at: '2026-12-23T18:00:00Z',
+      publicKeyPem: signer.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+  const context = {
+    witnessId: payload.witness_id,
+    policyId: payload.policy_id,
+    expectedSequence: 7,
+    minimumSequence: 7,
+    expectedPreviousCheckpointHash: payload.previous_checkpoint_hash,
+    now: '2026-12-22T18:05:00Z'
+  };
+  return { signer, other, payload, envelope, keyRegistry, context };
+}
+
+test('valid ephemeral Ed25519 checkpoint verifies against exact witness and chain context', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, true);
+  assert.equal(result.sequence, 7);
+  assert.equal(isVerifiedSyntheticCheckpoint(result), true);
+});
+
+test('checkpoint payload tampering is rejected by signature verification', () => {
+  const f = signedCheckpointFixture();
+  const tampered = { ...f.envelope, payload: { ...f.payload, digest: '8'.repeat(64) } };
+  const result = verifySyntheticSignedCheckpoint(tampered, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
+});
+
+test('checkpoint signed by a different key is rejected', () => {
+  const f = signedCheckpointFixture();
+  const wrongRegistry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key'],
+      publicKeyPem: f.other.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, wrongRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
+});
+
+test('stale checkpoint sequence is rejected against the expected next sequence', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedSequence: 8, minimumSequence: 8
+  }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_STALE_OR_REPLAYED');
+});
+
+test('replaying an already accepted checkpoint is rejected by advanced sequence context', () => {
+  const f = signedCheckpointFixture();
+  const first = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(first.verified, true);
+  const replay = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedSequence: 8, minimumSequence: 8,
+    expectedPreviousCheckpointHash: '9'.repeat(64)
+  }, f.keyRegistry);
+  assert.equal(replay.verified, false);
+  assert.equal(replay.reason, 'CHECKPOINT_STALE_OR_REPLAYED');
+});
+
+test('checkpoint previous-hash mismatch is rejected', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, expectedPreviousCheckpointHash: 'a'.repeat(64)
+  }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_CHAIN_MISMATCH');
+});
+
+test('checkpoint witness or policy substitution is rejected', () => {
+  const f = signedCheckpointFixture();
+  const result = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, witnessId: 'other-witness'
+  }, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SCOPE_MISMATCH');
+});
+
+test('checkpoint key with wrong purpose or revoked status is rejected', () => {
+  const f = signedCheckpointFixture();
+  const registry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key'],
+      purpose: 'ils-aes-human-approval',
+      status: 'revoked'
+    }
+  };
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
+test('forged checkpoint attestation copy has no private verification provenance', () => {
+  const f = signedCheckpointFixture();
+  const verified = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(isVerifiedSyntheticCheckpoint(verified), true);
+  assert.equal(isVerifiedSyntheticCheckpoint({ ...verified }), false);
 });
