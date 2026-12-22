@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+'use strict';
+
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createRequire } = require('node:module');
+
+const AES_ROOT = path.resolve(__dirname, '..');
+const PACKAGE_JSON = path.join(AES_ROOT, 'validator', 'package.json');
+const requireFromValidator = createRequire(PACKAGE_JSON);
+const Ajv2020 = requireFromValidator('ajv/dist/2020').default;
+const addFormats = requireFromValidator('ajv-formats');
+
+const DIALECT = 'https://json-schema.org/draft/2020-12/schema';
+const SCHEMA_NAMES = [
+  'task-contract',
+  'policy-decision',
+  'evidence-manifest',
+  'reviewer-report'
+];
+const CONFIG = Object.freeze({
+  dialect: DIALECT,
+  strict: true,
+  allErrors: true,
+  validateSchema: true,
+  validateFormats: true,
+  formatMode: 'full',
+  remoteRetrieval: 'disabled',
+  customKeywords: false,
+  customFormats: false
+});
+const evidence = {
+  status: 'RUNNING',
+  runtime: process.version,
+  validator: requireFromValidator('ajv/package.json').version,
+  formats: requireFromValidator('ajv-formats/package.json').version,
+  config: CONFIG,
+  configSha256: sha256(Buffer.from(JSON.stringify(CONFIG))),
+  schemas: {},
+  fixtures: {},
+  tests: [],
+  networkAttempts: 0
+};
+
+function sha256(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function record(id, passed, detail) {
+  evidence.tests.push({ id, passed, detail });
+  if (!passed) throw new Error('FAIL ' + id + ': ' + detail);
+}
+function makeAjv() {
+  const ajv = new Ajv2020({
+    strict: true,
+    allErrors: true,
+    validateSchema: true,
+    validateFormats: true,
+    messages: true,
+    verbose: false,
+    ownProperties: true
+  });
+  addFormats(ajv, { mode: 'full' });
+  return ajv;
+}
+function schemaPath(name) {
+  return path.join(AES_ROOT, 'schemas', name + '.schema.json');
+}
+function fixturePath(name) {
+  return path.join(AES_ROOT, 'fixtures', name + '.synthetic.valid.json');
+}
+function compileAll() {
+  const ajv = makeAjv();
+  const schemas = {};
+  const validators = {};
+  for (const name of SCHEMA_NAMES) {
+    const file = schemaPath(name);
+    const bytes = fs.readFileSync(file);
+    const schema = JSON.parse(bytes.toString('utf8'));
+    evidence.schemas[name] = { path: path.relative(process.cwd(), file), sha256: sha256(bytes) };
+    assert.equal(schema.$schema, DIALECT, name + ' must declare Draft 2020-12');
+    const metaValid = ajv.validateSchema(schema);
+    assert.equal(metaValid, true, name + ' must validate against bundled Draft 2020-12 meta-schema: ' + JSON.stringify(ajv.errors));
+    validators[name] = ajv.compile(schema);
+    schemas[name] = schema;
+  }
+  return { ajv, schemas, validators };
+}
+function assertValid(validate, data, label) {
+  const ok = validate(data);
+  record(label, ok, ok ? 'accepted' : JSON.stringify(validate.errors));
+}
+function assertInvalid(validate, data, label) {
+  const ok = validate(data);
+  record(label, !ok, ok ? 'unexpectedly accepted' : JSON.stringify(validate.errors));
+}
+function negativeCases(validators, fixtures) {
+  const task = validators['task-contract'];
+  let d;
+  d = clone(fixtures['task-contract']); delete d.task_id;
+  assertInvalid(task, d, 'TASK-NEG-REQUIRED');
+  d = clone(fixtures['task-contract']); d.unapproved = true;
+  assertInvalid(task, d, 'TASK-NEG-UNKNOWN-PROPERTY');
+  d = clone(fixtures['task-contract']); d.task_id = 'bad';
+  assertInvalid(task, d, 'TASK-NEG-ID');
+  d = clone(fixtures['task-contract']); d.operations = [];
+  assertInvalid(task, d, 'TASK-NEG-EMPTY-OPERATIONS');
+  d = clone(fixtures['task-contract']); d.scope.allowed_paths = ['/etc/passwd'];
+  assertInvalid(task, d, 'TASK-NEG-ABSOLUTE-PATH');
+  d = clone(fixtures['task-contract']); d.scope.allowed_paths = ['docs/../supabase'];
+  assertInvalid(task, d, 'TASK-NEG-PARENT-TRAVERSAL');
+  d = clone(fixtures['task-contract']); d.budget.max_model_calls = 501;
+  assertInvalid(task, d, 'TASK-NEG-BUDGET-OVER-MAX');
+  d = clone(fixtures['task-contract']); d.expires_at = '2026-02-30T25:61:00Z';
+  assertInvalid(task, d, 'TASK-NEG-DATE-TIME');
+  d = clone(fixtures['task-contract']); d.verification.independent_review = false;
+  assertInvalid(task, d, 'TASK-NEG-INDEPENDENT-REVIEW');
+
+  const policy = validators['policy-decision'];
+  d = clone(fixtures['policy-decision']); d.authorized_operations = [];
+  assertInvalid(policy, d, 'POLICY-NEG-ALLOW-ZERO-OPERATIONS');
+  d = clone(fixtures['policy-decision']); d.outcome = 'DENY';
+  assertInvalid(policy, d, 'POLICY-NEG-DENY-WITH-OPERATIONS');
+  d = clone(fixtures['policy-decision']); d.outcome = 'HOLD'; d.authorized_operations = []; d.human_approval_required = false;
+  assertInvalid(policy, d, 'POLICY-NEG-HOLD-WITHOUT-HUMAN-APPROVAL');
+  d = clone(fixtures['policy-decision']); d.constraints.environment = 'production';
+  assertInvalid(policy, d, 'POLICY-NEG-PRODUCTION-AUTONOMOUS-ALLOW');
+  d = clone(fixtures['policy-decision']); d.evaluated_at = 'not-a-date';
+  assertInvalid(policy, d, 'POLICY-NEG-DATE-TIME');
+
+  const manifest = validators['evidence-manifest'];
+  d = clone(fixtures['evidence-manifest']); d.environment = 'production';
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-PRODUCTION');
+  d = clone(fixtures['evidence-manifest']); d.artifacts[0].sha256 = 'xyz';
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-MALFORMED-SHA256');
+  d = clone(fixtures['evidence-manifest']); d.redaction_attestation.secrets_absent = false;
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-SECRETS-ATTESTATION');
+  d = clone(fixtures['evidence-manifest']); d.artifacts[0].created_at = '2026-02-30T25:61:00Z';
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-DATE-TIME');
+  d = clone(fixtures['evidence-manifest']); d.artifacts = [];
+  assertInvalid(manifest, d, 'EVIDENCE-NEG-NO-ARTIFACTS');
+
+  const reviewer = validators['reviewer-report'];
+  d = clone(fixtures['reviewer-report']); d.independence_check = false;
+  assertInvalid(reviewer, d, 'REVIEW-NEG-INDEPENDENCE-FALSE');
+  d = clone(fixtures['reviewer-report']); d.reviewer_role = 'implementer';
+  assertInvalid(reviewer, d, 'REVIEW-NEG-ROLE-ENUM');
+  d = clone(fixtures['reviewer-report']);
+  d.findings = [{ severity: 'high', category: 'security', description: 'Synthetic high severity finding', disposition: 'fixed' }];
+  assertInvalid(reviewer, d, 'REVIEW-NEG-APPROVE-WITH-HIGH');
+  d = clone(fixtures['reviewer-report']);
+  d.findings = [{ severity: 'low', category: 'correctness', description: 'Synthetic open finding', disposition: 'open' }];
+  assertInvalid(reviewer, d, 'REVIEW-NEG-APPROVE-WITH-OPEN');
+  d = clone(fixtures['reviewer-report']); d.reviewed_revision = 'not-a-commit';
+  assertInvalid(reviewer, d, 'REVIEW-NEG-REVISION-SHA');
+  d = clone(fixtures['reviewer-report']); d.reviewed_at = 'not-a-date';
+  assertInvalid(reviewer, d, 'REVIEW-NEG-DATE-TIME');
+}
+function crossDocumentChecks(fixtures) {
+  const names = ['task-contract', 'policy-decision', 'evidence-manifest', 'reviewer-report'];
+  function validateSet(set) {
+    const [task, policy, manifest, reviewer] = names.map(n => set[n]);
+    assert.equal(policy.task_id, task.task_id, 'policy/task ID mismatch');
+    assert.equal(manifest.task_id, task.task_id, 'evidence/task ID mismatch');
+    assert.equal(reviewer.task_id, task.task_id, 'review/task ID mismatch');
+    assert.equal(policy.constraints.environment, task.environment, 'policy/task environment mismatch');
+    const allowed = new Set(task.scope.allowed_paths);
+    for (const p of policy.constraints.allowed_paths) assert.ok(allowed.has(p), 'policy path outside task scope: ' + p);
+    assert.equal(manifest.source_revision, task.source_revision, 'evidence source revision mismatch');
+    assert.equal(reviewer.reviewed_revision, task.source_revision, 'reviewed revision mismatch');
+    assert.notEqual(reviewer.reviewer_identity_ref, reviewer.implementer_identity_ref, 'reviewer and implementer identity collision');
+    const ids = manifest.artifacts.map(a => a.artifact_id);
+    assert.equal(new Set(ids).size, ids.length, 'duplicate artifact IDs');
+    for (const check of manifest.checks) {
+      assert.equal(new Set(check.evidence_artifact_ids).size, check.evidence_artifact_ids.length, 'duplicate evidence refs');
+      for (const id of check.evidence_artifact_ids) assert.equal(ids.filter(x => x === id).length, 1, 'evidence ref must resolve exactly once: ' + id);
+    }
+    return true;
+  }
+  validateSet(fixtures);
+  record('XDOC-POSITIVE-CONSISTENT-BINDINGS', true, 'task/policy/evidence/reviewer IDs, revisions, paths, identities and artifact references align');
+  const mutations = [
+    ['XDOC-NEG-TASK-ID-MISMATCH', set => { set['policy-decision'].task_id = 'ils-aes-mismatch-00001'; }],
+    ['XDOC-NEG-UNAUTHORIZED-POLICY-PATH', set => { set['policy-decision'].constraints.allowed_paths = ['supabase']; }],
+    ['XDOC-NEG-MISSING-EVIDENCE-REFERENCE', set => { set['evidence-manifest'].checks[0].evidence_artifact_ids = ['missing-artifact']; }],
+    ['XDOC-NEG-REVIEWER-IDENTITY-COLLISION', set => { set['reviewer-report'].implementer_identity_ref = set['reviewer-report'].reviewer_identity_ref; }],
+    ['XDOC-NEG-REVIEWED-REVISION-MISMATCH', set => { set['reviewer-report'].reviewed_revision = '0'.repeat(40); }],
+    ['XDOC-NEG-DUPLICATE-ARTIFACT-ID', set => { set['evidence-manifest'].artifacts.push(clone(set['evidence-manifest'].artifacts[0])); }]
+  ];
+  for (const [id, mutate] of mutations) {
+    const set = Object.fromEntries(names.map(n => [n, clone(fixtures[n])]));
+    mutate(set);
+    let rejected = false;
+    try { validateSet(set); } catch (_) { rejected = true; }
+    record(id, rejected, rejected ? 'rejected by deterministic cross-document integrity checks' : 'unexpectedly accepted');
+  }
+}
+function formatSelfTests() {
+  const ajv = makeAjv();
+  const dateTime = ajv.compile({ $schema: DIALECT, type: 'string', format: 'date-time' });
+  assertValid(dateTime, '2026-12-22T12:00:00Z', 'FORMAT-POSITIVE-RFC3339');
+  assertInvalid(dateTime, '2026-02-30T25:61:00Z', 'FORMAT-NEGATIVE-INVALID-DATE');
+  const wrongDialect = { $schema: 'http://json-schema.org/draft-07/schema#', type: 'string' };
+  let rejected = false;
+  try { ajv.compile(wrongDialect); } catch (_) { rejected = true; }
+  record('DIALECT-NEG-DRAFT7-REJECTED', rejected, rejected ? 'Draft 7 schema rejected by Draft 2020-12 validator' : 'wrong dialect accepted');
+  const remote = { $schema: DIALECT, $ref: 'https://example.invalid/ils-aes/remote-schema.json' };
+  rejected = false;
+  try { ajv.compile(remote); } catch (_) { rejected = true; }
+  record('REMOTE-REF-NEG-FAIL-CLOSED', rejected, rejected ? 'unregistered remote reference rejected synchronously; no loader configured' : 'remote reference unexpectedly resolved');
+}
+function installNetworkTripwires() {
+  const modules = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dns'];
+  for (const name of modules) {
+    const mod = require(name);
+    for (const key of ['request', 'get', 'connect', 'lookup', 'resolve', 'resolve4', 'resolve6']) {
+      if (typeof mod[key] === 'function') {
+        const original = mod[key];
+        try {
+          mod[key] = function blockedNetworkAttempt() {
+            evidence.networkAttempts += 1;
+            throw new Error('Network access prohibited in AES schema validator');
+          };
+          if (mod[key] === original) throw new Error('Unable to install network tripwire for ' + name + '.' + key);
+        } catch (error) {
+          if (error.message.includes('Unable to install')) throw error;
+        }
+      }
+    }
+  }
+  globalThis.fetch = async () => {
+    evidence.networkAttempts += 1;
+    throw new Error('Network access prohibited in AES schema validator');
+  };
+}
+function main() {
+  installNetworkTripwires();
+  const { validators } = compileAll();
+  const fixtures = {};
+  for (const name of SCHEMA_NAMES) {
+    const file = fixturePath(name);
+    const bytes = fs.readFileSync(file);
+    fixtures[name] = JSON.parse(bytes.toString('utf8'));
+    evidence.fixtures[name] = { path: path.relative(process.cwd(), file), sha256: sha256(bytes) };
+    assertValid(validators[name], fixtures[name], 'POSITIVE-' + name.toUpperCase());
+  }
+  negativeCases(validators, fixtures);
+  formatSelfTests();
+  crossDocumentChecks(fixtures);
+  record('NETWORK-TRIPWIRES-NO-ATTEMPTS', evidence.networkAttempts === 0, 'intercepted network API attempt count=' + evidence.networkAttempts);
+  evidence.status = 'PASS';
+}
+try {
+  main();
+} catch (error) {
+  evidence.status = 'FAIL';
+  evidence.error = error.stack || String(error);
+} finally {
+  evidence.completedAt = new Date().toISOString();
+  const out = process.env.EVIDENCE_OUT;
+  const serialized = JSON.stringify(evidence, null, 2) + '\n';
+  if (out) {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, serialized, { mode: 0o644 });
+  }
+  process.stdout.write(serialized);
+}
+if (evidence.status !== 'PASS') process.exitCode = 1;
