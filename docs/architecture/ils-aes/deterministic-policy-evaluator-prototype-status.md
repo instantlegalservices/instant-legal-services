@@ -50,6 +50,10 @@ Signed policy bundles now carry a signed positive `policy_sequence`. Verificatio
 
 This ledger is process-local, volatile and non-distributed. It does not provide durable monotonic state, trusted bootstrap/floor provenance, cross-process compare-and-swap, atomic distributed updates, or protection against storage rollback. A caller-supplied minimum sequence is not itself a trusted anti-rollback anchor. No policy state is persisted and no runtime enforcement is enabled.
 
+## Durable anti-rollback architecture — design only
+
+A separate `policy/policy-version-ledger-contract.md` now specifies the required trust-root bootstrap, independent monotonic checkpoint witness, serializable/linearizable compare-and-swap advance protocol, exact idempotency semantics, authoritative read/use checks, backup-restore rollback detection, key-rotation separation, failure-closed behavior and 22 adversarial acceptance scenarios. This is a design contract only. No database, migration, witness, service, network route, credential or persistent state was created. The existing in-memory policy ledger remains a synthetic test double and cannot satisfy durable or cross-process security requirements.
+
 ## Latest offline CI evidence
 
 At candidate revision `cff83cd6513718d142b4524c5548b83b40043a99`, workflow run [51126286329](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51126286329) completed successfully: 96 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17577140028` (ZIP SHA-256 `0dbfdab793b294e333f0d1dc39446a1190f8f9caeabd570f0cc4b409d4381e5d`). This evidence covers synthetic tests only and does not establish trusted external identity, durable anti-rollback/replay protection, key custody, revocation authority, or runtime safety.
