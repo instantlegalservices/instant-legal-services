@@ -1,0 +1,31 @@
+# ILS-AES G1 Deterministic Policy Evaluator Prototype
+
+Status: IMPLEMENTED AS AN OFFLINE SYNTHETIC PROTOTYPE — NOT APPROVED FOR RUNTIME USE.
+
+## Scope
+
+The prototype is a pure JavaScript decision function in `policy/evaluate-policy.cjs`. It receives a schema-validated task contract, trusted runtime facts and a trusted policy configuration. It returns one deterministic `ALLOW`, `DENY` or `HOLD` decision. It does not read files, access a repository, invoke a shell, connect to a network, call a model, or write evidence.
+
+## Initial allowlist
+
+The test policy permits only these non-mutating operations: `read`, `analyze`, `run_unit_tests` and `run_static_checks`. Paths are checked against narrow ASCII relative-path rules, policy allow roots and deny rules. Network is fixed to `deny_all`. The only supported workspace mode is an in-memory synthetic workspace.
+
+Production and production-release tasks always return `HOLD`. Mutation operations, including file writes and PR creation, are outside the initial policy allowlist. A task cannot widen policy paths, operations, environment or budgets. Missing trust facts, policy uncertainty, workspace uncertainty, unavailable lock/evidence or missing approval fail closed.
+
+## Test coverage
+
+The Node built-in test suite covers valid read-only synthetic authorization, deterministic replay, expired contracts, missing/untrusted facts, production HOLD, environment mismatch, identity and source-revision binding, in-memory workspace restriction, absolute/traversal/encoded paths, deny-over-allow precedence, operation allowlisting with no partial authorization, prompt-injection text neutrality, data classification, network policy, budgets, lock conflicts, evidence and rollback requirements, and approval binding.
+
+The suite runs inside the same network-disabled namespace as the existing Draft 2020-12 schema validator.
+
+## Explicit limitations
+
+- This is not a complete policy engine or runtime.
+- The caller's `contractValidated` and runtime facts must come from a trusted control plane; a model must never be able to assert them.
+- The prototype does not implement cryptographic human-approval verification, identity-provider resolution, policy signing, source checkout verification, lock service, evidence storage, path-to-filesystem containment, symlink/race protection, or task state transitions.
+- It must not be connected to a runner, canonical repository, TEST/Production, credentials, databases, payments, deployment, or external messaging.
+- The path checks are lexical only. The prototype intentionally supports in-memory synthetic evaluation and does not grant filesystem access.
+
+## Gate
+
+G1 remains **HOLD** pending independent security review, expanded adversarial tests, trusted-input adapter design, policy integrity/signature design, and verification that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
