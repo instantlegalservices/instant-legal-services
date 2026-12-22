@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
-  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope
+  parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope,
+  createSyntheticApprovalLedger
 } = require('./trusted-input-adapter.cjs');
 
 function fixture() {
@@ -149,4 +150,61 @@ test('unresolved or unauthorized approver role is rejected', () => {
   const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
+
+test('synthetic ledger consumes an approval once and checks exact bound use', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  assert.equal(ledger.checkUse(verified, f.context).allowed, true);
+  assert.equal(ledger.consume(verified, f.context.now).reason, 'APPROVAL_REPLAY');
+});
+test('concurrent replay attempts allow exactly one process-local consume', async () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  const results = await Promise.all(Array.from({ length: 32 }, () => Promise.resolve().then(() => ledger.consume(verified, f.context.now))));
+  assert.equal(results.filter(x => x.accepted).length, 1);
+  assert.equal(results.filter(x => x.reason === 'APPROVAL_REPLAY').length, 31);
+});
+test('nonce reuse across different approval ids is rejected', () => {
+  const ledger = createSyntheticApprovalLedger();
+  const first = { verified: true, verification: 'signature_and_static_scope_only', approvalId: 'a1', nonce: 'shared', expiresAt: '2026-12-22T10:10:00Z' };
+  const second = { ...first, approvalId: 'a2' };
+  assert.equal(ledger.consume(first, '2026-12-22T10:05:00Z').accepted, true);
+  assert.equal(ledger.consume(second, '2026-12-22T10:05:00Z').reason, 'APPROVAL_REPLAY');
+});
+test('revocation blocks consumption and later use', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  ledger.revoke(verified.approvalId);
+  assert.equal(ledger.consume(verified, f.context.now).reason, 'APPROVAL_REVOKED');
+});
+test('revocation after consumption blocks subsequent use', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  ledger.revoke(verified.approvalId);
+  assert.equal(ledger.checkUse(verified, f.context).reason, 'APPROVAL_REVOKED');
+});
+test('expired approval cannot be consumed or used', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, '2026-12-22T10:10:00Z').reason, 'APPROVAL_EXPIRED');
+});
+test('use-time task or operation drift is rejected after consumption', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  const drifted = { ...f.context, operations: ['read', 'update_file'] };
+  assert.equal(ledger.checkUse(verified, drifted).reason, 'APPROVAL_SCOPE_MISMATCH');
+});
+test('unverified caller object cannot be consumed', () => {
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume({ verified: true, approvalId: 'x', nonce: 'n' }, '2026-12-22T10:05:00Z').reason, 'LEDGER_INPUT_INVALID');
 });
