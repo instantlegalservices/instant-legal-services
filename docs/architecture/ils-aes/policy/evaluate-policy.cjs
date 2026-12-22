@@ -87,7 +87,7 @@ function overlaps(a, b) {
 function fail(outcome, code, task, runtime, policy) {
   return makeDecision(outcome, [code], [], [], task, runtime, policy, true);
 }
-function makeDecision(outcome, codes, operations, paths, task, runtime, policy, approvalRequired) {
+function makeDecision(outcome, codes, operations, paths, task, runtime, policy, approvalRequired, decisionExpiresAt) {
   const body = {
     schema_version: '1.0.0',
     task_id: task && typeof task.task_id === 'string' ? task.task_id : 'ils-aes-unbound-task',
@@ -105,6 +105,7 @@ function makeDecision(outcome, codes, operations, paths, task, runtime, policy, 
     human_approval_required: approvalRequired
   };
   if (task && typeof task.expires_at === 'string') body.expires_at = task.expires_at;
+  if (outcome === 'ALLOW' && typeof decisionExpiresAt === 'string') body.decision_expires_at = decisionExpiresAt;
   body.decision_id = 'ils-aes-decision-' + crypto.createHash('sha256').update(stable(body)).digest('hex').slice(0, 32);
   return Object.freeze(body);
 }
@@ -210,8 +211,8 @@ function evaluatePolicy(input) {
   if (!APPROVAL_CLASSES.has(task.approval_class)) return fail('DENY', REASON.APPROVAL_INVALID, task, runtime, policy);
   if (needsApproval) {
     const a = runtime.approval;
-    const approvalExpiry = a && isoMillis(a.expires_at);
-    const validApproval = a && a.trusted === true && a.revoked === false && a.decision === 'APPROVE' &&
+    const approvalExpiry = a && typeof a === 'object' && !Array.isArray(a) ? isoMillis(a.expires_at) : null;
+    const validApproval = a && typeof a === 'object' && !Array.isArray(a) && a.trusted === true && a.revoked === false && a.decision === 'APPROVE' &&
       a.approverAuthorized === true && a.task_id === task.task_id &&
       a.task_contract_sha256 === runtime.taskContractSha256 &&
       a.source_revision === task.source_revision && a.environment === runtime.environment &&
@@ -224,7 +225,13 @@ function evaluatePolicy(input) {
     return fail('HOLD', REASON.ROLLBACK_MISSING, task, runtime, policy);
   }
 
-  return makeDecision('ALLOW', ['POLICY_ALL_CHECKS_PASSED'], [...task.operations], [...requestedPaths], task, runtime, policy, false);
+  const taskExpiry = isoMillis(task.expires_at);
+  const approvalExpiry = needsApproval ? isoMillis(runtime.approval.expires_at) : taskExpiry;
+  const decisionExpiry = Math.min(taskExpiry, approvalExpiry);
+  if (!Number.isFinite(decisionExpiry) || decisionExpiry <= now) {
+    return fail('HOLD', REASON.APPROVAL_INVALID, task, runtime, policy);
+  }
+  return makeDecision('ALLOW', ['POLICY_ALL_CHECKS_PASSED'], [...task.operations], [...requestedPaths], task, runtime, policy, needsApproval, new Date(decisionExpiry).toISOString());
 }
 
 module.exports = { evaluatePolicy, REASON };
