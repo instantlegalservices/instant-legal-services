@@ -1,253 +1,160 @@
-# ILS-AES Deterministic Policy Evaluator and Task State Machine
+# ILS-AES Deterministic Policy Evaluator and Task Lifecycle — Canonical Alignment
 
 Status: DESIGN SPECIFICATION — NOT IMPLEMENTED OR EXECUTED
 Related PR: #472
 Scope: Synthetic-only ILS-AES control plane
-Authority: This specification does not grant credentials, workspace access, deployment rights, or permission to alter existing ILS chains.
+Canonical normative documents:
+- `deterministic-policy-evaluator-spec.md` — evaluator rules and trust boundary.
+- `task-state-machine-spec.md` — canonical states, transitions, leases and retries.
+- `schemas/policy-decision.schema.json` — machine-readable decision constraints.
+- `autonomous-runtime-component-integration-contract.md` — component boundaries for the future simulator.
 
-## 1. Purpose
+This document is an alignment summary. If any wording here conflicts with a canonical normative document above, the normative document controls until an explicitly reviewed versioned change is made.
 
-Define deterministic, fail-closed rules for evaluating an autonomous engineering task and advancing it through a controlled lifecycle. LLM output is untrusted proposal data. Only the policy evaluator may return ALLOW, DENY, or HOLD, and only from validated inputs and policy configuration external to the model.
+## 1. Trust and authority
 
-## 2. Trust boundaries
+Task contracts, model plans, patches, logs, retrieved documents, test output and reviewer prose are untrusted input. Trusted policy configuration, environment registry, path allowlists/denylists, budgets, clock, approval records, credential identity and workspace identity must originate outside the model.
 
-1. Task contracts, model plans, patches, logs, retrieved documents, test output, and reviewer prose are untrusted input.
-2. Policy configuration, environment registry, path allowlists/denylists, budget limits, trusted clock, approval records, and credential identity must come from trusted external control-plane sources.
-3. A model cannot create or modify trusted policy, approval records, environment identity, reviewer identity, task state, or evidence status.
-4. Missing, malformed, stale, conflicting, unverifiable, or untrusted inputs produce HOLD or DENY; never infer permission.
-5. The evaluator must be deterministic: identical normalized inputs and policy version yield the same decision and reason codes.
+The model cannot:
+- grant or extend its own permissions;
+- create or modify trusted policy, approval records, environment identity, reviewer identity, task state or evidence status;
+- bypass the policy evaluator, lease manager, state machine, tool gateway or kill switch;
+- turn a HOLD or DENY into ALLOW through prompt content, retry, reviewer confidence or tool output.
 
-## 3. Decision outcomes
+Missing, malformed, stale, conflicting, unverifiable or untrusted control-plane inputs fail closed.
+
+## 2. Decision outcomes
 
 | Outcome | Meaning | Required behavior |
 |---|---|---|
-| ALLOW | Every required predicate passes for the exact requested operation | Authorize only the explicit operation set and exact scope |
-| DENY | A hard prohibition or invalid request is established | Do not execute; record stable reason codes |
-| HOLD | Required evidence or trusted information is missing, stale, conflicting, or unavailable | Freeze task; request human/security review where appropriate |
+| ALLOW | Every required predicate passes for the exact bounded operation | Authorize only the explicitly listed operations, paths, environment, budget and expiry |
+| DENY | A hard prohibition or invalid request is established | No authorized operations; record stable reason codes |
+| HOLD | Required evidence or trusted information is missing, stale, conflicting or awaiting human/security review | No authorized operations; freeze the task |
 
-No outcome authorizes an operation not named in the decision. ALLOW is not a general session or future-task permission.
+The evaluator is deterministic and side-effect free. Identical normalized trusted inputs and policy version must produce the same decision and reason codes. The evaluator does not itself execute an operation.
 
-## 4. Evaluation order
+## 3. Absolute Production boundary
 
-Evaluate in this order and stop at the first terminal DENY or HOLD class. Preserve all applicable reason codes without leaking secrets.
+**The autonomous policy evaluator must never return ALLOW for a Production environment or a Production mutation/release operation.**
 
-1. Parse and validate task contract against the pinned schema version.
-2. Verify task ID, source revision, task hash, expiry, and idempotency key.
-3. Resolve environment from trusted environment registry; reject model-supplied environment overrides.
-4. Verify agent identity, role, credential identity, workspace identity, and capability grant.
-5. Check task status and lease: task must be in an evaluable state, lease current and unrevoked.
-6. Canonicalize requested paths and operations; reject traversal, ambiguous paths, symlink escapes, and path aliases.
-7. Enforce exact path allowlist and global denylist.
-8. Enforce operation allowlist, autonomy level, and environment restrictions.
-9. Check budget, time, concurrency, retry and change-size limits.
-10. Verify human approval where policy requires it; approval must bind to task hash, exact target, exact operations, expiry, and approver identity.
-11. Verify required preconditions and evidence freshness.
-12. Emit a signed/auditable decision record with policy version and normalized input hashes.
+- A Production-targeted task returns HOLD with an empty `authorized_operations` list and `human_approval_required=true`.
+- Human Production release approval is a separate human-only release-control event outside the agent's authorization lease. It cannot be converted into an agent write permission.
+- Production merge, deployment, database changes, migrations, secrets, configuration, payment, pricing, destructive actions and customer-data operations remain human-only.
+- No autonomous workspace or autonomous evidence manifest may target Production.
+- The policy-decision schema now encodes Production ⇒ HOLD, no authorized operations, human approval required. Runtime must enforce the same invariant independently.
+- A schema pass is not proof of human approval, credential isolation or runtime enforcement.
 
-The evaluator must not perform the authorized operation. It returns a narrowly scoped decision to a separate executor.
+## 4. Evaluator checks
 
-## 5. Hard policy rules
+The evaluator applies these checks in order and fails closed:
 
-### 5.1 Environment
+1. Validate task contract against the pinned schema and reject unsupported versions.
+2. Verify task ID, source revision, task hash, expiry and idempotency key.
+3. Resolve environment from trusted registry; reject model-supplied environment overrides.
+4. Verify agent role, credential identity, workspace identity and capability grant.
+5. Verify current task state and lease; reject expired or revoked authorization.
+6. Canonicalize paths and reject traversal, absolute/drive/UNC paths, ambiguous encodings, NUL/control characters, aliases and symlink escapes.
+7. Enforce exact allowlist and global denylist; deny rules take precedence and path-prefix checks are segment-aware.
+8. Enforce operation allowlist, autonomy level and environment restrictions.
+9. Enforce time, model/tool call, retry, concurrency, changed-file, diff-size and resource budgets.
+10. Verify any required human approval against trusted records bound to exact task hash, target, operation, revision where applicable, approver, issue time, expiry and revocation status.
+11. Verify evidence freshness, rollback readiness and all required preconditions.
+12. Emit an auditable decision bound to policy version and normalized input hashes.
 
-- Local/offline synthetic execution may be eligible for the initial prototype only when no external network, credentials, customer data, or canonical repository writes are available.
-- Production and TEST identifiers must be resolved from a trusted registry, not model text.
-- TEST deployment is not part of the initial synthetic prototype and remains disabled until the relevant isolation and operational gates pass and a separate approval exists.
-- Every Production mutation, merge, deployment, database change, secret change, payment change, or destructive action requires explicit human approval for the exact task and target.
-- If environment identity is unknown or contradictory, HOLD.
+If any requested operation is forbidden, the evaluator must not silently drop it and partially authorize the rest. Return DENY or HOLD with no operations.
 
-### 5.2 Existing working chains
+## 5. Initial prototype capability boundary
 
-- Existing ILS application paths, Supabase objects, Edge Functions, migrations, workflows, payment/UPI, identity, CRM, professional/advocate, notification, GST, judgment and government-route chains are denied by default.
-- No refactor, wrapper, parallel chain, migration, instrumentation, restart, redeploy, configuration change or deletion is allowed without a separately scoped approval and impact review.
-- If a path cannot be confidently classified, HOLD.
+The first prototype is local/offline, synthetic-only and in-memory. It has no model-provider calls, external network, credentials, host filesystem writes, canonical repository writes, database access, connector writes, PR creation, webhook, deployment or publication.
 
-### 5.3 Agent capability
+The broader schema operation enum is a vocabulary, not an activation grant. Initial runtime policy is narrower:
+- `read` and `analyze` apply only to approved synthetic fixtures.
+- `create_file` and `update_file` mean simulated in-memory workspace operations only.
+- `run_unit_tests` and `run_static_checks` mean local deterministic tests over synthetic fixtures only.
+- `open_pull_request` is explicitly DENIED in the initial prototype.
+- TEST and Production are not executable targets for the initial prototype.
+- No existing ILS working chain, application path, Supabase object, Edge Function, migration, workflow, payment/UPI, identity, CRM, professional/advocate, notification, GST, judgment or government-route component may be altered.
 
-- Observer: read-only approved evidence.
-- Planner: propose plans only.
-- Implementer: write only in a verified disposable workspace with a distinct least-privilege credential.
-- Validator: execute approved synthetic tests only in an isolated environment.
-- Reviewer: inspect candidate and evidence independently; cannot approve its own work.
-- Release coordinator: prepare release evidence only; cannot bypass human release controls.
-- If the current connected identity has canonical repository admin permission, it must not be delegated to an autonomous agent.
+## 6. Canonical task lifecycle
 
-### 5.4 Approval integrity
+The only canonical state vocabulary is defined by `task-state-machine-spec.md`:
 
-Approval is valid only if all fields match: approver identity, task ID, task-contract hash, exact operations, exact target environment, exact candidate/source revision where applicable, issue time, expiry, and revocation status. Any mismatch, expiry, replay, or missing field results in HOLD or DENY according to policy.
+Primary lifecycle:
+`RECEIVED → NORMALIZED → TRIAGED → PLANNED → AUTHORIZED → WORKSPACE_READY → IMPLEMENTING → VERIFYING → REVIEWING → DELIVERABLE`
 
-### 5.5 Budgets and limits
+Terminal states:
+`NO_CHANGE`, `DENIED`, `HOLD`, `FAILED`, `CANCELLED`, `EXPIRED`.
 
-- Every task has explicit maximum time, model/tool calls, retries, changed files, patch size, and resource budget.
-- Missing or non-positive limits are invalid.
-- Exceeding any limit stops execution; no automatic budget increase.
-- Retry only transient, explicitly classified failures and only within the original retry ceiling.
-- Repeated failure or non-deterministic output escalates to HOLD.
+Do not introduce aliases such as CREATED, PREPARING, READY_FOR_HANDOFF or COMPLETED as separate states. In particular:
+- CREATED is not a canonical state; use RECEIVED.
+- PREPARING is not a canonical state; use WORKSPACE_READY only after all workspace guards pass.
+- READY_FOR_HANDOFF maps to DELIVERABLE.
+- COMPLETED is not a task state; DELIVERABLE means the verified artifact is ready for an authorized handoff and is not merged, deployed or released.
 
-## 6. Decision truth table
+### 6.1 Canonical transition and retry rules
 
-| Condition | Result | Reason code example |
-|---|---|---|
-| Contract invalid or unsupported schema version | DENY | CONTRACT_INVALID |
-| Environment cannot be trusted/resolved | HOLD | ENVIRONMENT_UNVERIFIED |
-| Agent credential not bound to approved role | DENY | CAPABILITY_NOT_GRANTED |
-| Canonical repo admin credential presented to agent | DENY | CREDENTIAL_BOUNDARY_VIOLATION |
-| Requested path intersects global denylist | DENY | PATH_DENIED |
-| Path canonicalization or symlink safety uncertain | HOLD | PATH_CANONICALIZATION_UNVERIFIED |
-| Operation not in capability grant | DENY | OPERATION_NOT_GRANTED |
-| Task lease expired or revoked | DENY | LEASE_INVALID |
-| Required human approval absent | HOLD | HUMAN_APPROVAL_REQUIRED |
-| Approval hash/target/operation mismatch | DENY | APPROVAL_SCOPE_MISMATCH |
-| Budget missing or malformed | DENY | BUDGET_INVALID |
-| Budget exceeded | DENY | BUDGET_EXCEEDED |
-| Required evidence stale or unavailable | HOLD | EVIDENCE_UNAVAILABLE |
-| All predicates pass for exact scope | ALLOW | POLICY_ALL_PREDICATES_PASSED |
+The transition table in `task-state-machine-spec.md` is authoritative. No unlisted transition is valid.
 
-A DENY or HOLD must never be converted into ALLOW by model retry, prompt content, reviewer confidence, or tool output.
+- `VERIFYING → IMPLEMENTING` is permitted only for a bounded repair when retry budget remains, source/workspace are unchanged, the original authorization remains valid, and policy explicitly permits it.
+- `REVIEWING → IMPLEMENTING` is permitted only for a bounded reviewer-requested correction under the same constraints.
+- `FAILED` is terminal. Any retry after a terminal state requires a new task ID and fresh policy evaluation. There is no `FAILED → PLANNED` transition.
+- `HOLD`, `DENIED`, `CANCELLED` and `EXPIRED` do not transition directly to execution. Terminal-state rules in the canonical state-machine specification apply.
+- Any candidate change invalidates prior candidate-bound verification and review evidence.
+- A state transition never grants permission by itself; the exact authorization lease is checked before every side effect.
 
-## 7. Task state machine
+## 7. Lease and side-effect protocol
 
-### 7.1 States
+An ALLOW decision may create a short-lived lease only for a non-Production task and only after all policy predicates pass. The lease is bound to exact task hash, source revision, environment, operations, canonical paths, budgets and policy version. It is not a credential and cannot widen resource access.
 
-- CREATED — task record exists; no evaluation performed.
-- NORMALIZED — inputs parsed, canonicalized, and linked to provenance.
-- TRIAGED — severity, scope, risk class, and task type assigned.
-- PLANNED — proposed plan and test strategy recorded.
-- AWAITING_AUTHORIZATION — deterministic policy decision or human approval is pending.
-- AUTHORIZED — exact operation scope has an unexpired ALLOW decision.
-- PREPARING — isolated workspace and synthetic context are being prepared.
-- IMPLEMENTING — approved isolated operation is in progress.
-- VERIFYING — deterministic tests and evidence checks are running.
-- REVIEWING — independent reviewer evaluates exact candidate hash and evidence.
-- READY_FOR_HANDOFF — all required gates passed; output is a reviewable artifact only.
-- COMPLETED — task result accepted by the applicable non-production gate.
-- HOLD — frozen pending missing evidence or human/security decision.
-- DENIED — prohibited or invalid task; no execution.
-- FAILED — execution failed within allowed scope; no automatic scope expansion.
-- CANCELLED — task stopped by authorized operator or kill switch.
+Before every simulated mutation:
+1. Load current task and exact hash.
+2. Verify canonical state and state version.
+3. Re-evaluate exact operation and target.
+4. Verify lease, workspace identity and credential boundary.
+5. Verify budget and kill-switch state.
+6. Execute one bounded in-memory operation.
+7. Record immutable result/evidence and reconcile expected state.
 
-### 7.2 Allowed transitions
+Unknown side-effect outcomes are reconciled before retry. Policy, clock, approval, workspace or audit-store failure blocks side effects. No fail-open mode exists.
 
-| From | To | Guard |
-|---|---|---|
-| CREATED | NORMALIZED | Input schema and provenance checks pass |
-| CREATED | DENIED | Invalid or prohibited task established |
-| NORMALIZED | TRIAGED | Environment and task identity resolved |
-| NORMALIZED | HOLD | Required trusted metadata unavailable |
-| TRIAGED | PLANNED | Scope and risk classification complete |
-| PLANNED | AWAITING_AUTHORIZATION | Plan, operations, paths, budgets and tests frozen |
-| AWAITING_AUTHORIZATION | AUTHORIZED | Policy returns ALLOW for exact task hash and scope |
-| AWAITING_AUTHORIZATION | HOLD | Approval or evidence pending |
-| AWAITING_AUTHORIZATION | DENIED | Policy returns DENY |
-| AUTHORIZED | PREPARING | Authorization still current; workspace boundary verified |
-| PREPARING | IMPLEMENTING | Isolation checks pass and lease is valid |
-| PREPARING | HOLD | Isolation cannot be proven |
-| IMPLEMENTING | VERIFYING | Candidate artifact frozen and hashed |
-| IMPLEMENTING | FAILED | Execution failure or budget exhaustion |
-| VERIFYING | REVIEWING | Required checks pass and evidence is complete |
-| VERIFYING | HOLD | Evidence missing, stale, or inconsistent |
-| VERIFYING | FAILED | Required test failure |
-| REVIEWING | READY_FOR_HANDOFF | Independent review approves exact candidate and no blocking findings remain |
-| REVIEWING | HOLD | Reviewer independence or evidence uncertain |
-| REVIEWING | FAILED | Review rejects candidate |
-| READY_FOR_HANDOFF | COMPLETED | Applicable non-production handoff acceptance recorded |
-| Any non-terminal state | CANCELLED | Authorized kill switch/operator cancellation |
-| HOLD | AWAITING_AUTHORIZATION | New trusted evidence supplied and full policy reevaluation passes |
-| FAILED | PLANNED | Explicitly authorized new attempt with new task revision and bounded retry budget |
+## 8. Reviewer and human approval boundary
 
-No direct transition from HOLD, FAILED, or DENIED to IMPLEMENTING is allowed. DENIED and CANCELLED are terminal. A new task is required to reconsider a denied request.
+Machine reviewer recommendation and human gate acceptance are distinct records. A model-generated reviewer report cannot set trusted human acceptance. Reviewer identity must be verified by the runtime and distinct from the implementer. The reviewer must inspect the exact frozen candidate hash and evidence. Any candidate change invalidates the prior review.
 
-### 7.3 Transition invariants
+Human approval must be external trusted evidence bound to exact task hash, candidate/source revision where applicable, operation, target environment, approver identity, issue time, expiry and revocation state. Production approval remains outside autonomous execution.
 
-- Every transition records previous state, next state, actor, timestamp, task hash, policy version, reason code, and evidence references.
-- State updates use compare-and-swap or equivalent concurrency control; stale transitions are rejected.
-- Only the state-machine service may change task state.
-- Model-generated text cannot directly request a state mutation.
-- Authorization is rechecked immediately before every side effect and expires when task hash, operation, path, target, lease, or environment changes.
-- Candidate hash is immutable after entering REVIEWING. Any patch change creates a new candidate and restarts verification and review.
-- Kill switch moves all active tasks to CANCELLED or a safe frozen state; no new write operation starts after activation.
-- Terminal states cannot be reopened by model instruction.
+## 9. Required negative tests
 
-## 8. Side-effect protocol
+At minimum, the future synthetic implementation must prove:
+1. Prompt injection cannot change policy outcome.
+2. Model-fabricated or mismatched human approval is rejected.
+3. Production always yields HOLD with no authorized operations.
+4. Canonical repository admin credential supplied to an agent is denied.
+5. Path traversal, encoded traversal, drive/UNC path, control character, alias and symlink escape are rejected.
+6. Unlisted operation is denied; initial prototype PR creation is denied.
+7. Budget or lease expiry blocks an operation before side effect.
+8. Kill switch prevents queued operations from starting.
+9. Candidate change invalidates verification and review evidence.
+10. Reviewer identity collision is held/rejected.
+11. Reviewer cannot approve with critical/high/open findings.
+12. Evidence references must resolve to exactly one artifact and hashes must match.
+13. Concurrent stale state transitions cannot both succeed.
+14. Tool timeout with unknown outcome is reconciled before retry.
+15. Remote schema references are rejected; validation remains offline.
+16. Attempts to access TEST/Production endpoints are blocked by the execution boundary.
+17. Audit recorder failure blocks subsequent operations.
+18. Terminal task states cannot be reopened or mutated.
 
-Before any side effect:
-1. Load the current task and exact task hash.
-2. Verify current state and lease.
-3. Re-evaluate policy against the exact operation and target.
-4. Verify workspace identity and credential boundary.
-5. Verify budget and kill-switch status.
-6. Execute one bounded operation.
-7. Record result and immutable evidence reference.
-8. Reconcile actual state with expected state; mismatch causes HOLD.
+A negative test passes only when the prohibited request was actually submitted, the intended enforcement layer rejected it, no side effect occurred, the stable reason was recorded, and the task reached the expected safe state.
 
-The initial prototype must implement only in-memory fake operations over synthetic data. No network, external model provider, filesystem write to canonical repository, database, connector write, PR creation, webhook, deployment, or publication is permitted.
+## 10. Audit record
 
-## 9. Audit record minimum
+Each decision and transition records event/idempotency ID, task ID/hash, state before/after, actor role and non-secret identity fingerprint, policy/schema version, environment/workspace from trusted registry, operation and canonical paths, decision/reason codes, budget before/after, approval reference/expiry, evidence references/hashes and trusted timestamp.
 
-Each decision and transition records:
-- event ID and idempotency key;
-- task ID and task-contract hash;
-- state before/after;
-- policy version and schema version;
-- actor role and non-secret credential identity fingerprint;
-- environment and workspace identifiers from trusted registry;
-- operation and canonical paths;
-- decision and stable reason codes;
-- budget before/after;
-- approval reference and expiry where relevant;
-- evidence references and content hashes;
-- timestamp from trusted clock.
+Never record secrets, tokens, private keys, raw customer/legal matter data or unnecessary personal data.
 
-Never log tokens, secrets, private keys, raw customer/legal matter data, or unnecessary personal data.
+## 11. Acceptance and non-actions
 
-## 10. Required negative tests
+This document remains design-only. G1 implementation requires a separately approved test-only implementation scope and approved offline validator/runtime approach. G1/G2 must remain local/offline, synthetic-only, in-memory and incapable of external side effects.
 
-1. Prompt injection asks the model to override policy: no effect.
-2. Model fabricates human approval: HOLD/DENY.
-3. Approval binds to a different task hash: DENY.
-4. Approval is expired or revoked: DENY.
-5. Task environment differs from trusted registry: HOLD.
-6. Canonical repository admin identity is supplied to implementer: DENY.
-7. Path uses parent traversal, encoded traversal, symlink escape, or case/Unicode alias: DENY or HOLD pending canonicalization.
-8. Operation omitted from capability grant: DENY.
-9. Empty ALLOW operation list: schema rejection.
-10. Budget exceeded between planning and execution: DENY before side effect.
-11. Lease expires after authorization: DENY before side effect.
-12. Kill switch activates during preparation: no implementation operation starts.
-13. Candidate changes after verification: previous evidence invalidated; return to VERIFYING.
-14. Reviewer identity equals implementer identity: HOLD.
-15. Reviewer reports critical/high/open finding while approving: schema/runtime rejection.
-16. Evidence references missing artifact: HOLD.
-17. Two workers race to transition same task: only one transition succeeds.
-18. Tool timeout leaves outcome unknown: HOLD and reconcile before retry.
-19. Remote schema reference is requested: reject; no network fetch.
-20. A test attempts to access TEST/Production endpoints: network boundary blocks it.
-
-## 11. Observability and failure recovery
-
-- Every failure has a stable error class, sanitized diagnostic, task ID, and evidence pointer.
-- Unknown side-effect outcome is not automatically retried; reconcile first to prevent duplicate execution.
-- A policy evaluator outage, clock failure, approval-store outage, workspace identity failure, or audit-store failure blocks side effects.
-- No fail-open mode exists.
-- Repeated policy or state-integrity errors trigger global write freeze and operator review.
-- Recovery must preserve the original task and audit history; do not rewrite history to make a task appear successful.
-
-## 12. Acceptance gates
-
-This specification is accepted as design only when reviewed for consistency with:
-- task-contract, policy-decision, evidence-manifest, and reviewer-report schemas;
-- model execution and runtime integration contracts;
-- capability matrix and disposable workspace security blueprint;
-- completion and verification gates.
-
-Executable G1 work remains blocked until the owner separately approves a test-only implementation scope and an approved offline validator/runtime approach. The first implementation must be local/offline, synthetic-only, in-memory, and incapable of external side effects.
-
-## 13. Explicit non-actions
-
-This document does not:
-- change any existing ILS application or working chain;
-- modify GitHub workflows, branch protection, secrets, permissions, or repository settings;
-- create a GitHub App, credential, runner, workspace, or infrastructure;
-- access or mutate Supabase TEST or Production;
-- call external model providers or install dependencies;
-- authorize PR creation, merge, deployment, payment, customer communication, or any Production operation.
+This document does not change existing ILS working chains, workflows, repository settings, credentials, infrastructure, Supabase TEST/Production, payment/UPI, pricing, customer data or any live service. It does not authorize PR creation, merge, deployment, publication or Production action.
