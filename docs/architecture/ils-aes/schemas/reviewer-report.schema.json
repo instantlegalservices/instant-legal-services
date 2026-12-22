@@ -137,6 +137,7 @@
   "allOf": [
     {
       "if": {
+        "type": "object",
         "properties": {
           "recommendation": {
             "const": "approve_for_next_gate"
@@ -149,10 +150,12 @@
       "then": {
         "properties": {
           "findings": {
+            "type": "array",
             "items": {
               "allOf": [
                 {
                   "not": {
+                    "type": "object",
                     "properties": {
                       "severity": {
                         "enum": [
@@ -168,6 +171,7 @@
                 },
                 {
                   "not": {
+                    "type": "object",
                     "properties": {
                       "disposition": {
                         "const": "open"

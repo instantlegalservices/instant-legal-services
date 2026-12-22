@@ -16,10 +16,16 @@
   ],
   "checks": [
     {
-      "name": "schema-json-parse",
+      "name": "schema-validation",
       "status": "passed",
       "evidence_artifact_ids": ["synthetic-input-001"],
-      "details": "Synthetic fixture JSON parsed successfully."
+      "details": "Synthetic Draft 2020-12 schema validation passed."
+    },
+    {
+      "name": "synthetic-policy-tests",
+      "status": "passed",
+      "evidence_artifact_ids": ["synthetic-input-001"],
+      "details": "Synthetic policy contract tests passed."
     }
   ],
   "redaction_attestation": {
