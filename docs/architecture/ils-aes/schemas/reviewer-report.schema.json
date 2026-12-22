@@ -149,6 +149,7 @@
       "then": {
         "properties": {
           "findings": {
+            "type": "array",
             "items": {
               "allOf": [
                 {
