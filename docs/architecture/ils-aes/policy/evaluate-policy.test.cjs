@@ -273,3 +273,57 @@ test('mutation remains blocked by hard initial cap even if trusted policy lists 
   assert.equal(d.reason_codes[0], REASON.OPERATION_FORBIDDEN);
   assert.deepEqual(d.authorized_operations, []);
 });
+
+function approvedInput(approvalExpiry = '2026-12-22T13:00:00Z') {
+  const input = baseInput();
+  input.task.approval_class = 'isolated_change';
+  input.runtime.taskContractSha256 = 'a'.repeat(64);
+  input.runtime.approval = {
+    trusted: true, revoked: false, decision: 'APPROVE', approverAuthorized: true,
+    task_id: input.task.task_id, task_contract_sha256: 'a'.repeat(64),
+    source_revision: input.task.source_revision, environment: 'synthetic',
+    operations: [...input.task.operations], expires_at: approvalExpiry
+  };
+  return input;
+}
+test('ALLOW decision expiry is bounded by task expiry without approval', () => {
+  const d = decide();
+  assert.equal(d.outcome, 'ALLOW');
+  assert.equal(Date.parse(d.decision_expires_at), Date.parse(d.expires_at));
+});
+test('approved decision expiry is bounded by earlier approval expiry', () => {
+  const input = approvedInput('2026-12-22T12:30:00Z');
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'ALLOW');
+  assert.equal(d.decision_expires_at, '2026-12-22T12:30:00.000Z');
+  assert.ok(Date.parse(d.decision_expires_at) <= Date.parse(input.task.expires_at));
+});
+test('approval expiry after task expiry cannot extend decision validity', () => {
+  const input = approvedInput('2026-12-24T00:00:00Z');
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'ALLOW');
+  assert.equal(Date.parse(d.decision_expires_at), Date.parse(input.task.expires_at));
+});
+test('expired approval is HOLD with zero authorized operations', () => {
+  const input = approvedInput('2026-12-22T11:59:59Z');
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('revoked approval is HOLD with zero authorized operations', () => {
+  const input = approvedInput();
+  input.runtime.approval.revoked = true;
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
+test('malformed approval object is HOLD with zero authorized operations', () => {
+  const input = approvedInput();
+  input.runtime.approval = [];
+  const d = evaluatePolicy(input);
+  assert.equal(d.outcome, 'HOLD');
+  assert.equal(d.reason_codes[0], REASON.APPROVAL_INVALID);
+  assert.deepEqual(d.authorized_operations, []);
+});
