@@ -17,7 +17,6 @@ The following commits touch the 19 paths classified as outside the narrow AES fo
 
 | PR commit position | SHA prefix | Changed path | Change |
 |---:|---|---|---|
-| 8 | `b9d5e9b75f` | `docs/architecture/ils-aes-disposable-workspace-security-blueprint.md` | Added |
 | 10 | `f19a4f2d07` | `docs/architecture/ils-aes-security-and-revenue-protection-framework.md` | Added |
 | 11 | `5a82fc2edf` | `docs/architecture/ils-aes-security-revenue-baseline-verification-plan.md` | Added |
 | 12 | `0633658b6a` | `docs/architecture/ils-aes-payment-order-flow-read-only-source-map.md` | Added |
@@ -40,13 +39,12 @@ The following commits touch the 19 paths classified as outside the narrow AES fo
 | 29 | `64179c00e9` | `scripts/test-private-client-portal-rpcs.sql` | Modified |
 | 30 | `8b23a008f6` | `docs/architecture/ils-aes-client-document-upload-compatibility-audit.md` | Added |
 | 31 | `d268dce9f5` | `docs/architecture/ils-aes-client-portal-disposable-rehearsal-gate.md` | Modified |
-| 32 | `9ccd4b0a85` | `docs/architecture/ils-aes-autonomous-model-execution-contract.md` | Added |
 
-The table has 24 commit touches across 16 distinct documentation paths, 2 script paths and 1 workflow path. Multiple commits modify the same file; commit-touch count is therefore not a changed-file count.
+After reclassifying the model-execution contract and disposable-workspace blueprint as core AES, this table has 22 out-of-scope commit touches across 14 distinct documentation paths, 2 script paths and 1 workflow path. Multiple commits modify the same file; commit-touch count is therefore not a changed-file count.
 
 ## 3. Narrow AES implementation sequence
 
-From PR commit position 33 onward, the inspected commits touch the following AES foundation material:
+The AES foundation material begins before the schema sequence: the main architecture is commit position 1, the disposable-workspace security blueprint is position 8, and the autonomous-model execution contract is position 32. From position 33 onward, the inspected commits add the following schemas, fixtures and implementation specifications:
 
 - Task, policy-decision, evidence-manifest and reviewer-report schemas.
 - Synthetic fixtures for each schema.
@@ -65,10 +63,10 @@ No application runtime code, Supabase migration or live service change was intro
 
 ## 4. Dependency / extraction finding
 
-The first schema commit at position 33 has parent commit position 32, which adds the autonomous-model execution contract. That contract is an AES-adjacent document currently classified outside the narrow foundation package in the scope audit. The schema and later runtime specifications may rely on its vocabulary or policy boundary even though Git history itself imposes only parent ordering.
+The first schema commit at position 33 has parent commit position 32, which adds the autonomous-model execution contract. Cross-document inspection found the model contract and disposable-workspace blueprint define the core model and workspace safety boundaries and should remain in the AES foundation.
 
 All later commits are descendants of the earlier out-of-scope work because the branch is linear. Therefore:
-- cherry-picking only a contiguous suffix beginning at position 33 excludes the earlier model execution contract but does not prove its referenced concepts are unnecessary;
+- cherry-picking only a contiguous suffix beginning at position 33 would exclude the required model-execution contract and the earlier disposable-workspace blueprint;
 - preserving all AES documents while excluding unrelated payment/client-portal audits requires a curated file-level extraction or a new clean branch, not a simple revert of a contiguous commit range;
 - removing out-of-scope paths from the current branch tip would leave their commits in ancestry and would not produce a clean, auditable AES-only history;
 - the workflow and portal test changes form a related mini-sequence at positions 24–29 and must be kept together or separately preserved if they are moved.
@@ -77,7 +75,7 @@ No dependency graph proving that these documents can be separated without loss h
 
 ## 5. Candidate clean-boundary assessment
 
-Potential technical boundary for a future clean AES-only candidate is the merge-base plus a curated selection of AES architecture commits and required documents. The first schema commit (position 33) is not by itself a proven clean boundary because it follows the model-execution contract and the latter may contain foundational policy language.
+Potential technical boundary for a future clean AES-only candidate is the merge-base plus a curated selection of AES architecture commits and required documents. The first schema commit (position 33) is not by itself a clean boundary; required AES architecture and safety documents were introduced earlier in the linear history.
 
 Before proposing an extraction:
 1. Compare all internal links and named contracts in the AES docs against the candidate retained set.
@@ -101,3 +99,18 @@ This audit is read-only. No commits were cherry-picked, reset, rebased, reverted
 - Merge: **NOT AUTHORIZED / NOT PERFORMED**
 
 Next safe step: inspect cross-document references and decide the scope classification of the autonomous-model execution contract and disposable-workspace blueprint. Only after that should a clean candidate manifest be proposed.
+
+
+## 7. Cross-document reference inspection
+
+Inspected the main AES architecture, autonomous-model execution contract, disposable-workspace blueprint, runtime integration contract, completion gates, deterministic policy specification and simulator specification.
+
+Findings:
+- The main architecture explicitly preserves existing payment, CRM, GST, judgment and other working chains and defines human approval boundaries for Production/payment changes.
+- The autonomous-model execution contract defines model-provider data restrictions and explicitly prohibits provisioning credentials, endpoints, TEST/Production access and live actions.
+- The disposable-workspace blueprint defines the isolation and no-touch boundary for existing application code, payment routes and live environments.
+- The runtime integration contract independently requires a local/offline synthetic-only simulator with no credentials or network.
+- The policy and simulator specifications repeat the deny-by-default boundaries.
+- No direct link to the exact filenames of the model-execution contract or disposable-workspace blueprint was found in the inspected runtime integration and policy specs; their requirements are conceptually consistent and should be retained as foundational documents.
+
+This is not a complete formal dependency graph. It is a bounded textual inspection of the listed core documents.
