@@ -46,6 +46,7 @@
       "if": {
         "properties": {
           "constraints": {
+            "type": "object",
             "properties": { "environment": { "const": "production" } },
             "required": ["environment"]
           }
