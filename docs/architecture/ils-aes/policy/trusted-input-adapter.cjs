@@ -185,6 +185,12 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
       taskSha256: envelope.task_sha256,
       expiresAt: envelope.expires_at,
       keyId: envelope.key_id,
+      nonce: envelope.nonce,
+      taskId: envelope.task_id,
+      sourceRevision: envelope.source_revision,
+      environment: envelope.environment,
+      operations: Object.freeze([...envelope.operations]),
+      resourceScope: envelope.resource_scope,
       verification: 'signature_and_static_scope_only'
     });
   } catch (error) {
@@ -192,4 +198,69 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
   }
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope };
+
+function createSyntheticApprovalLedger() {
+  const consumedApprovalIds = new Set();
+  const consumedNonces = new Set();
+  const revokedApprovalIds = new Set();
+
+  function validNow(now) {
+    return typeof now === 'string' && Number.isFinite(Date.parse(now));
+  }
+  function consume(verified, now) {
+    if (!verified || verified.verified !== true ||
+        verified.verification !== 'signature_and_static_scope_only' ||
+        typeof verified.approvalId !== 'string' || !verified.approvalId ||
+        typeof verified.nonce !== 'string' || !verified.nonce ||
+        !validNow(now) || !validNow(verified.expiresAt)) {
+      return Object.freeze({ accepted: false, reason: 'LEDGER_INPUT_INVALID' });
+    }
+    if (Date.parse(verified.expiresAt) <= Date.parse(now)) {
+      return Object.freeze({ accepted: false, reason: 'APPROVAL_EXPIRED' });
+    }
+    if (revokedApprovalIds.has(verified.approvalId)) {
+      return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOKED' });
+    }
+    if (consumedApprovalIds.has(verified.approvalId) || consumedNonces.has(verified.nonce)) {
+      return Object.freeze({ accepted: false, reason: 'APPROVAL_REPLAY' });
+    }
+    // Synchronous check-and-set: atomic only within this single JS process.
+    consumedApprovalIds.add(verified.approvalId);
+    consumedNonces.add(verified.nonce);
+    return Object.freeze({ accepted: true, approvalId: verified.approvalId });
+  }
+  function revoke(approvalId) {
+    if (typeof approvalId !== 'string' || !approvalId) {
+      return Object.freeze({ revoked: false, reason: 'REVOCATION_ID_INVALID' });
+    }
+    revokedApprovalIds.add(approvalId);
+    return Object.freeze({ revoked: true, approvalId });
+  }
+  function checkUse(verified, context) {
+    if (!verified || verified.verified !== true ||
+        verified.verification !== 'signature_and_static_scope_only' ||
+        !context || !validNow(context.now) || !validNow(verified.expiresAt)) {
+      return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
+    }
+    if (revokedApprovalIds.has(verified.approvalId)) {
+      return Object.freeze({ allowed: false, reason: 'APPROVAL_REVOKED' });
+    }
+    if (Date.parse(verified.expiresAt) <= Date.parse(context.now)) {
+      return Object.freeze({ allowed: false, reason: 'APPROVAL_EXPIRED' });
+    }
+    if (verified.taskId !== context.taskId || verified.taskSha256 !== context.taskSha256 ||
+        verified.sourceRevision !== context.sourceRevision || verified.environment !== context.environment ||
+        verified.resourceScope !== context.resourceScope ||
+        !Array.isArray(context.operations) ||
+        canonicalize([...verified.operations].sort()) !== canonicalize([...context.operations].sort())) {
+      return Object.freeze({ allowed: false, reason: 'APPROVAL_SCOPE_MISMATCH' });
+    }
+    if (!consumedApprovalIds.has(verified.approvalId) || !consumedNonces.has(verified.nonce)) {
+      return Object.freeze({ allowed: false, reason: 'APPROVAL_NOT_CONSUMED' });
+    }
+    return Object.freeze({ allowed: true, approvalId: verified.approvalId });
+  }
+  return Object.freeze({ consume, revoke, checkUse });
+}
+
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope, createSyntheticApprovalLedger };
