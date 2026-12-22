@@ -67,6 +67,23 @@ All fixtures are synthetic and must remain free of real personal, customer, lega
 - Reviewer identity collision — requires a runtime identity test; JSON Schema alone cannot prove identity separation.
 - Reviewed revision differs from candidate revision — requires a runtime cross-reference test.
 
+## 5. Path canonicalization and containment tests
+
+The Task Contract schema is only an early lexical filter. The dedicated [path canonicalization security contract](path-canonicalization-security-contract.md) defines the full grammar and runtime boundary.
+
+Required runtime test groups:
+- strict UTF-8 and narrow ASCII path grammar;
+- absolute, drive, UNC, device, backslash, encoded and Unicode-lookalike rejection;
+- NUL/control/bidi/zero-width, reserved device name, ADS and length/depth rejection;
+- dot/dot-dot, empty and repeated segment rejection;
+- symlink, junction, mount, reparse-point and hard-link escape handling;
+- TOCTOU/root replacement rejection;
+- segment-aware allow/deny matching and deny precedence;
+- zero unauthorized side effects and deterministic reason codes.
+
+These are not proven by JSON Schema alone. Filesystem tests must run only in an approved isolated synthetic environment; the initial simulator must use an in-memory virtual filesystem.
+
+
 ## 5. Cross-document invariants beyond JSON Schema
 
 The following rules require deterministic runtime checks and cannot be proven by JSON Schema alone:
