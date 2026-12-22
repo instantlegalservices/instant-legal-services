@@ -1,6 +1,6 @@
 # ILS-AES Draft 2020-12 Validator Selection and Offline Execution Contract
 
-Status: IMPLEMENTED IN ISOLATED CANDIDATE — CI EXECUTION AND INDEPENDENT REVIEW PENDING
+Status: IMPLEMENTED — EXACT-SHA CI PASSED; INDEPENDENT REVIEW PENDING
 Related PR: #472
 Scope: four synthetic ILS-AES JSON contract schemas and fixtures
 Decision authority: explicit human approval received for the isolated test-only dependency, lockfile, validator harness and dedicated CI workflow. Approval does not authorize merging, deployment, runtime activation or Production access.
@@ -9,11 +9,13 @@ Decision authority: explicit human approval received for the isolated test-only 
 
 A read-only recursive branch-tree inventory found no standard dependency manifest or lockfile among the expected Node, Python, Rust, Go or PHP manifest names. The tree search also found no existing ILS-AES JSON Schema validation workflow or validator script. A similarly named public-schema privilege workflow is unrelated and is not evidence of JSON Schema validation.
 
-Therefore:
-- no repository-approved Draft 2020-12 validator has been demonstrated;
-- no validator version can currently be pinned from repository evidence;
-- no package installation, lockfile edit or workflow change is authorized by this contract;
-- G0 remains HOLD.
+Implementation decision and verified CI evidence:
+- Ajv 8.20.0 using `ajv/dist/2020`, with `ajv-formats` 3.0.1 in `mode: full` and `validateFormats: true`.
+- Direct and transitive packages are exact-version and SHA-512 integrity-pinned in the dedicated AES-only `validator/package-lock.json`.
+- Dependencies are isolated under `docs/architecture/ils-aes/validator/`; the root application dependency graph is unchanged.
+- The dedicated workflow runs with read-only repository permissions, installs with `npm ci --ignore-scripts`, and runs validation inside a Linux network namespace.
+- Successful exact-SHA run: `51079416811`; candidate SHA: `37c485d2674e31e667ef3fcaf13c176dfd6f6107`.
+- CI evidence reports 42 passing positive, negative, format, dialect, remote-reference, cross-document and network-isolation checks. Independent review remains pending, so G0 remains HOLD.
 
 This is an inventory of the inspected branch tree, not a claim that no developer machine or CI image has any validator installed.
 
@@ -33,19 +35,19 @@ Positive fixtures:
 
 Each schema declares JSON Schema Draft 2020-12. Their current schema documents do not declare a `$ref` dependency. Their `$id` values are identifiers, not permission to retrieve schemas or content over HTTP. Validator configuration must disable all remote retrieval and use a locally bundled Draft 2020-12 meta-schema.
 
-## 3. Candidate validator families — not yet approved
+## 3. Selected isolated validator
 
-The approved implementation uses the JavaScript validator family because the repository's existing CI already uses Node.js 20. The Python alternative was not introduced.
+The approved implementation uses Node.js 20.x because the existing repository CI already uses Node 20.
 
-### Option A — JavaScript validator
-A validator release that explicitly supports Draft 2020-12, with its exact package version and integrity hash pinned. If date-time format assertion requires an additional formats package, that package must also be pinned and its behavior tested. The test must confirm the 2020-12 dialect is active, not silently run an older draft.
+- `ajv` 8.20.0 (MIT), exact package version and SHA-512 integrity pinned.
+- `ajv-formats` 3.0.1 (MIT), exact package version and SHA-512 integrity pinned.
+- All transitive dependencies are pinned by exact version and SHA-512 integrity in `validator/package-lock.json`.
+- Installation is limited to the AES validator directory and uses `npm ci --ignore-scripts`; package lifecycle scripts are not executed.
+- No root package manifest, application runtime dependency or production build dependency is added.
 
-### Option B — Python validator
-A validator release that explicitly supports Draft 2020-12, with its exact package version and integrity hash pinned. Format checking must be explicitly enabled through the validator's supported format checker and tested with valid and invalid date-time values. Default annotation-only format handling is insufficient.
+The harness imports Ajv's Draft 2020-12 implementation, validates each schema against its bundled Draft 2020-12 meta-schema, enables full date-time format assertions, and does not configure a remote schema loader. Unknown references fail closed.
 
-These are candidates, not statements that either package is present, approved, installed or compatible with this repository. Do not select by popularity or convenience alone. Compare existing approved runtime, maintenance/security posture, offline packaging, deterministic behavior, Draft 2020-12 conformance, format assertion support and dependency impact.
-
-Do not hand-write a partial JSON Schema validator. Do not use JSON parsing, regular-expression checks or schema-shape inspection as a substitute.
+Do not hand-write a partial JSON Schema validator. JSON parsing, regular-expression checks or schema-shape inspection are not substitutes for standards-compliant schema validation.
 
 ## 4. Required validator configuration
 
@@ -98,7 +100,7 @@ The harness must capture network-attempt count or equivalent sandbox denial evid
 
 ## 7. Fixture inspection observations
 
-The four current fixtures were fetched and JSON-parsed. This proves syntax only, not schema validity.
+The four current fixtures were JSON-parsed and successfully validated against their corresponding Draft 2020-12 schemas in the successful exact-SHA CI run. The fixture data remains synthetic.
 
 The policy-decision fixture originally contained a trailing slash in `constraints.allowed_paths`, inconsistent with the strict path grammar in path-canonicalization-security-contract.md. It was corrected to the canonical directory path without a trailing slash. This correction is a fixture alignment only; it does not prove runtime canonicalization.
 
@@ -119,13 +121,13 @@ G0 may be marked PASSED only after all of the following are available for the sa
 - raw logs and artifact hashes are retained;
 - independent reviewer approves the evidence.
 
-Until then:
-- G0 schema validation: NOT PASSED;
-- F-09 validator selection/execution: OPEN;
-- F-05/F-06/F-07 runtime tests: NOT VERIFIED;
-- G1/G2 implementation: NOT STARTED;
+Current gate status:
+- G0 schema validation: CI checks PASSED for candidate SHA `37c485d2674e31e667ef3fcaf13c176dfd6f6107`; final G0 acceptance remains HOLD pending independent reviewer approval and review of retained raw evidence.
+- F-09 validator selection and execution: IMPLEMENTED and exact-SHA CI PASSED.
+- F-05/F-06/F-07 runtime tests: NOT VERIFIED by this schema-only harness.
+- G1/G2 implementation: NOT STARTED.
 - autonomous AI execution: NOT ACTIVE.
 
 ## 9. Explicit non-actions
 
-This document does not select or install a validator, add dependencies, edit lockfiles, create workflows, execute CI, provision a runner, access credentials, connect to network services, change Supabase, modify Production, merge PR #472 or alter existing ILS working chains.
+This validator implementation does not activate an autonomous agent, access credentials, connect to Supabase, modify Production, merge PR #472 or alter existing ILS application/runtime dependencies. The validator workflow is read-only and uses synthetic fixtures only.
