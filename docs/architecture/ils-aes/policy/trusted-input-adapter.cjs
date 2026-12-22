@@ -153,11 +153,12 @@ function verifyPolicyBundle(source, context, keyRegistry) {
         !bundle.policy || typeof bundle.policy !== 'object' || Array.isArray(bundle.policy)) {
       return hold('POLICY_BUNDLE_INVALID');
     }
-    const required = ['policy_id', 'policy_version', 'policy_sha256', 'key_id',
+    const required = ['policy_id', 'policy_version', 'policy_sequence', 'policy_sha256', 'key_id',
       'algorithm', 'issued_at', 'expires_at', 'signature'];
     if (required.some(k => !Object.hasOwn(bundle, k))) return hold('POLICY_FIELDS_MISSING');
     if (typeof bundle.policy_id !== 'string' || !bundle.policy_id ||
         typeof bundle.policy_version !== 'string' || !bundle.policy_version ||
+        !Number.isSafeInteger(bundle.policy_sequence) || bundle.policy_sequence < 1 ||
         !/^[a-f0-9]{64}$/.test(bundle.policy_sha256) ||
         typeof bundle.key_id !== 'string' || !bundle.key_id ||
         bundle.algorithm !== SIGNATURE_ALGORITHM ||
@@ -168,6 +169,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
     if (digest !== bundle.policy_sha256) return hold('POLICY_DIGEST_MISMATCH');
     if (bundle.policy_id !== context.policyId ||
         bundle.policy_version !== context.expectedVersion ||
+        (Number.isSafeInteger(context.minimumSequence) && bundle.policy_sequence < context.minimumSequence) ||
         (context.expectedDigest !== undefined && bundle.policy_sha256 !== context.expectedDigest)) {
       return hold('POLICY_VERSION_OR_BINDING_MISMATCH');
     }
@@ -200,6 +202,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
       verified: true,
       policyId: bundle.policy_id,
       policyVersion: bundle.policy_version,
+      policySequence: bundle.policy_sequence,
       policySha256: bundle.policy_sha256,
       keyId: bundle.key_id,
       expiresAt: bundle.expires_at,
@@ -211,6 +214,63 @@ function verifyPolicyBundle(source, context, keyRegistry) {
   } catch (error) {
     return hold(error && typeof error.message === 'string' ? error.message : 'POLICY_VERIFICATION_ERROR');
   }
+}
+
+
+function createSyntheticPolicyVersionLedger(initialFloors = {}) {
+  const highest = new Map();
+  for (const [policyId, floor] of Object.entries(initialFloors)) {
+    if (!policyId || !Number.isSafeInteger(floor) || floor < 0) {
+      throw new Error('POLICY_LEDGER_INITIAL_FLOOR_INVALID');
+    }
+    highest.set(policyId, { sequence: floor, digest: null, version: null });
+  }
+  function advance(verified) {
+    if (!verified || !verifiedPolicyAttestations.has(verified) ||
+        typeof verified.policyId !== 'string' || !verified.policyId ||
+        !Number.isSafeInteger(verified.policySequence) || verified.policySequence < 1 ||
+        !/^[a-f0-9]{64}$/.test(verified.policySha256)) {
+      return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
+    }
+    const current = highest.get(verified.policyId) || { sequence: 0, digest: null, version: null };
+    if (verified.policySequence < current.sequence) {
+      return Object.freeze({ accepted: false, reason: 'POLICY_ROLLBACK_REJECTED', highestSequence: current.sequence });
+    }
+    if (verified.policySequence === current.sequence) {
+      if (current.digest === verified.policySha256 && current.version === verified.policyVersion) {
+        return Object.freeze({ accepted: true, idempotent: true, highestSequence: current.sequence });
+      }
+      return Object.freeze({ accepted: false, reason: 'POLICY_SEQUENCE_CONFLICT', highestSequence: current.sequence });
+    }
+    highest.set(verified.policyId, {
+      sequence: verified.policySequence,
+      digest: verified.policySha256,
+      version: verified.policyVersion
+    });
+    return Object.freeze({ accepted: true, idempotent: false, highestSequence: verified.policySequence });
+  }
+  function check(verified) {
+    if (!verified || !verifiedPolicyAttestations.has(verified) ||
+        typeof verified.policyId !== 'string' || !verified.policyId ||
+        !Number.isSafeInteger(verified.policySequence) || verified.policySequence < 1 ||
+        !/^[a-f0-9]{64}$/.test(verified.policySha256)) {
+      return Object.freeze({ allowed: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
+    }
+    const current = highest.get(verified.policyId) || { sequence: 0, digest: null, version: null };
+    if (verified.policySequence < current.sequence) {
+      return Object.freeze({ allowed: false, reason: 'POLICY_ROLLBACK_REJECTED', highestSequence: current.sequence });
+    }
+    if (verified.policySequence === current.sequence &&
+        (current.digest !== verified.policySha256 || current.version !== verified.policyVersion)) {
+      return Object.freeze({ allowed: false, reason: 'POLICY_SEQUENCE_CONFLICT', highestSequence: current.sequence });
+    }
+    return Object.freeze({ allowed: true, highestSequence: current.sequence });
+  }
+  function snapshot(policyId) {
+    const current = highest.get(policyId);
+    return current ? Object.freeze({ policyId, ...current }) : Object.freeze({ policyId, sequence: 0, digest: null, version: null });
+  }
+  return Object.freeze({ advance, check, snapshot });
 }
 
 function deepFreeze(value) {
@@ -363,4 +423,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, verifyApprovalEnvelope, createSyntheticApprovalLedger };
