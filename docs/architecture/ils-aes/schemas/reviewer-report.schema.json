@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://instantlegalservices.in/schemas/ils-aes/reviewer-report.schema.json",
+  "title": "ILS-AES Independent Reviewer Report",
+  "description": "Structured machine-review output only. Human gate acceptance is a separate trusted control-plane record and cannot be asserted by this report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "review_id",
+    "reviewer_role",
+    "independence_check",
+    "reviewed_revision",
+    "findings",
+    "checks_reviewed",
+    "recommendation",
+    "reviewed_at",
+    "reviewer_identity_ref",
+    "implementer_identity_ref"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^ils-aes-[a-z0-9][a-z0-9-]{5,63}$"
+    },
+    "review_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "reviewer_role": {
+      "enum": [
+        "security_reviewer",
+        "independent_code_reviewer",
+        "human_release_reviewer"
+      ]
+    },
+    "independence_check": {
+      "type": "boolean",
+      "const": true
+    },
+    "reviewed_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "category",
+          "description",
+          "disposition"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "category": {
+            "enum": [
+              "security",
+              "correctness",
+              "privacy",
+              "reliability",
+              "scope",
+              "maintainability",
+              "evidence"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 3000
+          },
+          "disposition": {
+            "enum": [
+              "open",
+              "fixed",
+              "accepted_risk",
+              "not_applicable"
+            ]
+          },
+          "evidence_ref": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "checks_reviewed": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      }
+    },
+    "recommendation": {
+      "enum": [
+        "approve_for_next_gate",
+        "request_changes",
+        "block",
+        "insufficient_evidence"
+      ]
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewer_identity_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Opaque identity reference resolved by trusted runtime; not self-authenticating."
+    },
+    "implementer_identity_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Opaque identity reference resolved by trusted runtime; must differ from reviewer identity."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "recommendation": {
+            "const": "approve_for_next_gate"
+          }
+        },
+        "required": [
+          "recommendation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "items": {
+              "allOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "severity": {
+                        "enum": [
+                          "critical",
+                          "high"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "severity"
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "disposition": {
+                        "const": "open"
+                      }
+                    },
+                    "required": [
+                      "disposition"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "task_id": "ils-aes-synthetic-schema-check-001",
+  "objective": "Validate the ILS-AES task contract using synthetic-only inputs and no external system access.",
+  "source_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
+  "environment": "synthetic",
+  "scope": {
+    "allowed_paths": [
+      "docs/architecture/ils-aes/fixtures"
+    ],
+    "denied_paths": [
+      ".env",
+      "supabase",
+      "production-config"
+    ]
+  },
+  "operations": [
+    "read",
+    "analyze",
+    "run_unit_tests"
+  ],
+  "evidence_refs": [
+    "fixture://synthetic/task-input-001"
+  ],
+  "verification": {
+    "required_checks": [
+      "schema-validation",
+      "synthetic-policy-tests"
+    ],
+    "independent_review": true
+  },
+  "budget": {
+    "max_model_calls": 8,
+    "max_runtime_seconds": 180,
+    "max_changed_files": 2,
+    "max_diff_lines": 300
+  },
+  "concurrency": {
+    "lock_key": "ils-aes/synthetic-schema-check",
+    "max_parallel_tasks": 1
+  },
+  "approval_class": "read_only",
+  "expires_at": "2026-12-23T00:00:00Z",
+  "rollback_plan": "Discard the disposable fixture workspace and retain no generated state.",
+  "data_classification": "synthetic"
+}
