@@ -57,7 +57,7 @@ function isoMillis(value) {
   const calendar = new Date(Date.UTC(year, month - 1, day));
   if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day ||
       hour > 23 || minute > 59 || second > 59) return null;
-  const zone = value.match(/([+-])(\\d{2}):(\\d{2})$/);
+  const zone = value.match(/([+-])(\d{2}):(\d{2})$/);
   if (zone) {
     const zh = Number(zone[2]);
     const zm = Number(zone[3]);
