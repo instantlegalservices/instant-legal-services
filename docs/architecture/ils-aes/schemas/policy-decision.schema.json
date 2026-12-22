@@ -31,19 +31,20 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "outcome": { "const": "ALLOW" } }, "required": ["outcome"] },
+      "if": { "type": "object", "properties": { "outcome": { "const": "ALLOW" } }, "required": ["outcome"] },
       "then": { "properties": { "authorized_operations": { "type": "array", "minItems": 1 } } }
     },
     {
-      "if": { "properties": { "outcome": { "const": "DENY" } }, "required": ["outcome"] },
+      "if": { "type": "object", "properties": { "outcome": { "const": "DENY" } }, "required": ["outcome"] },
       "then": { "properties": { "authorized_operations": { "type": "array", "maxItems": 0 } } }
     },
     {
-      "if": { "properties": { "outcome": { "const": "HOLD" } }, "required": ["outcome"] },
+      "if": { "type": "object", "properties": { "outcome": { "const": "HOLD" } }, "required": ["outcome"] },
       "then": { "properties": { "authorized_operations": { "type": "array", "maxItems": 0 }, "human_approval_required": { "const": true } } }
     },
     {
       "if": {
+        "type": "object",
         "properties": {
           "constraints": {
             "type": "object",
