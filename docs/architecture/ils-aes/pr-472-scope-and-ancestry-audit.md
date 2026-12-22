@@ -8,7 +8,7 @@ Base: main
 
 ## 1. Executive result
 
-PR #472 is not an AES-only change set. The current comparison against main contains 42 changed files, including 19 paths outside the narrow autonomous-engineering foundation scope: one existing workflow, two private client portal test files and 16 separate ILS security/payment/revenue/client-portal audit documents.
+PR #472 is not an AES-only change set. The current comparison against main contains 42 changed files, including 17 paths outside the narrow autonomous-engineering foundation scope: one existing workflow, two private client portal test files and 14 separate ILS security/payment/revenue/client-portal audit documents.
 
 The PR also contains 76 commits ahead of the merge base and is one commit behind current main. The compare endpoint reports the branch as diverged. The PR is Draft, currently not mergeable, unmerged, and no pull_request workflow run was found for the latest head SHA.
 
@@ -46,7 +46,7 @@ The exact list above contains 16 separate audit documents plus two additional AE
 
 ## 3. In-scope AES foundation paths
 
-The remaining 24 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
+The remaining 26 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
 
 The scope classification is based on changed paths and commit messages. It does not establish semantic correctness or test completion.
 
@@ -74,7 +74,7 @@ At final recheck:
 - Latest head SHA: `d94586eb279178f0f774c3bac193fbc84def323a`.
 - Latest-SHA `pull_request` workflow runs: none found.
 
-The final recheck includes this scope-audit document itself; current PR metadata reports 43 changed files.
+The final recheck includes the scope-audit and commit-ancestry documents; current PR metadata is recorded in the latest verification below.
 
 ## 6. Safety boundaries
 
@@ -88,7 +88,7 @@ This audit is read-only. It does not:
 
 ## 7. Gate result and next action
 
-- PR scope purity: **FAIL — 19 out-of-scope paths present**
+- PR scope purity: **FAIL — 17 out-of-scope paths present**
 - Commit ancestry isolation: **NOT ESTABLISHED**
 - PR mergeability: **FALSE**
 - Latest-SHA CI evidence: **NONE FOUND**
@@ -97,3 +97,8 @@ This audit is read-only. It does not:
 - Autonomous AI execution: **NOT ACTIVE**
 
 Next safe engineering action is a read-only commit-to-file ancestry map and dependency check. A clean AES-only branch/PR should be proposed only after that map is reviewed and its creation is explicitly approved. No merge should occur until the AES-only diff, exact-SHA CI and independent review are complete.
+
+
+## 8. Reclassification after cross-document inspection
+
+The autonomous-model execution contract and disposable-workspace security blueprint are AES foundation documents: they specify the model execution trust boundary and isolated workspace security boundary. They are therefore in-scope for the autonomous engineering foundation, despite their legacy filename location. The out-of-scope total is corrected from 19 to **17 paths**: 14 separate security/payment/revenue/client-portal audit documents, two private portal test files and one existing workflow. This is a scope classification correction, not a file removal.
