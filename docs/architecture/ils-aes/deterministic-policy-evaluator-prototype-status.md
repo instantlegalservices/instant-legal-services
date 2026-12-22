@@ -54,9 +54,15 @@ This ledger is process-local, volatile and non-distributed. It does not provide 
 
 A separate `policy/policy-version-ledger-contract.md` now specifies the required trust-root bootstrap, independent monotonic checkpoint witness, serializable/linearizable compare-and-swap advance protocol, exact idempotency semantics, authoritative read/use checks, backup-restore rollback detection, key-rotation separation, failure-closed behavior and 22 adversarial acceptance scenarios. This is a design contract only. No database, migration, witness, service, network route, credential or persistent state was created. The existing in-memory policy ledger remains a synthetic test double and cannot satisfy durable or cross-process security requirements.
 
+## Synthetic transactional ledger harness — not durable
+
+An isolated single-process harness, `createSyntheticTransactionalPolicyLedger`, now models a serialized transaction boundary with an explicit synthetic bootstrap and matching witness snapshot. It exercises compare-and-swap races, same-key idempotent retries, idempotency-key payload conflicts, sequence-gap rejection, pre-commit abort, audit failure, witness outage and unknown response after commit followed by idempotent reconciliation. Current state, transition history and idempotency records are updated together in one in-process state transition.
+
+This is deliberately **not durable storage**: it uses process memory, a single-process promise queue and an in-memory synthetic witness. It does not prove database serializability, cross-process locking, independent witness atomicity, crash persistence, backup-restore protection, tamper-evident storage, real transaction rollback or service recovery. The failpoints simulate outcomes; they are not process-kill or storage-crash tests. No filesystem, database, migration, external service, credential or runtime path was introduced. This harness is test-only evidence for control-flow semantics, not a production anti-rollback control.
+
 ## Latest offline CI evidence
 
-At candidate revision `cff83cd6513718d142b4524c5548b83b40043a99`, workflow run [51126286329](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51126286329) completed successfully: 96 tests passed, 0 failed, and the network interception count was 0. The workflow also completed schema validation and uploaded artifact `17577140028` (ZIP SHA-256 `0dbfdab793b294e333f0d1dc39446a1190f8f9caeabd570f0cc4b409d4381e5d`). This evidence covers synthetic tests only and does not establish trusted external identity, durable anti-rollback/replay protection, key custody, revocation authority, or runtime safety.
+At candidate revision `2d1330610e4b60a3253e07db79d2399b10dedeb6`, workflow run [51127459307](https://github.com/instantlegalservices/instant-legal-services/actions/runs/51127459307) completed successfully: 105 tests passed, 0 failed, and network interception count was 0. The workflow completed schema validation and uploaded artifact `17577050692` (ZIP SHA-256 `0e634d8042ef0121cb531ddf8ba23070b2aac1b8ae743bd430f00866e23fa7ff`). This evidence covers offline synthetic tests only and does not establish durable storage, independent witness integrity, cross-process atomicity, trusted external identity, key custody, revocation authority, or runtime safety.
 
 ## Gate
 
