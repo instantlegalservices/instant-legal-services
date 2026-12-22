@@ -794,7 +794,7 @@ test('valid ephemeral Ed25519 checkpoint verifies against exact witness and chai
 
 test('checkpoint payload tampering is rejected by signature verification', () => {
   const f = signedCheckpointFixture();
-  const tampered = { ...f.envelope, payload: { ...f.payload, digest: '8'.repeat(64) } };
+  const tampered = { ...f.envelope, payload: { ...f.payload, checkpoint_id: 'checkpoint-tampered' } };
   const result = verifySyntheticSignedCheckpoint(tampered, f.context, f.keyRegistry);
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'CHECKPOINT_SIGNATURE_INVALID');
