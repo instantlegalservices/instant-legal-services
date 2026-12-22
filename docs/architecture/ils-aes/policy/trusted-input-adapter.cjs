@@ -874,6 +874,17 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
         !Number.isSafeInteger(context.minimumSequence) || payload.sequence < context.minimumSequence) {
       return reject('CHECKPOINT_STALE_OR_REPLAYED');
     }
+    if (typeof context.expectedVersion !== 'string' || !context.expectedVersion ||
+        typeof context.expectedDigest !== 'string' || !/^[a-f0-9]{64}$/.test(context.expectedDigest)) {
+      return reject('CHECKPOINT_EXPECTED_STATE_INVALID');
+    }
+    if (payload.version !== context.expectedVersion || payload.digest !== context.expectedDigest) {
+      return reject('CHECKPOINT_STATE_MISMATCH');
+    }
+    if (!Number.isSafeInteger(context.expectedEpoch) || context.expectedEpoch < 1 ||
+        payload.epoch !== context.expectedEpoch) {
+      return reject('CHECKPOINT_EPOCH_MISMATCH');
+    }
     if (payload.previous_checkpoint_hash !== context.expectedPreviousCheckpointHash) {
       return reject('CHECKPOINT_CHAIN_MISMATCH');
     }
