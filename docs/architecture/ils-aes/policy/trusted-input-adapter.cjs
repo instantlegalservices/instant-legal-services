@@ -273,6 +273,129 @@ function createSyntheticPolicyVersionLedger(initialFloors = {}) {
   return Object.freeze({ advance, check, snapshot });
 }
 
+
+function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, faults = {} } = {}) {
+  if (!initialState || typeof initialState !== 'object' || Array.isArray(initialState) ||
+      !witnessState || typeof witnessState !== 'object' || Array.isArray(witnessState)) {
+    throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
+  }
+  const current = new Map();
+  const witness = new Map();
+  for (const [policyId, record] of Object.entries(initialState)) {
+    if (!policyId || !record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 ||
+        (record.sequence > 0 && (typeof record.version !== 'string' || !/^[a-f0-9]{64}$/.test(record.digest)))) {
+      throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+    }
+    current.set(policyId, Object.freeze({ sequence: record.sequence, version: record.version || null, digest: record.digest || null }));
+  }
+  for (const [policyId, record] of Object.entries(witnessState)) {
+    if (!policyId || !record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 ||
+        (record.sequence > 0 && (typeof record.version !== 'string' || !/^[a-f0-9]{64}$/.test(record.digest)))) {
+      throw new Error('SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
+    }
+    witness.set(policyId, Object.freeze({ sequence: record.sequence, version: record.version || null, digest: record.digest || null }));
+  }
+  if (current.size !== witness.size || [...current.keys()].some(id => !witness.has(id) ||
+      canonicalize(current.get(id)) !== canonicalize(witness.get(id)))) {
+    throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH');
+  }
+  let history = [];
+  let idempotency = new Map();
+  let queue = Promise.resolve();
+  const faultState = { ...faults };
+
+  async function serialized(work) {
+    const previous = queue;
+    let release;
+    queue = new Promise(resolve => { release = resolve; });
+    await previous;
+    try { return await work(); } finally { release(); }
+  }
+  function tuple(policyId, record) {
+    return Object.freeze({ policyId, sequence: record.sequence, version: record.version, digest: record.digest });
+  }
+  async function advance({ verified, expectedCurrentSequence, idempotencyKey } = {}) {
+    return serialized(() => {
+      if (!verified || !verifiedPolicyAttestations.has(verified) ||
+          !Number.isSafeInteger(expectedCurrentSequence) || expectedCurrentSequence < 0 ||
+          typeof idempotencyKey !== 'string' || !idempotencyKey) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
+      }
+      const policyId = verified.policyId;
+      const proposed = Object.freeze({
+        policyId,
+        sequence: verified.policySequence,
+        version: verified.policyVersion,
+        digest: verified.policySha256
+      });
+      const prior = idempotency.get(idempotencyKey);
+      if (prior) {
+        if (canonicalize(prior.proposed) !== canonicalize(proposed) ||
+            prior.expectedCurrentSequence !== expectedCurrentSequence) {
+          return Object.freeze({ accepted: false, reason: 'POLICY_IDEMPOTENCY_CONFLICT' });
+        }
+        return Object.freeze({ accepted: true, idempotent: true, current: tuple(policyId, current.get(policyId)), checkpoint: prior.checkpoint });
+      }
+      if (faultState.witnessUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_WITNESS_UNAVAILABLE' });
+      if (faultState.ledgerUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_UNAVAILABLE' });
+      const existing = current.get(policyId);
+      const witnessRecord = witness.get(policyId);
+      if (!existing || !witnessRecord || canonicalize(existing) !== canonicalize(witnessRecord)) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      if (existing.sequence !== expectedCurrentSequence) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_CAS_CONFLICT', currentSequence: existing.sequence });
+      }
+      if (proposed.sequence <= existing.sequence) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_ROLLBACK_REJECTED', currentSequence: existing.sequence });
+      }
+      if (proposed.sequence !== existing.sequence + 1) {
+        return Object.freeze({ accepted: false, reason: 'POLICY_SEQUENCE_GAP', currentSequence: existing.sequence });
+      }
+      if (faultState.auditUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+      if (faultState.failBeforeCommit) return Object.freeze({ accepted: false, reason: 'POLICY_TRANSACTION_ABORTED' });
+      const checkpoint = 'synthetic-checkpoint-' + (history.length + 1);
+      const nextHistory = [...history, Object.freeze({
+        checkpoint, previous: tuple(policyId, existing), next: proposed, idempotencyKey
+      })];
+      const nextIdempotency = new Map(idempotency);
+      nextIdempotency.set(idempotencyKey, Object.freeze({ proposed, expectedCurrentSequence, checkpoint }));
+      // One in-process state swap models an atomic transaction; it is not durable or cross-process.
+      current.set(policyId, Object.freeze({ sequence: proposed.sequence, version: proposed.version, digest: proposed.digest }));
+      witness.set(policyId, Object.freeze({ sequence: proposed.sequence, version: proposed.version, digest: proposed.digest }));
+      history = nextHistory;
+      idempotency = nextIdempotency;
+      if (faultState.loseResponseAfterCommit) {
+        faultState.loseResponseAfterCommit = false;
+        return Object.freeze({ accepted: false, reason: 'POLICY_STATE_UNKNOWN', checkpoint });
+      }
+      return Object.freeze({ accepted: true, idempotent: false, current: tuple(policyId, current.get(policyId)), checkpoint });
+    });
+  }
+  async function read(policyId) {
+    return serialized(() => {
+      if (faultState.ledgerUnavailable) return Object.freeze({ available: false, reason: 'POLICY_LEDGER_UNAVAILABLE' });
+      if (faultState.witnessUnavailable) return Object.freeze({ available: false, reason: 'POLICY_WITNESS_UNAVAILABLE' });
+      const row = current.get(policyId);
+      const anchor = witness.get(policyId);
+      if (!row || !anchor || canonicalize(row) !== canonicalize(anchor)) {
+        return Object.freeze({ available: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+      }
+      return Object.freeze({ available: true, current: tuple(policyId, row) });
+    });
+  }
+  async function historySnapshot() {
+    return serialized(() => Object.freeze([...history]));
+  }
+  function setFault(name, enabled) {
+    if (!['witnessUnavailable', 'ledgerUnavailable', 'auditUnavailable', 'failBeforeCommit', 'loseResponseAfterCommit'].includes(name) ||
+        typeof enabled !== 'boolean') return Object.freeze({ accepted: false, reason: 'FAULT_NAME_INVALID' });
+    faultState[name] = enabled;
+    return Object.freeze({ accepted: true });
+  }
+  return Object.freeze({ advance, read, historySnapshot, setFault });
+}
+
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const key of Object.keys(value)) deepFreeze(value[key]);
@@ -423,4 +546,4 @@ function createSyntheticApprovalLedger() {
   return Object.freeze({ consume, revoke, revokeKey, checkUse });
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, verifyApprovalEnvelope, createSyntheticApprovalLedger };
