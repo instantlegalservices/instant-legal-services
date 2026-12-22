@@ -46,7 +46,7 @@ The exact list above contains 16 separate audit documents plus two additional AE
 
 ## 3. In-scope AES foundation paths
 
-The remaining 23 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
+The remaining 24 changed paths are the narrow AES architecture, policy/state-machine specifications, schemas, synthetic fixtures, validation plans, evidence/governance contracts and consistency audit. This includes the recent validator strategy, cross-document test plan and path canonicalization contract.
 
 The scope classification is based on changed paths and commit messages. It does not establish semantic correctness or test completion.
 
@@ -64,17 +64,17 @@ Before any cleanup:
 
 ## 5. Current PR evidence
 
-At audit time:
+At final recheck:
 - PR state: OPEN, Draft, not merged.
-- Changed files: 42.
-- Commits ahead of merge base: 76.
+- Changed files: 43.
+- Commits ahead of merge base: 78.
 - Branch behind main: 1.
 - Compare status: diverged.
 - Mergeable: false.
-- Latest head SHA: `924e29e60ef6d1efd662f25b69511c1391e89fc4`.
+- Latest head SHA: `d94586eb279178f0f774c3bac193fbc84def323a`.
 - Latest-SHA `pull_request` workflow runs: none found.
 
-A previous comparison reported 41 changed files before the latest validator files were added. The current 42-file count is the latest verified PR metadata.
+The final recheck includes this scope-audit document itself; current PR metadata reports 43 changed files.
 
 ## 6. Safety boundaries
 
