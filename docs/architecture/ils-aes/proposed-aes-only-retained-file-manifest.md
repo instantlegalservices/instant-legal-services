@@ -114,4 +114,4 @@ The agent-capability matrix and schema-validation matrix also contain wildcard o
 
 ## 8. Gate
 
-**Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement.
+**Manifest prepared only.** No files have been removed, moved, copied to a new branch or otherwise mutated by this proposal. No new branch/PR was created. PR #472 remains unmerged. This manifest is not authorization to perform history rewriting or publish a replacement. Candidate extraction readiness: HOLD — validator dependencies and historical relative-link handling remain unresolved.
