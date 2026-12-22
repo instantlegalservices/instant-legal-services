@@ -118,7 +118,7 @@ test('environment mismatch is DENY', () => {
 test('untrusted orchestrator identity is DENY', () => {
   const d = decide(i => { i.runtime.orchestratorIdentityTrusted = false; });
   assert.equal(d.outcome, 'DENY');
-  assert.equal(d.reason_codes[0], REASON.SOURCE_REVISION_MISMATCH);
+  assert.equal(d.reason_codes[0], REASON.IDENTITY_UNTRUSTED);
 });
 test('source revision drift is DENY', () => {
   const d = decide(i => { i.runtime.sourceRevision = '0'.repeat(40); });
