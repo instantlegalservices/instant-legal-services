@@ -1,0 +1,192 @@
+'use strict';
+
+// Offline synthetic adapter primitives. No I/O, key loading, network, clock,
+// replay store, identity provider, or authorization side effects are provided.
+const crypto = require('node:crypto');
+
+const APPROVAL_PURPOSE = 'ils-aes-human-approval';
+const SIGNATURE_ALGORITHM = 'Ed25519';
+
+function assertValidUnicode(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const n = value.charCodeAt(i);
+    if (n >= 0xd800 && n <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) throw new Error('INVALID_UNICODE');
+      i += 1;
+    } else if (n >= 0xdc00 && n <= 0xdfff) {
+      throw new Error('INVALID_UNICODE');
+    }
+  }
+}
+
+function parseJsonNoDuplicateKeys(source) {
+  if (typeof source !== 'string' || Buffer.byteLength(source, 'utf8') > 1024 * 1024) {
+    throw new Error('INVALID_JSON_INPUT');
+  }
+  let i = 0;
+  const ws = () => { while (i < source.length && /[\u0009\u000a\u000d\u0020]/.test(source[i])) i += 1; };
+  const string = () => {
+    const start = i;
+    if (source[i] !== '"') throw new Error('INVALID_JSON_STRING');
+    i += 1;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === '"') {
+        i += 1;
+        const value = JSON.parse(source.slice(start, i));
+        assertValidUnicode(value);
+        return value;
+      }
+      if (ch === '\\') {
+        i += 1;
+        if (i >= source.length) throw new Error('INVALID_JSON_ESCAPE');
+        if (source[i] === 'u') {
+          if (!/^[0-9a-fA-F]{4}$/.test(source.slice(i + 1, i + 5))) throw new Error('INVALID_JSON_ESCAPE');
+          i += 5;
+          continue;
+        }
+        if (!/["\\/bfnrt]/.test(source[i])) throw new Error('INVALID_JSON_ESCAPE');
+        i += 1;
+        continue;
+      }
+      if (source.charCodeAt(i) < 0x20) throw new Error('INVALID_JSON_STRING');
+      i += 1;
+    }
+    throw new Error('UNTERMINATED_JSON_STRING');
+  };
+  const value = depth => {
+    if (depth > 64) throw new Error('JSON_DEPTH_EXCEEDED');
+    ws();
+    const ch = source[i];
+    if (ch === '"') return string();
+    if (ch === '{') {
+      i += 1; ws();
+      const out = Object.create(null);
+      const seen = new Set();
+      if (source[i] === '}') { i += 1; return out; }
+      while (true) {
+        ws();
+        const key = string();
+        if (seen.has(key)) throw new Error('DUPLICATE_JSON_KEY');
+        seen.add(key);
+        ws();
+        if (source[i++] !== ':') throw new Error('INVALID_JSON_OBJECT');
+        out[key] = value(depth + 1);
+        ws();
+        const sep = source[i++];
+        if (sep === '}') return out;
+        if (sep !== ',') throw new Error('INVALID_JSON_OBJECT');
+      }
+    }
+    if (ch === '[') {
+      i += 1; ws();
+      const out = [];
+      if (source[i] === ']') { i += 1; return out; }
+      while (true) {
+        out.push(value(depth + 1));
+        ws();
+        const sep = source[i++];
+        if (sep === ']') return out;
+        if (sep !== ',') throw new Error('INVALID_JSON_ARRAY');
+      }
+    }
+    for (const [literal, result] of [['true', true], ['false', false], ['null', null]]) {
+      if (source.startsWith(literal, i)) { i += literal.length; return result; }
+    }
+    const match = source.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+    if (!match) throw new Error('INVALID_JSON_VALUE');
+    i += match[0].length;
+    const n = Number(match[0]);
+    if (!Number.isFinite(n)) throw new Error('INVALID_JSON_NUMBER');
+    return n;
+  };
+  const result = value(0);
+  ws();
+  if (i !== source.length) throw new Error('TRAILING_JSON_CONTENT');
+  return result;
+}
+
+function canonicalize(value) {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') {
+    if (typeof value === 'string') assertValidUnicode(value);
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('NON_FINITE_NUMBER');
+    return JSON.stringify(Object.is(value, -0) ? 0 : value);
+  }
+  if (Array.isArray(value)) return '[' + value.map(canonicalize).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return '{' + keys.map(k => {
+      assertValidUnicode(k);
+      return JSON.stringify(k) + ':' + canonicalize(value[k]);
+    }).join(',') + '}';
+  }
+  throw new Error('UNSUPPORTED_JSON_VALUE');
+}
+
+function canonicalTaskDigest(task) {
+  const bytes = Buffer.from(canonicalize(task), 'utf8');
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function verifyApprovalEnvelope(envelope, context, keyRegistry) {
+  const hold = reason => Object.freeze({ verified: false, reason });
+  try {
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
+        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
+      return hold('APPROVAL_INPUT_INVALID');
+    }
+    const required = ['approval_id', 'schema_version', 'key_id', 'algorithm', 'approver_principal_id',
+      'approver_role', 'task_id', 'task_sha256', 'source_revision', 'environment', 'operations',
+      'resource_scope', 'decision', 'issued_at', 'expires_at', 'nonce', 'signature'];
+    if (required.some(k => !Object.hasOwn(envelope, k))) return hold('APPROVAL_FIELDS_MISSING');
+    if (envelope.schema_version !== '1.0.0' || envelope.algorithm !== SIGNATURE_ALGORITHM ||
+        envelope.decision !== 'APPROVE' || typeof envelope.approval_id !== 'string' ||
+        typeof envelope.key_id !== 'string' || typeof envelope.nonce !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(envelope.task_sha256) ||
+        !Array.isArray(envelope.operations) || envelope.operations.length === 0 ||
+        envelope.operations.some(x => typeof x !== 'string') ||
+        new Set(envelope.operations).size !== envelope.operations.length ||
+        typeof envelope.resource_scope !== 'string' || typeof envelope.signature !== 'string' ||
+        !/^[A-Za-z0-9_-]+$/.test(envelope.signature)) return hold('APPROVAL_FORMAT_INVALID');
+    if (envelope.task_id !== context.taskId || envelope.task_sha256 !== context.taskSha256 ||
+        envelope.source_revision !== context.sourceRevision || envelope.environment !== context.environment ||
+        canonicalize([...envelope.operations].sort()) !== canonicalize([...context.operations].sort()) ||
+        envelope.resource_scope !== context.resourceScope) return hold('APPROVAL_SCOPE_MISMATCH');
+    if (context.environment === 'production') return hold('PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
+    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+        !Number.isFinite(Date.parse(envelope.issued_at)) || !Number.isFinite(Date.parse(envelope.expires_at)) ||
+        Date.parse(envelope.issued_at) > Date.parse(context.now) ||
+        Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
+        Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
+    const key = keyRegistry[envelope.key_id];
+    if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
+        key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
+        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        Date.parse(context.now) < Date.parse(key.not_before) ||
+        Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('APPROVAL_KEY_UNTRUSTED');
+    const unsigned = Object.create(null);
+    for (const k of Object.keys(envelope)) if (k !== 'signature') unsigned[k] = envelope[k];
+    const signature = Buffer.from(envelope.signature, 'base64url');
+    if (signature.length !== 64 || signature.toString('base64url') !== envelope.signature) return hold('APPROVAL_SIGNATURE_FORMAT_INVALID');
+    const ok = crypto.verify(null, Buffer.from(canonicalize(unsigned), 'utf8'), key.publicKeyPem, signature);
+    if (!ok) return hold('APPROVAL_SIGNATURE_INVALID');
+    return Object.freeze({
+      verified: true,
+      approvalId: envelope.approval_id,
+      approverPrincipalId: envelope.approver_principal_id,
+      approverRole: envelope.approver_role,
+      taskSha256: envelope.task_sha256,
+      expiresAt: envelope.expires_at,
+      keyId: envelope.key_id,
+      verification: 'signature_and_static_scope_only'
+    });
+  } catch (error) {
+    return hold(error && typeof error.message === 'string' ? error.message : 'APPROVAL_VERIFICATION_ERROR');
+  }
+}
+
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, verifyApprovalEnvelope };
