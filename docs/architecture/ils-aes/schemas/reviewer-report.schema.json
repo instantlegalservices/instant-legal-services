@@ -171,6 +171,7 @@
                 },
                 {
                   "not": {
+                    "type": "object",
                     "properties": {
                       "disposition": {
                         "const": "open"
