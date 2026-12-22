@@ -317,3 +317,32 @@ Next safe step: inspect the current synthetic task fixture against the clarified
 ### Synthetic task fixture alignment
 
 Inspection found that the existing synthetic task fixture used trailing slashes in allowed/denied path entries, which conflicts with the new narrow grammar. Updated those entries to canonical relative directory names without trailing separators. JSON parsing and structural inspection passed; this is not full schema or runtime validation.
+
+
+## 10. Cross-document integrity test design (2026-12-22)
+
+### Changes made
+
+1. Added `cross-document-integrity-test-plan.md` with explicit deterministic cases for:
+   - EVI-001 through EVI-014: evidence IDs, references, hashes, URI namespace, producer, timestamps, candidate/source binding, required checks, redaction and store failures.
+   - REV-001 through REV-012: principal/session/credential separation, candidate/evidence invalidation, reviewer capabilities and report integrity.
+   - HAP-001 through HAP-013: trusted approval source, approver authority, exact task/candidate/target/operation scope, expiry, revocation, replay and Production boundary.
+   - XDOC-001 through XDOC-010: task/policy/evidence/reviewer/lease binding and record integrity.
+2. Updated the schema validation matrix to link the detailed plan and corrected its duplicate section numbering.
+3. Kept the test plan explicitly synthetic/offline; no executable test harness or identity/approval/evidence service was created.
+
+### Verification boundary
+
+The new plan defines expected outcomes and stable reason-code candidates, but none of these runtime cases has been executed. No test harness, dependency, workflow, credential, infrastructure or live environment was changed. No external identity or approval provider was contacted.
+
+### Finding status
+
+- F-05 path canonicalization: DESIGN SPECIFIED; runtime NOT VERIFIED.
+- F-06 evidence integrity: DETAILED TEST PLAN ADDED; runtime NOT VERIFIED.
+- F-07 reviewer/human approval provenance: DETAILED TEST PLAN ADDED; runtime NOT VERIFIED.
+- F-09 Draft 2020-12 schema validation: NOT PASSED; validator strategy remains open.
+- G0: NOT PASSED.
+- G1/G2: NOT STARTED.
+- Autonomous AI execution: NOT ACTIVE.
+
+Next safe step: inspect the existing repository dependency manifests and lockfiles read-only to determine whether a Draft 2020-12 validator is already available. No dependency installation or lockfile edit is authorized by this inspection.
