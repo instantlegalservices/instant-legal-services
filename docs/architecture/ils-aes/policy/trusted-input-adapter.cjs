@@ -12,6 +12,17 @@ const SIGNATURE_ALGORITHM = 'Ed25519';
 // the key registry and identity mapping are supplied by the caller.
 const verifiedApprovalAttestations = new WeakSet();
 const verifiedPolicyAttestations = new WeakSet();
+function readOwnDataRecord(record, fields) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+  const values = Object.create(null);
+  for (const field of fields) {
+    const descriptor = Object.getOwnPropertyDescriptor(record, field);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value')) return null;
+    values[field] = descriptor.value;
+  }
+  return values;
+}
+
 
 function assertValidUnicode(value) {
   for (let i = 0; i < value.length; i += 1) {
@@ -181,8 +192,10 @@ function verifyPolicyBundle(source, context, keyRegistry) {
         Date.parse(bundle.expires_at) <= Date.parse(bundle.issued_at)) {
       return hold('POLICY_TIME_INVALID');
     }
-    if (!Object.hasOwn(keyRegistry, bundle.key_id)) return hold('POLICY_KEY_UNTRUSTED');
-    const key = keyRegistry[bundle.key_id];
+    const registryEntry = Object.getOwnPropertyDescriptor(keyRegistry, bundle.key_id);
+    if (!registryEntry || !Object.hasOwn(registryEntry, 'value')) return hold('POLICY_KEY_UNTRUSTED');
+    const key = readOwnDataRecord(registryEntry.value,
+      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
@@ -703,7 +716,8 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
     const keyDescriptor = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
     if (!keyDescriptor || !Object.hasOwn(keyDescriptor, 'value')) return hold('APPROVAL_KEY_UNTRUSTED');
-    const key = keyDescriptor.value;
+    const key = readOwnDataRecord(keyDescriptor.value,
+      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
@@ -902,8 +916,10 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
     if (Date.parse(context.now) - Date.parse(payload.issued_at) > context.maximumAgeMs) {
       return reject('CHECKPOINT_EXPIRED');
     }
-    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
-    const key = keyRegistry[envelope.key_id];
+    const registryEntry = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
+    if (!registryEntry || !Object.hasOwn(registryEntry, 'value')) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+    const key = readOwnDataRecord(registryEntry.value,
+      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
