@@ -65,6 +65,8 @@ A future human approval envelope MUST include at least:
 
 The adapter MUST verify the signature over the exact canonical bytes, resolve the approver principal independently, check role/scope authority, verify task and target bindings, check validity against trusted time, query revocation state, and atomically consume the nonce before returning an approval attestation.
 
+**Same-realm object boundary:** implementations must read key-registry entries and key metadata as own data properties and reject accessor-backed entries without invoking getters. This does not neutralize JavaScript `Proxy` traps: `Object.getOwnPropertyDescriptor` itself may invoke a proxy trap. Therefore registry containers and key records must be constructed and normalized inside a trusted configuration boundary, not accepted as arbitrary same-realm caller objects. If hostile same-realm Proxy input is in scope, move verification behind a separate process/message boundary using a strict serialized input format; do not claim that descriptor checks detect or safely inspect Proxies.
+
 A valid signature alone is insufficient: issuer trust, approver authorization, exact scope, freshness, revocation and replay checks are all mandatory.
 
 ## 5. Approval replay, race and revocation handling
