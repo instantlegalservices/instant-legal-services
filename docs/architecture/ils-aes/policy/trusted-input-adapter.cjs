@@ -12,6 +12,9 @@ const SIGNATURE_ALGORITHM = 'Ed25519';
 // the key registry and identity mapping are supplied by the caller.
 const verifiedApprovalAttestations = new WeakSet();
 const verifiedPolicyAttestations = new WeakSet();
+// Descriptor reads reject accessors without invoking their getters. This does not
+// make same-realm Proxy inputs inert: getOwnPropertyDescriptor can invoke Proxy
+// traps. Registry containers and records must be trusted, pre-normalized config.
 function readOwnDataRecord(record, fields) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
   const values = Object.create(null);
