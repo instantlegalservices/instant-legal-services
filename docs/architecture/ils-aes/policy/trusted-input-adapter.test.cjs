@@ -125,6 +125,23 @@ test('approval key registry does not resolve inherited properties', () => {
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
 });
+
+test('approval key registry rejects accessor properties without invoking getters', () => {
+  const f = fixture();
+  let getterCalled = false;
+  const registry = {};
+  Object.defineProperty(registry, 'ephemeral-test-key', {
+    enumerable: true,
+    get() {
+      getterCalled = true;
+      return f.keyRegistry['ephemeral-test-key'];
+    }
+  });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
+});
 test('task digest mismatch is rejected', () => {
   const f = fixture();
   f.context.taskSha256 = '0'.repeat(64);
