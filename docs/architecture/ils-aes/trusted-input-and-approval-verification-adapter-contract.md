@@ -33,6 +33,8 @@ The following authorities must be separate and independently governed:
 
 The adapter MUST construct a new normalized input object from verified records. It MUST NOT forward arbitrary input objects by reference.
 
+**Canonical JSON input boundary:** the canonicalizer accepts only finite JSON primitives, dense arrays containing only indexed data properties, and plain/null-prototype objects containing enumerable own string-keyed data properties. It rejects accessors, symbols, sparse arrays, custom array properties, class instances, Maps/Sets, cycles, excessive depth, non-finite numbers and invalid Unicode. Descriptor/prototype/key inspection can still invoke traps on same-realm Proxy objects; callers must supply pre-normalized trusted records or use a separate serialized process boundary for hostile inputs.
+
 ## 3. Canonical task binding
 
 1. Validate the complete task contract against the exact pinned schema digest.
