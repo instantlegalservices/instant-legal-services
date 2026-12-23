@@ -143,7 +143,7 @@ function canonicalize(value, depth = 0, ancestors = new Set()) {
   try {
     if (Array.isArray(value)) {
       const keys = Reflect.ownKeys(value);
-      if (keys.some(key => typeof key !== 'string' || (key !== 'length' && !/^(0|[1-9]\\d*)$/.test(key)))) {
+      if (keys.some(key => typeof key !== 'string' || (key !== 'length' && !/^(0|[1-9]\d*)$/.test(key)))) {
         throw new Error('NON_JSON_ARRAY_PROPERTY');
       }
       const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
