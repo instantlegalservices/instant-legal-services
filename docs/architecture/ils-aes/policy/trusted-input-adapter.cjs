@@ -701,8 +701,9 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         Date.parse(envelope.issued_at) > Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
-    if (!Object.hasOwn(keyRegistry, envelope.key_id)) return hold('APPROVAL_KEY_UNTRUSTED');
-    const key = keyRegistry[envelope.key_id];
+    const keyDescriptor = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
+    if (!keyDescriptor || !Object.hasOwn(keyDescriptor, 'value')) return hold('APPROVAL_KEY_UNTRUSTED');
+    const key = keyDescriptor.value;
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
