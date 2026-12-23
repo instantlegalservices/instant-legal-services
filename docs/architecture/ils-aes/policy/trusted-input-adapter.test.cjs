@@ -190,6 +190,42 @@ test('approval key metadata rejects accessor properties without invoking getters
   assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
   assert.equal(getterCalled, false);
 });
+
+test('approval envelope accessors are rejected before any getter executes', () => {
+  const f = fixture();
+  let getterCalled = false;
+  const envelope = { ...f.envelope };
+  delete envelope.approver_role;
+  Object.defineProperty(envelope, 'approver_role', {
+    enumerable: true, get() { getterCalled = true; return 'security_reviewer'; }
+  });
+  const result = verifyApprovalEnvelope(envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(getterCalled, false);
+});
+test('approval context accessors are rejected before authorization evaluation', () => {
+  const f = fixture();
+  let getterCalled = false;
+  const context = { ...f.context };
+  delete context.resourceScope;
+  Object.defineProperty(context, 'resourceScope', {
+    enumerable: true, get() { getterCalled = true; return 'docs/architecture/ils-aes'; }
+  });
+  const result = verifyApprovalEnvelope(f.envelope, context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(getterCalled, false);
+});
+test('verified approval attestation is detached from later caller mutation', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(verified.verified, true);
+  f.envelope.approval_id = 'mutated-after-verification';
+  f.envelope.operations.push('write');
+  f.context.taskId = 'mutated-task';
+  assert.equal(verified.approvalId, 'approval-test-001');
+  assert.deepEqual(verified.operations, ['read', 'analyze']);
+  assert.equal(verified.taskId, f.task.task_id);
+});
 test('task digest mismatch is rejected', () => {
   const f = fixture();
   f.context.taskSha256 = '0'.repeat(64);
