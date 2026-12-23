@@ -82,6 +82,42 @@ test('canonical task digest is stable and changes with task content', () => {
   assert.equal(canonicalTaskDigest(task), canonicalTaskDigest({ a: 1, b: 2 }));
   assert.notEqual(canonicalTaskDigest(task), canonicalTaskDigest({ a: 1, b: 3 }));
 });
+
+test('canonicalization rejects accessor properties without invoking getters', () => {
+  let getterCalled = false;
+  const value = {};
+  Object.defineProperty(value, 'secret', { enumerable: true, get() { getterCalled = true; return 'x'; } });
+  assert.throws(() => canonicalize(value), /NON_JSON_OBJECT_PROPERTY/);
+  assert.equal(getterCalled, false);
+});
+test('canonicalization rejects cyclic objects and arrays', () => {
+  const object = {}; object.self = object;
+  const array = []; array.push(array);
+  assert.throws(() => canonicalize(object), /CYCLIC_JSON_VALUE/);
+  assert.throws(() => canonicalize(array), /CYCLIC_JSON_VALUE/);
+});
+test('canonicalization rejects sparse arrays and custom array properties', () => {
+  const sparse = []; sparse.length = 2; sparse[1] = 'x';
+  const custom = ['x']; custom.extra = true;
+  assert.throws(() => canonicalize(sparse), /INVALID_JSON_ARRAY/);
+  assert.throws(() => canonicalize(custom), /NON_JSON_ARRAY_PROPERTY/);
+});
+test('canonicalization rejects symbols and non-plain object instances', () => {
+  const symbolKeyed = { a: 1 }; symbolKeyed[Symbol('hidden')] = 2;
+  assert.throws(() => canonicalize(symbolKeyed), /NON_JSON_OBJECT_PROPERTY/);
+  assert.throws(() => canonicalize(new Date('2026-12-23T00:00:00Z')), /NON_PLAIN_JSON_OBJECT/);
+  assert.throws(() => canonicalize(new Map()), /NON_PLAIN_JSON_OBJECT/);
+});
+test('canonicalization rejects non-finite numbers and invalid Unicode', () => {
+  assert.throws(() => canonicalize(NaN), /NON_FINITE_NUMBER/);
+  assert.throws(() => canonicalize(Infinity), /NON_FINITE_NUMBER/);
+  assert.throws(() => canonicalize('\\ud800'), /INVALID_UNICODE/);
+});
+test('canonicalization normalizes negative zero and preserves finite number semantics', () => {
+  assert.equal(canonicalize(-0), '0');
+  assert.equal(canonicalize(1e+21), '1e+21');
+  assert.equal(canonicalize(1e-7), '1e-7');
+});
 test('valid ephemeral Ed25519 approval signature verifies for exact synthetic scope', () => {
   const f = fixture();
   const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
