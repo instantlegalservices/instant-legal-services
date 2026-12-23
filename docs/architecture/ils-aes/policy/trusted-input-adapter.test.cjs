@@ -142,6 +142,18 @@ test('approval key registry rejects accessor properties without invoking getters
   assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
   assert.equal(getterCalled, false);
 });
+
+test('approval key metadata rejects accessor properties without invoking getters', () => {
+  const f = fixture();
+  let getterCalled = false;
+  const key = { ...f.keyRegistry['ephemeral-test-key'] };
+  delete key.status;
+  Object.defineProperty(key, 'status', { get() { getterCalled = true; return 'active'; } });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, { 'ephemeral-test-key': key });
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
+});
 test('task digest mismatch is rejected', () => {
   const f = fixture();
   f.context.taskSha256 = '0'.repeat(64);
@@ -365,6 +377,29 @@ test('expired policy bundle is rejected', () => {
   const f = policyFixture();
   const result = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, now: '2026-12-22T11:00:00Z' }, f.keyRegistry);
   assert.equal(result.reason, 'POLICY_TIME_INVALID');
+});
+test('policy key registry rejects accessor entries without invoking getters', () => {
+  const f = policyFixture();
+  let getterCalled = false;
+  const registry = {};
+  Object.defineProperty(registry, 'ephemeral-policy-key-v1', {
+    get() { getterCalled = true; return f.keyRegistry['ephemeral-policy-key-v1']; }
+  });
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
+});
+test('policy key metadata rejects accessor properties without invoking getters', () => {
+  const f = policyFixture();
+  let getterCalled = false;
+  const key = { ...f.keyRegistry['ephemeral-policy-key-v1'] };
+  delete key.status;
+  Object.defineProperty(key, 'status', { get() { getterCalled = true; return 'active'; } });
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, { 'ephemeral-policy-key-v1': key });
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
 });
 test('wrong-purpose or revoked policy signing key is rejected', () => {
   const f = policyFixture();
@@ -844,6 +879,29 @@ test('checkpoint envelope rejects unsigned extension fields', () => {
   assert.equal(result.reason, 'CHECKPOINT_ENVELOPE_INVALID');
 });
 
+test('checkpoint key registry rejects accessor entries without invoking getters', () => {
+  const f = signedCheckpointFixture();
+  let getterCalled = false;
+  const registry = {};
+  Object.defineProperty(registry, 'ephemeral-checkpoint-key', {
+    get() { getterCalled = true; return f.keyRegistry['ephemeral-checkpoint-key']; }
+  });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
+});
+test('checkpoint key metadata rejects accessor properties without invoking getters', () => {
+  const f = signedCheckpointFixture();
+  let getterCalled = false;
+  const key = { ...f.keyRegistry['ephemeral-checkpoint-key'] };
+  delete key.status;
+  Object.defineProperty(key, 'status', { get() { getterCalled = true; return 'active'; } });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, { 'ephemeral-checkpoint-key': key });
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+  assert.equal(getterCalled, false);
+});
 test('checkpoint key registry does not resolve inherited properties', () => {
   const f = signedCheckpointFixture();
   const registry = Object.create({
