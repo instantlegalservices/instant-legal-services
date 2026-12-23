@@ -196,6 +196,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
   try {
     if (typeof source !== 'string' || !context || typeof context !== 'object' ||
         !keyRegistry || typeof keyRegistry !== 'object') return hold('POLICY_INPUT_INVALID');
+    context = parseJsonNoDuplicateKeys(canonicalize(context));
     const bundle = parseJsonNoDuplicateKeys(source);
     if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle) ||
         !bundle.policy || typeof bundle.policy !== 'object' || Array.isArray(bundle.policy)) {
@@ -722,6 +723,10 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
       return hold('APPROVAL_INPUT_INVALID');
     }
+    // Snapshot caller-owned JSON records before validation or signature verification.
+    // Accessors are rejected without invocation; Proxy traps remain out of scope.
+    envelope = parseJsonNoDuplicateKeys(canonicalize(envelope));
+    context = parseJsonNoDuplicateKeys(canonicalize(context));
     const required = ['approval_id', 'schema_version', 'key_id', 'algorithm', 'approver_principal_id',
       'approver_role', 'task_id', 'task_sha256', 'source_revision', 'environment', 'operations',
       'resource_scope', 'decision', 'issued_at', 'expires_at', 'nonce', 'signature'];
@@ -900,6 +905,8 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
         !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
       return reject('CHECKPOINT_INPUT_INVALID');
     }
+    envelope = parseJsonNoDuplicateKeys(canonicalize(envelope));
+    context = parseJsonNoDuplicateKeys(canonicalize(context));
     if (Object.keys(envelope).length !== 4 ||
         !['algorithm', 'key_id', 'payload', 'signature'].every(key => Object.hasOwn(envelope, key)) ||
         envelope.algorithm !== 'Ed25519' || typeof envelope.key_id !== 'string' ||
