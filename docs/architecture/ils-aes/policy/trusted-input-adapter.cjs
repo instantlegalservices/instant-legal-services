@@ -127,7 +127,8 @@ function parseJsonNoDuplicateKeys(source) {
   return result;
 }
 
-function canonicalize(value) {
+function canonicalize(value, depth = 0, ancestors = new Set()) {
+  if (depth > 64) throw new Error('JSON_DEPTH_EXCEEDED');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') {
     if (typeof value === 'string') assertValidUnicode(value);
     return JSON.stringify(value);
@@ -136,15 +137,48 @@ function canonicalize(value) {
     if (!Number.isFinite(value)) throw new Error('NON_FINITE_NUMBER');
     return JSON.stringify(Object.is(value, -0) ? 0 : value);
   }
-  if (Array.isArray(value)) return '[' + value.map(canonicalize).join(',') + ']';
-  if (value && typeof value === 'object') {
-    const keys = Object.keys(value).sort();
-    return '{' + keys.map(k => {
-      assertValidUnicode(k);
-      return JSON.stringify(k) + ':' + canonicalize(value[k]);
-    }).join(',') + '}';
+  if (!value || typeof value !== 'object') throw new Error('UNSUPPORTED_JSON_VALUE');
+  if (ancestors.has(value)) throw new Error('CYCLIC_JSON_VALUE');
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const keys = Reflect.ownKeys(value);
+      if (keys.some(key => typeof key !== 'string' || (key !== 'length' && !/^(0|[1-9]\\d*)$/.test(key)))) {
+        throw new Error('NON_JSON_ARRAY_PROPERTY');
+      }
+      const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
+      if (!lengthDescriptor || !Object.hasOwn(lengthDescriptor, 'value') ||
+          !Number.isSafeInteger(lengthDescriptor.value) || lengthDescriptor.value < 0) {
+        throw new Error('INVALID_JSON_ARRAY');
+      }
+      const parts = [];
+      for (let index = 0; index < lengthDescriptor.value; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
+          throw new Error('INVALID_JSON_ARRAY');
+        }
+        parts.push(canonicalize(descriptor.value, depth + 1, ancestors));
+      }
+      return '[' + parts.join(',') + ']';
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new Error('NON_PLAIN_JSON_OBJECT');
+    const keys = Reflect.ownKeys(value);
+    if (keys.some(key => typeof key !== 'string')) throw new Error('NON_JSON_OBJECT_PROPERTY');
+    keys.sort();
+    const parts = [];
+    for (const key of keys) {
+      assertValidUnicode(key);
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
+        throw new Error('NON_JSON_OBJECT_PROPERTY');
+      }
+      parts.push(JSON.stringify(key) + ':' + canonicalize(descriptor.value, depth + 1, ancestors));
+    }
+    return '{' + parts.join(',') + '}';
+  } finally {
+    ancestors.delete(value);
   }
-  throw new Error('UNSUPPORTED_JSON_VALUE');
 }
 
 function canonicalTaskDigest(task) {
