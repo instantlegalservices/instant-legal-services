@@ -111,7 +111,7 @@ test('canonicalization rejects symbols and non-plain object instances', () => {
 test('canonicalization rejects non-finite numbers and invalid Unicode', () => {
   assert.throws(() => canonicalize(NaN), /NON_FINITE_NUMBER/);
   assert.throws(() => canonicalize(Infinity), /NON_FINITE_NUMBER/);
-  assert.throws(() => canonicalize('\\ud800'), /INVALID_UNICODE/);
+  assert.throws(() => canonicalize('\ud800'), /INVALID_UNICODE/);
 });
 test('canonicalization normalizes negative zero and preserves finite number semantics', () => {
   assert.equal(canonicalize(-0), '0');
