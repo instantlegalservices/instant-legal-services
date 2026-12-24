@@ -246,7 +246,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
         (context.expectedDigest !== undefined && bundle.policy_sha256 !== context.expectedDigest)) {
       return hold('POLICY_VERSION_OR_BINDING_MISMATCH');
     }
-    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+    if (!isStrictUtcTimestamp(context.now) ||
         !Number.isFinite(Date.parse(bundle.issued_at)) ||
         !Number.isFinite(Date.parse(bundle.expires_at)) ||
         Date.parse(bundle.issued_at) > Date.parse(context.now) ||
@@ -260,7 +260,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
       ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
-        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
         Date.parse(context.now) < Date.parse(key.not_before) ||
         Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('POLICY_KEY_UNTRUSTED');
     const unsigned = Object.create(null);
@@ -1119,6 +1119,14 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
 
 const verifiedSyntheticCheckpointAttestations = new WeakSet();
 
+function isStrictUtcTimestamp(value) {
+  if (typeof value !== 'string' ||
+      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/.test(value)) return false;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) &&
+    new Date(milliseconds).toISOString().slice(0, 19) + 'Z' === value;
+}
+
 function createSyntheticSignedCheckpoint(payload, keyId, privateKeyPem) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
       utilTypes.isProxy(payload) ||
@@ -1141,7 +1149,7 @@ function createSyntheticSignedCheckpoint(payload, keyId, privateKeyPem) {
       typeof payload.digest !== 'string' || !/^[a-f0-9]{64}$/.test(payload.digest) ||
       !Number.isSafeInteger(payload.epoch) || payload.epoch < 1 ||
       typeof payload.previous_checkpoint_hash !== 'string' || !/^[a-f0-9]{64}$/.test(payload.previous_checkpoint_hash) ||
-      typeof payload.issued_at !== 'string' || !Number.isFinite(Date.parse(payload.issued_at))) {
+      !isStrictUtcTimestamp(payload.issued_at)) {
     throw new Error('SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID');
   }
   const canonicalPayload = canonicalize(payload);
@@ -1184,7 +1192,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
         typeof payload.digest !== 'string' || !/^[a-f0-9]{64}$/.test(payload.digest) ||
         !Number.isSafeInteger(payload.epoch) || payload.epoch < 1 ||
         typeof payload.previous_checkpoint_hash !== 'string' || !/^[a-f0-9]{64}$/.test(payload.previous_checkpoint_hash) ||
-        typeof payload.issued_at !== 'string' || !Number.isFinite(Date.parse(payload.issued_at))) {
+        !isStrictUtcTimestamp(payload.issued_at)) {
       return reject('CHECKPOINT_PAYLOAD_INVALID');
     }
     if (payload.witness_id !== context.witnessId || payload.policy_id !== context.policyId) {
