@@ -266,3 +266,8 @@ The corrected strict timestamp helper passed exact-head CI on `5d9faba394cfb51c1
 ### Proxy and malformed key-registry test CI
 
 Exact-head CI for `be53d4828fdef5d1768e04972b0c14feb92bb93a` passed: run `51562307469`, 203 passed, 0 failed, 0 skipped. Artifact `17757718042`, SHA-256 `e484fc647d4d9e1ec7c0e132183190741a6f4f31fcb443d76e6874c646c34e5d`. A further input-shape audit found the verifier accepted an array with a custom own key-id property as a registry. The input guard now rejects array-shaped registries before property access, with a regression test. Source commit `927cc97e63fb8ab2a200faee37b413695f27bd43`; test commit `235f8eea445213c00b617c92de0fa0d0426321bf`. New exact-head CI pending.
+
+
+### Array-registry guard CI correction
+
+CI on `bb2abf5c267ccccff644811a06c20ba2926912f5` failed one of 204 tests (203 passed). The regression test proved the array guard had been applied to a different verifier call site, not `verifySyntheticSignedCheckpoint()`. Corrected the checkpoint verifier's own input guard explicitly; the array test now checks this exact path. Source correction commit: `162e37f5885c4941ff961de52552775eb4b1f23c`. New exact-head CI pending.
