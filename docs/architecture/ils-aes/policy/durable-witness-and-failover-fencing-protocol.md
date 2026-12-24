@@ -110,6 +110,10 @@ Emit structured, tamper-evident events for prepared intent, witness CAS, checkpo
 
 Alerts are required for ledger/witness divergence, repeated CAS conflicts, witness rollback suspicion, stale coordinator traffic, unknown commit outcomes beyond the recovery budget, and any attempt to lower a sequence or epoch.
 
+## 9.1 Witness self-integrity, quorum and lease-time prerequisites
+
+The companion `policy/witness-integrity-quorum-and-lease-time-threat-model.md` defines the witness's own rollback threat, independent anti-rollback anchor requirements, quorum/consensus safety, trusted-time and lease-expiry rules, sink partition behaviour, disaster recovery and 24 additional adversarial scenarios. The fencing epoch remains the primary stale-coordinator exclusion mechanism; wall-clock expiry is supplementary. A sink must reject a stale epoch at the actual mutation serialization point and fail closed if it cannot prove current epoch or trusted time. No quorum, no trusted time, uncertain recovery or unproven witness continuity means HOLD.
+
 ## 9. Acceptance evidence and implementation gate
 
 Required evidence: exact immutable revision; selected storage and documented linearizable/serializable semantics; witness failure-domain and rollback-protection evidence; commit-sink enforcement proof; transaction and concurrency traces; crash injection at every boundary; backup-restore exercise; clock and partition tests; audit integrity; independent security review.
