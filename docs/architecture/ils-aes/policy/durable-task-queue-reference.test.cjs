@@ -100,3 +100,14 @@ test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
   assert.equal(closes.length, 2);
   assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
 });
+
+test('tenant design rejects caller-controlled GUC as sole authorization authority', () => {
+  const tenantDesign = fs.readFileSync(path.join(__dirname, 'g1-multi-tenant-isolation-data-boundaries-and-cross-tenant-access-prevention.md'), 'utf8');
+  assert.match(tenantDesign, /Never treat a caller-settable PostgreSQL GUC as the sole tenant authority/i);
+  assert.match(tenantDesign, /tenant_id = current_setting\('app\.tenant_id'\)::uuid/i);
+  assert.match(tenantDesign, /Untrusted application role attempts/i);
+  assert.match(tenantDesign, /SECURITY DEFINER/i);
+  assert.match(tenantDesign, /does not yet test a trusted tenant context/i);
+  assert.doesNotMatch(sql, /current_setting\s*\(\s*'app\.tenant_id'/i);
+  assert.doesNotMatch(sql, /create policy/i);
+});
