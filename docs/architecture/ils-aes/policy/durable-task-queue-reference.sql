@@ -228,7 +228,7 @@ returns table (
   replayed boolean
 )
 language plpgsql
-as $
+as $$
 declare
   v_control record;
   v_existing record;
@@ -377,7 +377,7 @@ begin
   return query select 'CLAIMED'::text, v_task.task_id, p_tenant_id,
     p_lease_id, v_epoch, v_expires_at, v_next_version, false;
 end;
-$;
+$$;
 
 -- PostgreSQL makes EXECUTE available to PUBLIC by default. Keep this reference function
 -- closed until a reviewed authenticated adapter and role grants exist.
