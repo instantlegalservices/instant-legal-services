@@ -341,3 +341,15 @@ This is documentation and architecture work only. No storage vendor was selected
 Added `policy/witness-integrity-quorum-and-lease-time-threat-model.md`. It examines witness self-rollback, independent anti-rollback anchor failure domains, quorum/consensus safety, stale replica rejoin, trusted-time provenance, clock rollback/jump, lease expiry, sink partitions, backup recovery and 24 additional adversarial scenarios. The main durable witness protocol now links these requirements. The epoch remains the primary stale-coordinator fence; wall-clock lease expiry is supplementary. If quorum, trusted time, witness continuity or commit-time epoch enforcement cannot be established, the required result is HOLD.
 
 No vendor or storage technology was selected. This remains design-only: no database, witness service, key, credential, migration, sink integration, runtime or TEST/Production change. No new CI pass is claimed for this documentation-only work; independent architecture review and later implementation evidence remain required.
+
+
+## Cross-contract consistency review — transition serialization and epoch scope
+
+A further architecture review found ambiguity between witness advancement and policy-ledger commit, and did not previously state a per-policy unresolved-intent serialization rule. The durable witness protocol and ledger contract now clarify:
+
+- Witness advancement is not itself policy commit; the ledger's committed transition is the policy-commit linearization point.
+- At most one unresolved PREPARED transition may exist per policy lineage. No successor can overtake it; uncertain witness outcome blocks the lineage and requires reconciliation/HOLD.
+- Coordinator fencing epoch is separate from policy sequence and consensus term, and is scoped to the protected sink/resource authority. A lease binds both the policy checkpoint and applicable sink/resource epoch.
+- The witness threat model now requires explicit acknowledgement semantics: quorum commit without independent-anchor reconciliation is unresolved, not a rollback-resistant acknowledgement; subsequent advances in that scope remain blocked until reconciliation or HOLD.
+
+This is a design clarification only. It does not implement a durable lock, witness, anchor, transaction, sink fence, or runtime integration. No TEST/Production change. Exact-head CI and independent review remain pending.
