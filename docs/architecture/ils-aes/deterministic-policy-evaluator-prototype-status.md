@@ -128,6 +128,13 @@ A public API audit found that `checkUse()` was exported from the synthetic appro
 Latest implementation/test commits: `4a226c0feb375eda97a26219d0b5f6851d737bcd`, `de33afc6c28f76b5edf3af3781f31b0fa5a1fc04`. Source currently declares 127 tests; this is not a test execution result. Exact-head CI remains unobserved.
 
 
+## CI failure triage and regression fixture correction
+
+Workflow run `51554562142` (job `159334574400`) executed the then-current candidate `de33afc6c28f76b5edf3af3781f31b0fa5a1fc04`: **177 passed, 1 failed**. The failing test was `canonicalization shares aggregate resource budget through object recursion`; its fixture built 50,000 empty nested objects, which produces only about 50,001 visited nodes and therefore did not cross the 100,000-node limit. This was a test-fixture defect, not a demonstrated implementation failure. The fixture now creates 50,001 nested one-element arrays, exceeding the node limit while staying below the per-collection key limit. Correction commit: `88865ee6183e3f32b5e1ab59456cd50faea55f71`.
+
+The workflow run did not upload its expected evidence artifact because the suite exited non-zero before evidence generation. No pass claim is made. Exact-head CI for `88865ee6183e3f32b5e1ab59456cd50faea55f71` is not yet visible; the failure on the earlier SHA remains recorded until a fresh exact-head run passes.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
