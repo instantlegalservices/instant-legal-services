@@ -611,3 +611,8 @@ The new assertions are awaiting exact-head CI. RLS catalog checks are not an end
 The corrected cross-tenant fixture passed exact-head PostgreSQL CI at `553ca58352a2f395d7057acb64c593a9ee346361`. The next test increment creates a disposable `NOLOGIN NOSUPERUSER NOBYPASSRLS` role, grants only schema usage and SELECT/INSERT on the task table, then verifies that the role cannot see existing rows and cannot insert without a policy. The role and grants are transaction-scoped and rolled back. Static assertions guard these checks.
 
 The new non-owner role test is awaiting exact-head CI. It proves default-deny behavior only, not tenant-aware access or authenticated identity mapping. No production or Supabase changes; UPI remains untouched.
+
+
+### Non-owner RLS CI result and correction
+
+The first exact-head run for the non-owner role test failed at SQL parsing, before executing any RLS assertion: the new PL/pgSQL blocks had malformed dollar-quote delimiters. This is a test harness defect, not evidence of an RLS bypass. Both blocks have been corrected to balanced `DO $$ ... $$;` and a static regression assertion now guards the delimiters. Latest corrected exact-head CI is pending; no default-deny RLS pass is claimed yet.
