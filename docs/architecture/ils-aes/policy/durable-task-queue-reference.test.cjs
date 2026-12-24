@@ -168,10 +168,13 @@ test('claim eligibility enforces the policy floor and smoke fixture meets it', (
 test('concurrent PostgreSQL smoke holds worker A lease while worker B must skip the locked task', () => {
   assert.match(concurrency, /PGAPPNAME=ils_aes_claim_worker_a/);
   assert.match(concurrency, /PGAPPNAME=ils_aes_claim_worker_b/);
+  assert.match(concurrency, /PGAPPNAME=ils_aes_stop_writer/);
+  assert.match(concurrency, /STOP_WRITER_DID_NOT_WAIT_FOR_ACTIVE_CLAIM/);
+  assert.match(concurrency, /POST_STOP_CLAIM_WAS_NOT_HELD/);
   assert.match(concurrency, /pg_stat_activity/);
   assert.match(concurrency, /select pg_sleep\(3\)/);
   assert.match(concurrency, /SECOND_WORKER_DID_NOT_SKIP_LOCKED_TASK/);
-  assert.match(concurrency, /CONCURRENT_CLAIM_SKIP_LOCKED_PASS/);
+  assert.match(concurrency, /CONCURRENT_CLAIM_SKIP_LOCKED_AND_STOP_ORDERING_PASS/);
   assert.match(concurrency, /1\|2\|LEASED\|1\|1/);
 });
 
