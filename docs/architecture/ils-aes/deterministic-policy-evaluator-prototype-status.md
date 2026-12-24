@@ -256,3 +256,8 @@ During post-change review, the strict key-bound validation was found to have lan
 ### Strict timestamp regex correction
 
 The first CI run on `c20eb1c2389c2341d0126e174044cda119ab13d2` exposed a test-blocking defect in the new helper: the regular expression was double-escaped, causing all canonical checkpoint timestamps to fail. The run reported 200 tests, 170 passed and 30 failed; the common failure was fixture creation rejecting the valid baseline timestamp. Corrected the regex to match digit characters, preserving the strict UTC grammar and calendar round-trip. Correction commit: `2825845e1168bf0962211f7e07ef5503d27d878d`. New exact-head CI evidence is pending; the failed run is not treated as passing.
+
+
+## Exact-head CI and key-registry negative tests
+
+The corrected strict timestamp helper passed exact-head CI on `5d9faba394cfb51c1f49d4a607fe0f6474196f46`: run `51562108537`, job `159359671483`, 200 passed, 0 failed, 0 skipped. Evidence artifact `17757837472`, SHA-256 `5b8f4e12e6082241cebf0c5a32a63cd2ac760ad573b26b92d307f8ba4b085356`. Added negative tests for Proxy-backed registry containers, Proxy-backed key records (traps must not execute), and non-string/non-canonical key validity bounds. Test commit: `1f0d0089136a06e1173889d570f0cdaf07dee4b8`. New exact-head CI pending.
