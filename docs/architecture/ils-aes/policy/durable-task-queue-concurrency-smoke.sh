@@ -84,72 +84,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Session A claims the only queued task and deliberately holds its transaction
-# open. Session B must observe the row lock and return EMPTY, never the same task.
-docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
-  psql "${DB_ARGS[@]}" -At -F '|' >"$A_OUT" <<'SQL' &
-begin;
-select * from ils_aes_control.claim_next_task(
-  '12121212-1212-4121-8121-121212121212',
-  'ci:concurrent-worker-a', 'concurrent-claim-a',
-  decode(repeat('1', 64), 'hex'),
-  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-  'ffffffff-ffff-4fff-8fff-ffffffffffff',
-  decode(repeat('2', 64), 'hex'),
-  decode(repeat('3', 64), 'hex'),
-  decode(repeat('4', 64), 'hex'),
-  interval '30 seconds'
-);
-select pg_sleep(3);
-commit;
-SQL
-A_PID=$!
-
-# Wait until A has returned from the claim function and is holding the task
-# row lock while sleeping inside the same transaction.
-LOCK_HELD=0
-for _ in $(seq 1 60); do
-  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
-    "select count(*) from pg_stat_activity where application_name = 'ils_aes_claim_worker_a' and state = 'active' and query like 'select pg_sleep%';")"
-  if [[ "$ACTIVE" == "1" ]]; then
-    LOCK_HELD=1
-    break
-  fi
-  sleep 0.1
-done
-
-if [[ "$LOCK_HELD" != "1" ]]; then
-  kill "$A_PID" 2>/dev/null || true
-  wait "$A_PID" 2>/dev/null || true
-  echo "CONCURRENT_CLAIM_WORKER_A_DID_NOT_REACH_LOCKED_WINDOW" >&2
-  exit 1
-fi
-
-docker exec -e PGAPPNAME=ils_aes_claim_worker_b -i "$DB_CONTAINER" \
-  psql "${DB_ARGS[@]}" -At -F '|' >"$B_OUT" <<'SQL'
-select * from ils_aes_control.claim_next_task(
-  '12121212-1212-4121-8121-121212121212',
-  'ci:concurrent-worker-b', 'concurrent-claim-b',
-  decode(repeat('5', 64), 'hex'),
-  'abab0000-0000-4000-8000-000000000001',
-  'abab0000-0000-4000-8000-000000000002',
-  decode(repeat('6', 64), 'hex'),
-  decode(repeat('7', 64), 'hex'),
-  decode(repeat('8', 64), 'hex'),
-  interval '30 seconds'
-);
-SQL
-
-if ! grep -q '^EMPTY|' "$B_OUT"; then
-  cat "$B_OUT" >&2
-  kill "$A_PID" 2>/dev/null || true
-  wait "$A_PID" 2>/dev/null || true
-  echo "SECOND_WORKER_DID_NOT_SKIP_LOCKED_TASK" >&2
-  exit 1
-fi
-
-# A stop writer must wait for A's shared control-row lock. Once A commits,
-# the stop advances the generation; a later claim must observe HOLD.
 # Two independent sessions reuse the exact same successful renewal key.
 # Session A commits the renewal but holds the transaction open; B must wait on
 # the advisory key lock and then receive the original REPLAY receipt.
@@ -237,6 +171,72 @@ if [[ "$RENEWAL_STATE" != "1|1|1" ]]; then
 fi
 echo "CONCURRENT_RENEWAL_IDEMPOTENCY_SERIALIZATION_PASS"
 
+# Session A claims the only queued task and deliberately holds its transaction
+# open. Session B must observe the row lock and return EMPTY, never the same task.
+docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$A_OUT" <<'SQL' &
+begin;
+select * from ils_aes_control.claim_next_task(
+  '12121212-1212-4121-8121-121212121212',
+  'ci:concurrent-worker-a', 'concurrent-claim-a',
+  decode(repeat('1', 64), 'hex'),
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  'ffffffff-ffff-4fff-8fff-ffffffffffff',
+  decode(repeat('2', 64), 'hex'),
+  decode(repeat('3', 64), 'hex'),
+  decode(repeat('4', 64), 'hex'),
+  interval '30 seconds'
+);
+select pg_sleep(3);
+commit;
+SQL
+A_PID=$!
+
+# Wait until A has returned from the claim function and is holding the task
+# row lock while sleeping inside the same transaction.
+LOCK_HELD=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_claim_worker_a' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then
+    LOCK_HELD=1
+    break
+  fi
+  sleep 0.1
+done
+
+if [[ "$LOCK_HELD" != "1" ]]; then
+  kill "$A_PID" 2>/dev/null || true
+  wait "$A_PID" 2>/dev/null || true
+  echo "CONCURRENT_CLAIM_WORKER_A_DID_NOT_REACH_LOCKED_WINDOW" >&2
+  exit 1
+fi
+
+docker exec -e PGAPPNAME=ils_aes_claim_worker_b -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$B_OUT" <<'SQL'
+select * from ils_aes_control.claim_next_task(
+  '12121212-1212-4121-8121-121212121212',
+  'ci:concurrent-worker-b', 'concurrent-claim-b',
+  decode(repeat('5', 64), 'hex'),
+  'abab0000-0000-4000-8000-000000000001',
+  'abab0000-0000-4000-8000-000000000002',
+  decode(repeat('6', 64), 'hex'),
+  decode(repeat('7', 64), 'hex'),
+  decode(repeat('8', 64), 'hex'),
+  interval '30 seconds'
+);
+SQL
+
+if ! grep -q '^EMPTY|' "$B_OUT"; then
+  cat "$B_OUT" >&2
+  kill "$A_PID" 2>/dev/null || true
+  wait "$A_PID" 2>/dev/null || true
+  echo "SECOND_WORKER_DID_NOT_SKIP_LOCKED_TASK" >&2
+  exit 1
+fi
+
+# A stop writer must wait for A's shared control-row lock. Once A commits,
+# the stop advances the generation; a later claim must observe HOLD.
 docker exec -e PGAPPNAME=ils_aes_stop_writer "$DB_CONTAINER" \
   psql "${DB_ARGS[@]}" -c \
   "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
