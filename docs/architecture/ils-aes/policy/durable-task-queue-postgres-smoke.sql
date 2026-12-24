@@ -355,7 +355,7 @@ $$;
 
 -- Expired lease recovery must revoke the old lease and advance the fencing
 -- epoch before the task can be claimed again.
-do $
+do $$
 declare
   v_reclaim record;
   v_claim record;
@@ -469,7 +469,7 @@ begin
     raise exception 'RECLAIMED_TASK_REPLACEMENT_CLAIM_INVALID';
   end if;
 end;
-$;
+$$;
  
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
