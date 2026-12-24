@@ -425,3 +425,8 @@ Added `policy/g1-emergency-stop-kill-switch-incident-containment-and-recovery.md
 ## Security monitoring, observability, audit and anomaly detection — design only
 
 Added `policy/g1-security-monitoring-observability-audit-and-anomaly-detection.md`. The specification defines authenticated canonical event envelopes, event taxonomy, sequence/time integrity, independently checkpointed tamper-evident audit, telemetry completeness, deterministic invariant and statistical anomaly detectors, high-risk signals, AI-assisted investigation boundaries, privacy/tenant isolation, fail-safe behavior, 28 adversarial cases and real-platform closure evidence. No telemetry pipeline, audit service, detector, dashboard, alert route, signing authority, storage or runtime integration was provisioned. Monitoring does not grant permissions or clear a stop. G1 runtime remains OPEN / HOLD.
+
+
+## Policy governance, versioning, conflict resolution and safe self-improvement — design only
+
+Added `policy/g1-policy-governance-versioning-conflict-resolution-and-safe-self-improvement.md`. It defines separation of proposer/reviewer/approver/signer/activator roles, immutable policy manifests, lifecycle and risk classes, protected non-relaxable invariants, deterministic conflict precedence, monotonic anti-rollback versioning, AI proposal-only boundaries, differential/adversarial evidence, fenced activation, commit-time policy binding and 30 adversarial acceptance cases. No policy registry, authority, signer, activation controller, runtime update or permission was provisioned. AI cannot approve, sign or activate policy. G1 remains OPEN / HOLD.
