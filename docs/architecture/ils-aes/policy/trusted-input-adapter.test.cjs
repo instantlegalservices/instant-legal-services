@@ -1148,6 +1148,42 @@ test('independent synthetic ledger clients share one CAS winner', async () => {
   assert.equal((await clientB.read(f.bundle.policy_id)).current.sequence, 2);
   assert.equal((await coordinator.historySnapshot()).length, 1);
 });
+test('shared coordinator enforces idempotency key binding and exact retry reconciliation', async () => {
+  const f = transactionalPolicyFixture();
+  const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base },
+    witnessState: { [f.bundle.policy_id]: f.base }
+  });
+  const client = coordinator.createClient('idempotency-client');
+  const first = await client.advance(f.verified, 1, 'shared-fixed-key');
+  assert.equal(first.accepted, true);
+  assert.equal(first.idempotent, false);
+
+  const retry = await client.advance(f.verified, 1, 'shared-fixed-key');
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal(retry.entryHash, first.entryHash);
+
+  const nextBundle = signPolicyBundle({
+    ...f.bundle,
+    policy_version: '1.2.0',
+    policy_sequence: 3
+  }, f.pair.privateKey);
+  nextBundle.policy_sha256 = policyDigest(nextBundle.policy);
+  const resigned = signPolicyBundle(nextBundle, f.pair.privateKey);
+  const next = verifyPolicyBundle(JSON.stringify(resigned), {
+    ...f.context,
+    expectedVersion: '1.2.0',
+    expectedDigest: resigned.policy_sha256,
+    minimumSequence: 3
+  }, f.keyRegistry);
+  assert.equal(next.verified, true);
+  const conflict = await client.advance(next, 2, 'shared-fixed-key');
+  assert.equal(conflict.accepted, false);
+  assert.equal(conflict.reason, 'POLICY_IDEMPOTENCY_CONFLICT');
+  assert.equal((await coordinator.historySnapshot()).length, 1);
+});
+
 test('shared synthetic coordinator rejects forged attestation from another client', async () => {
   const f = transactionalPolicyFixture();
   const coordinator = createSyntheticSharedPolicyLedgerCoordinator({
