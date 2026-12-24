@@ -740,7 +740,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
       return hold('APPROVAL_INPUT_INVALID');
     }
     // Snapshot caller-owned JSON records before validation or signature verification.
-    // Accessors are rejected without invocation; Proxy traps remain out of scope.
+    // Accessors and Proxy-backed inputs are rejected before validation.
     envelope = parseJsonNoDuplicateKeys(canonicalize(envelope));
     context = parseJsonNoDuplicateKeys(canonicalize(context));
     const required = ['approval_id', 'schema_version', 'key_id', 'algorithm', 'approver_principal_id',
