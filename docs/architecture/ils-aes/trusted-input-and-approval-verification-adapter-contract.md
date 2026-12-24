@@ -188,6 +188,12 @@ The gateway must reject replay, scope widening, stale decisions, unknown decisio
 
 Each negative test must assert a stable reason code, zero unauthorized side effects, no secret leakage and a safe task state. Mocked signature success alone is not sufficient acceptance evidence; at least one test must exercise the real cryptographic verification implementation with generated ephemeral test keys in an isolated offline test process.
 
+## Synthetic checkpoint verifier trust boundary
+
+The current `verifySyntheticSignedCheckpoint(envelope, context, keyRegistry)` is a synthetic cryptographic and consistency check. Canonicalizing the supplied `context` protects the parser/input boundary; it does not authenticate the source of `witnessId`, expected sequence, expected epoch, expected digest/version, previous checkpoint hash, or time policy. A caller that can choose those values can construct a matching context for a previously signed checkpoint. Consequently, signature verification plus a caller-supplied context MUST NOT be treated as authoritative replay prevention, current witness-state proof, or authorization to perform a side effect.
+
+Before any real integration, a trusted adapter must obtain witness state from an authenticated authority and bind it to a durable monotonic sequence, epoch and checkpoint head. Acceptance must atomically compare-and-advance that state, with durable idempotency and revocation/key-status enforcement. The authority/provider provenance and failure behaviour require independent security review. The present synthetic verifier intentionally does not implement these facilities and remains offline/test-only.
+
 ## 9. Implementation sequence and gate
 
 The future implementation sequence is:
