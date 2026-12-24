@@ -676,7 +676,7 @@ begin
     raise exception 'LEASE_RENEWAL_IDEMPOTENCY_CONFLICT_MUTATED_STATE';
   end if;
 end;
-$;
+$$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
