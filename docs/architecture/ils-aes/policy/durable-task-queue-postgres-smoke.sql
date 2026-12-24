@@ -159,6 +159,8 @@ declare
   v_visible integer;
   v_denied boolean := false;
 begin
+  -- A caller may set a custom GUC, but no policy may treat it as authority.
+  perform set_config('app.tenant_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true);
   select count(*) into v_visible from ils_aes_control.tasks;
   if v_visible <> 0 then raise exception 'APP_ROLE_CAN_READ_WITHOUT_TENANT_POLICY'; end if;
 
