@@ -1121,8 +1121,14 @@ const verifiedSyntheticCheckpointAttestations = new WeakSet();
 
 function createSyntheticSignedCheckpoint(payload, keyId, privateKeyPem) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      utilTypes.isProxy(payload) ||
       typeof keyId !== 'string' || !keyId || typeof privateKeyPem !== 'string' || !privateKeyPem) {
     throw new Error('SYNTHETIC_CHECKPOINT_SIGNING_INPUT_INVALID');
+  }
+  try {
+    payload = parseJsonNoDuplicateKeys(canonicalize(payload));
+  } catch {
+    throw new Error('SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID');
   }
   const required = ['checkpoint_id', 'witness_id', 'policy_id', 'sequence', 'version',
     'digest', 'epoch', 'previous_checkpoint_hash', 'issued_at'];
