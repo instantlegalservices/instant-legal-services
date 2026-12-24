@@ -13,9 +13,8 @@ const SIGNATURE_ALGORITHM = 'Ed25519';
 // the key registry and identity mapping are supplied by the caller.
 const verifiedApprovalAttestations = new WeakSet();
 const verifiedPolicyAttestations = new WeakSet();
-// Descriptor reads reject accessors without invoking their getters. This does not
-// make same-realm Proxy inputs inert: getOwnPropertyDescriptor can invoke Proxy
-// traps. Registry containers and records must be trusted, pre-normalized config.
+// Descriptor reads reject accessors and Proxy-backed records without invoking
+// attacker-controlled getters or traps. Registry contents remain trusted config.
 function readOwnDataRecord(record, fields) {
   if (!record || typeof record !== 'object' || Array.isArray(record) || utilTypes.isProxy(record)) return null;
   const values = Object.create(null);
@@ -46,6 +45,7 @@ function parseJsonNoDuplicateKeys(source) {
     throw new Error('INVALID_JSON_INPUT');
   }
   let i = 0;
+  let nodes = 0;
   const ws = () => { while (i < source.length && /[\u0009\u000a\u000d\u0020]/.test(source[i])) i += 1; };
   const string = () => {
     const start = i;
@@ -78,6 +78,8 @@ function parseJsonNoDuplicateKeys(source) {
   };
   const value = depth => {
     if (depth > 64) throw new Error('JSON_DEPTH_EXCEEDED');
+    nodes += 1;
+    if (nodes > 100000) throw new Error('JSON_NODE_LIMIT_EXCEEDED');
     ws();
     const ch = source[i];
     if (ch === '"') return string();
