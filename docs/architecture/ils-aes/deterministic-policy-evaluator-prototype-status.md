@@ -271,3 +271,8 @@ Exact-head CI for `be53d4828fdef5d1768e04972b0c14feb92bb93a` passed: run `515623
 ### Array-registry guard CI correction
 
 CI on `bb2abf5c267ccccff644811a06c20ba2926912f5` failed one of 204 tests (203 passed). The regression test proved the array guard had been applied to a different verifier call site, not `verifySyntheticSignedCheckpoint()`. Corrected the checkpoint verifier's own input guard explicitly; the array test now checks this exact path. Source correction commit: `162e37f5885c4941ff961de52552775eb4b1f23c`. New exact-head CI pending.
+
+
+### Checkpoint array-registry guard verified
+
+The checkpoint verifier's array-shaped key-registry rejection is now verified on exact SHA `5f4f813c5d3dbb8238ef23d668fd75906c8caf51`: workflow run `51562644355`, job `159361477611`, 204 passed, 0 failed, 0 skipped. Evidence artifact `17757487962`, SHA-256 `a70b9c87ae32c1848907d0e4d9e48d4faba9f9bf12693aaf24eca18d0a27001d`. The prior run `51562463875` correctly exposed the guard being placed at a different verifier call site; this correction now targets `verifySyntheticSignedCheckpoint()` directly. Follow-up source audit confirmed canonicalization rejects Proxy-backed envelope/context values and `readOwnDataRecord()` rejects Proxy-backed key records before property descriptor access. PR review list remains empty; independent security review is still outstanding. No merge or deployment authorization is inferred from CI success.
