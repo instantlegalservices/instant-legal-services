@@ -440,6 +440,26 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   assert.equal(ledger.operationSnapshot().length, 1);
 });
 
+test('operation context accessors are rejected without invoking getters', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let getterCalled = false;
+  const context = { ...f.context };
+  Object.defineProperty(context, 'policyDigest', {
+    enumerable: true,
+    get() { getterCalled = true; return 'f'.repeat(64); }
+  });
+  const result = ledger.commitUse(verified, context, 'accessor-context', {
+    type: 'write',
+    resource: 'must-not-commit'
+  });
+  assert.equal(result.reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(getterCalled, false);
+  assert.equal(ledger.operationSnapshot().length, 0);
+});
+
 test('operation descriptor accessors are rejected without invoking getters', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
