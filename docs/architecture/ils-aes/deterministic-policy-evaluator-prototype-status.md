@@ -405,3 +405,8 @@ Added `policy/g1-b1-security-evidence-provenance-and-independent-review-chain.md
 ## G1-B1 build supply chain and dependency integrity — design only
 
 Added `policy/g1-b1-build-supply-chain-reproducibility-and-dependency-integrity.md`. Repository inspection confirmed the isolated validator has a nested exact-version package manifest and lockfile with integrity fields, and the current draft schema-validation workflow pins its referenced actions by commit SHA, uses Node 20.20.2, performs `npm ci --ignore-scripts`, and disables network for its validation stage. These controls do not establish complete ILS dependency coverage, publisher provenance, reproducible artifacts, SBOM completeness or test-to-release artifact identity. The document defines these gaps, build provenance, independent clean-build comparison, SBOM/vulnerability evidence, cache/network controls, 26 failure cases and closure criteria. No dependency, lockfile, workflow, build or runtime was changed. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 supply-chain, build reproducibility and dependency integrity — design / baseline review only
+
+Added `policy/g1-b1-supply-chain-build-reproducibility-and-dependency-integrity.md`. Read-only baseline records the existing isolated validator's exact direct dependency pins, lockfile integrity metadata, pinned action SHAs, Node version, `npm ci --ignore-scripts`, and network-disabled test stage. It also records limitations: mutable hosted runner image, no complete SBOM/provenance or independent reproducible-build evidence, and no inference about the wider ILS application's dependencies. No dependencies, lockfiles, workflows, runners or infrastructure were changed. G1-B1 remains OPEN / HOLD.
