@@ -892,7 +892,7 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
           sourceRevision: context.sourceRevision,
           environment: context.environment,
           resourceScope: context.resourceScope,
-          operations: context.operations
+          operations: Array.isArray(context.operations) ? [...context.operations].sort() : context.operations
         },
         operationDescriptor
       });
