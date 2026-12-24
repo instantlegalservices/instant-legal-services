@@ -352,6 +352,125 @@ begin
 end;
 $$;
 
+
+-- Expired lease recovery must revoke the old lease and advance the fencing
+-- epoch before the task can be claimed again.
+do $
+declare
+  v_reclaim record;
+  v_claim record;
+  v_old_revoked timestamptz;
+  v_state text;
+  v_epoch bigint;
+  v_version bigint;
+  v_event_count integer;
+begin
+  insert into ils_aes_control.tasks (
+    task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+    state_version, payload, payload_digest, attempt_count, max_attempts,
+    expires_at, current_lease_epoch
+  ) values (
+    '12121212-aaaa-4aaa-8aaa-121212121212',
+    '11111111-1111-4111-8111-111111111111',
+    decode(repeat('a', 64), 'hex'), repeat('a', 40), 1, 'LEASED',
+    0, '{"kind":"expired-lease-reclaim-smoke"}'::jsonb,
+    decode(repeat('b', 64), 'hex'), 1, 3,
+    clock_timestamp() + interval '1 hour', 1
+  );
+
+  insert into ils_aes_control.task_events (
+    event_id, tenant_id, task_id, previous_version, next_version,
+    event_type, actor_principal, reason_code, command_digest,
+    event_payload, event_digest
+  ) values (
+    '12121212-bbbb-4bbb-8bbb-121212121212',
+    '11111111-1111-4111-8111-111111111111',
+    '12121212-aaaa-4aaa-8aaa-121212121212',
+    -1, 0, 'TASK_ENQUEUED', 'ci:reclaim-setup', 'SMOKE_ENQUEUE',
+    decode(repeat('1', 64), 'hex'), '{"state":"LEASED"}'::jsonb,
+    decode(repeat('2', 64), 'hex')
+  );
+
+  insert into ils_aes_control.task_leases (
+    lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+    token_digest, issued_at, expires_at, kill_switch_generation
+  ) values (
+    '12121212-cccc-4ccc-8ccc-121212121212',
+    '11111111-1111-4111-8111-111111111111',
+    '12121212-aaaa-4aaa-8aaa-121212121212',
+    1, 'ci:expired-worker', decode(repeat('3', 64), 'hex'),
+    clock_timestamp() - interval '2 minutes',
+    clock_timestamp() - interval '1 minute', 1
+  );
+
+  select * into v_reclaim from ils_aes_control.reclaim_expired_lease(
+    '11111111-1111-4111-8111-111111111111',
+    '12121212-aaaa-4aaa-8aaa-121212121212',
+    'ci:reclaimer',
+    '12121212-dddd-4ddd-8ddd-121212121212',
+    decode(repeat('4', 64), 'hex'),
+    decode(repeat('5', 64), 'hex'),
+    interval '0 seconds'
+  );
+
+  if v_reclaim.reclaim_status <> 'RECLAIMED'
+     or v_reclaim.resulting_state <> 'RETRY_WAIT'
+     or v_reclaim.new_fencing_epoch <> 2
+     or v_reclaim.new_state_version <> 1
+     or v_reclaim.revoked_lease_id <> '12121212-cccc-4ccc-8ccc-121212121212'::uuid then
+    raise exception 'EXPIRED_LEASE_RECLAIM_RESULT_INVALID';
+  end if;
+
+  select revoked_at into v_old_revoked
+    from ils_aes_control.task_leases
+   where lease_id = '12121212-cccc-4ccc-8ccc-121212121212';
+  select state, current_lease_epoch, state_version
+    into v_state, v_epoch, v_version
+    from ils_aes_control.tasks
+   where task_id = '12121212-aaaa-4aaa-8aaa-121212121212';
+  if v_old_revoked is null or v_state <> 'RETRY_WAIT' or v_epoch <> 2 or v_version <> 1 then
+    raise exception 'EXPIRED_LEASE_NOT_REVOKED_AND_FENCED';
+  end if;
+
+  -- Repeating the recovery call cannot append another event or advance epoch.
+  select * into v_reclaim from ils_aes_control.reclaim_expired_lease(
+    '11111111-1111-4111-8111-111111111111',
+    '12121212-aaaa-4aaa-8aaa-121212121212',
+    'ci:reclaimer',
+    '12121212-eeee-4eee-8eee-121212121212',
+    decode(repeat('6', 64), 'hex'),
+    decode(repeat('7', 64), 'hex'),
+    interval '0 seconds'
+  );
+  if v_reclaim.reclaim_status <> 'EMPTY' then
+    raise exception 'EXPIRED_LEASE_RECLAIM_NOT_IDEMPOTENT';
+  end if;
+
+  select count(*) into v_event_count
+    from ils_aes_control.task_events
+   where task_id = '12121212-aaaa-4aaa-8aaa-121212121212';
+  if v_event_count <> 2 then raise exception 'RECLAIM_REPLAY_APPENDED_EVENT'; end if;
+
+  -- The replacement claim receives a strictly newer epoch than the revoked worker.
+  select * into v_claim from ils_aes_control.claim_next_task(
+    '11111111-1111-4111-8111-111111111111',
+    'ci:replacement-worker', 'reclaim-replacement-001',
+    decode(repeat('8', 64), 'hex'),
+    '12121212-ffff-4fff-8fff-121212121212',
+    '13131313-aaaa-4aaa-8aaa-131313131313',
+    decode(repeat('9', 64), 'hex'),
+    decode(repeat('a', 64), 'hex'),
+    decode(repeat('b', 64), 'hex'),
+    interval '30 seconds'
+  );
+  if v_claim.claim_status <> 'CLAIMED'
+     or v_claim.fencing_epoch <> 3
+     or v_claim.task_state_version <> 2 then
+    raise exception 'RECLAIMED_TASK_REPLACEMENT_CLAIM_INVALID';
+  end if;
+end;
+$;
+ 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
 do $$
