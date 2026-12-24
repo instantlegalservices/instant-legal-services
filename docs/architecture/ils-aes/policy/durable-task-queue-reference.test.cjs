@@ -1,0 +1,62 @@
+'use strict';
+
+// Static contract checks only. These tests do NOT parse or execute PostgreSQL.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const sql = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference.sql'), 'utf8');
+const design = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference-design.md'), 'utf8');
+
+test('reference SQL explicitly identifies itself as non-deployable design', () => {
+  assert.match(sql, /NOT A SUPABASE MIGRATION/i);
+  assert.match(design, /NOT A MIGRATION, NOT DEPLOYED/i);
+});
+test('fresh control state is seeded fail-closed before task access', () => {
+  const control = sql.indexOf('create table ils_aes_control.control_state');
+  const seed = sql.indexOf('insert into ils_aes_control.control_state');
+  const tasks = sql.indexOf('create table ils_aes_control.tasks');
+  assert.ok(control >= 0 && seed > control && tasks > seed);
+  assert.match(sql, /values \(true, true, 0, 0\)/i);
+  assert.match(sql, /on conflict \(singleton\) do nothing/i);
+});
+test('task records bind tenant, immutable source and bounded attempt budget', () => {
+  assert.match(sql, /tenant_id uuid not null/i);
+  assert.match(sql, /source_revision text not null/i);
+  assert.match(sql, /attempt_count <= max_attempts/i);
+  assert.match(sql, /unique \(tenant_id, task_id\)/i);
+});
+test('event history enforces per-task monotonic version uniqueness and append-only trigger', () => {
+  assert.match(sql, /unique \(task_id, next_version\)/i);
+  assert.match(sql, /next_version = previous_version \+ 1/i);
+  assert.match(sql, /before update or delete on ils_aes_control\.task_events/i);
+  assert.match(sql, /ILS_AES_EVENT_LOG_APPEND_ONLY/i);
+});
+test('idempotency is unique per tenant/task and linked to a durable event', () => {
+  assert.match(sql, /primary key \(tenant_id, task_id, idempotency_key\)/i);
+  assert.match(sql, /references ils_aes_control\.task_events \(task_id, event_id\)/i);
+});
+test('lease schema binds fencing epoch, owner, token digest and stop generation', () => {
+  assert.match(sql, /unique \(task_id, fencing_epoch\)/i);
+  assert.match(sql, /worker_principal text not null/i);
+  assert.match(sql, /token_digest bytea not null check \(octet_length\(token_digest\) = 32\)/i);
+  assert.match(sql, /kill_switch_generation bigint not null/i);
+});
+test('RLS is enabled on every control table without permissive policies or grants', () => {
+  for (const table of ['control_state', 'tasks', 'task_events', 'task_idempotency', 'task_leases']) {
+    assert.match(sql, new RegExp('alter table ils_aes_control\\.' + table + ' enable row level security', 'i'));
+  }
+  assert.doesNotMatch(sql, /create policy/i);
+  assert.doesNotMatch(sql, /\\bgrant\\b/i);
+});
+test('design requires transactional claim, sink fencing and quarantine-first recovery', () => {
+  assert.match(design, /FOR UPDATE SKIP LOCKED/i);
+  assert.match(design, /side-effect sink/i);
+  assert.match(design, /quarantine/i);
+  assert.match(design, /UNKNOWN\/RECONCILIATION_REQUIRED/i);
+});
+test('design prohibits blind replay of external side effects and protects UPI scope', () => {
+  assert.match(design, /Never replay a side effect solely because a worker crashed or timed out/i);
+  assert.match(design, /UPI payment handling is out of scope/i);
+});
