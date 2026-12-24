@@ -520,7 +520,7 @@ test('transactional authority serializes consume before revocation; later commit
   assert.equal(consumed.accepted, true);
   const revoked = await f.authority.revokeApproval(f.verified.approvalId, 'event-approval-1');
   assert.equal(revoked.accepted, true);
-  const committed = await f.authority.commitUse(f.verified, 'op-after-revoke', { type: 'write', resource: 'x' });
+  const committed = await f.authority.commitUse(f.verified, 'op-after-revoke', { operation: 'analyze', resource: 'docs/architecture/ils-aes/x' });
   assert.equal(committed.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
   const snapshot = await f.authority.snapshot();
   assert.equal(snapshot.generation, 1);
@@ -576,7 +576,7 @@ test('transactional authority orders key revocation before gated commit', async 
   assert.equal((await f.authority.consume(f.verified, 'consume-key-race')).accepted, true);
   const [revoked, committed] = await Promise.all([
     f.authority.revokeKey(f.verified.keyId, 'event-key-1'),
-    f.authority.commitUse(f.verified, 'operation-key-revoked', { type: 'write', resource: 'x' })
+    f.authority.commitUse(f.verified, 'operation-key-revoked', { operation: 'analyze', resource: 'docs/architecture/ils-aes/x' })
   ]);
   assert.equal(revoked.accepted, true);
   assert.equal(committed.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
@@ -586,9 +586,9 @@ test('transactional authority orders key revocation before gated commit', async 
 test('transactional authority preserves a commit ordered before later key revocation', async () => {
   const f = transactionalApprovalFixture();
   assert.equal((await f.authority.consume(f.verified, 'consume-commit-first')).accepted, true);
-  const committed = await f.authority.commitUse(f.verified, 'operation-before-revoke', { type: 'write', resource: 'x' });
+  const committed = await f.authority.commitUse(f.verified, 'operation-before-revoke', { operation: 'analyze', resource: 'docs/architecture/ils-aes/x' });
   const revoked = await f.authority.revokeKey(f.verified.keyId, 'event-key-2');
-  const later = await f.authority.commitUse(f.verified, 'operation-after-revoke', { type: 'write', resource: 'y' });
+  const later = await f.authority.commitUse(f.verified, 'operation-after-revoke', { operation: 'analyze', resource: 'docs/architecture/ils-aes/y' });
   assert.equal(committed.committed, true);
   assert.equal(revoked.generation, 1);
   assert.equal(later.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
@@ -618,12 +618,30 @@ test('transactional authority reconciles lost commit response by immutable opera
   const f = transactionalApprovalFixture();
   assert.equal((await f.authority.consume(f.verified, 'consume-lost-response')).accepted, true);
   f.authority.setFault('loseResponseAfterCommit', true);
-  const first = await f.authority.commitUse(f.verified, 'same-operation-id', { type: 'write', resource: 'x' });
-  const retry = await f.authority.commitUse(f.verified, 'same-operation-id', { type: 'write', resource: 'x' });
+  const first = await f.authority.commitUse(f.verified, 'same-operation-id', { operation: 'analyze', resource: 'docs/architecture/ils-aes/x' });
+  const retry = await f.authority.commitUse(f.verified, 'same-operation-id', { operation: 'analyze', resource: 'docs/architecture/ils-aes/x' });
   assert.equal(first.reason, 'APPROVAL_OPERATION_OUTCOME_UNKNOWN');
   assert.equal(retry.committed, true);
   assert.equal(retry.idempotent, true);
   assert.equal((await f.authority.snapshot()).operations.length, 1);
+});
+
+test('transactional authority rejects an operation outside approved operation scope', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'scope-consume')).accepted, true);
+  const result = await f.authority.commitUse(f.verified, 'scope-operation',
+    { operation: 'deploy', resource: 'docs/architecture/ils-aes/release' });
+  assert.equal(result.reason, 'APPROVAL_OPERATION_OUT_OF_SCOPE');
+  assert.equal((await f.authority.snapshot()).operations.length, 0);
+});
+
+test('transactional authority rejects resource path traversal outside approval scope', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'path-consume')).accepted, true);
+  const result = await f.authority.commitUse(f.verified, 'path-operation',
+    { operation: 'analyze', resource: 'docs/architecture/ils-aes/../../production' });
+  assert.equal(result.reason, 'APPROVAL_OPERATION_OUT_OF_SCOPE');
+  assert.equal((await f.authority.snapshot()).operations.length, 0);
 });
 
 test('separate synthetic ledger instances do not share approval replay state', () => {
