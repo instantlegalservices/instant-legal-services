@@ -243,6 +243,38 @@ test('synthetic nonce ledger fails closed at capacity without evicting live nonc
 });
 
 
+test('combined authorization rejects revoked membership without consuming the nonce', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  const ledger = createSyntheticTenantNonceLedger();
+  f.membershipRecords[0].status = 'revoked';
+  const denied = ledger.authorizeAndConsume(attestation, f.membershipRecords, '2026-12-25T00:00:02Z');
+  assert.equal(denied.authorized, false);
+  assert.equal(denied.reason, 'TENANT_REVALIDATION_MEMBERSHIP_INACTIVE_OR_STALE');
+  assert.equal(ledger.size, 0);
+});
+
+test('combined authorization revalidates membership and consumes a nonce exactly once', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  const ledger = createSyntheticTenantNonceLedger();
+  const first = ledger.authorizeAndConsume(attestation, f.membershipRecords, '2026-12-25T00:00:02Z');
+  assert.deepEqual(first, { authorized: true, reason: 'TENANT_AUTHORIZED_NONCE_CONSUMED' });
+  const replay = ledger.authorizeAndConsume(attestation, f.membershipRecords, '2026-12-25T00:00:02Z');
+  assert.deepEqual(replay, { authorized: false, reason: 'TENANT_NONCE_REPLAY' });
+  assert.equal(ledger.size, 1);
+});
+
+test('combined authorization rejects stale membership generation before nonce consumption', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  const ledger = createSyntheticTenantNonceLedger();
+  f.membershipRecords[0].generation += 1;
+  const result = ledger.authorizeAndConsume(attestation, f.membershipRecords, '2026-12-25T00:00:02Z');
+  assert.equal(result.authorized, false);
+  assert.equal(ledger.size, 0);
+});
+
 test('use-time revalidation rejects membership revoked after assertion issuance', () => {
   const f = fixture();
   const attestation = verifiedAttestation(f);
