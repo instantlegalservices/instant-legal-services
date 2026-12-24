@@ -246,3 +246,8 @@ Added tests for the checkpoint verifier's key validity interval semantics: `not_
 ## Strict checkpoint timestamp parsing
 
 The checkpoint signer/verifier now require canonical UTC timestamps in `YYYY-MM-DDTHH:mm:ssZ` form and validate calendar round-tripping, rather than accepting implementation-dependent `Date.parse()` formats. The stricter helper is intentionally scoped to checkpoint payload `issued_at`, verifier `context.now`, and checkpoint signing-key `not_before`/`expires_at`; other existing policy/approval timestamp contracts were left unchanged. Regression tests reject loose locale strings, offset/no-zone forms and impossible dates while retaining exact key-boundary semantics. Source commits: `84bd1872611ae7940383e69d9a8e680c44548fdc`, `7dc4b1d9054bdb8ad173989808ffb4ca90cbb1cf`; test commit: `ec6c457cd0ab27f229739b0ee8327950235680af`. Exact-head CI pending.
+
+
+### Timestamp validation scope correction
+
+During post-change review, the strict key-bound validation was found to have landed on the signed-policy verifier call site rather than the checkpoint verifier call site. This was corrected before validation: existing policy timestamp semantics are restored, and strict UTC validation is applied only to checkpoint key `not_before`/`expires_at`, checkpoint `issued_at`, and checkpoint verifier `context.now`. Correction commit: `df265b002501ecaac1ae0bb5a71a153cf459fc64`. Exact-head CI pending.
