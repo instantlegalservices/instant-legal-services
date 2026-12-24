@@ -440,6 +440,25 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   assert.equal(ledger.operationSnapshot().length, 1);
 });
 
+test('canonicalization rejects revoked Proxy values', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  const revocable = Proxy.revocable({ value: 1 }, {});
+  revocable.revoke();
+  assert.throws(() => canonicalize(revocable.proxy), /PROXY_JSON_VALUE/);
+});
+
+test('canonicalization enforces total string-byte and collection limits', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  assert.throws(() => canonicalize({ payload: 'x'.repeat(4 * 1024 * 1024 + 1) }), /JSON_SIZE_LIMIT_EXCEEDED/);
+  assert.throws(() => canonicalize(new Array(100001).fill(0)), /JSON_COLLECTION_LIMIT_EXCEEDED/);
+});
+
+test('canonicalization enforces aggregate node limit across nested values', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  const value = new Array(50001).fill(null).map(() => [null]);
+  assert.throws(() => canonicalize(value), /JSON_NODE_LIMIT_EXCEEDED/);
+});
+
 test('canonicalization rejects Proxy values before invoking traps', () => {
   const { canonicalize } = require('./trusted-input-adapter.cjs');
   let trapCalled = false;
