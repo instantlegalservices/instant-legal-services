@@ -1645,6 +1645,18 @@ test('checkpoint verifier rejects Proxy-backed key registry without invoking tra
   assert.equal(trapCalled, false);
 });
 
+test('checkpoint verifier rejects signing-key metadata with unknown extension fields', () => {
+  const f = signedCheckpointFixture();
+  const key = f.keyRegistry['ephemeral-checkpoint-key'];
+  const registry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': { ...key, unexpected: 'ignored-field' }
+  };
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
 test('checkpoint verifier rejects Proxy-backed key metadata without invoking traps', () => {
   const f = signedCheckpointFixture();
   let trapCalled = false;
