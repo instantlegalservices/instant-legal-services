@@ -145,7 +145,8 @@ function createSyntheticTenantNonceLedger(options = {}) {
   } catch {
     throw new Error('TENANT_NONCE_LEDGER_OPTIONS_INVALID');
   }
-  if (Object.keys(safeOptions).some(key => key !== 'maxEntries')) {
+  if (!safeOptions || typeof safeOptions !== 'object' || Array.isArray(safeOptions) ||
+      Object.keys(safeOptions).some(key => key !== 'maxEntries')) {
     throw new Error('TENANT_NONCE_LEDGER_OPTIONS_INVALID');
   }
   const maxEntries = safeOptions.maxEntries === undefined ? 10000 : safeOptions.maxEntries;
