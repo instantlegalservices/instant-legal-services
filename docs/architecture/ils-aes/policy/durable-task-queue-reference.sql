@@ -707,6 +707,7 @@ create table ils_aes_control.lease_renewal_idempotency (
   tenant_id uuid not null,
   task_id uuid not null,
   lease_id uuid not null,
+  token_digest bytea not null check (octet_length(token_digest) = 32),
   expected_fencing_epoch bigint not null check (expected_fencing_epoch > 0),
   event_id uuid not null,
   command_digest bytea not null check (octet_length(command_digest) = 32),
@@ -794,6 +795,7 @@ begin
        or v_existing.tenant_id <> p_tenant_id
        or v_existing.task_id <> p_task_id
        or v_existing.lease_id <> p_lease_id
+       or v_existing.token_digest <> p_token_digest
        or v_existing.expected_fencing_epoch <> p_expected_fencing_epoch
        or v_existing.event_id <> p_event_id
        or v_existing.command_digest <> p_command_digest
@@ -817,12 +819,12 @@ begin
   if v_renewal.renewal_status = 'RENEWED' then
     insert into ils_aes_control.lease_renewal_idempotency (
       worker_principal, idempotency_key, request_digest,
-      tenant_id, task_id, lease_id, expected_fencing_epoch,
+      tenant_id, task_id, lease_id, token_digest, expected_fencing_epoch,
       event_id, command_digest, event_digest, lease_ttl,
       renewal_status, lease_expires_at, task_state_version
     ) values (
       p_worker_principal, p_idempotency_key, p_request_digest,
-      p_tenant_id, p_task_id, p_lease_id, p_expected_fencing_epoch,
+      p_tenant_id, p_task_id, p_lease_id, p_token_digest, p_expected_fencing_epoch,
       p_event_id, p_command_digest, p_event_digest, p_lease_ttl,
       v_renewal.renewal_status, v_renewal.lease_expires_at,
       v_renewal.task_state_version
