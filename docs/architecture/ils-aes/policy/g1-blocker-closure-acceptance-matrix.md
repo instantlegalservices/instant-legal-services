@@ -144,3 +144,8 @@ The provider-neutral deny-by-default gateway boundary, typed tool catalog, canon
 ## Synthetic workload adapter boundary prototype
 
 The synchronous, fail-closed port orchestration prototype and its negative tests are documented in [workload-adapter-boundary-prototype.md](workload-adapter-boundary-prototype.md). It is a synthetic test harness only: injected ports are not authenticated authorities, no real credential signature is verified, and no tool dispatch occurs. It does not close G1-B1/B2/B6. Provider selection, real trust-root/key status, authoritative workload/membership registries, trusted clock, durable replay, non-spoofable database identity and commit-time sink revalidation remain mandatory.
+
+
+## Workload credential verifier cryptographic prototype
+
+The offline Ed25519 credential-verification primitive and negative tests are documented in [workload-credential-verifier-prototype.md](workload-credential-verifier-prototype.md). It demonstrates fixed-algorithm, domain-separated signature verification and exact issuer/audience/environment/time/key-generation binding against a caller-supplied registry fixture. This is a cryptographic test primitive only: caller-supplied registry and clock are not authoritative, revocation is not serialized with later authorization, and no durable JTI replay or runtime trust boundary exists. It does not close G1-B1/B2/B6.
