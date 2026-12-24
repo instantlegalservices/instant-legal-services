@@ -222,6 +222,136 @@ begin
 end;
 $$;
 
+
+-- Exercise the atomic claim function against a queued task. The kill switch
+-- must deny first. Only this disposable transaction temporarily disables the
+-- monotonic trigger to establish an inactive test fixture; rollback restores
+-- the original active fail-closed singleton and all schema state.
+do $
+declare
+  v_claim record;
+  v_failed boolean := false;
+  v_lease_count integer;
+  v_event_count integer;
+begin
+  insert into ils_aes_control.tasks (
+    task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+    state_version, payload, payload_digest, max_attempts, expires_at
+  ) values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '11111111-1111-4111-8111-111111111111',
+    decode(repeat('d', 64), 'hex'), repeat('d', 40), 0, 'QUEUED',
+    0, '{"kind":"atomic-claim-smoke"}'::jsonb,
+    decode(repeat('e', 64), 'hex'), 3, clock_timestamp() + interval '1 hour'
+  );
+
+  insert into ils_aes_control.task_events (
+    event_id, tenant_id, task_id, previous_version, next_version,
+    event_type, actor_principal, reason_code, command_digest,
+    event_payload, event_digest
+  ) values (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    '11111111-1111-4111-8111-111111111111',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    -1, 0, 'TASK_ENQUEUED', 'ci:queue-smoke', 'SMOKE_ENQUEUE',
+    decode(repeat('3', 64), 'hex'), '{"state":"QUEUED"}'::jsonb,
+    decode(repeat('4', 64), 'hex')
+  );
+
+  select * into v_claim from ils_aes_control.claim_next_task(
+    '11111111-1111-4111-8111-111111111111',
+    'ci:worker-claim', 'claim-smoke-001',
+    decode(repeat('1', 64), 'hex'),
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    decode(repeat('2', 64), 'hex'),
+    decode(repeat('3', 64), 'hex'),
+    decode(repeat('4', 64), 'hex'),
+    interval '30 seconds'
+  );
+  if v_claim.claim_status <> 'HOLD_KILL_SWITCH_ACTIVE' then
+    raise exception 'CLAIM_IGNORED_ACTIVE_KILL_SWITCH';
+  end if;
+
+  alter table ils_aes_control.control_state disable trigger control_state_monotonic_update;
+  update ils_aes_control.control_state set kill_switch_active = false where singleton;
+  alter table ils_aes_control.control_state enable trigger control_state_monotonic_update;
+
+  select * into v_claim from ils_aes_control.claim_next_task(
+    '11111111-1111-4111-8111-111111111111',
+    'ci:worker-claim', 'claim-smoke-001',
+    decode(repeat('1', 64), 'hex'),
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    decode(repeat('2', 64), 'hex'),
+    decode(repeat('3', 64), 'hex'),
+    decode(repeat('4', 64), 'hex'),
+    interval '30 seconds'
+  );
+  if v_claim.claim_status <> 'CLAIMED'
+     or v_claim.fencing_epoch <> 1
+     or v_claim.task_state_version <> 1
+     or v_claim.replayed then
+    raise exception 'ATOMIC_CLAIM_RESULT_INVALID';
+  end if;
+
+  select count(*) into v_lease_count
+    from ils_aes_control.task_leases
+   where task_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  select count(*) into v_event_count
+    from ils_aes_control.task_events
+   where task_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if v_lease_count <> 1 or v_event_count <> 2 then
+    raise exception 'ATOMIC_CLAIM_DID_NOT_COMMIT_ONCE';
+  end if;
+
+  -- A retry after an unknown response returns metadata only; the raw token
+  -- was never persisted and therefore cannot be disclosed a second time.
+  select * into v_claim from ils_aes_control.claim_next_task(
+    '11111111-1111-4111-8111-111111111111',
+    'ci:worker-claim', 'claim-smoke-001',
+    decode(repeat('1', 64), 'hex'),
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    decode(repeat('5', 64), 'hex'),
+    decode(repeat('6', 64), 'hex'),
+    decode(repeat('7', 64), 'hex'),
+    interval '30 seconds'
+  );
+  if v_claim.claim_status <> 'REPLAY_TOKEN_NOT_RETAINED'
+     or not v_claim.replayed
+     or v_claim.claimed_lease_id <> 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid then
+    raise exception 'CLAIM_IDEMPOTENT_REPLAY_INVALID';
+  end if;
+
+  select count(*) into v_lease_count
+    from ils_aes_control.task_leases
+   where task_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if v_lease_count <> 1 then raise exception 'CLAIM_REPLAY_CREATED_SECOND_LEASE'; end if;
+
+  begin
+    perform * from ils_aes_control.claim_next_task(
+      '11111111-1111-4111-8111-111111111111',
+      'ci:worker-claim', 'claim-smoke-001',
+      decode(repeat('9', 64), 'hex'),
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      decode(repeat('5', 64), 'hex'),
+      decode(repeat('6', 64), 'hex'),
+      decode(repeat('7', 64), 'hex'),
+      interval '30 seconds'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_CLAIM_IDEMPOTENCY_CONFLICT' then
+      v_failed := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_failed then raise exception 'CLAIM_IDEMPOTENCY_CONFLICT_ACCEPTED'; end if;
+end;
+$;
+
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
 do $$
