@@ -227,3 +227,51 @@ The future implementation sequence is:
 8. Only then propose a separately scoped runtime design; no automatic promotion.
 
 Until all gates pass, no approval object is trusted by the prototype, no execution is activated, and no TEST/Production, repository mutation, deployment, customer data, payment, database, messaging or existing ILS working chain is in scope.
+
+
+## 5.3 Authoritative approval and signing-key revocation protocol — required design
+
+This section makes the revocation authority contract explicit. It is a design requirement; the current synthetic ledger does not implement it.
+
+### Authority state
+
+The authoritative store MUST maintain a monotonically increasing `revocation_generation` scoped to the issuer/trust domain. A committed change to an approval status, signing-key status, issuer trust status, or revocation-policy epoch increments that generation in the same transaction as the corresponding state change. Generation values MUST never be reused or decreased, including after failover or backup restoration. If the authority cannot prove continuity of the generation, it is unavailable for authorization and callers MUST HOLD.
+
+Each approval record MUST bind immutable approval ID, issuer ID, signing-key ID, nonce identity, approval digest, status (ACTIVE/REVOKED/EXPIRED), creation generation and latest status generation. Each signing-key record MUST bind immutable key ID, issuer/trust domain, algorithm, purpose, status (ACTIVE/REVOKED/COMPROMISED/RETIRED), activation/expiry bounds and latest status generation. Revocation records MUST include a unique event ID, target type and ID, issuer/authority identity, reason code, effective time, generation, and a tamper-evident audit reference. Sensitive rationale or personal data must not be placed in broadly readable audit fields.
+
+### Atomic acceptance and use ordering
+
+Approval verification MUST NOT accept a caller-supplied `revoked: false`, cached registry status, or unversioned snapshot as current authority. The adapter must read approval status, key status and generation from the authenticated authority. Nonce/approval consumption MUST be conditionally committed against the exact generation and active approval/key versions read by the verifier. The conditional transaction must also enforce uniqueness of issuer-scoped approval ID and nonce. A concurrent revocation or key-status update must cause one of the competing transactions to lose; it must never allow both a stale acceptance and a revocation to be reported as authoritative.
+
+For every gated operation, the action gateway MUST revalidate the current approval and key status at the same serialized commit boundary as the operation or downstream target's enforced fencing/idempotency condition. If revocation commits first, the operation must not commit. If the operation commits first, later revocation does not retroactively erase that committed operation, but all subsequent operations must be denied. A preflight verification followed by an uncoordinated write is insufficient.
+
+### Signed snapshot alternative
+
+If online authority reads are not available, a bounded signed revocation snapshot may be used only when the trust contract defines issuer, audience, generation, issued-at, expires-at, maximum age, key-status and approval-status coverage, and signature algorithm. The verifier must pin the snapshot signing trust root independently of the snapshot, verify signature and audience, reject rollback below the highest durably observed generation, and reject stale/expired snapshots. The maximum age must be policy-defined and short enough for the risk of the gated operation. The highest accepted generation must be stored in rollback-resistant durable state. A snapshot that omits the relevant issuer, approval, or signing key is not evidence that the omitted item is active.
+
+### Failure and recovery behaviour
+
+- Authority timeout, connection failure, malformed response, invalid signature, unknown issuer, missing record, inconsistent generation, stale snapshot, or unavailable rollback anchor: HOLD.
+- Revocation generation rollback, duplicate event ID with different content, or conflicting status at the same generation: integrity failure and HOLD; do not repair by accepting the larger-looking caller value.
+- A lost response after an atomic consume/commit must be reconciled using the same immutable idempotency identity. An ambiguous outcome is UNKNOWN/HOLD; never mint a replacement nonce or issue a second side effect.
+- Recovery from backup must reconcile generation, approval/key status and operation journal against an independently protected monotonic authority before resuming. If continuity cannot be proven, remain HOLD.
+- Key rotation must be an explicit ordered state transition. Old and new keys may overlap only during a bounded, policy-defined interval; revocation of the old key must be ordered against every acceptance and commit using it.
+
+### Minimum adversarial acceptance matrix
+
+A future implementation must exercise, with two or more independent workers and durable state:
+
+1. Approval revocation racing nonce consumption in both commit orders.
+2. Signing-key revocation racing nonce consumption in both commit orders.
+3. Approval/key revocation racing the final gated operation commit in both commit orders.
+4. Two concurrent consumers attempting the same approval ID and nonce.
+5. Two distinct approvals attempting the same issuer-scoped nonce.
+6. Two independent processes consuming the same signed approval.
+7. Key rotation activation and old-key revocation racing acceptance.
+8. Stale, expired, malformed and wrong-audience signed revocation snapshots.
+9. Authority unavailable before verification, during consumption, and at final use.
+10. Restart/failover with a stale cache, stale backup or lower revocation generation.
+11. Exact retry after a lost consume/commit response and conflicting reuse of the idempotency identity.
+12. Revocation event replay, duplicate event ID with altered content, and out-of-order generations.
+
+For every scenario, assert authoritative approval/key status, generation, nonce uniqueness, durable journal/downstream side-effect state, and whether the outcome is COMMITTED, REJECTED, or UNKNOWN/HOLD. API return values alone are insufficient evidence.
