@@ -208,17 +208,21 @@ function revalidateSyntheticTenantMembership(attestation, membershipRecords, now
     } catch {
       return deny('TENANT_REVALIDATION_MEMBERSHIP_INVALID');
     }
-    const matches = records.filter(m => m && m.subject_id === attestation.principalId &&
-      m.tenant_id === attestation.tenantId && m.membership_id === attestation.membershipId);
-    if (matches.length !== 1) return deny('TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
-    const membership = snapshot(matches[0], 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
-    if (membership.status !== 'active' || membership.role !== attestation.role ||
-        membership.generation !== attestation.membershipGeneration ||
-        membership.audience !== attestation.audience ||
-        (membership.expires_at && (!strictUtc(membership.expires_at) || nowMs >= Date.parse(membership.expires_at)))) {
-      return deny('TENANT_REVALIDATION_MEMBERSHIP_INACTIVE_OR_STALE');
+    try {
+      const matches = records.filter(m => m && m.subject_id === attestation.principalId &&
+        m.tenant_id === attestation.tenantId && m.membership_id === attestation.membershipId);
+      if (matches.length !== 1) return deny('TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
+      const membership = snapshot(matches[0], 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+      if (membership.status !== 'active' || membership.role !== attestation.role ||
+          membership.generation !== attestation.membershipGeneration ||
+          membership.audience !== attestation.audience ||
+          (membership.expires_at && (!strictUtc(membership.expires_at) || nowMs >= Date.parse(membership.expires_at)))) {
+        return deny('TENANT_REVALIDATION_MEMBERSHIP_INACTIVE_OR_STALE');
+      }
+      return Object.freeze({ authorized: true, reason: 'TENANT_MEMBERSHIP_CURRENT' });
+    } catch {
+      return deny('TENANT_REVALIDATION_MEMBERSHIP_INVALID');
     }
-    return Object.freeze({ authorized: true, reason: 'TENANT_MEMBERSHIP_CURRENT' });
   } catch {
     return deny('TENANT_REVALIDATION_ERROR');
   }
