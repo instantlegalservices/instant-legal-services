@@ -122,6 +122,7 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
       membershipId: p.membership_id,
       role: p.role,
       sessionId: p.session_id,
+      audience: p.audience,
       nonce: p.nonce,
       expiresAt: p.expires_at,
       membershipGeneration: membership.generation,
@@ -177,6 +178,37 @@ function createSyntheticTenantNonceLedger(options = {}) {
   return Object.freeze({ consume, get size() { return consumed.size; } });
 }
 
+
+function revalidateSyntheticTenantMembership(attestation, membershipRecords, now) {
+  const deny = reason => Object.freeze({ authorized: false, reason });
+  try {
+    if (!isVerifiedSyntheticTenantAttestation(attestation)) {
+      return deny('TENANT_REVALIDATION_ATTESTATION_UNTRUSTED');
+    }
+    if (!strictUtc(now) || !Array.isArray(membershipRecords) || utilTypes.isProxy(membershipRecords)) {
+      return deny('TENANT_REVALIDATION_INPUT_INVALID');
+    }
+    const nowMs = Date.parse(now);
+    if (!strictUtc(attestation.expiresAt) || Date.parse(attestation.expiresAt) <= nowMs) {
+      return deny('TENANT_REVALIDATION_ASSERTION_EXPIRED');
+    }
+    const records = snapshot(membershipRecords, 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+    const matches = records.filter(m => m && m.subject_id === attestation.principalId &&
+      m.tenant_id === attestation.tenantId && m.membership_id === attestation.membershipId);
+    if (matches.length !== 1) return deny('TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
+    const membership = snapshot(matches[0], 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+    if (membership.status !== 'active' || membership.role !== attestation.role ||
+        membership.generation !== attestation.membershipGeneration ||
+        membership.audience !== attestation.audience ||
+        (membership.expires_at && (!strictUtc(membership.expires_at) || nowMs >= Date.parse(membership.expires_at)))) {
+      return deny('TENANT_REVALIDATION_MEMBERSHIP_INACTIVE_OR_STALE');
+    }
+    return Object.freeze({ authorized: true, reason: 'TENANT_MEMBERSHIP_CURRENT' });
+  } catch {
+    return deny('TENANT_REVALIDATION_ERROR');
+  }
+}
+
 function isVerifiedSyntheticTenantAttestation(value) {
   return Boolean(value && verifiedTenantAttestations.has(value));
 }
@@ -185,5 +217,6 @@ module.exports = {
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
   isVerifiedSyntheticTenantAttestation,
+  revalidateSyntheticTenantMembership,
   createSyntheticTenantNonceLedger
 };
