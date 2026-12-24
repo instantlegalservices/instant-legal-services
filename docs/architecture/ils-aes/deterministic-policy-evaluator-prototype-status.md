@@ -630,3 +630,10 @@ The first exact-head run for the non-owner role test failed at SQL parsing, befo
 ## Follow-up: caller-controlled tenant GUC negative test
 
 The previously verified exact head `7cbdde733cac6e344b373f55d36e062d368a202c` passed both CI jobs. A further disposable PostgreSQL test now attempts to set `app.tenant_id` to a synthetic foreign tenant as the non-owner application role and confirms that default-deny RLS still returns no rows and rejects inserts. A static test requires this attempt to remain present. This is only a regression check for the current no-policy posture, not tenant A/B authorization proof. The new commits require exact-head CI; no RLS tenant policy, grant, migration or runtime integration has been enabled.
+
+
+## Synthetic tenant identity and nonce replay prototype
+
+The tenant identity prototype now verifies an Ed25519-signed tenant assertion against an explicit trusted-issuer fixture and an authoritative synthetic membership fixture. It rejects stale membership generations, role mismatch, duplicate/missing membership rows, malformed timestamps and low-entropy nonce strings. A helper generates a 256-bit base64url nonce using the Node.js operating-system CSPRNG; the trusted issuer must generate and bind that nonce server-side before signing. The process-local nonce ledger consumes verified assertions once, rejects replay and fails closed at capacity; use-time membership revalidation checks revocation and generation changes against a fresh synthetic fixture.
+
+This is not a production identity provider, durable/shared replay store, transactional revocation gateway, or authenticated database tenant context. The in-memory ledger does not coordinate across processes or survive restart. Membership revalidation and a later side effect are not atomic. Production use requires a trusted issuer, durable atomic insert-if-absent replay service, authoritative transactional membership/revocation check at the action commit point, and real database principal-to-tenant binding. No database policy, migration, runtime activation, Supabase change or UPI payment change is authorized by this prototype.
