@@ -983,9 +983,11 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       const resource = safeDescriptor.resource;
       const operation = safeDescriptor.operation;
       const scope = verified.resourceScope;
+      const resourceSegments = typeof resource === 'string' ? resource.split('/') : [];
       const resourceInScope = typeof resource === 'string' &&
         (resource === scope || resource.startsWith(scope + '/')) &&
-        !resource.split('/').some(segment => segment === '.' || segment === '..');
+        !/[\\\\%?#\\u0000-\\u001f\\u007f]/.test(resource) &&
+        resourceSegments.every(segment => segment.length > 0 && segment !== '.' && segment !== '..');
       if (typeof operation !== 'string' || !verified.operations.includes(operation) || !resourceInScope) {
         return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_OUT_OF_SCOPE' });
       }
