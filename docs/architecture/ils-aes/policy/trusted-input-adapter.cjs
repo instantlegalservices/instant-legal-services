@@ -634,16 +634,25 @@ function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, 
         version: verified.policyVersion,
         digest: verified.policySha256
       });
+      // A retry must not turn an unavailable authority into a positive
+      // reconciliation result. Check authoritative dependencies before the
+      // in-memory idempotency cache, including after a lost commit response.
+      if (faultState.witnessUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_WITNESS_UNAVAILABLE' });
+      if (faultState.ledgerUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_UNAVAILABLE' });
       const prior = idempotency.get(idempotencyKey);
       if (prior) {
         if (canonicalize(prior.proposed) !== canonicalize(proposed) ||
             prior.expectedCurrentSequence !== expectedCurrentSequence) {
           return Object.freeze({ accepted: false, reason: 'POLICY_IDEMPOTENCY_CONFLICT' });
         }
-        return Object.freeze({ accepted: true, idempotent: true, current: tuple(policyId, current.get(policyId)), checkpoint: prior.checkpoint });
+        const reconciled = current.get(policyId);
+        const witnessRecord = witness.get(policyId);
+        if (!reconciled || !witnessRecord || canonicalize(reconciled) !== canonicalize(witnessRecord) ||
+            reconciled.sequence < prior.proposed.sequence) {
+          return Object.freeze({ accepted: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+        }
+        return Object.freeze({ accepted: true, idempotent: true, current: tuple(policyId, reconciled), checkpoint: prior.checkpoint });
       }
-      if (faultState.witnessUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_WITNESS_UNAVAILABLE' });
-      if (faultState.ledgerUnavailable) return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_UNAVAILABLE' });
       const existing = current.get(policyId);
       const witnessRecord = witness.get(policyId);
       if (!existing || !witnessRecord || canonicalize(existing) !== canonicalize(witnessRecord)) {
