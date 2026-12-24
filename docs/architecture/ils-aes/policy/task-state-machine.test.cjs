@@ -80,7 +80,7 @@ test('authorization requires policy ALLOW bound to exact task hash and expiry', 
   const r = request({ expected_state_version: 3, target_state: 'AUTHORIZED' });
   assert.equal(plan(s, r, facts({ policy_outcome: 'DENY' })).reason_code, REASONS.GUARD_FAILED);
   assert.equal(plan(s, r, facts({ policy_outcome: 'ALLOW', policy_task_hash: 'c'.repeat(64) })).reason_code, REASONS.TASK_BINDING_MISMATCH);
-  assert.equal(plan(s, r, facts({ policy_outcome: 'ALLOW', authorization_expires_at: '2026-12-26T00:00:00Z' })).reason_code, REASONS.GUARD_FAILED);
+  assert.equal(plan(s, r, facts({ policy_outcome: 'ALLOW', authorization_expires_at: '2026-12-26T00:00:00Z', now: '2026-12-26T00:00:00Z' })).reason_code, REASONS.GUARD_FAILED);
 });
 test('trusted cancellation requires worker lease revocation', () => {
   const result = plan(state(), request({ target_state: 'CANCELLED' }),
@@ -141,4 +141,41 @@ test('expired authorization cannot enter AUTHORIZED', () => {
     now: expiry
   }));
   assert.equal(result.reason_code, REASONS.EXPIRED);
+});
+
+test('workspace admission requires current authorization and inactive kill switch', () => {
+  const s = state({ current_state: 'AUTHORIZED', state_version: 4 });
+  const r = request({ expected_state_version: 4, target_state: 'WORKSPACE_READY' });
+  const guards = { workspace_disposable: true, workspace_identity_verified: true,
+    source_revision_immutable: true, isolation_verified: true, lease_verified: true,
+    kill_switch_inactive: true };
+  const ok = plan(s, r, facts({ policy_outcome: 'ALLOW', guards }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const stopped = plan(s, r, facts({ policy_outcome: 'ALLOW',
+    guards: { ...guards, kill_switch_inactive: false } }));
+  assert.equal(stopped.reason_code, REASONS.GUARD_FAILED);
+});
+test('implementing admission requires rechecked budget, paths, operations and kill switch', () => {
+  const s = state({ current_state: 'WORKSPACE_READY', state_version: 5 });
+  const r = request({ expected_state_version: 5, target_state: 'IMPLEMENTING' });
+  const guards = { workspace_integrity_verified: true, path_scope_rechecked: true,
+    operation_scope_rechecked: true, budget_rechecked: true, kill_switch_inactive: true };
+  const ok = plan(s, r, facts({ policy_outcome: 'ALLOW', guards }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const stopped = plan(s, r, facts({ policy_outcome: 'ALLOW',
+    guards: { ...guards, kill_switch_inactive: false } }));
+  assert.equal(stopped.reason_code, REASONS.GUARD_FAILED);
+});
+test('unknown guard fields are rejected before evaluating transitions', () => {
+  const result = plan(state(), request(), facts({ guards: {
+    envelope_parsed: true, untrusted_content_labeled: true,
+    sensitive_data_screened: true, trust_me: true
+  } }));
+  assert.equal(result.reason_code, REASONS.INVALID_INPUT);
+});
+test('non-canonical and impossible UTC timestamps are rejected', () => {
+  for (const now of ['2026-12-25T12:00:00+00:00', '2026-02-31T12:00:00Z']) {
+    const result = plan(state(), request(), facts({ now }));
+    assert.equal(result.reason_code, REASONS.INVALID_INPUT);
+  }
 });
