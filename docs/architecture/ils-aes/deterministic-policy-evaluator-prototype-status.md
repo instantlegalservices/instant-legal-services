@@ -161,3 +161,8 @@ Regression tests assert that accessor getters and Proxy traps are not invoked fo
 GitHub Actions run 51555230502 completed successfully against exact candidate SHA a5fe1ae4056d371a44c1338de5ae3dc95846ef98. The offline policy and schema validation workflow reported 183 tests passed, 0 failed, 0 skipped; the validation/evidence step and artifact upload also succeeded. Artifact ID 17755690688; artifact ZIP SHA-256 e4846afe5044f90f8e60688fde7952572c386b2c65fb7c2e5bc29873d5d24257. This evidence covers that exact SHA only.
 
 A subsequent audit found that the restart-aware synthetic coordinator did not bind idempotency keys to proposal and expected sequence. It now reconciles exact retries against current and witness state and rejects conflicting key reuse; a regression test verifies one history entry after retry and rejects reuse with a changed expected sequence. Source/test commits: 244ed4110fa75342b391ef56f426a631ecab6bb1 and 8b966cb017a1fd8a7bcb08cfbe9f6ca820e288c5. CI for this later revision is pending and must be checked independently. The restart-aware idempotency cache remains process-local and does not claim durable recovery.
+
+
+## Restart-aware idempotency exact-head CI evidence
+
+GitHub Actions run 51555418499 completed successfully against exact candidate SHA 1702e567efd97332b93efe808d2eadcbf78cb591. Node test output: 184 passed, 0 failed, 0 skipped. The schema/negative/cross-document validation step and machine-readable evidence artifact upload also succeeded. Artifact ID 17755701402 (verify from run artifact listing before relying on this identifier); run ID 51555418499. This validates the restart-aware idempotency implementation and its regression test on the exact SHA above. It does not establish durable or distributed idempotency.
