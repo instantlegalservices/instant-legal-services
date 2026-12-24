@@ -756,6 +756,12 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         Date.parse(envelope.issued_at) > Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
+    if (!Number.isSafeInteger(context.maxApprovalTtlMs) || context.maxApprovalTtlMs < 1) {
+      return hold('APPROVAL_TTL_POLICY_INVALID');
+    }
+    if (Date.parse(envelope.expires_at) - Date.parse(envelope.issued_at) > context.maxApprovalTtlMs) {
+      return hold('APPROVAL_TTL_EXCEEDED');
+    }
     const keyDescriptor = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
     if (!keyDescriptor || !Object.hasOwn(keyDescriptor, 'value')) return hold('APPROVAL_KEY_UNTRUSTED');
     const key = readOwnDataRecord(keyDescriptor.value,
