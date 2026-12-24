@@ -158,3 +158,8 @@ test('PostgreSQL smoke validates stopped claim, successful atomic claim and repl
   assert.match(smoke, /CLAIM_IDEMPOTENT_REPLAY_INVALID/i);
   assert.match(smoke, /alter table ils_aes_control\.control_state disable trigger/i);
 });
+
+test('claim eligibility enforces the policy floor and smoke fixture meets it', () => {
+  assert.match(sql, /t\.policy_generation >= v_control\.minimum_policy_generation/i);
+  assert.match(smoke, /decode\(repeat\('d', 64\), 'hex'\), repeat\('d', 40\), 1, 'QUEUED'/i);
+});
