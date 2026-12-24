@@ -256,3 +256,42 @@ test('use-time revalidation rejects forged and expired attestations', () => {
   assert.equal(revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:05:00Z').reason,
     'TENANT_REVALIDATION_ASSERTION_EXPIRED');
 });
+
+test('use-time revalidation rejects membership accessor rows without invoking getters', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  let getterCalled = false;
+  const row = { ...f.membershipRecords[0] };
+  Object.defineProperty(row, 'status', {
+    enumerable: true,
+    get() { getterCalled = true; return 'active'; }
+  });
+  const result = revalidateSyntheticTenantMembership(attestation, [row], '2026-12-25T00:00:02Z');
+  assert.equal(result.authorized, false);
+  assert.equal(result.reason, 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+  assert.equal(getterCalled, false);
+});
+
+test('use-time revalidation rejects Proxy-backed membership collections without invoking traps', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  let trapCalled = false;
+  const rows = new Proxy(f.membershipRecords, {
+    get() { trapCalled = true; throw new Error('trap'); },
+    ownKeys() { trapCalled = true; throw new Error('trap'); }
+  });
+  const result = revalidateSyntheticTenantMembership(attestation, rows, '2026-12-25T00:00:02Z');
+  assert.equal(result.authorized, false);
+  assert.equal(result.reason, 'TENANT_REVALIDATION_INPUT_INVALID');
+  assert.equal(trapCalled, false);
+});
+
+test('use-time revalidation rejects a membership bound to another tenant', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  f.membershipRecords[0].tenant_id = 'tenant-b';
+  const result = revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:00:02Z');
+  assert.equal(result.authorized, false);
+  assert.equal(result.reason, 'TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
+});
+
