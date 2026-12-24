@@ -165,3 +165,40 @@ test('invalid workspace configuration fails closed at construction', () => {
   assert.throws(() => create({ allowed_paths: ['workspace/../supabase'] }), /WORKSPACE_PATH_POLICY_INVALID/);
   assert.throws(() => create({ initial_files: [{ path: 'workspace/../x', content: 'bad' }] }), /WORKSPACE_INITIAL_FILE_INVALID/);
 });
+
+test('denied operations append sanitized audit evidence without content', () => {
+  const ws = create();
+  const result = run(ws, operation(), capability({ kill_switch_active: true }));
+  assert.equal(result.reason_code, 'KILL_SWITCH_ACTIVE');
+  assert.equal(ws.inspect().audit_event_count, 1);
+  const event = ws.auditTrail()[0];
+  assert.equal(event.outcome, 'DENY');
+  assert.equal(event.reason_code, 'KILL_SWITCH_ACTIVE');
+  assert.equal(Object.hasOwn(event, 'content'), false);
+});
+test('safe in-scope symlink resolves to its target before file lookup', () => {
+  const ws = create({ symlinks: [{ path: 'workspace/shortcut', target: 'workspace/readme.txt' }] });
+  const result = run(ws, operation({ path: 'workspace/shortcut' }));
+  assert.equal(result.outcome, 'SUCCESS');
+  assert.equal(result.result.path, 'workspace/readme.txt');
+  assert.equal(result.result.content, 'hello');
+});
+test('symlink resolving into a denied root is denied', () => {
+  const ws = create({ symlinks: [{ path: 'workspace/secret-link', target: 'workspace/secrets' }] });
+  assert.equal(run(ws, operation({ path: 'workspace/secret-link/key.txt' })).reason_code, 'PATH_DENIED');
+});
+test('idempotency digest binds the capability scope', () => {
+  const ws = create();
+  const op = operation({ idempotency_key: 'operation-scope-bind' });
+  run(ws, op, capability({ allowed_operations: ['read', 'create_file'] }));
+  const changedScope = run(ws, op, capability({ allowed_operations: ['read', 'create_file', 'update_file'] }));
+  assert.equal(changedScope.reason_code, 'IDEMPOTENCY_CONFLICT');
+});
+test('exact replay does not append another audit event', () => {
+  const ws = create();
+  const op = operation({ operation: 'create_file', path: 'workspace/new.txt',
+    content: 'same', idempotency_key: 'operation-audit-replay' });
+  run(ws, op);
+  run(ws, op);
+  assert.equal(ws.inspect().audit_event_count, 1);
+});
