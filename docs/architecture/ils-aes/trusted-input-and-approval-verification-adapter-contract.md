@@ -82,6 +82,24 @@ A valid signature alone is insufficient: issuer trust, approver authorization, e
 - Scope expansion, candidate change, source revision change, operation change, environment change or path change requires a new approval.
 - Unknown side-effect outcome after nonce consumption requires reconciliation; never silently mint a second approval or replay the original event.
 
+### 5.1 Linearizable authorization-to-side-effect boundary
+
+A point-in-time `checkUse()` or lease validation result is not sufficient authorization for a later side effect. It creates a time-of-check/time-of-use window in which revocation, expiry, kill-switch activation, scope change or lease loss may occur after validation but before the operation.
+
+A future action gateway MUST provide one linearizable authorization-and-operation boundary for each gated side effect:
+
+- Revalidate approval status, key status, nonce/approval consumption, task and candidate bindings, exact operation/resource scope, lease ownership/expiry, policy freshness, kill-switch state and revocation freshness at the operation's commit boundary.
+- Serialize revocation/kill-switch changes and gated operations through the same authoritative coordination mechanism, or use a transaction/conditional-write protocol with an equivalent documented linearization point. Independent caches or process-local checks are insufficient.
+- The operation must either commit while the authorization predicate is valid at that linearization point, or have zero side effect. If the authority cannot establish this outcome, return HOLD.
+- Bind each operation to a stable idempotency key and immutable operation digest. A retry with the same key and digest must reconcile the original outcome; reuse with a different digest must reject.
+- If the external side effect cannot participate in the authority transaction, require a gateway-owned durable intent/outcome protocol with explicit reconciliation. Never claim atomicity merely because a preflight check succeeded.
+- A revocation ordered before the operation's commit point blocks it. A revocation ordered after a committed operation cannot retroactively undo that operation, but must block every later operation.
+- Authority outage, uncertain transaction outcome, stale revocation state, clock uncertainty or lost coordination lease must fail closed without issuing a second operation.
+
+**Required race outcomes:** tests must force both orderings (revocation-before-commit and operation-commit-before-revocation), simultaneous duplicate operation requests, coordinator loss, and crash/timeout before and after commit. Assertions must inspect the side-effect ledger, not only the returned decision.
+
+The current in-memory synthetic ledger does not satisfy this distributed/linearizable contract. Its synchronous check-and-set is limited to one JavaScript process and must remain labelled synthetic-only.
+
 ## 6. Runtime attestation envelope
 
 Before constructing evaluator input, the adapter must independently verify and bind:
