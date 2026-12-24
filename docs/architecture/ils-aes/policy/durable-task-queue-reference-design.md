@@ -96,3 +96,15 @@ The first non-owner RLS execution attempt failed before reaching the RLS asserti
 The disposable PostgreSQL smoke test now sets a transaction-local custom setting named `app.tenant_id` to a synthetic foreign tenant while executing as the non-owner application test role. It then verifies the role still sees zero task rows and cannot insert without an RLS policy. This is a deliberately narrow negative test: it demonstrates that a caller-set GUC alone grants no access under the current no-policy default-deny posture.
 
 It does NOT validate a future trusted tenant context, tenant A/B row-level policy, principal membership, SECURITY DEFINER boundaries, role escalation, FORCE ROW LEVEL SECURITY, connection-pool reuse or production configuration. No tenant policy is added. The static test also requires this spoofing attempt to remain in the smoke harness. Re-run exact-head CI before treating the follow-up as validated.
+
+## Control-state monotonicity hardening
+
+The reference schema now protects the singleton stop/policy-floor row with database triggers:
+- direct SQL cannot clear an active kill switch;
+- kill-switch and minimum-policy generations cannot move backwards;
+- the singleton control row cannot be deleted;
+- a future re-enable transition from inactive to active must advance the kill-switch generation.
+
+This is deliberately fail-closed. No kill-switch clear procedure or application grant is provided. A future clear workflow must authenticate a human approver, bind approval to the exact control-state digest and expected generation, and commit the clear plus generation advance through a separately reviewed transaction protocol. The disposable PostgreSQL smoke test exercises each rejection against PostgreSQL itself.
+
+These guards protect against ordinary SQL paths that fire triggers; they are not protection against a superuser or privileged operator disabling/dropping triggers or altering the schema. Independent administration, backup anti-rollback and operational separation remain mandatory.
