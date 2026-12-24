@@ -248,9 +248,9 @@ function verifyPolicyBundle(source, context, keyRegistry) {
         (context.expectedDigest !== undefined && bundle.policy_sha256 !== context.expectedDigest)) {
       return hold('POLICY_VERSION_OR_BINDING_MISMATCH');
     }
-    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
-        !Number.isFinite(Date.parse(bundle.issued_at)) ||
-        !Number.isFinite(Date.parse(bundle.expires_at)) ||
+    if (!isStrictUtcTimestamp(context.now) ||
+        !isStrictUtcTimestamp(bundle.issued_at) ||
+        !isStrictUtcTimestamp(bundle.expires_at) ||
         Date.parse(bundle.issued_at) > Date.parse(context.now) ||
         Date.parse(bundle.expires_at) <= Date.parse(context.now) ||
         Date.parse(bundle.expires_at) <= Date.parse(bundle.issued_at)) {
@@ -268,7 +268,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
     const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
-        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
         Date.parse(context.now) < Date.parse(key.not_before) ||
         Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('POLICY_KEY_UNTRUSTED');
     const unsigned = Object.create(null);
@@ -909,8 +909,8 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         !context.approverAuthorizations.some(a => a && a.principalId === envelope.approver_principal_id &&
           Array.isArray(a.roles) && a.roles.includes(envelope.approver_role))) return hold('APPROVER_NOT_AUTHORIZED');
     if (context.environment === 'production') return hold('PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
-    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
-        !Number.isFinite(Date.parse(envelope.issued_at)) || !Number.isFinite(Date.parse(envelope.expires_at)) ||
+    if (!isStrictUtcTimestamp(context.now) ||
+        !isStrictUtcTimestamp(envelope.issued_at) || !isStrictUtcTimestamp(envelope.expires_at) ||
         Date.parse(envelope.issued_at) > Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(context.now) ||
         Date.parse(envelope.expires_at) <= Date.parse(envelope.issued_at)) return hold('APPROVAL_TIME_INVALID');
