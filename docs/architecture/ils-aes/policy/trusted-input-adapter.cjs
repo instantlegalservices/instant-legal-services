@@ -509,14 +509,18 @@ function createSyntheticRestartWitness(initialState) {
     current.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
   }
   const authority = Object.freeze({ kind: 'synthetic-independent-witness' });
-  syntheticWitnessAuthorityState.set(authority, { current, clientEpochs: new Map(), history: [], idempotency: new Map() });
+  syntheticWitnessAuthorityState.set(authority, { current, generation: 0, clientEpochs: new Map(), history: [], idempotency: new Map() });
   return authority;
 }
 
-function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority } = {}) {
+function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority, witnessGeneration } = {}) {
   const anchor = syntheticWitnessAuthorityState.get(witnessAuthority);
   if (!anchor || !initialState || typeof initialState !== 'object' || Array.isArray(initialState)) {
     throw new Error('SYNTHETIC_WITNESS_AUTHORITY_REQUIRED');
+  }
+  if (witnessGeneration !== undefined && (!Number.isSafeInteger(witnessGeneration) ||
+      witnessGeneration < 0 || witnessGeneration !== anchor.generation)) {
+    throw new Error('SYNTHETIC_WITNESS_GENERATION_MISMATCH');
   }
   const safeInitialState = snapshotJsonInput(initialState, 'SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
   if (!safeInitialState || typeof safeInitialState !== 'object' || Array.isArray(safeInitialState)) throw new Error('SYNTHETIC_WITNESS_AUTHORITY_REQUIRED');
@@ -591,6 +595,12 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
       const entry = Object.freeze({ ...body, entryHash });
       state.set(id, next);
       anchor.current.set(id, next);
+      if (!Number.isSafeInteger(anchor.generation + 1)) {
+        state.set(id, row);
+        anchor.current.set(id, row);
+        return Object.freeze({ accepted: false, reason: 'POLICY_WITNESS_GENERATION_EXHAUSTED' });
+      }
+      anchor.generation += 1;
       history = [...history, entry];
       anchor.history = history;
       idempotency.set(key, Object.freeze({ proposed, expectedCurrentSequence: expected, entryHash }));
@@ -621,6 +631,7 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
   async function snapshot() {
     return serialized(() => Object.freeze({
       state: Object.freeze(Object.fromEntries([...state.entries()].map(([id, row]) => [id, Object.freeze({ ...row })]))),
+      witnessGeneration: anchor.generation,
       history: Object.freeze([...history])
     }));
   }
