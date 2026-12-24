@@ -337,6 +337,30 @@ test('approval authorization rejects malformed records even when another record 
   assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
 });
 
+test('approval authorization rejects unknown authorization-record fields', () => {
+  const f = fixture();
+  f.context.approverAuthorizations[0].authoritySource = 'unverified-extension';
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
+
+test('approval authorization rejects non-canonical principal and role whitespace', () => {
+  const mutations = [
+    f => { f.envelope.approver_principal_id = ' ' + f.envelope.approver_principal_id; },
+    f => { f.envelope.approver_role = f.envelope.approver_role + ' '; },
+    f => { f.context.approverAuthorizations[0].principalId += ' '; },
+    f => { f.context.approverAuthorizations[0].roles[0] = ' security_reviewer'; }
+  ];
+  for (const mutate of mutations) {
+    const f = fixture();
+    mutate(f);
+    const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.ok(['APPROVAL_FORMAT_INVALID', 'APPROVER_NOT_AUTHORIZED'].includes(result.reason));
+  }
+});
+
 test('approval authorization rejects duplicate and empty roles', () => {
   for (const roles of [['security_reviewer', 'security_reviewer'], ['']]) {
     const f = fixture();
