@@ -527,3 +527,10 @@ Added `policy/g1-ils-repository-seo-architecture-read-only-audit-and-prioritized
 Added `policy/task-state-machine.cjs`, `policy/task-state-machine.test.cjs` and `policy/task-state-machine-implementation-prototype.md`. The pure planner now enforces guarded lifecycle transitions, monotonic expected versions, task/source binding, strict serialized inputs, terminal immutability, bounded idempotency replay/conflict behavior, authorization freshness, kill-switch admission, exact candidate-hash binding and independent reviewer separation. The offline CI workflow now includes the state-machine suite.
 
 Important: the planner only returns a proposed next snapshot. It does not persist or atomically commit it, authenticate supplied facts, provide a trusted clock, issue real leases, run workers, control a kill switch or enforce side effects. State/idempotency data are still caller-supplied synthetic snapshots. It is not safe for real runtime integration and does not close G1-B1..B6. Exact-head CI and review are pending; no pass is claimed until the latest SHA is observed green.
+
+
+## Synthetic in-memory workspace adapter
+
+Added `policy/workspace-adapter.cjs`, `policy/workspace-adapter.test.cjs` and `policy/workspace-adapter-implementation-prototype.md`. The adapter provides bounded in-memory read/create/update operations, strict serialized request parsing, task/workspace/source binding, capability-scope attenuation, deny-overrides-allow paths, traversal and reserved-name rejection, simulated symlink resolution/escape denial, file/byte quotas, idempotency replay/conflict handling and workspace destruction. The isolated CI workflow now includes its conformance suite.
+
+The capability is caller-supplied synthetic data; the adapter does not authenticate it. It is not a host sandbox, OS isolation boundary, real lease authority, durable journal or commit-time side-effect gateway. No host filesystem, shell, network, repository, database, payment or model provider is accessed. Exact-head CI is pending; no pass is claimed for the latest workspace adapter revision.
