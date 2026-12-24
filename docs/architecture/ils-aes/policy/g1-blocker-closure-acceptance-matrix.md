@@ -129,3 +129,8 @@ No evidence package, infrastructure selection, service, database, migration, sec
 ## Trusted workload identity and tenant authorization design contract
 
 The provider-neutral design and mandatory adversarial acceptance cases are specified in [trusted-workload-identity-tenant-authorization-contract.md](trusted-workload-identity-tenant-authorization-contract.md). This is a design-only companion: no provider is selected, no adapter or membership authority is implemented, no RLS policy or application grant is added, and G1-B1/G1-B2 remain OPEN / HOLD until the provider-selection and real-component evidence gates are satisfied.
+
+
+## Side-effect sink commit-time fencing contract
+
+The sink-specific design and adversarial acceptance matrix are specified in [side-effect-sink-fencing-contract.md](side-effect-sink-fencing-contract.md). This remains design-only: no concrete sink has been selected or implemented, no target mutation is enabled, and G1-B4/B6 remain OPEN / HOLD. Queue lease checks or coordinator/gateway preflight do not close B4; the actual sink must serialize current lease/epoch, stop, policy, approval, exact resource/operation and idempotency checks with its own mutation. Remote providers require provider-specific idempotency and UNKNOWN reconciliation; UPI/payment is explicitly excluded.
