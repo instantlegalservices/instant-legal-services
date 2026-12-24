@@ -469,6 +469,27 @@ test('nonce reuse across different signed approval ids is rejected', () => {
   assert.equal(ledger.consume(first, f.context.now).accepted, true);
   assert.equal(ledger.consume(second, f.context.now).reason, 'APPROVAL_REPLAY');
 });
+test('approval ledger rejects non-canonical UTC timestamps at consume and use boundaries', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, '2026-12-22T10:05:00+00:00').reason, 'LEDGER_INPUT_INVALID');
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  const result = ledger.checkUse(verified, { ...f.context, now: '2026-12-22T10:06:00+00:00' });
+  assert.equal(result.allowed, false);
+  assert.equal(result.reason, 'LEDGER_INPUT_INVALID');
+});
+
+test('approval and key revocation reject non-canonical identifiers', () => {
+  const ledger = createSyntheticApprovalLedger();
+  assert.deepEqual(ledger.revoke(' approval-test-001 '), {
+    revoked: false, reason: 'REVOCATION_ID_INVALID'
+  });
+  assert.deepEqual(ledger.revokeKey(' ephemeral-test-key '), {
+    revoked: false, reason: 'REVOCATION_KEY_ID_INVALID'
+  });
+});
+
 test('revocation blocks consumption and later use', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
