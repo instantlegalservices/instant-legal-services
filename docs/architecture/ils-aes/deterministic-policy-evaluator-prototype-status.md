@@ -353,3 +353,10 @@ A further architecture review found ambiguity between witness advancement and po
 - The witness threat model now requires explicit acknowledgement semantics: quorum commit without independent-anchor reconciliation is unresolved, not a rollback-resistant acknowledgement; subsequent advances in that scope remain blocked until reconciliation or HOLD.
 
 This is a design clarification only. It does not implement a durable lock, witness, anchor, transaction, sink fence, or runtime integration. No TEST/Production change. Exact-head CI and independent review remain pending.
+
+
+## G1 adversarial state-transition review — design readiness decision
+
+Added `policy/g1-adversarial-state-transition-review.md` after reviewing the evaluator, approval verifier, synthetic approval authority, synthetic policy ledger and integration contracts. The review maps policy promotion and approval lifecycle states, and records six production blockers: caller-supplied trust facts are not authenticated attestations; approval identity/key-registry provenance is not authoritative; nonce/revocation state is process-local; synthetic commitUse is not a real side-effect sink; synthetic policy promotion does not implement the separate durable witness protocol; and ALLOW decisions require gateway-side freshness/replay checks at commit.
+
+Existing tests cover useful single-process semantics (concurrent nonce consumption, revocation ordering, idempotent response-loss reconciliation and policy CAS), but they do not prove cross-process durability, quorum, restore safety or external side-effect atomicity. No source-code change was made because the observed limitations are already explicitly synthetic-only; implementing a real authority or sink would require separate architecture selection and authorization. Readiness remains NOT IMPLEMENTATION-READY. No TEST/Production or existing ILS chain changes. No exact-head CI pass is claimed.
