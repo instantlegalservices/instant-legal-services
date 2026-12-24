@@ -440,3 +440,8 @@ Added `policy/g1-multi-tenant-isolation-data-boundaries-and-cross-tenant-access-
 ## Secrets management, credential isolation, zero-trust identity and key lifecycle — design only
 
 Added `policy/g1-secrets-credential-isolation-zero-trust-and-key-lifecycle.md`. It defines workload identity separation, audience/environment-bound authentication, secret-broker boundaries, least-privilege attenuating capabilities, AI/build secret minimization, key lifecycle and rotation, revocation/compromise response, CI/runtime separation, break-glass access, failure behavior, 36 adversarial cases and closure evidence. No secret store, identity provider, key, credential, token, service account or runtime integration was provisioned. Existing ILS credentials and live services were not inspected or changed. G1 remains OPEN / HOLD.
+
+
+## API security, input validation, SSRF, injection prevention and secure tool execution — design only
+
+Added `policy/g1-api-input-validation-ssrf-injection-and-secure-tool-execution.md`. It specifies strict parsing/canonicalization, authenticated API boundaries, server-side tenant/object authorization, SSRF controls for DNS rebinding/redirects/proxies/IPv4-IPv6, safe content handling, SQL/shell/template/path/document injection prevention, prompt-injection boundaries, allowlisted versioned tool registry, commit-time authorization, quotas, safe errors, failure behavior and 48 adversarial cases. No API gateway, WAF, egress proxy, resolver, tool registry, sandbox, dependency, credential or runtime integration was provisioned. Existing ILS APIs and live services were not changed or claimed audited. G1 remains OPEN / HOLD.
