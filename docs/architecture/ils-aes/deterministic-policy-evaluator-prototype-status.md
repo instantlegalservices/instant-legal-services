@@ -390,3 +390,8 @@ Added `policy/g1-b1-authenticated-ipc-channel-binding-and-replay-protection.md`.
 ## G1-B1 canonical attestation and cryptographic verification — design only
 
 Added `policy/g1-b1-canonical-attestation-schema-and-cryptographic-verification.md`. It defines layered verification, canonical signed-byte requirements, strict schema and cross-claim validation, key-purpose/audience checks, downgrade/rollback resistance, freshness, bounded parsing, 30 adversarial cases and required cross-language/distributed evidence. No schema code, algorithm, library, key, certificate or runtime service was selected or provisioned. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 independent oracle and differential conformance — design only
+
+Added `policy/g1-b1-independent-verification-oracle-conformance-and-differential-fuzzing.md`. It defines oracle independence, pinned normative vectors, canonical/crypto/semantic/stateful vector families, intermediate-result differential comparison, grammar-aware and byte-level fuzzing, metamorphic properties, multi-process replay/revocation/rollback schedules, failure classification and closure evidence. No oracle, fuzzer, test key, CI job or runtime integration was created. G1-B1 remains OPEN / HOLD.
