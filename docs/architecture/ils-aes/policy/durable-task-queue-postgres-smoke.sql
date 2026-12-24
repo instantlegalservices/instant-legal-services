@@ -472,7 +472,7 @@ end;
 $$;
  
 -- Lease renewal extends only the current lease with matching owner/token/epoch.
-do $
+do $$
 declare
   v_renew record;
   v_expiry timestamptz;
@@ -566,7 +566,7 @@ begin
     raise exception 'INVALID_LEASE_RENEWAL_MUTATED_STATE';
   end if;
 end;
-$;
+$$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
