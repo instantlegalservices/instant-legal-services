@@ -42,8 +42,9 @@ SQL
 
 A_OUT="$(mktemp)"
 B_OUT="$(mktemp)"
+STOP_OUT="$(mktemp)"
 cleanup() {
-  rm -f "$A_OUT" "$B_OUT"
+  rm -f "$A_OUT" "$B_OUT" "$STOP_OUT" "$STOP_OUT.claim"
 }
 trap cleanup EXIT
 
@@ -111,6 +112,34 @@ if ! grep -q '^EMPTY|' "$B_OUT"; then
   exit 1
 fi
 
+# A stop writer must wait for A's shared control-row lock. Once A commits,
+# the stop advances the generation; a later claim must observe HOLD.
+docker exec -e PGAPPNAME=ils_aes_stop_writer "$DB_CONTAINER" \
+  psql "\${DB_ARGS[@]}" -c \
+  "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
+  >"$STOP_OUT" &
+STOP_PID=$!
+
+STOP_BLOCKED=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_stop_writer' and state = 'active' and wait_event_type = 'Lock' and query ilike 'update ils_aes_control.control_state%';")"
+  if [[ "$WAITING" == "1" ]]; then
+    STOP_BLOCKED=1
+    break
+  fi
+  sleep 0.1
+done
+
+if [[ "$STOP_BLOCKED" != "1" ]]; then
+  kill "$STOP_PID" 2>/dev/null || true
+  wait "$STOP_PID" 2>/dev/null || true
+  kill "$A_PID" 2>/dev/null || true
+  wait "$A_PID" 2>/dev/null || true
+  echo "STOP_WRITER_DID_NOT_WAIT_FOR_ACTIVE_CLAIM" >&2
+  exit 1
+fi
+
 wait "$A_PID"
 if ! grep -q '^CLAIMED|' "$A_OUT"; then
   cat "$A_OUT" >&2
@@ -119,11 +148,11 @@ if ! grep -q '^CLAIMED|' "$A_OUT"; then
 fi
 
 FINAL_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
-  "select (select count(*) from ils_aes_control.task_leases where task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid), (select count(*) from ils_aes_control.task_events where task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid), state, current_lease_epoch, state_version from ils_aes_control.tasks where task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid;")"
+  "select (select count(*) from ils_aes_control.task_leases where task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid), (select count(*) from ils_aes_control.task_events where task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid), t.state, t.current_lease_epoch, t.state_version, c.kill_switch_active, c.kill_switch_generation from ils_aes_control.tasks t cross join ils_aes_control.control_state c where t.task_id = 'abababab-abab-4bab-8bab-abababababab'::uuid;")"
 
-if [[ "$FINAL_STATE" != "1|2|LEASED|1|1" ]]; then
+if [[ "$FINAL_STATE" != "1|2|LEASED|1|1|t|1" ]]; then
   echo "CONCURRENT_CLAIM_FINAL_STATE_INVALID: $FINAL_STATE" >&2
   exit 1
 fi
 
-echo "CONCURRENT_CLAIM_SKIP_LOCKED_PASS"
+echo "CONCURRENT_CLAIM_SKIP_LOCKED_AND_STOP_ORDERING_PASS"
