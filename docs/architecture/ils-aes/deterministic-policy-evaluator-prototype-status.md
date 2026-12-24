@@ -410,3 +410,8 @@ Added `policy/g1-b1-build-supply-chain-reproducibility-and-dependency-integrity.
 ## G1-B1 supply-chain, build reproducibility and dependency integrity — design / baseline review only
 
 Added `policy/g1-b1-supply-chain-build-reproducibility-and-dependency-integrity.md`. Read-only baseline records the existing isolated validator's exact direct dependency pins, lockfile integrity metadata, pinned action SHAs, Node version, `npm ci --ignore-scripts`, and network-disabled test stage. It also records limitations: mutable hosted runner image, no complete SBOM/provenance or independent reproducible-build evidence, and no inference about the wider ILS application's dependencies. No dependencies, lockfiles, workflows, runners or infrastructure were changed. G1-B1 remains OPEN / HOLD.
+
+
+## Runtime isolation, sandbox escape and capability security — design only
+
+Added `policy/g1-runtime-isolation-sandbox-escape-and-capability-security.md`. It defines planner/policy/broker/worker/evidence/control trust zones, default-deny sandbox controls, filesystem and process confinement, network/IPC isolation, object-capability binding and delegation limits, resource exhaustion controls, secret minimization, kill/revocation lifecycle, output egress controls, 30 adversarial cases and required real-platform evidence. No sandbox, worker, broker, capability issuer, runtime permission, network rule or infrastructure was created. Runtime execution remains prohibited / HOLD.
