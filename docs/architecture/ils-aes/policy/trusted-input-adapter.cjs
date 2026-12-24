@@ -256,8 +256,14 @@ function verifyPolicyBundle(source, context, keyRegistry) {
     }
     const registryEntry = Object.getOwnPropertyDescriptor(keyRegistry, bundle.key_id);
     if (!registryEntry || !Object.hasOwn(registryEntry, 'value')) return hold('POLICY_KEY_UNTRUSTED');
-    const key = readOwnDataRecord(registryEntry.value,
-      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
+    const keyFields = ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at'];
+    const keyRecord = registryEntry.value;
+    if (!keyRecord || typeof keyRecord !== 'object' || Array.isArray(keyRecord) ||
+        utilTypes.isProxy(keyRecord) || Reflect.ownKeys(keyRecord).length !== keyFields.length ||
+        keyFields.some(field => !Object.hasOwn(keyRecord, field))) {
+      return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+    }
+    const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
