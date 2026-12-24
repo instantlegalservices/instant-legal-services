@@ -89,3 +89,10 @@ This verifies PostgreSQL's default-deny behavior for this test role in the absen
 ### CI finding and correction: malformed PL/pgSQL dollar quoting
 
 The first non-owner RLS execution attempt failed before reaching the RLS assertions. The smoke SQL had malformed DO block delimiters (`DO $` / `$;`) introduced while adding the role test. PostgreSQL correctly rejected the syntax. Both anonymous blocks now use balanced `DO $$ ... $$;` delimiters, and a static regression test checks exactly two balanced blocks and rejects the malformed opener. The corrected PostgreSQL job must pass before the non-owner RLS behavior is considered verified.
+
+
+## Caller-controlled tenant context negative test
+
+The disposable PostgreSQL smoke test now sets a transaction-local custom setting named `app.tenant_id` to a synthetic foreign tenant while executing as the non-owner application test role. It then verifies the role still sees zero task rows and cannot insert without an RLS policy. This is a deliberately narrow negative test: it demonstrates that a caller-set GUC alone grants no access under the current no-policy default-deny posture.
+
+It does NOT validate a future trusted tenant context, tenant A/B row-level policy, principal membership, SECURITY DEFINER boundaries, role escalation, FORCE ROW LEVEL SECURITY, connection-pool reuse or production configuration. No tenant policy is added. The static test also requires this spoofing attempt to remain in the smoke harness. Re-run exact-head CI before treating the follow-up as validated.
