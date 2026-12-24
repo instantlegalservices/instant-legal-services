@@ -1500,6 +1500,32 @@ function signedCheckpointFixture() {
   return { signer, other, payload, envelope, keyRegistry, context };
 }
 
+test('checkpoint signer rejects accessor payload without invoking getter', () => {
+  const f = signedCheckpointFixture();
+  let getterCalls = 0;
+  const payload = { ...f.payload };
+  delete payload.checkpoint_id;
+  Object.defineProperty(payload, 'checkpoint_id', {
+    enumerable: true,
+    get() { getterCalls += 1; return f.payload.checkpoint_id; }
+  });
+  assert.throws(() => createSyntheticSignedCheckpoint(payload, 'ephemeral-checkpoint-key',
+    f.signer.privateKey.export({ type: 'pkcs8', format: 'pem' })), /SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID/);
+  assert.equal(getterCalls, 0);
+});
+
+test('checkpoint signer rejects Proxy payload without invoking traps', () => {
+  const f = signedCheckpointFixture();
+  let trapCalls = 0;
+  const payload = new Proxy(f.payload, {
+    ownKeys() { trapCalls += 1; throw new Error('unexpected ownKeys'); },
+    getOwnPropertyDescriptor() { trapCalls += 1; throw new Error('unexpected descriptor'); }
+  });
+  assert.throws(() => createSyntheticSignedCheckpoint(payload, 'ephemeral-checkpoint-key',
+    f.signer.privateKey.export({ type: 'pkcs8', format: 'pem' })), /SYNTHETIC_CHECKPOINT_SIGNING_INPUT_INVALID/);
+  assert.equal(trapCalls, 0);
+});
+
 test('valid ephemeral Ed25519 checkpoint verifies against exact witness and chain context', () => {
   const f = signedCheckpointFixture();
   const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
