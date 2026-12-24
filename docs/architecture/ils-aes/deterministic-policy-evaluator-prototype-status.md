@@ -236,3 +236,8 @@ The first exact-head run after adding the rotation test reported 194 passed and 
 ### Exact-head CI evidence — checkpoint key rotation
 
 GitHub Actions run `51561407714` completed successfully against exact candidate SHA `bfd60b72802ab205590b7c1d24cd0bacc2262108`. The offline schema, policy, negative, format and cross-document validation job `159357354313` reported 195 passed, 0 failed and 0 skipped. Evidence artifact `17756849084` has SHA-256 `40cc060b93c286f2b4a9b6af978110f47c48af6a5c8c4650678aa6ad4c63e9c0`. This validates the corrected rotation test and current synthetic suite on this exact SHA only; it does not establish durable/atomic revocation or acceptance.
+
+
+## Checkpoint signing-key validity-window boundary tests
+
+Added tests for the checkpoint verifier's key validity interval semantics: `not_before` is inclusive, `expires_at` is exclusive, and malformed `not_before` is rejected as `CHECKPOINT_SIGNING_KEY_UNTRUSTED`. The first fixture draft used `not_before` as the verification time, which also made the checkpoint itself future-dated; before CI, the fixture was corrected to hold checkpoint time constant and move the key boundary around it. Test commits: `523548482ec82e69115690c69297dd7abea6bed8` and fixture correction `7b69509ef91b1d4e2f7fc2e0241b7902de0562c8`. Exact-head CI pending.
