@@ -166,3 +166,14 @@ This does not implement downstream sink fencing. Every external side-effect sink
 ## Side-effect sink fencing contract
 
 See [side-effect-sink-fencing-contract.md](side-effect-sink-fencing-contract.md) for the commit-time enforcement boundary, sink-class dispositions, external-provider outbox/reconciliation requirements and adversarial acceptance matrix. This is a design contract only. No sink has been selected or implemented. A queue lease or preflight authorization is not sufficient: each protected sink must atomically enforce current authority with its own target mutation. Until then, protected autonomous writes remain HOLD; existing UPI/payment remains out of scope.
+
+
+### Durable lease-renewal idempotency ledger
+
+Added a reference-only `lease_renewal_idempotency` ledger and `renew_task_lease_idempotent(...)` wrapper. The wrapper serializes each `(worker_principal, idempotency_key)` with a transaction-scoped advisory lock, then calls the existing renewal procedure using the established control → task → lease lock order. On successful renewal, it stores the exact result receipt in the same transaction. If the database commits but the response is lost, an identical retry returns `REPLAY` with the original expiry and task version; it does not extend the lease or append another event. Reuse of the key with a changed request digest or changed bound argument (including token digest, lease, epoch, event identity, command/event digests or TTL) raises `ILS_AES_RENEW_IDEMPOTENCY_CONFLICT` and creates no second effect.
+
+Only successful `RENEWED` outcomes are memoized. Non-mutating `HOLD`, `LEASE_NOT_CURRENT` and `LEASE_RENEWAL_NOT_EXTENDED` outcomes are not stored, so a later retry with the same key may be evaluated again if the underlying state changes. The table is RLS-enabled and remains without policies or application grants. PUBLIC EXECUTE is revoked on the wrapper; the existing direct renewal function remains revoked as well.
+
+The disposable PostgreSQL smoke test verifies first renewal, exact replay with the original receipt, changed-digest conflict, and unchanged lease expiry/task version/event count after replay or conflict. It also checks the new ledger is included in the default-deny RLS catalog assertion.
+
+**Limits:** `p_worker_principal`, request digest, command digest and event digest are still caller-supplied; this SQL compares supplied digests but does not independently canonicalize/recompute them. A worker adapter must persist the same idempotency key and exact request envelope before sending, and must reconcile an unknown transaction outcome by retrying the identical envelope. The ledger is reference SQL, not deployed. It does not establish authenticated worker identity, tenant membership, trusted token generation, external sink fencing, database failover/restore durability or runtime authorization.
