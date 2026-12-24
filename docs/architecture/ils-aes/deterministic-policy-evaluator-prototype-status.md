@@ -221,3 +221,8 @@ Added a regression test that verifies a signed synthetic checkpoint while its si
 ## Characterization of stale-attestation and replay limitations
 
 Added two explicit characterization tests. First, a checkpoint attestation issued while a key is active remains recognized by the process-local WeakSet after that key is revoked, even though a fresh verification fails. Second, the same signed checkpoint can be verified repeatedly when the caller repeats the same context. These are limitations of the verifier-only prototype, not acceptable properties of a future acceptance gateway. The attestation predicate is a provenance/type marker, not a live revocation check; the verifier has no authoritative witness-state store, consumed-checkpoint registry, or atomic acceptance operation. A real gateway must revalidate key status and compare-and-advance the durable witness/checkpoint head at the same acceptance linearization point, returning the prior receipt only for an exact idempotent retry. Test commit: `8249a0eebcc5d7d00a7770cd025422b141933182`. Exact-head CI pending.
+
+
+## Fresh checkpoint key-rotation verification
+
+Added a generated-Ed25519-key rotation test: with the old checkpoint key marked revoked and the replacement key active for the checkpoint purpose, a checkpoint signed by the old key is rejected as `CHECKPOINT_SIGNING_KEY_UNTRUSTED`, while a checkpoint with the same payload signed by the replacement key verifies. This demonstrates fresh-verification behaviour across a registry rotation only. It does not establish atomic ordering between key-status changes and durable checkpoint acceptance; that remains a gateway/authority requirement. Test commit: `d1dcb0e4dd13468fbf9d777f5e757252741c7102`. Exact-head CI pending.
