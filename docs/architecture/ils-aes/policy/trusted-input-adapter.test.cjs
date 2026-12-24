@@ -1752,6 +1752,32 @@ test('checkpoint verifier rejects a fresh acceptance attempt after signing-key r
   assert.equal(afterRevocation.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
 });
 
+test('checkpoint verification primitive does not revoke an already-issued attestation', () => {
+  const f = signedCheckpointFixture();
+  const attestation = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(attestation.verified, true);
+  assert.equal(isVerifiedSyntheticCheckpoint(attestation), true);
+
+  f.keyRegistry['ephemeral-checkpoint-key'].status = 'revoked';
+  const fresh = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(fresh.verified, false);
+  assert.equal(fresh.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+
+  // Characterizes the verifier-only API: it has no revocation authority over prior attestations.
+  assert.equal(isVerifiedSyntheticCheckpoint(attestation), true);
+});
+
+test('checkpoint verification primitive alone does not prevent replay with caller-reused context', () => {
+  const f = signedCheckpointFixture();
+  const first = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  const replay = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(first.verified, true);
+  assert.equal(replay.verified, true);
+  assert.equal(first.checkpointId, replay.checkpointId);
+  assert.equal(first.sequence, replay.sequence);
+  // Replay prevention belongs to a durable authoritative acceptance transaction, not this verifier.
+});
+
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
   const f = signedCheckpointFixture();
   const registry = {
