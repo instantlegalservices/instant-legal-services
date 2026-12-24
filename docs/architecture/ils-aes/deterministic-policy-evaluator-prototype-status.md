@@ -241,3 +241,8 @@ GitHub Actions run `51561407714` completed successfully against exact candidate 
 ## Checkpoint signing-key validity-window boundary tests
 
 Added tests for the checkpoint verifier's key validity interval semantics: `not_before` is inclusive, `expires_at` is exclusive, and malformed `not_before` is rejected as `CHECKPOINT_SIGNING_KEY_UNTRUSTED`. The first fixture draft used `not_before` as the verification time, which also made the checkpoint itself future-dated; before CI, the fixture was corrected to hold checkpoint time constant and move the key boundary around it. Test commits: `523548482ec82e69115690c69297dd7abea6bed8` and fixture correction `7b69509ef91b1d4e2f7fc2e0241b7902de0562c8`. Exact-head CI pending.
+
+
+## Strict checkpoint timestamp parsing
+
+The checkpoint signer/verifier now require canonical UTC timestamps in `YYYY-MM-DDTHH:mm:ssZ` form and validate calendar round-tripping, rather than accepting implementation-dependent `Date.parse()` formats. The stricter helper is intentionally scoped to checkpoint payload `issued_at`, verifier `context.now`, and checkpoint signing-key `not_before`/`expires_at`; other existing policy/approval timestamp contracts were left unchanged. Regression tests reject loose locale strings, offset/no-zone forms and impossible dates while retaining exact key-boundary semantics. Source commits: `84bd1872611ae7940383e69d9a8e680c44548fdc`, `7dc4b1d9054bdb8ad173989808ffb4ca90cbb1cf`; test commit: `ec6c457cd0ab27f229739b0ee8327950235680af`. Exact-head CI pending.
