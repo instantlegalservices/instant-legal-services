@@ -45,6 +45,7 @@ function fixture() {
     operations: [...task.operations],
     resourceScope: 'docs/architecture/ils-aes',
     now: '2026-12-22T10:05:00Z',
+    maxApprovalTtlMs: 15 * 60 * 1000,
     approverAuthorizations: [{ principalId: envelope.approver_principal_id, roles: ['security_reviewer'] }]
   };
   const keyRegistry = {
@@ -268,6 +269,24 @@ test('unresolved or unauthorized approver role is rejected', () => {
   const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
+
+test('approval verification fails closed when maximum TTL policy is missing', () => {
+  const f = fixture();
+  delete f.context.maxApprovalTtlMs;
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_TTL_POLICY_INVALID');
+});
+
+test('approval exceeding the maximum TTL is rejected even with a valid signature', () => {
+  const f = fixture();
+  f.envelope.expires_at = '2026-12-22T10:30:00Z';
+  const unsigned = Object.fromEntries(Object.entries(f.envelope).filter(([key]) => key !== 'signature'));
+  f.envelope.signature = crypto.sign(null, Buffer.from(canonicalize(unsigned)), f.pair.privateKey).toString('base64url');
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_TTL_EXCEEDED');
 });
 
 test('synthetic ledger consumes an approval once and checks exact bound use', () => {
