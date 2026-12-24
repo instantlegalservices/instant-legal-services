@@ -139,3 +139,8 @@ The sink-specific design and adversarial acceptance matrix are specified in [sid
 ## Tool Gateway execution contract
 
 The provider-neutral deny-by-default gateway boundary, typed tool catalog, canonical invocation envelope, risk tiers, response-loss reconciliation and mandatory negative tests are specified in [tool-gateway-execution-contract.md](tool-gateway-execution-contract.md). This is design-only: no gateway, provider, tool catalog, credential, role grant or runtime is implemented or enabled. R3/R4 writes remain HOLD/excluded, UPI/payment remains untouched, and merge/release/deployment remain separate human approval gates. The gateway contract does not close G1-B1/B2/B4/B6; those blockers remain OPEN / HOLD until selected real identity and sink components pass their acceptance evidence.
+
+
+## Synthetic workload adapter boundary prototype
+
+The synchronous, fail-closed port orchestration prototype and its negative tests are documented in [workload-adapter-boundary-prototype.md](workload-adapter-boundary-prototype.md). It is a synthetic test harness only: injected ports are not authenticated authorities, no real credential signature is verified, and no tool dispatch occurs. It does not close G1-B1/B2/B6. Provider selection, real trust-root/key status, authoritative workload/membership registries, trusted clock, durable replay, non-spoofable database identity and commit-time sink revalidation remain mandatory.
