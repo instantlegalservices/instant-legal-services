@@ -273,6 +273,21 @@ test('operation expansion is rejected', () => {
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'APPROVAL_SCOPE_MISMATCH');
 });
+test('approval verifier rejects non-canonical timestamps in envelope, context and key metadata', () => {
+  const cases = [
+    f => { f.context.now = '2026-12-22T10:05:00+00:00'; },
+    f => { f.envelope.issued_at = '2026-12-22T10:00:00+00:00'; },
+    f => { f.keyRegistry['ephemeral-test-key'].not_before = '2026-12-22T09:00:00+00:00'; }
+  ];
+  for (const mutate of cases) {
+    const f = fixture();
+    mutate(f);
+    const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.ok(['APPROVAL_TIME_INVALID', 'APPROVAL_KEY_UNTRUSTED'].includes(result.reason));
+  }
+});
+
 test('expired approval is rejected', () => {
   const f = fixture();
   f.context.now = '2026-12-22T10:10:00Z';
@@ -814,6 +829,21 @@ test('wrong policy version or expected digest is rejected', () => {
   const digest = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, expectedDigest: '0'.repeat(64) }, f.keyRegistry);
   assert.equal(digest.reason, 'POLICY_VERSION_OR_BINDING_MISMATCH');
 });
+test('policy verifier rejects non-canonical timestamps in bundle, context and key metadata', () => {
+  const cases = [
+    f => { f.context.now = '2026-12-22T10:30:00+00:00'; },
+    f => { f.bundle.issued_at = '2026-12-22T10:00:00+00:00'; },
+    f => { f.keyRegistry['ephemeral-policy-key-v1'].not_before = '2026-12-22T09:00:00+00:00'; }
+  ];
+  for (const mutate of cases) {
+    const f = policyFixture();
+    mutate(f);
+    const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.ok(['POLICY_TIME_INVALID', 'POLICY_KEY_UNTRUSTED'].includes(result.reason));
+  }
+});
+
 test('expired policy bundle is rejected', () => {
   const f = policyFixture();
   const result = verifyPolicyBundle(JSON.stringify(f.bundle), { ...f.context, now: '2026-12-22T11:00:00Z' }, f.keyRegistry);
