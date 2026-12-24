@@ -49,3 +49,12 @@ test('disposable SQL smoke covers consume, replay, JTI collision and revocation'
     'REVOKED', 'DENY_KEY_STALE_OR_INACTIVE', 'STALE_OR_ALREADY_REVOKED'
   ]) assert.ok(smoke.includes(expected), 'missing smoke assertion: ' + expected);
 });
+
+test('credential freshness clock is sampled after the key-row serialization lock', () => {
+  const consume = sql.slice(sql.indexOf('create function ils_aes_identity.consume_workload_credential_jti'));
+  const lock = consume.indexOf('for update');
+  const clock = consume.indexOf('v_now := clock_timestamp()');
+  const status = consume.indexOf("v_key.status <> 'active'");
+  assert.ok(lock >= 0 && clock > lock && status > clock,
+    'freshness time must be sampled after lock acquisition and before status/expiry checks');
+});
