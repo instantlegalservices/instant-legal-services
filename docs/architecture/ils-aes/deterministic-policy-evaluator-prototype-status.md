@@ -590,3 +590,10 @@ Added `policy/durable-task-queue-reference.test.cjs` and included it in the offl
 Review identified and corrected a fail-closed gap: a singleton CHECK constraint does not ensure a control-state row exists. The SQL reference now seeds one active-stop row at schema initialization. The design explicitly requires a future claim procedure to assert the row exists and fail closed.
 
 These are source-level contract checks only, not SQL parsing or PostgreSQL concurrency verification. No SQL was executed, no migration was applied, and no live database or UPI payment flow was changed. Exact-head CI pending.
+
+
+## PostgreSQL DDL / constraint smoke test
+
+The prior latest-head offline workflow passed on `852b8bc86caf04b9e0a79c3cd12e9a8679eb2bbb` (run `51651120812`). Added `policy/durable-task-queue-postgres-smoke.sql` and a separate disposable PostgreSQL 16.6 CI service job. The smoke harness applies only the reference schema to an ephemeral CI database, asserts fail-closed control-state initialization, valid task/event/idempotency/lease inserts, duplicate event version rejection, append-only trigger enforcement, duplicate idempotency rejection and unique fencing epochs, then rolls back fixtures.
+
+The test is PostgreSQL-backed DDL/constraint/trigger verification, not concurrency, claim-procedure, failover or side-effect sink verification. It cannot authorize production work. CI for the new job and latest commit is pending. No Supabase database, production system or UPI payment flow was accessed or changed.
