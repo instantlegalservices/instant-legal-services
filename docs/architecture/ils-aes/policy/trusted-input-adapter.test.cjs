@@ -1347,6 +1347,13 @@ test('restart-aware witness fences old clients after coordinator recreation', as
   const current = await newClient.read(f.bundle.policy_id);
   assert.equal(current.available, true);
   assert.equal(current.current.sequence, 2);
+
+  const retry = await newClient.advance(f.verified, 1, 'advance-before-restart');
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal(retry.entryHash, accepted.entryHash);
+  const recoveredSnapshot = await recovered.snapshot();
+  assert.equal(recoveredSnapshot.history.length, 1);
 });
 test('restart-aware coordinator rejects a forged witness authority object', () => {
   const base = { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) };
