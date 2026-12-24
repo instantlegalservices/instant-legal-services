@@ -194,6 +194,25 @@ The current `verifySyntheticSignedCheckpoint(envelope, context, keyRegistry)` is
 
 Before any real integration, a trusted adapter must obtain witness state from an authenticated authority and bind it to a durable monotonic sequence, epoch and checkpoint head. Acceptance must atomically compare-and-advance that state, with durable idempotency and revocation/key-status enforcement. The authority/provider provenance and failure behaviour require independent security review. The present synthetic verifier intentionally does not implement these facilities and remains offline/test-only.
 
+## Durable witness acceptance protocol — required linearization contract
+
+A future durable checkpoint authority MUST represent each witness/policy pair with one authoritative row (or equivalent linearizable record) containing at least: witness ID, policy ID, current sequence, current epoch, current checkpoint hash, current policy version/digest, authority generation, and status. The key registry/revocation authority must expose a monotonically increasing key-status generation or an equivalent transactionally readable status record. A cached key status or cached witness snapshot is not authoritative for acceptance.
+
+Checkpoint acceptance MUST execute as one serializable transaction or a conditional compare-and-swap protocol with a single documented linearization point:
+
+1. Verify the signature and exact payload schema using the configured key purpose and algorithm. This is preliminary cryptographic validation only.
+2. In the authoritative transaction, read the current witness row and key-status/revocation generation. Reject unless witness/policy scope, sequence successor, epoch, policy version/digest, and previous checkpoint hash exactly match current state.
+3. Confirm the signing key is active for the checkpoint purpose at the authority's trusted acceptance time, and that the key-status generation has not changed before commit. Key revocation and witness acceptance must serialize against one another; if the store cannot provide this ordering, return HOLD.
+4. Atomically compare-and-advance sequence, checkpoint hash, epoch and policy state, conditioned on the exact previously read witness version and key-status generation. A zero-row/failed CAS is a conflict or stale-state rejection, never a reason to retry with relaxed predicates.
+5. Persist a unique acceptance/idempotency record bound to witness ID, policy ID, checkpoint ID, payload hash, signing key ID and accepted sequence in the same atomic boundary. Exact retries return the original receipt; reuse of checkpoint ID or idempotency identity with a different payload hash is rejected.
+6. Return a receipt only after durable commit. If the response is lost, query by the same acceptance identity. An ambiguous result is UNKNOWN/HOLD; do not advance from a locally cached view.
+
+**Concurrency and recovery invariants:** at most one checkpoint can advance a given witness/policy sequence; two concurrent candidates based on the same predecessor cannot both be accepted. A stale coordinator epoch cannot commit after a newer epoch is installed. A revoked key cannot be accepted after the revocation's defined linearization point. Backup restoration must not lower sequence, epoch, key-status generation or checkpoint head; recovery must reconcile against a separately protected monotonic authority or remain HOLD. Key rotation must define activation, overlap and revocation ordering explicitly; old-key signatures are accepted only if the authoritative key-status policy permits them at the serialized acceptance point.
+
+**Required test matrix:** race two valid checkpoints for the same predecessor; race revocation with acceptance in both serial orders; race key rotation/activation with acceptance; retry exact committed checkpoint after response loss; reuse checkpoint ID with altered payload; failover with stale coordinator epoch; restore a stale witness backup; and make witness/key-status authority unavailable mid-acceptance. Assert durable state, exactly-one acceptance receipt, key status generation, checkpoint head and no unauthorized acceptance. A unit test over caller-constructed context is not evidence for these properties.
+
+This protocol is a design requirement, not an implementation claim. The current synthetic verifier and in-memory witness remain unable to enforce these atomicity or durability guarantees.
+
 ## 9. Implementation sequence and gate
 
 The future implementation sequence is:
