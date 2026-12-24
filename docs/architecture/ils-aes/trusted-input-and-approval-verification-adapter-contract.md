@@ -106,7 +106,7 @@ A future implementation MUST NOT treat a durable intent row as proof that an ext
 
 **Stable operation identity:** derive an immutable digest from the verified approval ID, task digest, candidate/source revision, environment, exact resource and operation scope, policy digest/version, and canonical operation descriptor. Canonicalize set-like scope fields (including operation names) in a deterministic order, and exclude transient observation fields such as current time, retry count, transport metadata and request arrival time. Bind the idempotency key to the authority tenant/issuer scope; never accept a caller-selected digest.
 
-**Durable journal record:** at minimum persist operation ID, scoped idempotency key, operation digest, approval/key IDs, task/candidate/policy digests, resource and operation, lease/fencing epoch, authorization snapshot/version, state, created/updated timestamps from the trusted authority, downstream idempotency reference, and a hash-linked audit reference. Sensitive payloads must not be copied into the journal; store bounded references and hashes.
+**Durable journal record:** at minimum persist operation ID, scoped idempotency key, operation digest, approval/key IDs, task/candidate/policy digests, resource and operation, lease/fencing epoch, authorization snapshot/version, state, created/updated timestamps from the trusted authority, downstream idempotency reference, and a hash-linked audit reference. Sensitive payloads and raw canonical operation descriptors must not be copied into the journal; store bounded references and hashes only.
 
 **State machine:**
 - `INTENT`: immutable request and digest durably recorded; no side effect is claimed.
