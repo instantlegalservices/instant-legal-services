@@ -101,11 +101,32 @@ create table ils_aes_control.task_leases (
   kill_switch_generation bigint not null check (kill_switch_generation >= 0),
   revoked_at timestamptz,
   unique (task_id, fencing_epoch),
+  unique (tenant_id, task_id, lease_id),
   foreign key (tenant_id, task_id)
     references ils_aes_control.tasks (tenant_id, task_id)
     on delete restrict,
   check (expires_at > issued_at),
   check (revoked_at is null or revoked_at >= issued_at)
+);
+
+-- A claim key is scoped to the authenticated worker principal, not to a task.
+-- It prevents response-loss retries from silently claiming a second task.
+create table ils_aes_control.claim_idempotency (
+  worker_principal text not null check (length(worker_principal) between 1 and 256),
+  idempotency_key text not null check (length(idempotency_key) between 1 and 128),
+  request_digest bytea not null check (octet_length(request_digest) = 32),
+  tenant_id uuid not null,
+  task_id uuid not null,
+  lease_id uuid not null,
+  event_id uuid not null,
+  created_at timestamptz not null default clock_timestamp(),
+  primary key (worker_principal, idempotency_key),
+  foreign key (tenant_id, task_id, lease_id)
+    references ils_aes_control.task_leases (tenant_id, task_id, lease_id)
+    on delete restrict,
+  foreign key (task_id, event_id)
+    references ils_aes_control.task_events (task_id, event_id)
+    on delete restrict
 );
 
 create index task_leases_current_idx
@@ -133,6 +154,7 @@ alter table ils_aes_control.tasks enable row level security;
 alter table ils_aes_control.task_events enable row level security;
 alter table ils_aes_control.task_idempotency enable row level security;
 alter table ils_aes_control.task_leases enable row level security;
+alter table ils_aes_control.claim_idempotency enable row level security;
 
 -- The control row is the durable stop/policy floor. Until a separately
 -- authenticated human-clear protocol exists, direct SQL must never clear the
@@ -178,3 +200,188 @@ $$;
 create trigger control_state_no_delete
 before delete on ils_aes_control.control_state
 for each row execute function ils_aes_control.reject_control_state_delete();
+
+-- Atomic, tenant-scoped queue claim reference procedure.
+-- DESIGN ONLY: no EXECUTE grant is issued; PUBLIC execution is revoked below.
+-- Worker identity and tenant membership MUST be authenticated by a separately
+-- reviewed adapter before this function can be exposed to any application role.
+create function ils_aes_control.claim_next_task(
+  p_tenant_id uuid,
+  p_worker_principal text,
+  p_idempotency_key text,
+  p_request_digest bytea,
+  p_lease_id uuid,
+  p_event_id uuid,
+  p_token_digest bytea,
+  p_command_digest bytea,
+  p_event_digest bytea,
+  p_lease_ttl interval
+)
+returns table (
+  claim_status text,
+  claimed_task_id uuid,
+  claimed_tenant_id uuid,
+  claimed_lease_id uuid,
+  fencing_epoch bigint,
+  lease_expires_at timestamptz,
+  task_state_version bigint,
+  replayed boolean
+)
+language plpgsql
+as $
+declare
+  v_control record;
+  v_existing record;
+  v_task record;
+  v_now timestamptz;
+  v_expires_at timestamptz;
+  v_epoch bigint;
+  v_next_version bigint;
+  v_previous_event_digest bytea;
+begin
+  if p_tenant_id is null
+     or p_worker_principal is null
+     or length(p_worker_principal) not between 1 and 256
+     or p_idempotency_key is null
+     or length(p_idempotency_key) not between 1 and 128
+     or p_request_digest is null or octet_length(p_request_digest) <> 32
+     or p_lease_id is null or p_event_id is null
+     or p_token_digest is null or octet_length(p_token_digest) <> 32
+     or p_command_digest is null or octet_length(p_command_digest) <> 32
+     or p_event_digest is null or octet_length(p_event_digest) <> 32
+     or p_lease_ttl is null
+     or p_lease_ttl < interval '1 second'
+     or p_lease_ttl > interval '15 minutes' then
+    raise exception 'ILS_AES_CLAIM_INPUT_INVALID';
+  end if;
+
+  -- Serialize concurrent uses of the same worker/idempotency key. Hash
+  -- collisions can only cause extra serialization, never skip this check.
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_worker_principal || ':' || p_idempotency_key, 0)
+  );
+
+  select * into v_existing
+    from ils_aes_control.claim_idempotency
+   where worker_principal = p_worker_principal
+     and idempotency_key = p_idempotency_key;
+
+  if found then
+    if v_existing.request_digest <> p_request_digest then
+      raise exception 'ILS_AES_CLAIM_IDEMPOTENCY_CONFLICT';
+    end if;
+    return query
+      select 'REPLAY_TOKEN_NOT_RETAINED'::text, v_existing.task_id,
+             v_existing.tenant_id, v_existing.lease_id, l.fencing_epoch,
+             l.expires_at, t.state_version, true
+        from ils_aes_control.task_leases l
+        join ils_aes_control.tasks t
+          on t.tenant_id = l.tenant_id and t.task_id = l.task_id
+       where l.tenant_id = v_existing.tenant_id
+         and l.task_id = v_existing.task_id
+         and l.lease_id = v_existing.lease_id;
+    return;
+  end if;
+
+  -- A shared lock orders claims before a concurrent stop-row update. Once a
+  -- stop update commits, later claims observe the new active generation.
+  select kill_switch_active, kill_switch_generation, minimum_policy_generation
+    into v_control
+    from ils_aes_control.control_state
+   where singleton = true
+   for share;
+
+  if not found then
+    return query select 'HOLD_CONTROL_STATE_MISSING'::text, null::uuid, null::uuid,
+      null::uuid, null::bigint, null::timestamptz, null::bigint, false;
+    return;
+  end if;
+  if v_control.kill_switch_active then
+    return query select 'HOLD_KILL_SWITCH_ACTIVE'::text, null::uuid, null::uuid,
+      null::uuid, null::bigint, null::timestamptz, null::bigint, false;
+    return;
+  end if;
+
+  v_now := clock_timestamp();
+
+  select t.* into v_task
+    from ils_aes_control.tasks t
+   where t.tenant_id = p_tenant_id
+     and t.state in ('QUEUED', 'RETRY_WAIT')
+     and t.next_attempt_at <= v_now
+     and t.expires_at > v_now
+     and t.attempt_count < t.max_attempts
+     and t.policy_generation >= v_control.minimum_policy_generation
+   order by t.next_attempt_at, t.created_at, t.task_id
+   limit 1
+   for update skip locked;
+
+  if not found then
+    return query select 'EMPTY'::text, null::uuid, null::uuid,
+      null::uuid, null::bigint, null::timestamptz, null::bigint, false;
+    return;
+  end if;
+
+  v_epoch := v_task.current_lease_epoch + 1;
+  v_next_version := v_task.state_version + 1;
+  v_expires_at := least(v_now + p_lease_ttl, v_task.expires_at);
+
+  update ils_aes_control.tasks
+     set state = 'LEASED',
+         state_version = v_next_version,
+         current_lease_epoch = v_epoch,
+         attempt_count = attempt_count + 1,
+         updated_at = v_now
+   where tenant_id = p_tenant_id and task_id = v_task.task_id;
+
+  insert into ils_aes_control.task_leases (
+    lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+    token_digest, issued_at, expires_at, kill_switch_generation
+  ) values (
+    p_lease_id, p_tenant_id, v_task.task_id, v_epoch, p_worker_principal,
+    p_token_digest, v_now, v_expires_at, v_control.kill_switch_generation
+  );
+
+  select event_digest into v_previous_event_digest
+    from ils_aes_control.task_events
+   where tenant_id = p_tenant_id and task_id = v_task.task_id
+   order by next_version desc
+   limit 1;
+
+  insert into ils_aes_control.task_events (
+    event_id, tenant_id, task_id, previous_version, next_version,
+    event_type, actor_principal, reason_code, command_digest,
+    event_payload, previous_event_digest, event_digest
+  ) values (
+    p_event_id, p_tenant_id, v_task.task_id, v_task.state_version, v_next_version,
+    'TASK_LEASED', p_worker_principal, 'ATOMIC_WORKER_CLAIM', p_command_digest,
+    jsonb_build_object('state', 'LEASED', 'lease_id', p_lease_id,
+      'fencing_epoch', v_epoch, 'lease_expires_at', v_expires_at),
+    v_previous_event_digest, p_event_digest
+  );
+
+  insert into ils_aes_control.task_idempotency (
+    tenant_id, task_id, idempotency_key, command_digest, event_id
+  ) values (
+    p_tenant_id, v_task.task_id, p_idempotency_key, p_command_digest, p_event_id
+  );
+
+  insert into ils_aes_control.claim_idempotency (
+    worker_principal, idempotency_key, request_digest,
+    tenant_id, task_id, lease_id, event_id
+  ) values (
+    p_worker_principal, p_idempotency_key, p_request_digest,
+    p_tenant_id, v_task.task_id, p_lease_id, p_event_id
+  );
+
+  return query select 'CLAIMED'::text, v_task.task_id, p_tenant_id,
+    p_lease_id, v_epoch, v_expires_at, v_next_version, false;
+end;
+$;
+
+-- PostgreSQL grants EXECUTE to PUBLIC by default. Keep this reference function
+-- closed until a reviewed authenticated adapter and role grants exist.
+revoke all on function ils_aes_control.claim_next_task(
+  uuid, text, text, bytea, uuid, uuid, bytea, bytea, bytea, interval
+) from public;
+
