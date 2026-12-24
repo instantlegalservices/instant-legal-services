@@ -460,3 +460,8 @@ Added `policy/g1-business-continuity-disaster-recovery-backup-integrity-and-high
 ## Secure build, artifact signing, release verification and supply-chain defense — design only
 
 Added `policy/g1-secure-build-artifact-signing-release-verification-and-supply-chain-defense.md`. It defines source admission and branch governance, dependency/lockfile integrity, isolated builds, authenticated provenance, independent reproducibility, signing authority separation, signed release manifests, exact-head CI evidence, deployment-time verification, runtime drift, compromise response, safe rollback and 60 adversarial cases. No dependency, lockfile, workflow, runner, signing key, credential, release gate or deployment configuration was changed. No TEST/Production resource, payment system, database, live data or existing ILS working chain was inspected or modified. Gate remains DESIGN ONLY / OPEN / HOLD.
+
+
+## Continuous security testing, adversarial fuzzing and independent red-team verification — design only
+
+Added `policy/g1-continuous-security-testing-adversarial-fuzzing-and-independent-red-team.md`. It defines authorized scope and rules of engagement, layered testing, independent oracle quality, reproducible fuzz corpora, cross-process concurrency schedules, fault injection, evidence provenance, finding severity, independent red-team review, exact-head CI gating, regression lifecycle, AI testing guardrails and 70 adversarial acceptance scenarios. No live target was scanned or probed; no TEST/Production data, credentials, payment system, database, workflow, dependency, security tool, runner or runtime permission was changed. Gate remains DESIGN ONLY / OPEN / HOLD.
