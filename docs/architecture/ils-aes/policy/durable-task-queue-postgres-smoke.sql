@@ -240,7 +240,7 @@ begin
   ) values (
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '11111111-1111-4111-8111-111111111111',
-    decode(repeat('d', 64), 'hex'), repeat('d', 40), 0, 'QUEUED',
+    decode(repeat('d', 64), 'hex'), repeat('d', 40), 1, 'QUEUED',
     0, '{"kind":"atomic-claim-smoke"}'::jsonb,
     decode(repeat('e', 64), 'hex'), 3, clock_timestamp() + interval '1 hour'
   );
