@@ -100,6 +100,7 @@ test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
   assert.equal(opens.length, 6);
   assert.equal(closes.length, 6);
   assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
+  assert.doesNotMatch(smoke, /^\$;$/m);
 });
 
 test('tenant design rejects caller-controlled GUC as sole authorization authority', () => {
