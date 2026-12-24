@@ -31,7 +31,7 @@ function issue(a, overrides = {}) {
     schema_version: '1.0.0',
     decision: { outcome: 'ALLOW', decision_id: 'decision-fenced-01' },
     task_id: 'task-fenced-01', task_hash: taskHash, source_revision: sourceRevision,
-    workspace_id: workspaceId, worker_id: 'worker-fenced-01',
+    workspace_id: workspaceId, workspace_generation: 4, worker_id: 'worker-fenced-01',
     operations: ['read', 'create_file', 'update_file'], allowed_paths: ['workspace'],
     now, expires_at: expires, ...overrides
   }));
@@ -102,6 +102,17 @@ test('operation and path are bound to the lease before the sink is reached', () 
     JSON.stringify(lease), context(lease));
   assert.equal(wrongOperation.reason_code, 'LEASE_VERIFICATION_FIELD_INVALID');
   assert.equal(target.inspect().version, 0);
+});
+
+
+test('lease from a different workspace generation cannot mutate this workspace', () => {
+  const a = authority(), oldGenerationLease = issue(a, { workspace_generation: 3 });
+  const target = sink(snapshot({ generation: 4 }), a);
+  const result = target.execute(operation(), JSON.stringify(oldGenerationLease), context(oldGenerationLease));
+  assert.equal(result.outcome, 'DENY');
+  assert.equal(result.reason_code, 'WORKSPACE_GENERATION_MISMATCH');
+  assert.equal(target.inspect().version, 0);
+  assert.equal(target.inspect().file_count, 1);
 });
 
 test('response-loss retry returns the original receipt without a second mutation', () => {
