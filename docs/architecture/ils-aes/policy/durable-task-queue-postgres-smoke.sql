@@ -9,7 +9,7 @@ create role ils_aes_app_test nologin nosuperuser nobypassrls;
 grant usage on schema ils_aes_control to ils_aes_app_test;
 grant select, insert on ils_aes_control.tasks to ils_aes_app_test;
 
-do $
+do $$
 declare
   v_tenant uuid := '11111111-1111-4111-8111-111111111111';
   v_task uuid := '22222222-2222-4222-8222-222222222222';
@@ -150,11 +150,11 @@ begin
   end;
   if not v_failed then raise exception 'DUPLICATE_FENCING_EPOCH_ACCEPTED'; end if;
 end;
-$;
+$$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
-do $
+do $$
 declare
   v_visible integer;
   v_denied boolean := false;
@@ -178,7 +178,7 @@ begin
   end;
   if not v_denied then raise exception 'APP_ROLE_CAN_INSERT_WITHOUT_TENANT_POLICY'; end if;
 end;
-$;
+$$;
 reset role;
 
 rollback;
