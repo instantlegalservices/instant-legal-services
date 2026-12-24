@@ -480,6 +480,7 @@ declare
   v_epoch bigint;
   v_version bigint;
   v_event_count integer;
+  v_failed boolean := false;
 begin
   insert into ils_aes_control.tasks (
     task_id, tenant_id, task_hash, source_revision, policy_generation, state,
