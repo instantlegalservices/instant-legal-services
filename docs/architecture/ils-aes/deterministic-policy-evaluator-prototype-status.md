@@ -121,6 +121,13 @@ A further verifier audit found that caller-supplied signing-key registries and i
 The duplicate-key JSON parser now also enforces a 100,000-value aggregate node limit in addition to its 1 MiB input and depth-64 limits, with a regression test for node exhaustion. Current source has 125 declared tests; this is a source count, not evidence that tests executed. Latest code/test commits: `0d075c60ecfac5772571a4ce65ad40e4f1c9b088`, `4ba6b65a3f679c21b075618f229dbab82e2f36e1`, `15b718cc10c6ec70d86094f6e3df699aa1d2944c`, `43e064fe3f044cf6603027f70208fb2dc21238a1`, `7fbdb04e34b73428a0915c75d41430db64218da4`. Exact-head CI remains pending/unobserved.
 
 
+## Public approval checkUse boundary hardening
+
+A public API audit found that `checkUse()` was exported from the synthetic approval ledger and could be called directly with caller-owned context. Although `commitUse()` normalized its context first, direct `checkUse()` calls previously read context properties without snapshotting them, allowing accessor getters or Proxy traps to execute. `checkUse()` now canonicalizes and reparses the context before reading any authorization fields and returns `LEDGER_INPUT_INVALID` on unsafe input. Regression tests cover accessor and Proxy contexts and assert no getter/trap execution.
+
+Latest implementation/test commits: `4a226c0feb375eda97a26219d0b5f6851d737bcd`, `de33afc6c28f76b5edf3af3781f31b0fa5a1fc04`. Source currently declares 127 tests; this is not a test execution result. Exact-head CI remains unobserved.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
