@@ -149,7 +149,7 @@ test('Proxy-backed inputs fail closed without invoking traps', () => {
   assert.equal(trapped, false);
 });
 
-test('duplicate matching membership records fail closed', () => {
+test('membership accessor properties are rejected without invoking getters', () => {\n  const f = fixture();\n  let getterCalled = false;\n  const row = { ...f.membershipRecords[0] };\n  Object.defineProperty(row, 'role', { enumerable: true, get() { getterCalled = true; return 'tenant_admin'; } });\n  f.membershipRecords = [row];\n  const result = verifySyntheticTenantMembership(f.envelope, f.context, f.issuerRegistry, f.membershipRecords);\n  assert.equal(result.verified, false);\n  assert.equal(getterCalled, false);\n});\n\ntest('duplicate matching membership records fail closed', () => {
   const f = fixture();
   f.membershipRecords.push({ ...f.membershipRecords[0] });
   const result = verifySyntheticTenantMembership(f.envelope, f.context, f.issuerRegistry, f.membershipRecords);
