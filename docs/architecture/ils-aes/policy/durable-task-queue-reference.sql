@@ -12,6 +12,11 @@ create table ils_aes_control.control_state (
   updated_at timestamptz not null default clock_timestamp()
 );
 
+-- Fail closed on a fresh schema: the singleton stop row must exist before any claim.
+insert into ils_aes_control.control_state (singleton, kill_switch_active, kill_switch_generation, minimum_policy_generation)
+values (true, true, 0, 0)
+on conflict (singleton) do nothing;
+
 create table ils_aes_control.tasks (
   task_id uuid primary key,
   tenant_id uuid not null,
