@@ -79,3 +79,7 @@ test('PostgreSQL smoke harness checks RLS posture and tenant-bound event referen
   assert.match(smoke, /pg_policies/);
   assert.match(smoke, /pg_class/);
 });
+
+test('cross-tenant negative fixture avoids colliding with event-version uniqueness first', () => {
+  assert.match(smoke, /'88888888-8888-4888-8888-888888888888', v_task, 0, 1/);
+});
