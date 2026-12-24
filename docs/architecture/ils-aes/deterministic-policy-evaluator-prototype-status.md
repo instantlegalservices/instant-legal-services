@@ -375,3 +375,8 @@ Added `policy/g1-b1-authenticated-adapter-boundary-design.md`. This specifies th
 ## G1-B1 trust-root and key-custody threat model — design only
 
 Added `policy/g1-b1-trust-root-key-custody-and-rotation-threat-model.md`. It defines independent bootstrap, trust hierarchy and separation of duties, signer custody restrictions, key-purpose/audience/environment binding, monotonic rotation and revocation, compromise response, anti-rollback recovery, threat matrix and independent review questions. No vendor, algorithm, HSM/KMS, root model or deployment was selected; no key or service was provisioned. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 adapter identity and workload attestation — design only
+
+Added `policy/g1-b1-adapter-identity-and-workload-attestation-threat-model.md`. It separates workload principal, instance lifecycle, build provenance, deployment configuration, runtime measurement and channel-peer claims; specifies signer-side authorization and revocation/freshness behavior; and defines adversarial cases and acceptance evidence. No identity authority, platform-attestation technology, channel, credential or runtime integration was selected or provisioned. G1-B1 remains OPEN / HOLD.
