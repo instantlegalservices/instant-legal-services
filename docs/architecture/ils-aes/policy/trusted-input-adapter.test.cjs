@@ -341,7 +341,7 @@ test('operation commit rechecks revocation at the side-effect boundary', () => {
   assert.equal(ledger.consume(verified, f.context.now).accepted, true);
   ledger.revoke(verified.approvalId);
   let effects = 0;
-  const result = ledger.commitUse(verified, f.context, 'revoked-before-commit', 'a'.repeat(64), () => { effects += 1; });
+  const result = ledger.commitUse(verified, f.context, 'revoked-before-commit', { type: 'write', resource: 'revoked' },  () => { effects += 1; });
   assert.equal(result.reason, 'APPROVAL_REVOKED');
   assert.equal(effects, 0);
 });
@@ -352,13 +352,13 @@ test('revocation ordered after commit does not undo committed operation but bloc
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.consume(verified, f.context.now).accepted, true);
   let effects = 0;
-  const committed = ledger.commitUse(verified, f.context, 'commit-before-revoke', 'b'.repeat(64), () => {
+  const committed = ledger.commitUse(verified, f.context, 'commit-before-revoke', { type: 'write', resource: 'first' },  () => {
     effects += 1;
     ledger.revoke(verified.approvalId);
   });
   assert.equal(committed.committed, true);
   assert.equal(effects, 1);
-  const later = ledger.commitUse(verified, f.context, 'later-operation', 'c'.repeat(64), () => { effects += 1; });
+  const later = ledger.commitUse(verified, f.context, 'later-operation', { type: 'write', resource: 'later' },  () => { effects += 1; });
   assert.equal(later.reason, 'APPROVAL_REVOKED');
   assert.equal(effects, 1);
 });
@@ -371,7 +371,7 @@ test('duplicate operation requests with the same key and digest execute exactly 
   let effects = 0;
   const results = await Promise.all(Array.from({ length: 32 }, () =>
     Promise.resolve().then(() => ledger.commitUse(
-      verified, f.context, 'duplicate-operation', 'd'.repeat(64), () => { effects += 1; }
+      verified, f.context, 'duplicate-operation', { type: 'write', resource: 'same' }, () => { effects += 1; }
     ))
   ));
   assert.equal(effects, 1);
@@ -386,8 +386,8 @@ test('operation idempotency key cannot be reused for a different digest', () => 
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.consume(verified, f.context.now).accepted, true);
   let effects = 0;
-  assert.equal(ledger.commitUse(verified, f.context, 'digest-bound-key', 'e'.repeat(64), () => { effects += 1; }).committed, true);
-  const conflict = ledger.commitUse(verified, f.context, 'digest-bound-key', 'f'.repeat(64), () => { effects += 1; });
+  assert.equal(ledger.commitUse(verified, f.context, 'digest-bound-key', { type: 'write', resource: 'one' },  () => { effects += 1; }).committed, true);
+  const conflict = ledger.commitUse(verified, f.context, 'digest-bound-key', { type: 'write', resource: 'two' },  () => { effects += 1; });
   assert.equal(conflict.reason, 'OPERATION_IDEMPOTENCY_CONFLICT');
   assert.equal(effects, 1);
 });
@@ -398,11 +398,11 @@ test('ambiguous effect failure is held and never blindly re-executed', () => {
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.consume(verified, f.context.now).accepted, true);
   let attempts = 0;
-  const first = ledger.commitUse(verified, f.context, 'uncertain-operation', '1'.repeat(64), () => {
+  const first = ledger.commitUse(verified, f.context, 'uncertain-operation', { type: 'write', resource: 'uncertain' },  () => {
     attempts += 1;
     throw new Error('simulated outcome uncertainty');
   });
-  const retry = ledger.commitUse(verified, f.context, 'uncertain-operation', '1'.repeat(64), () => { attempts += 1; });
+  const retry = ledger.commitUse(verified, f.context, 'uncertain-operation', { type: 'write', resource: 'uncertain' },  () => { attempts += 1; });
   assert.equal(first.reason, 'OPERATION_OUTCOME_UNKNOWN');
   assert.equal(retry.reason, 'OPERATION_OUTCOME_UNKNOWN');
   assert.equal(attempts, 1);
@@ -413,9 +413,9 @@ test('operation commit rejects malformed idempotency, digest and effect inputs',
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
   const ledger = createSyntheticApprovalLedger();
   assert.equal(ledger.consume(verified, f.context.now).accepted, true);
-  assert.equal(ledger.commitUse(verified, f.context, '', '2'.repeat(64), () => {}).reason, 'OPERATION_INPUT_INVALID');
-  assert.equal(ledger.commitUse(verified, f.context, 'bad-digest', 'not-a-digest', () => {}).reason, 'OPERATION_INPUT_INVALID');
-  assert.equal(ledger.commitUse(verified, f.context, 'bad-effect', '3'.repeat(64), null).reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(ledger.commitUse(verified, f.context, '', { type: 'write' }, () => {}).reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(ledger.commitUse(verified, f.context, 'bad-descriptor', null, () => {}).reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(ledger.commitUse(verified, f.context, 'bad-effect', { type: 'write' }, null).reason, 'OPERATION_INPUT_INVALID');
 });
 
 test('expired approval cannot be consumed or used', () => {
