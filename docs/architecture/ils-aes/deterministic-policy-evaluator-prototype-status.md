@@ -445,3 +445,8 @@ Added `policy/g1-secrets-credential-isolation-zero-trust-and-key-lifecycle.md`. 
 ## API security, input validation, SSRF, injection prevention and secure tool execution — design only
 
 Added `policy/g1-api-input-validation-ssrf-injection-and-secure-tool-execution.md`. It specifies strict parsing/canonicalization, authenticated API boundaries, server-side tenant/object authorization, SSRF controls for DNS rebinding/redirects/proxies/IPv4-IPv6, safe content handling, SQL/shell/template/path/document injection prevention, prompt-injection boundaries, allowlisted versioned tool registry, commit-time authorization, quotas, safe errors, failure behavior and 48 adversarial cases. No API gateway, WAF, egress proxy, resolver, tool registry, sandbox, dependency, credential or runtime integration was provisioned. Existing ILS APIs and live services were not changed or claimed audited. G1 remains OPEN / HOLD.
+
+
+## Data protection, encryption, retention and secure deletion — design only
+
+Added `policy/g1-data-protection-encryption-retention-and-secure-deletion.md`. It specifies data classification and lineage, minimization and purpose limitation, authenticated encryption in transit, encryption at rest and key separation, temporary-data hygiene, model/provider boundaries, integrity/provenance, owner-approved retention, legal holds, deletion across derived artifacts and backups, export controls, privacy-safe audit, incident response, fail-safe behavior and 48 adversarial cases. No encryption service, key, certificate, storage policy, retention schedule, deletion job, backup configuration or runtime integration was provisioned. No existing ILS data or live service was inspected or changed. G1 remains OPEN / HOLD.
