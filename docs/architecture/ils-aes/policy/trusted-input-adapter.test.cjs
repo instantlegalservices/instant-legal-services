@@ -1075,6 +1075,40 @@ test('sequence gaps are rejected without changing the ledger', async () => {
   assert.equal(result.reason, 'POLICY_SEQUENCE_GAP');
   assert.equal((await f.ledger.read(f.bundle.policy_id)).current.sequence, 1);
 });
+test('synthetic policy bootstrap rejects accessors without invoking getters', () => {
+  let getterCalls = 0;
+  const floors = {};
+  Object.defineProperty(floors, 'policy', {
+    enumerable: true,
+    get() { getterCalls += 1; return 4; }
+  });
+  assert.throws(() => createSyntheticPolicyVersionLedger(floors), /POLICY_LEDGER_INITIAL_FLOORS_INVALID/);
+  const initialState = {};
+  Object.defineProperty(initialState, 'policy', {
+    enumerable: true,
+    get() { getterCalls += 1; return { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) }; }
+  });
+  const witnessState = { policy: { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) } };
+  assert.throws(() => createSyntheticTransactionalPolicyLedger({ initialState, witnessState }), /SYNTHETIC_LEDGER_INITIAL_STATE_INVALID/);
+  assert.throws(() => createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessState }), /SYNTHETIC_LEDGER_INITIAL_STATE_INVALID/);
+  assert.equal(getterCalls, 0);
+});
+
+test('synthetic policy bootstrap rejects Proxy inputs without invoking traps', () => {
+  let trapCalls = 0;
+  const proxy = new Proxy({}, {
+    ownKeys() { trapCalls += 1; throw new Error('unexpected ownKeys'); },
+    getPrototypeOf() { trapCalls += 1; throw new Error('unexpected getPrototypeOf'); },
+    getOwnPropertyDescriptor() { trapCalls += 1; throw new Error('unexpected descriptor'); }
+  });
+  const base = { policy: { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) } };
+  assert.throws(() => createSyntheticPolicyVersionLedger(proxy), /POLICY_LEDGER_INITIAL_FLOORS_INVALID/);
+  assert.throws(() => createSyntheticTransactionalPolicyLedger({ initialState: proxy, witnessState: base }), /SYNTHETIC_LEDGER_INITIAL_STATE_INVALID/);
+  assert.throws(() => createSyntheticSharedPolicyLedgerCoordinator({ initialState: proxy, witnessState: base }), /SYNTHETIC_LEDGER_INITIAL_STATE_INVALID/);
+  assert.throws(() => createSyntheticRestartWitness(proxy), /SYNTHETIC_WITNESS_STATE_INVALID/);
+  assert.equal(trapCalls, 0);
+});
+
 test('synthetic ledger refuses bootstrap when ledger and witness disagree', () => {
   const base = { sequence: 2, version: '1.1.0', digest: 'a'.repeat(64) };
   const lower = { sequence: 1, version: '1.0.0', digest: 'b'.repeat(64) };
