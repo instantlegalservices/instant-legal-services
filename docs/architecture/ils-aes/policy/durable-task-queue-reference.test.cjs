@@ -71,3 +71,11 @@ test('PostgreSQL smoke harness asserts constraints and rolls back all fixtures',
   assert.match(smoke, /DUPLICATE_IDEMPOTENCY_ACCEPTED/i);
   assert.match(smoke, /DUPLICATE_FENCING_EPOCH_ACCEPTED/i);
 });
+
+test('PostgreSQL smoke harness checks RLS posture and tenant-bound event references', () => {
+  assert.match(smoke, /RLS_NOT_ENABLED_ON_ALL_TABLES/);
+  assert.match(smoke, /UNREVIEWED_RLS_POLICY_PRESENT/);
+  assert.match(smoke, /CROSS_TENANT_EVENT_ACCEPTED/);
+  assert.match(smoke, /pg_policies/);
+  assert.match(smoke, /pg_class/);
+});
