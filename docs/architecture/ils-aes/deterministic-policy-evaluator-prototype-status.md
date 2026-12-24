@@ -380,3 +380,8 @@ Added `policy/g1-b1-trust-root-key-custody-and-rotation-threat-model.md`. It def
 ## G1-B1 adapter identity and workload attestation — design only
 
 Added `policy/g1-b1-adapter-identity-and-workload-attestation-threat-model.md`. It separates workload principal, instance lifecycle, build provenance, deployment configuration, runtime measurement and channel-peer claims; specifies signer-side authorization and revocation/freshness behavior; and defines adversarial cases and acceptance evidence. No identity authority, platform-attestation technology, channel, credential or runtime integration was selected or provisioned. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 authenticated IPC, channel binding and replay protection — design only
+
+Added `policy/g1-b1-authenticated-ipc-channel-binding-and-replay-protection.md`. It specifies mutual peer authentication versus authorization, channel-bound attestation, strict message framing, durable global replay/idempotency semantics, revocation ordering, proxy delegation risks, 26 adversarial cases and required distributed acceptance evidence. No transport, endpoint, credential, proxy or replay store was selected or provisioned. G1-B1 remains OPEN / HOLD.
