@@ -592,10 +592,22 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
 }
 
 function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
-  if (!snapshot || typeof snapshot !== 'object' || !snapshot.state ||
-      !Array.isArray(snapshot.history) || !witnessState || typeof witnessState !== 'object') {
+  let safeSnapshot;
+  let safeWitnessState;
+  try {
+    safeSnapshot = snapshotJsonInput(snapshot, 'POLICY_SNAPSHOT_INVALID');
+    safeWitnessState = snapshotJsonInput(witnessState, 'POLICY_SNAPSHOT_INVALID');
+  } catch {
     return Object.freeze({ valid: false, reason: 'POLICY_SNAPSHOT_INVALID' });
   }
+  if (!safeSnapshot || typeof safeSnapshot !== 'object' || Array.isArray(safeSnapshot) ||
+      !safeSnapshot.state || typeof safeSnapshot.state !== 'object' || Array.isArray(safeSnapshot.state) ||
+      !Array.isArray(safeSnapshot.history) || !safeWitnessState ||
+      typeof safeWitnessState !== 'object' || Array.isArray(safeWitnessState)) {
+    return Object.freeze({ valid: false, reason: 'POLICY_SNAPSHOT_INVALID' });
+  }
+  snapshot = safeSnapshot;
+  witnessState = safeWitnessState;
   const stateIds = Object.keys(snapshot.state).sort();
   const witnessIds = Object.keys(witnessState).sort();
   if (canonicalize(stateIds) !== canonicalize(witnessIds)) {
