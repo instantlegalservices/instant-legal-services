@@ -881,25 +881,29 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
       return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
     }
     let operationDigest;
+    let safeContext;
     try {
+      // Snapshot only canonical plain-data JSON. This rejects accessors,
+      // exotic prototypes, cycles and unsupported values before any field is
+      // read again by the authorization or digest path.
+      safeContext = parseJsonNoDuplicateKeys(canonicalize(context));
       // Time is deliberately excluded: retries may arrive at a later trusted
       // time, while all approval-bound scope fields remain identical.
       operationDigest = canonicalTaskDigest({
         approvalId: verified.approvalId,
+        signingKeyId: verified.keyId,
         context: {
-          taskId: context.taskId,
-          taskSha256: context.taskSha256,
-          sourceRevision: context.sourceRevision,
-          environment: context.environment,
-          resourceScope: context.resourceScope,
-          operations: Array.isArray(context.operations) ? [...context.operations].sort() : context.operations,
-          policyDigest: context.policyDigest ?? null,
-          policyVersion: context.policyVersion ?? null,
-          authorityScope: context.authorityScope ?? null,
-          leaseId: context.leaseId ?? null,
-          fencingEpoch: context.fencingEpoch ?? null
-        },
-        signingKeyId: verified.keyId
+          taskId: safeContext.taskId,
+          taskSha256: safeContext.taskSha256,
+          sourceRevision: safeContext.sourceRevision,
+          environment: safeContext.environment,
+          resourceScope: safeContext.resourceScope,
+          operations: Array.isArray(safeContext.operations) ? [...safeContext.operations].sort() : safeContext.operations,
+          policyDigest: safeContext.policyDigest ?? null,
+          policyVersion: safeContext.policyVersion ?? null,
+          authorityScope: safeContext.authorityScope ?? null,
+          leaseId: safeContext.leaseId ?? null,
+          fencingEpoch: safeContext.fencingEpoch ?? null
         },
         operationDescriptor
       });
@@ -917,7 +921,7 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
       return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
     }
 
-    const authorization = checkUse(verified, context);
+    const authorization = checkUse(verified, safeContext);
     if (!authorization.allowed) {
       return Object.freeze({ committed: false, reason: authorization.reason });
     }
