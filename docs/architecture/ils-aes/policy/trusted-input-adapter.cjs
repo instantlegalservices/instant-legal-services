@@ -17,7 +17,7 @@ const verifiedPolicyAttestations = new WeakSet();
 // make same-realm Proxy inputs inert: getOwnPropertyDescriptor can invoke Proxy
 // traps. Registry containers and records must be trusted, pre-normalized config.
 function readOwnDataRecord(record, fields) {
-  if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+  if (!record || typeof record !== 'object' || Array.isArray(record) || utilTypes.isProxy(record)) return null;
   const values = Object.create(null);
   for (const field of fields) {
     const descriptor = Object.getOwnPropertyDescriptor(record, field);
@@ -209,7 +209,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
   const hold = reason => Object.freeze({ verified: false, reason });
   try {
     if (typeof source !== 'string' || !context || typeof context !== 'object' ||
-        !keyRegistry || typeof keyRegistry !== 'object') return hold('POLICY_INPUT_INVALID');
+        !keyRegistry || typeof keyRegistry !== 'object' || utilTypes.isProxy(keyRegistry)) return hold('POLICY_INPUT_INVALID');
     context = parseJsonNoDuplicateKeys(canonicalize(context));
     const bundle = parseJsonNoDuplicateKeys(source);
     if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle) ||
@@ -734,7 +734,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
   const hold = reason => Object.freeze({ verified: false, reason });
   try {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
-        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
+        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object' || utilTypes.isProxy(keyRegistry)) {
       return hold('APPROVAL_INPUT_INVALID');
     }
     // Snapshot caller-owned JSON records before validation or signature verification.
@@ -1008,7 +1008,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
   const reject = reason => Object.freeze({ verified: false, reason });
   try {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
-        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object') {
+        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object' || utilTypes.isProxy(keyRegistry)) {
       return reject('CHECKPOINT_INPUT_INVALID');
     }
     envelope = parseJsonNoDuplicateKeys(canonicalize(envelope));
