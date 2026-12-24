@@ -1808,7 +1808,7 @@ test('checkpoint key rotation accepts the new active key and rejects the revoked
 
   const newResult = verifySyntheticSignedCheckpoint(rotatedEnvelope, f.context, rotatedRegistry);
   assert.equal(newResult.verified, true);
-  assert.equal(newResult.keyId, rotatedKeyId);
+  assert.equal(newResult.checkpointId, f.payload.checkpoint_id);
 });
 
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
