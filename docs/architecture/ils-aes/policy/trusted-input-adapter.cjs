@@ -975,7 +975,7 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       const key = keys.get(verified.keyId);
       if (!approval || !key || approval.status !== 'ACTIVE' || key.status !== 'ACTIVE' ||
           approval.keyId !== verified.keyId || approval.nonce !== verified.nonce ||
-          !consumed.has(verified.nonce)) {
+          approval.digest !== attestationDigest(verified) || !consumed.has(verified.nonce)) {
         return Object.freeze({ committed: false, reason: 'APPROVAL_REVOKED_OR_NOT_CONSUMED' });
       }
       if (faultState.auditUnavailable) return Object.freeze({ committed: false, reason: 'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE' });
