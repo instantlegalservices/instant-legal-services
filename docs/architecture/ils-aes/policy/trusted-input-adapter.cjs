@@ -187,7 +187,7 @@ function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes:
       if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
         throw new Error('NON_JSON_OBJECT_PROPERTY');
       }
-      parts.push(JSON.stringify(key) + ':' + canonicalize(descriptor.value, depth + 1, ancestors));
+      parts.push(JSON.stringify(key) + ':' + canonicalize(descriptor.value, depth + 1, ancestors, budget));
     }
     return '{' + parts.join(',') + '}';
   } finally {
