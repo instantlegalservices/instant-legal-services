@@ -427,6 +427,16 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   const changedContext = { ...f.context, taskId: 'different-task' };
   const conflict = ledger.commitUse(verified, changedContext, 'context-bound-key', descriptor);
   assert.equal(conflict.reason, 'OPERATION_IDEMPOTENCY_CONFLICT');
+  const changedPolicy = { ...f.context, policyDigest: 'f'.repeat(64), policyVersion: 'v2' };
+  assert.equal(
+    ledger.commitUse(verified, changedPolicy, 'context-bound-key', descriptor).reason,
+    'OPERATION_IDEMPOTENCY_CONFLICT'
+  );
+  const changedFence = { ...f.context, leaseId: 'replacement-lease', fencingEpoch: 2 };
+  assert.equal(
+    ledger.commitUse(verified, changedFence, 'context-bound-key', descriptor).reason,
+    'OPERATION_IDEMPOTENCY_CONFLICT'
+  );
   assert.equal(ledger.operationSnapshot().length, 1);
 });
 
