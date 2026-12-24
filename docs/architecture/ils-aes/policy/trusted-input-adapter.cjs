@@ -918,7 +918,8 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
         return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_INPUT_INVALID' });
       }
       const requestDigest = canonicalTaskDigest({
-        approvalId: verified.approvalId, keyId: verified.keyId, nonce: verified.nonce
+        approvalId: verified.approvalId, keyId: verified.keyId, nonce: verified.nonce,
+        approvalDigest: attestationDigest(verified)
       });
       const priorRequest = consumptionRequests.get(idempotencyKey);
       if (priorRequest) return priorRequest.digest === requestDigest
@@ -979,7 +980,10 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       let safeDescriptor;
       try { safeDescriptor = parseJsonNoDuplicateKeys(canonicalize(descriptor)); }
       catch { return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_INPUT_INVALID' }); }
-      const digest = canonicalTaskDigest({ approvalId: verified.approvalId, keyId: verified.keyId, descriptor: safeDescriptor });
+      const digest = canonicalTaskDigest({
+        approvalId: verified.approvalId, keyId: verified.keyId,
+        approvalDigest: attestationDigest(verified), descriptor: safeDescriptor
+      });
       const prior = operations.get(operationId);
       if (prior) return prior.digest === digest
         ? Object.freeze({ committed: true, idempotent: true, generation: prior.generation })
