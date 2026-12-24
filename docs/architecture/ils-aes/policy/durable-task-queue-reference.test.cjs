@@ -97,8 +97,8 @@ test('PostgreSQL smoke harness verifies default-deny RLS as a non-owner role', (
 test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
   const opens = smoke.match(/\bdo \$\$/gi) || [];
   const closes = smoke.match(/^\$\$;$/gm) || [];
-  assert.equal(opens.length, 5);
-  assert.equal(closes.length, 5);
+  assert.equal(opens.length, 6);
+  assert.equal(closes.length, 6);
   assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
 });
 
@@ -190,4 +190,20 @@ test('expired lease reclaim revokes the old lease and advances the fencing epoch
   assert.match(smoke, /EXPIRED_LEASE_NOT_REVOKED_AND_FENCED/);
   assert.match(smoke, /EXPIRED_LEASE_RECLAIM_NOT_IDEMPOTENT/);
   assert.match(smoke, /RECLAIMED_TASK_REPLACEMENT_CLAIM_INVALID/);
+});
+
+
+test('lease renewal is bound to current owner, token, epoch, stop generation and task deadline', () => {
+  assert.match(sql, /create function ils_aes_control\.renew_task_lease/i);
+  assert.match(sql, /l\.worker_principal = p_worker_principal/i);
+  assert.match(sql, /l\.token_digest = p_token_digest/i);
+  assert.match(sql, /l\.fencing_epoch = p_expected_fencing_epoch/i);
+  assert.match(sql, /l\.kill_switch_generation = v_control\.kill_switch_generation/i);
+  assert.match(sql, /l\.revoked_at is null/i);
+  assert.match(sql, /l\.expires_at > v_now/i);
+  assert.match(sql, /least\(v_now \+ p_lease_ttl, v_task\.expires_at\)/i);
+  assert.match(sql, /revoke all on function ils_aes_control\.renew_task_lease[\s\S]*?from public/i);
+  assert.match(smoke, /LEASE_RENEWAL_RESULT_INVALID/);
+  assert.match(smoke, /LEASE_RENEWAL_ACCEPTED_WRONG_TOKEN/);
+  assert.match(smoke, /INVALID_LEASE_RENEWAL_MUTATED_STATE/);
 });
