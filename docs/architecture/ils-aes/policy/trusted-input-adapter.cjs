@@ -806,6 +806,9 @@ function createSyntheticApprovalLedger() {
   const consumedNonces = new Set();
   const revokedApprovalIds = new Set();
   const revokedKeyIds = new Set();
+  // Synthetic, single-process operation journal. It is deliberately not durable
+  // and must never be used as a production authorization or side-effect service.
+  const operations = new Map();
 
   function validNow(now) {
     return typeof now === 'string' && Number.isFinite(Date.parse(now));
@@ -868,7 +871,53 @@ function createSyntheticApprovalLedger() {
     }
     return Object.freeze({ allowed: true, approvalId: verified.approvalId });
   }
-  return Object.freeze({ consume, revoke, revokeKey, checkUse });
+  function commitUse(verified, context, idempotencyKey, operationDigest, effect) {
+    if (typeof idempotencyKey !== 'string' || !idempotencyKey ||
+        typeof operationDigest !== 'string' || !/^[a-f0-9]{64}$/.test(operationDigest) ||
+        typeof effect !== 'function') {
+      return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
+    }
+    const prior = operations.get(idempotencyKey);
+    if (prior) {
+      if (prior.operationDigest !== operationDigest) {
+        return Object.freeze({ committed: false, reason: 'OPERATION_IDEMPOTENCY_CONFLICT' });
+      }
+      if (prior.status === 'committed') {
+        return Object.freeze({ committed: true, idempotent: true, approvalId: prior.approvalId });
+      }
+      return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
+    }
+
+    // This check and the synchronous effect invocation are one JS turn. This
+    // models ordering only inside this process; it is not a distributed commit.
+    const authorization = checkUse(verified, context);
+    if (!authorization.allowed) {
+      return Object.freeze({ committed: false, reason: authorization.reason });
+    }
+    // Persist an in-memory unknown intent before invoking the effect. If the
+    // effect throws or its outcome is ambiguous, retries must not execute it again.
+    operations.set(idempotencyKey, {
+      operationDigest,
+      approvalId: verified.approvalId,
+      status: 'unknown'
+    });
+    try {
+      const result = effect();
+      if (result && (typeof result === 'object' || typeof result === 'function') &&
+          typeof result.then === 'function') {
+        return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
+      }
+      operations.set(idempotencyKey, {
+        operationDigest,
+        approvalId: verified.approvalId,
+        status: 'committed'
+      });
+      return Object.freeze({ committed: true, idempotent: false, approvalId: verified.approvalId });
+    } catch {
+      return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
+    }
+  }
+  return Object.freeze({ consume, revoke, revokeKey, checkUse, commitUse });
 }
 
 
