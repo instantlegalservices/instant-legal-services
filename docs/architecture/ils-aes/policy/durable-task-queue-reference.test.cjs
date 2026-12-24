@@ -111,3 +111,9 @@ test('tenant design rejects caller-controlled GUC as sole authorization authorit
   assert.doesNotMatch(sql, /current_setting\s*\(\s*'app\.tenant_id'/i);
   assert.doesNotMatch(sql, /create policy/i);
 });
+
+test('caller-set tenant GUC cannot bypass default-deny RLS in PostgreSQL smoke', () => {
+  assert.match(smoke, /set_config\('app\.tenant_id',[\s\S]*?,\s*true\)/i);
+  assert.match(smoke, /APP_ROLE_CAN_READ_WITHOUT_TENANT_POLICY/);
+  assert.match(smoke, /APP_ROLE_CAN_INSERT_WITHOUT_TENANT_POLICY/);
+});
