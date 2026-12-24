@@ -202,7 +202,7 @@ before delete on ils_aes_control.control_state
 for each row execute function ils_aes_control.reject_control_state_delete();
 
 -- Atomic, tenant-scoped queue claim reference procedure.
--- DESIGN ONLY: no EXECUTE grant is issued; PUBLIC execution is revoked below.
+-- DESIGN ONLY: no EXECUTE privilege is issued; PUBLIC execution is revoked below.
 -- Worker identity and tenant membership MUST be authenticated by a separately
 -- reviewed adapter before this function can be exposed to any application role.
 create function ils_aes_control.claim_next_task(
