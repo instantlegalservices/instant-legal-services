@@ -53,6 +53,7 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
     if (!p || typeof p !== 'object' || Array.isArray(p) || Object.keys(p).length !== required.length ||
         required.some(k => !Object.hasOwn(p, k)) ||
         required.slice(0, 10).some(k => typeof p[k] !== 'string' || !p[k]) ||
+        !/^[A-Za-z0-9_-]{22,128}$/.test(p.nonce) ||
         !Number.isSafeInteger(p.membership_generation) || p.membership_generation < 1 ||
         !strictUtc(p.issued_at) || !strictUtc(p.expires_at) ||
         Date.parse(p.expires_at) <= Date.parse(p.issued_at)) return hold('TENANT_ASSERTION_INVALID');
