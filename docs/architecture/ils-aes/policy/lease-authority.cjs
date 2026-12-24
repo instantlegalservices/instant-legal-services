@@ -109,8 +109,8 @@ function createSyntheticLeaseAuthority(configBytes) {
     try { supplied = parse(leaseBytes); context = parse(contextBytes); }
     catch { return reject('LEASE_VERIFICATION_INPUT_INVALID'); }
     if (!exact(supplied, ['schema_version', 'lease_id', 'token', 'task_id', 'task_hash',
-      'source_revision', 'workspace_id', 'worker_id', 'decision_id', 'operation',
-      'path']) || !exact(context, ['schema_version', 'kill_switch_generation', 'now'])) {
+      'source_revision', 'workspace_id', 'worker_id', 'decision_id', 'operations', 'allowed_paths', 'epoch', 'stop_generation',
+      'issued_at', 'expires_at', 'operation', 'path']) || !exact(context, ['schema_version', 'kill_switch_generation', 'now'])) {
       return reject('LEASE_VERIFICATION_SCHEMA_INVALID');
     }
     if (stopped) return reject('KILL_SWITCH_ACTIVE');
@@ -118,7 +118,10 @@ function createSyntheticLeaseAuthority(configBytes) {
         !id(supplied.lease_id) || typeof supplied.token !== 'string' ||
         !/^[A-Za-z0-9_-]{43}$/.test(supplied.token) || !id(supplied.task_id) ||
         !hash(supplied.task_hash) || !id(supplied.workspace_id) || !id(supplied.worker_id) ||
-        !id(supplied.decision_id) || !OPERATIONS.has(supplied.operation) ||
+        !id(supplied.decision_id) || !Array.isArray(supplied.operations) ||
+        !Array.isArray(supplied.allowed_paths) || !Number.isSafeInteger(supplied.epoch) ||
+        !Number.isSafeInteger(supplied.stop_generation) || !utc(supplied.issued_at) ||
+        !utc(supplied.expires_at) || !OPERATIONS.has(supplied.operation) ||
         !path(supplied.path) || !utc(context.now) ||
         !Number.isSafeInteger(context.kill_switch_generation) || context.kill_switch_generation < 0) {
       return reject('LEASE_VERIFICATION_FIELD_INVALID');
@@ -128,6 +131,10 @@ function createSyntheticLeaseAuthority(configBytes) {
     const digest = crypto.createHash('sha256').update(supplied.token).digest('hex');
     if (digest !== state.token_digest) return reject('LEASE_TOKEN_INVALID');
     if (state.epoch !== (taskEpochs.get(state.task_id) || 1)) return reject('LEASE_FENCED');
+    if (supplied.epoch !== state.epoch || supplied.stop_generation !== state.stop_generation ||
+        supplied.issued_at !== state.issued_at || supplied.expires_at !== state.expires_at ||
+        JSON.stringify(supplied.operations) !== JSON.stringify(state.operations) ||
+        JSON.stringify(supplied.allowed_paths) !== JSON.stringify(state.allowed_paths)) return reject('LEASE_METADATA_MISMATCH');
     if (state.stop_generation !== stopGeneration || context.kill_switch_generation !== stopGeneration) return reject('LEASE_STOP_GENERATION_MISMATCH');
     if (Date.parse(context.now) >= Date.parse(state.expires_at)) return reject('LEASE_EXPIRED');
     if (supplied.task_id !== state.task_id || supplied.task_hash !== state.task_hash ||
