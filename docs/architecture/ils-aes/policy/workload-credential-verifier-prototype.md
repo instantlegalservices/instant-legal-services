@@ -1,0 +1,35 @@
+# ILS-AES Workload Credential Verifier Prototype
+
+Status: SYNTHETIC CRYPTOGRAPHIC TEST PRIMITIVE — NOT A TRUST AUTHORITY, NOT DEPLOYED
+
+## What is implemented
+
+`workload-credential-verifier-prototype.cjs` implements an offline Ed25519 verification primitive for a narrowly defined workload credential envelope. It:
+- accepts one exact envelope shape and one exact claim set;
+- rejects duplicate JSON keys, unknown fields, malformed encodings and oversized input;
+- fixes the signature algorithm to Ed25519 and domain-separates signed bytes with `ILS-AES-WORKLOAD-CREDENTIAL-V1`;
+- binds issuer, audience and environment to explicit verifier context;
+- enforces strict UTC issued-at, not-before and expiry checks, including a five-minute maximum credential lifetime;
+- checks key purpose, algorithm, status, activation/expiry and exact monotonic key-status generation in the supplied registry;
+- verifies a 64-byte Ed25519 signature and returns an opaque process-local branded result;
+- returns HOLD for malformed, stale, revoked, unavailable or contradictory evidence.
+
+The synthetic signer helper exists only to create ephemeral test fixtures. Tests generate a fresh Ed25519 keypair in memory; no private key is committed or persisted.
+
+## Credential envelope
+
+The exact outer envelope fields are `key_id`, `algorithm`, `payload`, `signature`. Payload fields are `issuer`, `subject`, `audience`, `environment`, `issued_at`, `not_before`, `expires_at`, `jti`, and `key_generation`. No optional or unknown claims are accepted by this prototype.
+
+The key registry fixture entry binds Ed25519, purpose `ils-aes-workload-authentication`, active status, generation, public key and key validity window. The verifier requires the credential's key generation to equal the current supplied registry generation.
+
+## Test coverage
+
+`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; oversized input; and invalid signer inputs.
+
+## Critical limitations
+
+This primitive does **not** establish that its context, clock, registry or public-key bytes are authoritative. The key registry is supplied by the caller; no provider discovery, trust-root bootstrap, authenticated registry transport, key custody, monotonic generation persistence, revocation serialization, failover/restore continuity, durable JTI replay ledger, workload registration, tenant membership, database identity binding or sink commit fencing exists. A key can be revoked immediately after this function returns; the function cannot serialize that revocation with a later authorization or side effect.
+
+The opaque WeakSet marker is process-local and cannot be used across process boundaries. The helper's generated signatures are test-only. A production adapter must obtain verifier context and registry from independently authenticated authorities and must revalidate key/workload/membership generations at the authoritative operation boundary.
+
+No provider is selected. No Supabase schema, RLS policy, application grant, migration, secret, runtime, production resource, UPI/payment flow or tool execution is changed. G1-B1/B2/B6 remain OPEN / HOLD.
