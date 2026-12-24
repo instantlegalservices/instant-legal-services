@@ -153,6 +153,7 @@ function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes:
   try {
     if (Array.isArray(value)) {
       const keys = Reflect.ownKeys(value);
+      if (keys.length > 100000) throw new Error('JSON_COLLECTION_LIMIT_EXCEEDED');
       if (keys.some(key => typeof key !== 'string' || (key !== 'length' && !/^(0|[1-9]\d*)$/.test(key)))) {
         throw new Error('NON_JSON_ARRAY_PROPERTY');
       }
