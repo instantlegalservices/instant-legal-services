@@ -147,3 +147,10 @@ Latest implementation/test commits: `36664ddb3dac9532c8592263213d2ef9663f48fa`, 
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
+
+
+## Bootstrap and snapshot verifier input-boundary hardening
+
+A further public-input audit found that policy ledger constructors and the snapshot verifier enumerated caller-provided bootstrap objects directly. Accessor properties could execute getters, and Proxy-backed state could execute traps before the synthetic state was copied. Added a bounded canonicalize-and-reparse snapshot helper and applied it to initial policy floors, shared coordinator bootstrap state, restart witness bootstrap state, restart-aware coordinator restore state, transactional ledger bootstrap state, and snapshot verification inputs. The snapshot verifier now returns POLICY_SNAPSHOT_INVALID for unsafe caller objects rather than inspecting them.
+
+Regression tests assert that accessor getters and Proxy traps are not invoked for constructor bootstrap inputs and snapshot verification. Latest source/test commits: 98812c00d318fd97b12d2ffbc8ac6356619d68cc, b163bc1b2d4dfd29fb9e422721e91a1ef9cc5dc0, 014b55990c3b075b55c4258a22d6efcd2fb7540e, 05674de656cb0da7409aba193438fb6901162ba9. Exact-head CI is not visible; these changes remain unverified by GitHub Actions. No runtime integration or deployment was performed.
