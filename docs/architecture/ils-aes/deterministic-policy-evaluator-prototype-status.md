@@ -261,3 +261,8 @@ The first CI run on `c20eb1c2389c2341d0126e174044cda119ab13d2` exposed a test-bl
 ## Exact-head CI and key-registry negative tests
 
 The corrected strict timestamp helper passed exact-head CI on `5d9faba394cfb51c1f49d4a607fe0f6474196f46`: run `51562108537`, job `159359671483`, 200 passed, 0 failed, 0 skipped. Evidence artifact `17757837472`, SHA-256 `5b8f4e12e6082241cebf0c5a32a63cd2ac760ad573b26b92d307f8ba4b085356`. Added negative tests for Proxy-backed registry containers, Proxy-backed key records (traps must not execute), and non-string/non-canonical key validity bounds. Test commit: `1f0d0089136a06e1173889d570f0cdaf07dee4b8`. New exact-head CI pending.
+
+
+### Proxy and malformed key-registry test CI
+
+Exact-head CI for `be53d4828fdef5d1768e04972b0c14feb92bb93a` passed: run `51562307469`, 203 passed, 0 failed, 0 skipped. Artifact `17757718042`, SHA-256 `e484fc647d4d9e1ec7c0e132183190741a6f4f31fcb443d76e6874c646c34e5d`. A further input-shape audit found the verifier accepted an array with a custom own key-id property as a registry. The input guard now rejects array-shaped registries before property access, with a regression test. Source commit `927cc97e63fb8ab2a200faee37b413695f27bd43`; test commit `235f8eea445213c00b617c92de0fa0d0426321bf`. New exact-head CI pending.
