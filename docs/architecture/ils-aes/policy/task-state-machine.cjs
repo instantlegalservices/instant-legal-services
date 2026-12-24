@@ -148,7 +148,7 @@ function guardsPass(from, to, state, request, facts) {
     case 'AUTHORIZED>WORKSPACE_READY':
       return g.workspace_disposable === true && g.workspace_identity_verified === true &&
         g.source_revision_immutable === true && g.isolation_verified === true && g.lease_verified === true &&
-        authorizationCurrent(state, facts);
+        g.kill_switch_inactive === true && authorizationCurrent(state, facts);
     case 'WORKSPACE_READY>IMPLEMENTING':
       return g.workspace_integrity_verified === true && g.path_scope_rechecked === true &&
         g.operation_scope_rechecked === true && g.budget_rechecked === true && g.kill_switch_inactive === true &&
@@ -222,7 +222,8 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
       !validTime(facts.now) || !validRevision(facts.source_revision) ||
       !['ALLOW', 'DENY', 'HOLD', 'NOT_APPLICABLE'].includes(facts.policy_outcome) ||
       !validHash(facts.policy_task_hash) || !validTime(facts.authorization_expires_at) ||
-      !isRecord(facts.guards)) return fail(REASONS.INVALID_INPUT);
+      !exactKeys(facts.guards, [], GUARD_KEYS) ||
+      Object.values(facts.guards).some(v => typeof v !== 'boolean')) return fail(REASONS.INVALID_INPUT);
 
   if (request.task_id !== state.task_id || facts.policy_task_hash !== state.task_hash) return fail(REASONS.TASK_BINDING_MISMATCH);
   if (facts.source_revision !== state.source_revision) return fail(REASONS.SOURCE_REVISION_MISMATCH);
