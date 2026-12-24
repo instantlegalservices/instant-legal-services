@@ -24,7 +24,7 @@ function fixture() {
     session_id: 'session-a-01',
     issued_at: '2026-12-25T00:00:00Z',
     expires_at: '2026-12-25T00:05:00Z',
-    nonce: 'nonce-a-01',
+    nonce: 'Q2hhbmdlTWVub25jZUZvclRlc3QxMjM',
     membership_generation: 7
   };
   const envelope = createSyntheticTenantAssertion(payload, 'tenant-key-1',
@@ -59,6 +59,16 @@ test('valid signed identity plus current server-side membership produces a verif
   assert.equal(result.tenantId, 'tenant-a');
   assert.equal(result.role, 'matter_reader');
   assert.equal(isVerifiedSyntheticTenantAttestation(result), true);
+});
+
+test('short or low-entropy nonce is rejected before an attestation is issued', () => {
+  const f = fixture();
+  const payload = { ...f.envelope.payload, nonce: 'short' };
+  const envelope = createSyntheticTenantAssertion(payload, 'tenant-key-1',
+    f.pair.privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  const result = verifySyntheticTenantMembership(envelope, f.context, f.issuerRegistry, f.membershipRecords);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'TENANT_ASSERTION_INVALID');
 });
 
 test('caller-selected tenant B cannot override the signed tenant A assertion', () => {
@@ -213,7 +223,7 @@ test('synthetic nonce ledger fails closed at capacity without evicting live nonc
   const first = verifiedAttestation();
   const secondFixture = fixture();
   secondFixture.envelope = createSyntheticTenantAssertion(
-    { ...secondFixture.envelope.payload, nonce: 'nonce-b-02' },
+    { ...secondFixture.envelope.payload, nonce: 'Q2hhbmdlTWVub25jZUZvclRlc3QxMjQ' },
     'tenant-key-1',
     secondFixture.pair.privateKey.export({ type: 'pkcs8', format: 'pem' })
   );
