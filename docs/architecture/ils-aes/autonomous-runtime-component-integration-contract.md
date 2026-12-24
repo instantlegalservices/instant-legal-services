@@ -187,3 +187,7 @@ The prototype is not an active autonomous engineering service until separate wor
 ## 10. Explicit non-actions
 
 This contract does not create runtime source files, install dependencies, run workflows, provision infrastructure, create credentials, call model providers, open PRs automatically, write to canonical branches, access TEST/Production, alter existing ILS working chains, merge PRs or deploy code.
+
+## Synthetic sink commit-gate prototype follow-up
+
+The first narrow same-process demonstration is implemented in `policy/fenced-workspace-sink.cjs`: it verifies a current synthetic lease and then performs a mutation through a private in-memory workspace synchronously, with no asynchronous yield between the check and mutation. See `policy/workspace-adapter-implementation-prototype.md` for exact limits and `policy/fenced-workspace-sink.test.cjs` for adversarial tests. This validates only a local simulator linearization pattern; it does not close G1-B4 or authorize any real repository/database/provider mutation. Cross-process durable sink fencing, trusted identity, tenant binding, workspace-generation binding and restore/failover proof remain open.
