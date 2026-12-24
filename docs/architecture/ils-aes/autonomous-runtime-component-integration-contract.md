@@ -91,7 +91,7 @@ Invariant: no unlisted transition; no model-controlled direct state mutation.
 ### Tool Gateway
 Input: operation enum, typed arguments, current lease ID and candidate state version.
 Output: typed simulated result and audit event.
-Invariant: recheck lease, scope and kill switch before every operation; reject unknown operation and additional arguments.
+Invariant: recheck lease, scope and kill switch before every operation; reject unknown operation and additional arguments. The final authorization predicate and side-effect commit must share one linearization point: a preflight `checkUse()` followed by a later write is not sufficient. Revocation, lease expiry/loss and kill-switch activation must be ordered against the commit through the same authoritative coordinator or a documented equivalent transactional protocol. If that ordering or the operation outcome is uncertain, fail closed and reconcile using the same immutable operation idempotency key; never issue a duplicate side effect. The in-memory simulator can test these semantics but cannot establish distributed durability.
 
 ### Reviewer
 Input: frozen candidate hash, diff manifest, evidence manifest and reviewer fixture identity.
