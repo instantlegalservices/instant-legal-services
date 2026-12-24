@@ -1811,6 +1811,36 @@ test('checkpoint key rotation accepts the new active key and rejects the revoked
   assert.equal(newResult.checkpointId, f.payload.checkpoint_id);
 });
 
+test('checkpoint signing key validity window includes not-before and excludes expiry', () => {
+  const f = signedCheckpointFixture();
+  const key = f.keyRegistry['ephemeral-checkpoint-key'];
+
+  const atNotBefore = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, now: key.not_before
+  }, f.keyRegistry);
+  assert.equal(atNotBefore.verified, true);
+
+  const atExpiry = verifySyntheticSignedCheckpoint(f.envelope, {
+    ...f.context, now: key.expires_at
+  }, f.keyRegistry);
+  assert.equal(atExpiry.verified, false);
+  assert.equal(atExpiry.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
+test('checkpoint signing key with malformed validity bounds is rejected', () => {
+  const f = signedCheckpointFixture();
+  const registry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key'],
+      not_before: 'not-a-timestamp'
+    }
+  };
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
   const f = signedCheckpointFixture();
   const registry = {
