@@ -459,6 +459,18 @@ test('canonicalization byte limit counts JSON escaping expansion', () => {
   assert.throws(() => canonicalize({ payload: escapedExpansion }), /JSON_SIZE_LIMIT_EXCEEDED/);
 });
 
+test('canonicalization shares aggregate resource budget through object recursion', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  const nestedObjects = Object.fromEntries(
+    Array.from({ length: 50000 }, (_, index) => ['k' + index, {}])
+  );
+  assert.throws(() => canonicalize(nestedObjects), /JSON_NODE_LIMIT_EXCEEDED/);
+  const nestedEscapes = Object.fromEntries(
+    Array.from({ length: 5 }, (_, index) => ['k' + index, '\\u0000'.repeat(150000)])
+  );
+  assert.throws(() => canonicalize(nestedEscapes), /JSON_SIZE_LIMIT_EXCEEDED/);
+});
+
 test('canonicalization treats prototype-sensitive keys as inert own data', () => {
   const { canonicalize, parseJsonNoDuplicateKeys } = require('./trusted-input-adapter.cjs');
   const input = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}');
