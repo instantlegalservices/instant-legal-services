@@ -1228,6 +1228,23 @@ test('snapshot verification rejects an older restored backup against a newer wit
     witnessState: newerWitness
   }), /SYNTHETIC_LEDGER_BOOTSTRAP_WITNESS_MISMATCH/);
 });
+test('snapshot verifier rejects truncated history for a nonzero policy state', async () => {
+  const f = transactionalPolicyFixture();
+  await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'history-truncation' });
+  const snapshot = await f.ledger.exportSnapshot();
+  const witness = {
+    [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    }
+  };
+  const truncated = {
+    ...snapshot,
+    history: [],
+    historyHead: '0'.repeat(64)
+  };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(truncated, witness).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
+});
+
 test('current synthetic snapshot verifies against matching witness and history head', async () => {
   const f = transactionalPolicyFixture();
   await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'snapshot-ok' });
