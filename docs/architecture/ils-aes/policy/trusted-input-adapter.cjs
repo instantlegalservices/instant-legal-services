@@ -135,7 +135,7 @@ function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes:
   if (value === null || typeof value === 'boolean' || typeof value === 'string') {
     if (typeof value === 'string') {
       assertValidUnicode(value);
-      budget.bytes += Buffer.byteLength(value, 'utf8');
+      budget.bytes += Buffer.byteLength(JSON.stringify(value), 'utf8');
       if (budget.bytes > 4 * 1024 * 1024) throw new Error('JSON_SIZE_LIMIT_EXCEEDED');
     }
     return JSON.stringify(value);
@@ -181,7 +181,7 @@ function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes:
     const parts = [];
     for (const key of keys) {
       assertValidUnicode(key);
-      budget.bytes += Buffer.byteLength(key, 'utf8');
+      budget.bytes += Buffer.byteLength(JSON.stringify(key), 'utf8');
       if (budget.bytes > 4 * 1024 * 1024) throw new Error('JSON_SIZE_LIMIT_EXCEEDED');
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
