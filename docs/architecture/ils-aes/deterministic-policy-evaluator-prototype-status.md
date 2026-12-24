@@ -534,3 +534,17 @@ Important: the planner only returns a proposed next snapshot. It does not persis
 Added `policy/workspace-adapter.cjs`, `policy/workspace-adapter.test.cjs` and `policy/workspace-adapter-implementation-prototype.md`. The adapter provides bounded in-memory read/create/update operations, strict serialized request parsing, task/workspace/source binding, capability-scope attenuation, deny-overrides-allow paths, traversal and reserved-name rejection, simulated symlink resolution/escape denial, file/byte quotas, idempotency replay/conflict handling and workspace destruction. The isolated CI workflow now includes its conformance suite.
 
 The capability is caller-supplied synthetic data; the adapter does not authenticate it. It is not a host sandbox, OS isolation boundary, real lease authority, durable journal or commit-time side-effect gateway. No host filesystem, shell, network, repository, database, payment or model provider is accessed. Exact-head CI is pending; no pass is claimed for the latest workspace adapter revision.
+
+
+## Exact-head workspace adapter verification
+
+Latest verified PR head at this checkpoint: `fc83772cbac8ffe409d373cdf923c3ab7ba1bcd7`.
+
+- Added synthetic in-memory workspace adapter, conformance tests and explicit trust-boundary documentation.
+- Exact-head push run `51649676539`: SUCCESS.
+- Exact-head pull_request run `51649688154`: SUCCESS.
+- Both runs checked out the exact SHA and completed the network-disabled policy/schema/negative/format/cross-document test stage.
+- Pull-request job output: 290 tests, 290 passed, 0 failed, 0 skipped. Machine-readable evidence artifact was uploaded by the workflow.
+- Coverage includes path traversal and reserved-name rejection, deny-overrides-allow, simulated symlink escape and loop denial, workspace/task/source binding, operation allowlist, lease/expiry/kill-switch checks, path-scope attenuation, file/byte quotas, create/update semantics, idempotent replay/conflict and destruction.
+- This proves only the synthetic in-memory adapter contract. The capability is caller-supplied and unauthenticated; no host filesystem, OS sandbox, real workload identity, lease authority, durable replay store or external side-effect sink is implemented.
+- PR #483 remains Draft/open/unmerged. No runtime activation, production/TEST integration, UPI/payment change or deployment occurred.
