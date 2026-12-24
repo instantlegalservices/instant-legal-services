@@ -538,12 +538,20 @@ jobs:
               throw new Error('Verified QR order did not unlock the accounting report');
             }
 
-            const downloadButton = readyBox.getByRole('button', { name: 'Download PDF' });
-            if (await downloadButton.count() !== 1) {
-              throw new Error('Verified QR proof did not unlock the PDF download control');
+            // The export component selects either direct PDF download or
+            // print/save depending on the generated report's Unicode content.
+            // Both are valid unlock actions; the dedicated bilingual test below
+            // validates Hindi/English font rendering independently.
+            const exportAction = readyBox.locator('#' + exportJobId + '-download');
+            if (await exportAction.count() !== 1) {
+              throw new Error('Verified QR proof did not unlock the report export control');
             }
-            if (!await downloadButton.isVisible()) {
-              throw new Error('Unlocked PDF download control is not visible');
+            if (!await exportAction.isVisible()) {
+              throw new Error('Unlocked report export control is not visible');
+            }
+            const exportActionLabel = (await exportAction.innerText()).trim();
+            if (!['Download PDF', 'Print / Save as PDF'].includes(exportActionLabel)) {
+              throw new Error('Unexpected report export action after verified payment: ' + exportActionLabel);
             }
 
             stage('verify advanced accounting tools');

@@ -65,7 +65,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
    if(failures.length)throw new Error("Browser JS errors: "+failures.join("; "));
    if(await page.locator(".catalog-card").count()!==5)throw new Error("Only priced active services should render; status: "+await page.locator("#catalogStatus").innerText());
    if(await page.locator(".plan-card").count()!==6)throw new Error("All six business plan enquiry cards must render.");
-   if(await page.locator(".ils-offer-card").count()!==5)throw new Error("Five launch offer cards must render above the catalogue.");
+   if(await page.locator(".ils-offer-card").filter({hasText:"LAUNCH OFFER"}).count()!==5)throw new Error("Five legacy launch offer cards must render above the catalogue; separately priced Udyam and GST NIL packages are additional cards.");
    if(await page.locator(".ils-offer-card").filter({hasText:"Society Registration"}).count()!==0)throw new Error("Society Registration must not appear as a launch offer.");
    if(!(await page.locator(".ils-offer-disclosure").innerText()).includes("included in—not added to—the displayed offer price")||!(await page.locator(".ils-offer-disclosure").innerText()).includes("displayed price minus ₹299"))throw new Error("Offer disclosure must show the included advance and exact balance formula.");
    const expectedOffers=[
@@ -76,7 +76,7 @@ console.log("UNIVERSAL_INTAKE_CRM_LINKAGE=PASS");
     ["Bookkeeping","₹1,999/month","₹1,499/month","Bookkeeping – Launch Offer"]
    ];
    for(const [name,regular,offer,option] of expectedOffers){
-    const card=page.locator(".ils-offer-card").filter({hasText:name});
+    const card=page.locator(".ils-offer-card").filter({has:page.getByRole("heading",{name,exact:true})});
     if(await card.count()!==1||(await card.locator("del").innerText())!==regular||(await card.locator("strong").innerText())!==offer)throw new Error("Offer price or regular fee mismatch: "+name);
     const href=await card.locator("a").getAttribute("href");
     if(!href.includes("service=business-compliance")||!decodeURIComponent(href).includes(option))throw new Error("Offer CTA does not preserve service selection: "+name);

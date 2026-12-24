@@ -88,7 +88,7 @@ body{background:var(--cat-bg);color:var(--cat-text);font-family:system-ui,-apple
 
 
 .ils-offers{margin-top:24px;padding:20px;border:1px solid rgba(215,168,79,.32);border-radius:20px;background:linear-gradient(135deg,rgba(215,168,79,.09),rgba(16,29,45,.88))}
-.ils-offer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px}
+.ils-offer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}@media(max-width:900px) and (min-width:651px){.ils-offer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ils-offer-card{display:flex;flex-direction:column;min-width:0;padding:14px;border:1px solid var(--cat-line);border-radius:15px;background:linear-gradient(160deg,#17283c,#0d1928)}
 .ils-offer-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .ils-offer-tag{font-size:9px;font-weight:900;letter-spacing:.6px;color:#201808;background:#e8c16f;padding:5px 7px;border-radius:999px}
@@ -103,6 +103,21 @@ body{background:var(--cat-bg);color:var(--cat-text);font-family:system-ui,-apple
 @media(max-width:1000px){.ils-offer-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.ils-offers{padding:14px}.ils-offer-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:5px}.ils-offer-card{flex:0 0 78%;scroll-snap-align:start}.ils-offer-scope{min-height:0}}
 
+
+/* Additive package catalogue section; existing catalogue and checkout styles remain unchanged. */
+.ils-featured-package-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ils-featured-package{display:flex;flex-direction:column;min-width:0;padding:19px;border:1px solid rgba(215,168,79,.32);border-radius:17px;background:linear-gradient(160deg,#17283c,#0d1928)}
+.ils-featured-package h3{font-size:18px;line-height:1.3;margin:8px 0}
+.ils-featured-package p,.ils-featured-package li{color:var(--cat-muted);font-size:12px;line-height:1.55}
+.ils-featured-package ul{padding-left:18px;margin:8px 0 14px}
+.ils-featured-package-prices{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 9px;align-items:baseline;margin-top:auto;padding:12px 0}
+.ils-featured-package-prices strong{color:var(--cat-gold);font-size:18px;white-space:nowrap}
+.ils-featured-package-prices span{font-size:10px;color:var(--cat-muted)}
+.ils-featured-package-stack{grid-template-columns:auto 1fr}
+.ils-package-cta{display:inline-block;margin-top:8px;padding:11px 13px;border:1px solid rgba(215,168,79,.4);border-radius:10px;color:var(--cat-gold);font-size:12px;font-weight:850;text-decoration:none;text-align:center}
+.ils-package-cta:hover{background:rgba(215,168,79,.08)}
+@media(max-width:850px){.ils-featured-package-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ils-featured-package-grid{grid-template-columns:1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2';"></script>
 <script>
@@ -120,7 +135,7 @@ window.ILS_SUPABASE_KEY=window.ILS_SUPABASE_KEY||"sb_publishable_D5eFcgWFELtnym0
 </section>
 
 <section class="catalog-section ils-offers" aria-label="Special offers on taxation and business services">
-<div class="catalog-heading"><div><span class="eyebrow">Special launch offers</span><h2>Tax &amp; Business Services at Offer Prices</h2><p>Popular registration, filing and bookkeeping assistance at introductory professional fees.</p></div><span class="catalog-tag">5 launch offers</span></div>
+<div class="catalog-heading"><div><span class="eyebrow">Special launch offers</span><h2>Tax &amp; Business Services at Offer Prices</h2><p>Popular registration, filing and bookkeeping assistance at introductory professional fees.</p></div><span class="catalog-tag">5 launch offers + 2 packages</span></div>
 <div class="ils-offer-grid"><article class="ils-offer-card">
 <div class="ils-offer-top"><span class="ils-offer-tag">LAUNCH OFFER</span><span class="ils-offer-save">SAVE ₹500</span></div>
 <h3>GST Registration</h3><p class="ils-offer-scope">One GSTIN · proprietorship · one state · document checklist and application assistance</p>
@@ -150,8 +165,9 @@ window.ILS_SUPABASE_KEY=window.ILS_SUPABASE_KEY||"sb_publishable_D5eFcgWFELtnym0
 <h3>Bookkeeping</h3><p class="ils-offer-scope">Monthly bookkeeping · up to 50 transactions · one bank account · monthly summary</p>
 <div class="ils-offer-prices"><del>₹1,999/month</del><strong>₹1,499/month</strong></div>
 <a href="../assistance.html?service=business-compliance&amp;option=Bookkeeping%20%E2%80%93%20Launch%20Offer">Get this offer →</a>
-</article></div>
-<p class="ils-offer-disclosure">Offer fees are ILS professional service fees for the stated scope. The ₹299 initial assessment and coordination advance is included in—not added to—the displayed offer price. The remaining balance is the displayed price minus ₹299 and is payable before work begins after scope confirmation. For Bookkeeping, the ₹299 credit applies to the first month only; subsequent months are ₹1,499/month. Work outside the stated limits requires a separate quote and approval. Applicable GST, government charges, stamp duty, DSC/provider charges and statutory fees are extra. GST registration on the government portal is free; this fee is for optional assisted service. No work or recurring plan starts until scope is confirmed.</p>
+</article><article class="ils-offer-card"><div class="ils-offer-top"><span class="ils-offer-tag">MSME GUIDANCE</span><span class="ils-offer-save">ONE-TIME</span></div><h3>MSME / Udyam Registration Guidance</h3><p class="ils-offer-scope">MSME classification criteria · eligibility information · general Udyam process consultation. Government registration is FREE; applicant completes it independently.</p><div class="ils-offer-prices"><strong>₹499</strong></div><a href="../udyam-registration.html">View details &amp; eligibility →</a></article>
+<article class="ils-offer-card"><div class="ils-offer-top"><span class="ils-offer-tag">12-MONTH PACKAGE</span><span class="ils-offer-save">ONE-TIME</span></div><h3>GST Registration + 12 Months NIL Returns</h3><p class="ils-offer-scope">One GSTIN · one State · registration assistance + up to 12 months of eligible NIL GSTR-1 and GSTR-3B filing support for a normal taxpayer.</p><div class="ils-offer-prices"><strong>₹2,799</strong></div><a href="../service-packages.html#gst-nil">View package details →</a></article></div>
+<p class="ils-offer-disclosure">The GST 12-month package is a separate one-time ILS professional-service fee of ₹2,799. NIL filing depends on eligibility in each tax period; non-NIL returns and out-of-scope work are quoted separately. No additional ₹299 enquiry fee is charged for this package. The MSME / Udyam package is a separate one-time ILS consultation fee of ₹499, payable in full at checkout; no ₹299 advance or additional enquiry fee applies. Government Udyam registration itself is free and the applicant completes it independently on the official portal. The other launch offers retain their existing pricing and terms. Offer fees are ILS professional service fees for the stated scope. For the legacy launch offers that use an assessment/coordination advance, the ₹299 advance is included in—not added to—the displayed offer price. The remaining balance is the displayed price minus ₹299 and is payable before work begins after scope confirmation. For Bookkeeping, the ₹299 credit applies to the first month only; subsequent months are ₹1,499/month. Work outside the stated limits requires a separate quote and approval. Applicable GST, government charges, stamp duty, DSC/provider charges and statutory fees are extra. GST registration on the government portal is free; this fee is for optional assisted service. No work or recurring plan starts until scope is confirmed.</p>
 </section>
 <section class="catalog-section" aria-label="Browse service categories">
 <div class="catalog-heading"><div><span class="eyebrow">Choose your need</span><h2>Explore by category</h2><p>Start broad, then narrow down to the exact service or support option.</p></div></div>
@@ -272,6 +288,33 @@ window.ILS_SUPABASE_KEY=window.ILS_SUPABASE_KEY||"sb_publishable_D5eFcgWFELtnym0
 <a class="quick-need" href="../tools.html"><strong>Business Finance</strong><small>EMI, payroll, margins, ROI, working capital and cash flow</small></a>
 <a class="quick-need" href="../tools.html"><strong>Professional Reports</strong><small>Printable reports and guided output from supported tools</small></a>
 </div>
+</section>
+<section class="catalog-section ils-featured-packages" id="ils-featured-packages" aria-labelledby="ils-featured-packages-title">
+<div class="catalog-heading"><div><span class="eyebrow">Focused service packages</span><h2 id="ils-featured-packages-title">Legal &amp; Business Service Packages</h2><p>Defined deliverables, clear professional fees and scope-led assistance. Choose a package to discuss eligibility, documents and the next step.</p></div></div>
+<div class="ils-featured-package-grid">
+<article class="ils-featured-package">
+<span class="catalog-tag">Individuals · Pan-India</span><h3>Instant Notice &amp; Dispute Desk</h3>
+<p>Hindi/English intake call, one custom legal notice draft or notice reply (PDF + editable copy), relevant filing checklist and one minor revision within 48 hours.</p>
+<ul><li>Standard: 48-hour turnaround</li><li>Priority: 24-hour dispatch + call review</li><li>Registered-post coordination or advocate consultation may be separately scoped.</li></ul>
+<div class="ils-featured-package-prices"><strong>₹999</strong><span>Standard</span><strong>₹1,499</strong><span>Priority</span></div>
+<a class="ils-package-cta" href="../service-packages.html#notice">View package details →</a>
+</article>
+<article class="ils-featured-package">
+<span class="catalog-tag">Freelancers · Landlords · SMEs</span><h3>Smart Agreement &amp; Risk Audit</h3>
+<p>Review of up to 8 pages of rent, vendor, partnership, freelance or loan agreement, with a Hindi/English red-flag report and a 15-minute walkthrough.</p>
+<ul><li>Audit &amp; risk report</li><li>Audit + full redlined rewrite</li><li>Template bundle, if required, is separately scoped.</li></ul>
+<div class="ils-featured-package-prices"><strong>₹1,499</strong><span>Audit</span><strong>₹2,499</strong><span>Audit + rewrite</span></div>
+<a class="ils-package-cta" href="../service-packages.html#agreement">View package details →</a>
+</article>
+<article class="ils-featured-package">
+<span class="catalog-tag">MSMEs · Founders</span><h3>Business Launch &amp; Compliance Starter</h3>
+<p>Entity launch coordination and ongoing compliance support, with scope and statutory requirements confirmed before engagement.</p>
+<ul><li>Starter: Sole proprietorship support</li><li>Growth: LLP formation coordination + standard agreement</li><li>Scale: Pvt Ltd incorporation coordination + NDA and offer-letter templates</li></ul>
+<div class="ils-featured-package-prices ils-featured-package-stack"><strong>₹1,499</strong><span>one-time + ₹999/month</span><strong>₹3,999</strong><span>one-time + ₹1,499/month</span><strong>₹5,499</strong><span>one-time + ₹1,999/month</span></div>
+<a class="ils-package-cta" href="../service-packages.html#business">View package details →</a>
+</article>
+</div>
+<p class="catalog-disclosure">Published package amounts are the stated professional-service prices; any ₹299 coordination component is included where applicable and is not added again at checkout. Monthly support is handled under separately agreed monthly terms; no automatic recurring debit is implied. Government fees, stamp duty, DSC/provider charges and applicable taxes are extra. A package enquiry does not itself collect payment or activate work; final scope and checkout availability must be confirmed before payment.</p>
 </section>
 <section class="catalog-section" id="business-plans">
 <div class="catalog-heading"><div><span class="eyebrow">Ongoing support</span><h2>Business support plans</h2><p>Recurring support is separate from individual one-time services.</p></div></div>
