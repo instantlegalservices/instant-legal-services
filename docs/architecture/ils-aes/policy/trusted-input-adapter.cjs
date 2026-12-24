@@ -864,6 +864,138 @@ function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, 
   return Object.freeze({ advance, read, historySnapshot, verifyHistory, exportSnapshot, setFault });
 }
 
+
+function createSyntheticTransactionalApprovalAuthority({ initialState, faults = {} } = {}) {
+  const state = snapshotJsonInput(initialState, 'SYNTHETIC_APPROVAL_AUTHORITY_BOOTSTRAP_INVALID');
+  if (!state || typeof state !== 'object' || Array.isArray(state) ||
+      !Number.isSafeInteger(state.generation) || state.generation < 0 ||
+      !Array.isArray(state.approvals) || !Array.isArray(state.keys) ||
+      state.approvals.some(x => !x || typeof x.approvalId !== 'string' || !x.approvalId ||
+        typeof x.keyId !== 'string' || !x.keyId || typeof x.nonce !== 'string' || !x.nonce ||
+        typeof x.digest !== 'string' || !/^[a-f0-9]{64}$/.test(x.digest) || x.status !== 'ACTIVE') ||
+      state.keys.some(x => !x || typeof x.keyId !== 'string' || !x.keyId || x.status !== 'ACTIVE') ||
+      new Set(state.approvals.map(x => x.approvalId)).size !== state.approvals.length ||
+      new Set(state.approvals.map(x => x.nonce)).size !== state.approvals.length ||
+      new Set(state.keys.map(x => x.keyId)).size !== state.keys.length) {
+    throw new Error('SYNTHETIC_APPROVAL_AUTHORITY_BOOTSTRAP_INVALID');
+  }
+  const approvals = new Map(state.approvals.map(x => [x.approvalId, { ...x }]));
+  const keys = new Map(state.keys.map(x => [x.keyId, { ...x }]));
+  const consumed = new Set();
+  const events = new Map();
+  const operations = new Map();
+  let generation = state.generation;
+  let queue = Promise.resolve();
+  const faultState = { ...faults };
+  async function serialized(work) {
+    const previous = queue;
+    let release;
+    queue = new Promise(resolve => { release = resolve; });
+    await previous;
+    try { return await work(); } finally { release(); }
+  }
+  function unavailable() {
+    return faultState.authorityUnavailable
+      ? Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_UNAVAILABLE' }) : null;
+  }
+  async function consume(verified, idempotencyKey) {
+    return serialized(() => {
+      const down = unavailable();
+      if (down) return down;
+      if (!verified || !verifiedApprovalAttestations.has(verified) ||
+          typeof idempotencyKey !== 'string' || !idempotencyKey) {
+        return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_INPUT_INVALID' });
+      }
+      const record = approvals.get(verified.approvalId);
+      const key = keys.get(verified.keyId);
+      if (!record || !key || record.status !== 'ACTIVE' || key.status !== 'ACTIVE' ||
+          record.keyId !== verified.keyId || record.nonce !== verified.nonce ||
+          record.digest !== verified.approvalDigest) {
+        return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOKED_OR_UNTRUSTED' });
+      }
+      if (consumed.has(verified.nonce)) return Object.freeze({ accepted: false, reason: 'APPROVAL_REPLAY' });
+      if (faultState.auditUnavailable) return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE' });
+      consumed.add(verified.nonce);
+      return Object.freeze({ accepted: true, generation, approvalId: verified.approvalId });
+    });
+  }
+  async function revoke(targetType, targetId, eventId) {
+    return serialized(() => {
+      const down = unavailable();
+      if (down) return down;
+      if (!['approval', 'key'].includes(targetType) || typeof targetId !== 'string' ||
+          !targetId || targetId !== targetId.trim() || typeof eventId !== 'string' ||
+          !eventId || eventId !== eventId.trim()) {
+        return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOCATION_INPUT_INVALID' });
+      }
+      const prior = events.get(eventId);
+      const eventBody = { targetType, targetId };
+      if (prior) return canonicalize(prior.body) === canonicalize(eventBody)
+        ? Object.freeze({ accepted: true, idempotent: true, generation: prior.generation })
+        : Object.freeze({ accepted: false, reason: 'APPROVAL_REVOCATION_EVENT_CONFLICT' });
+      const record = (targetType === 'approval' ? approvals : keys).get(targetId);
+      if (!record) return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOCATION_TARGET_UNKNOWN' });
+      if (faultState.auditUnavailable) return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE' });
+      const nextGeneration = generation + 1;
+      if (!Number.isSafeInteger(nextGeneration)) return Object.freeze({ accepted: false, reason: 'APPROVAL_GENERATION_EXHAUSTED' });
+      record.status = 'REVOKED';
+      generation = nextGeneration;
+      events.set(eventId, { body: eventBody, generation });
+      return Object.freeze({ accepted: true, idempotent: false, generation });
+    });
+  }
+  async function commitUse(verified, operationId, descriptor) {
+    return serialized(() => {
+      const down = unavailable();
+      if (down) return down;
+      if (!verified || !verifiedApprovalAttestations.has(verified) ||
+          typeof operationId !== 'string' || !operationId ||
+          !descriptor || typeof descriptor !== 'object' || Array.isArray(descriptor)) {
+        return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_INPUT_INVALID' });
+      }
+      let safeDescriptor;
+      try { safeDescriptor = parseJsonNoDuplicateKeys(canonicalize(descriptor)); }
+      catch { return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_INPUT_INVALID' }); }
+      const digest = canonicalTaskDigest({ approvalId: verified.approvalId, keyId: verified.keyId, descriptor: safeDescriptor });
+      const prior = operations.get(operationId);
+      if (prior) return prior.digest === digest
+        ? Object.freeze({ committed: true, idempotent: true, generation: prior.generation })
+        : Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_IDEMPOTENCY_CONFLICT' });
+      const approval = approvals.get(verified.approvalId);
+      const key = keys.get(verified.keyId);
+      if (!approval || !key || approval.status !== 'ACTIVE' || key.status !== 'ACTIVE' ||
+          approval.keyId !== verified.keyId || approval.nonce !== verified.nonce ||
+          !consumed.has(verified.nonce)) {
+        return Object.freeze({ committed: false, reason: 'APPROVAL_REVOKED_OR_NOT_CONSUMED' });
+      }
+      if (faultState.auditUnavailable) return Object.freeze({ committed: false, reason: 'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE' });
+      operations.set(operationId, Object.freeze({ digest, generation, status: 'COMMITTED' }));
+      if (faultState.loseResponseAfterCommit) {
+        faultState.loseResponseAfterCommit = false;
+        return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_OUTCOME_UNKNOWN' });
+      }
+      return Object.freeze({ committed: true, idempotent: false, generation });
+    });
+  }
+  async function snapshot() {
+    return serialized(() => Object.freeze({
+      generation,
+      approvals: Object.freeze([...approvals.values()].map(x => Object.freeze({ ...x }))),
+      keys: Object.freeze([...keys.values()].map(x => Object.freeze({ ...x }))),
+      consumedNonces: Object.freeze([...consumed].sort()),
+      operations: Object.freeze([...operations.entries()].map(([id, value]) => Object.freeze({ operationId: id, ...value })))
+    }));
+  }
+  function setFault(name, enabled) {
+    if (!['authorityUnavailable', 'auditUnavailable', 'loseResponseAfterCommit'].includes(name) ||
+        typeof enabled !== 'boolean') return Object.freeze({ accepted: false, reason: 'FAULT_NAME_INVALID' });
+    faultState[name] = enabled;
+    return Object.freeze({ accepted: true });
+  }
+  return Object.freeze({ consume, revokeApproval: (id, eventId) => revoke('approval', id, eventId),
+    revokeKey: (id, eventId) => revoke('key', id, eventId), commitUse, snapshot, setFault });
+}
+
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const key of Object.keys(value)) deepFreeze(value[key]);
@@ -1308,4 +1440,4 @@ function isVerifiedSyntheticCheckpoint(value) {
   return Boolean(value && verifiedSyntheticCheckpointAttestations.has(value));
 }
 
-module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, createSyntheticSignedCheckpoint, verifySyntheticSignedCheckpoint, isVerifiedSyntheticCheckpoint, verifyApprovalEnvelope, createSyntheticApprovalLedger };
+module.exports = { parseJsonNoDuplicateKeys, canonicalize, canonicalTaskDigest, policyDigest, verifyPolicyBundle, createSyntheticPolicyVersionLedger, createSyntheticTransactionalPolicyLedger, createSyntheticSharedPolicyLedgerCoordinator, createSyntheticRestartWitness, createSyntheticRestartAwareCoordinator, verifySyntheticPolicyLedgerSnapshot, createSyntheticSignedCheckpoint, verifySyntheticSignedCheckpoint, isVerifiedSyntheticCheckpoint, verifyApprovalEnvelope, createSyntheticApprovalLedger, createSyntheticTransactionalApprovalAuthority };
