@@ -481,6 +481,9 @@ declare
   v_version bigint;
   v_event_count integer;
   v_failed boolean := false;
+  v_idempotent record;
+  v_replay record;
+  v_conflict boolean := false;
 begin
   insert into ils_aes_control.tasks (
     task_id, tenant_id, task_hash, source_revision, policy_generation, state,
@@ -597,8 +600,83 @@ begin
   if v_version <> 1 or v_event_count <> 2 then
     raise exception 'INVALID_LEASE_RENEWAL_MUTATED_STATE';
   end if;
+
+  -- Idempotent wrapper persists the successful renewal receipt atomically.
+  select * into v_idempotent from ils_aes_control.renew_task_lease_idempotent(
+    '11111111-1111-4111-8111-111111111111',
+    '14141414-aaaa-4aaa-8aaa-141414141414',
+    '14141414-cccc-4ccc-8ccc-141414141414',
+    'ci:renew-worker', decode(repeat('3', 64), 'hex'), 1,
+    'renewal-idem-smoke-001', decode(repeat('8', 64), 'hex'),
+    '14141414-ffff-4fff-8fff-141414141414',
+    decode(repeat('9', 64), 'hex'), decode(repeat('a', 64), 'hex'),
+    interval '2 minutes'
+  );
+  if v_idempotent.renewal_status <> 'RENEWED'
+     or v_idempotent.replayed
+     or v_idempotent.task_state_version <> 2 then
+    raise exception 'LEASE_RENEWAL_IDEMPOTENT_FIRST_RESULT_INVALID';
+  end if;
+
+  select * into v_replay from ils_aes_control.renew_task_lease_idempotent(
+    '11111111-1111-4111-8111-111111111111',
+    '14141414-aaaa-4aaa-8aaa-141414141414',
+    '14141414-cccc-4ccc-8ccc-141414141414',
+    'ci:renew-worker', decode(repeat('3', 64), 'hex'), 1,
+    'renewal-idem-smoke-001', decode(repeat('8', 64), 'hex'),
+    '14141414-ffff-4fff-8fff-141414141414',
+    decode(repeat('9', 64), 'hex'), decode(repeat('a', 64), 'hex'),
+    interval '2 minutes'
+  );
+  if v_replay.renewal_status <> 'REPLAY' or not v_replay.replayed
+     or v_replay.lease_expires_at <> v_idempotent.lease_expires_at
+     or v_replay.task_state_version <> v_idempotent.task_state_version then
+    raise exception 'LEASE_RENEWAL_IDEMPOTENT_REPLAY_INVALID';
+  end if;
+
+  select l.expires_at, t.state_version into v_expiry, v_version
+    from ils_aes_control.task_leases l
+    join ils_aes_control.tasks t on t.tenant_id = l.tenant_id and t.task_id = l.task_id
+   where l.lease_id = '14141414-cccc-4ccc-8ccc-141414141414';
+  select count(*) into v_event_count from ils_aes_control.task_events
+   where task_id = '14141414-aaaa-4aaa-8aaa-141414141414';
+  if v_expiry <> v_idempotent.lease_expires_at or v_version <> 2 or v_event_count <> 3 then
+    raise exception 'LEASE_RENEWAL_IDEMPOTENT_REPLAY_MUTATED_STATE';
+  end if;
+
+  begin
+    perform * from ils_aes_control.renew_task_lease_idempotent(
+      '11111111-1111-4111-8111-111111111111',
+      '14141414-aaaa-4aaa-8aaa-141414141414',
+      '14141414-cccc-4ccc-8ccc-141414141414',
+      'ci:renew-worker', decode(repeat('3', 64), 'hex'), 1,
+      'renewal-idem-smoke-001', decode(repeat('b', 64), 'hex'),
+      '14141414-ffff-4fff-8fff-141414141414',
+      decode(repeat('9', 64), 'hex'), decode(repeat('a', 64), 'hex'),
+      interval '2 minutes'
+    );
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_RENEW_IDEMPOTENCY_CONFLICT' then
+      v_conflict := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_conflict then
+    raise exception 'LEASE_RENEWAL_IDEMPOTENCY_CONFLICT_ACCEPTED';
+  end if;
+
+  select l.expires_at, t.state_version into v_expiry, v_version
+    from ils_aes_control.task_leases l
+    join ils_aes_control.tasks t on t.tenant_id = l.tenant_id and t.task_id = l.task_id
+   where l.lease_id = '14141414-cccc-4ccc-8ccc-141414141414';
+  select count(*) into v_event_count from ils_aes_control.task_events
+   where task_id = '14141414-aaaa-4aaa-8aaa-141414141414';
+  if v_expiry <> v_idempotent.lease_expires_at or v_version <> 2 or v_event_count <> 3 then
+    raise exception 'LEASE_RENEWAL_IDEMPOTENCY_CONFLICT_MUTATED_STATE';
+  end if;
 end;
-$$;
+$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
