@@ -117,3 +117,16 @@ test('caller-set tenant GUC cannot bypass default-deny RLS in PostgreSQL smoke',
   assert.match(smoke, /APP_ROLE_CAN_READ_WITHOUT_TENANT_POLICY/);
   assert.match(smoke, /APP_ROLE_CAN_INSERT_WITHOUT_TENANT_POLICY/);
 });
+
+test('control state prevents direct stop clearing, generation rollback and singleton deletion', () => {
+  assert.match(sql, /enforce_control_state_monotonicity/i);
+  assert.match(sql, /ILS_AES_KILL_SWITCH_GENERATION_ROLLBACK/i);
+  assert.match(sql, /ILS_AES_POLICY_GENERATION_ROLLBACK/i);
+  assert.match(sql, /ILS_AES_KILL_SWITCH_CLEAR_REQUIRES_APPROVED_PROTOCOL/i);
+  assert.match(sql, /control_state_no_delete/i);
+  assert.match(sql, /ILS_AES_CONTROL_STATE_DELETE_FORBIDDEN/i);
+  assert.match(smoke, /KILL_SWITCH_GENERATION_ROLLBACK_ACCEPTED/);
+  assert.match(smoke, /POLICY_GENERATION_ROLLBACK_ACCEPTED/);
+  assert.match(smoke, /KILL_SWITCH_CLEAR_ACCEPTED/);
+  assert.match(smoke, /CONTROL_STATE_DELETE_ACCEPTED/);
+});
