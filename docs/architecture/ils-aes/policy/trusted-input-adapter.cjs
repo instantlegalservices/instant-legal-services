@@ -986,7 +986,7 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       const resourceSegments = typeof resource === 'string' ? resource.split('/') : [];
       const resourceInScope = typeof resource === 'string' &&
         (resource === scope || resource.startsWith(scope + '/')) &&
-        !/[\\\\%?#\\u0000-\\u001f\\u007f]/.test(resource) &&
+        !/[\\%?#\u0000-\u001f\u007f]/.test(resource) &&
         resourceSegments.every(segment => segment.length > 0 && segment !== '.' && segment !== '..');
       if (typeof operation !== 'string' || !verified.operations.includes(operation) || !resourceInScope) {
         return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_OUT_OF_SCOPE' });
