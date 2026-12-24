@@ -544,6 +544,37 @@ begin
     raise exception 'LEASE_RENEWAL_STATE_INVALID';
   end if;
 
+  -- A response-loss retry must reuse the original event ID. The unique event
+  -- constraint aborts the entire renewal subtransaction, including its lease
+  -- extension and version update; callers must reconcile by event ID.
+  v_failed := false;
+  begin
+    perform * from ils_aes_control.renew_task_lease(
+      '11111111-1111-4111-8111-111111111111',
+      '14141414-aaaa-4aaa-8aaa-141414141414',
+      '14141414-cccc-4ccc-8ccc-141414141414',
+      'ci:renew-worker', decode(repeat('3', 64), 'hex'), 1,
+      '14141414-dddd-4ddd-8ddd-141414141414',
+      decode(repeat('4', 64), 'hex'), decode(repeat('5', 64), 'hex'),
+      interval '2 minutes'
+    );
+  exception when unique_violation then
+    v_failed := true;
+  end;
+  if not v_failed then
+    raise exception 'LEASE_RENEWAL_RESPONSE_LOSS_RETRY_NOT_REJECTED';
+  end if;
+
+  select l.expires_at, t.state_version into v_expiry, v_version
+    from ils_aes_control.task_leases l
+    join ils_aes_control.tasks t on t.tenant_id = l.tenant_id and t.task_id = l.task_id
+   where l.lease_id = '14141414-cccc-4ccc-8ccc-141414141414';
+  select count(*) into v_event_count from ils_aes_control.task_events
+   where task_id = '14141414-aaaa-4aaa-8aaa-141414141414';
+  if v_expiry <> v_renew.lease_expires_at or v_version <> 1 or v_event_count <> 2 then
+    raise exception 'LEASE_RENEWAL_RETRY_MUTATED_STATE';
+  end if;
+
   -- Wrong token digest cannot renew and cannot append an event or bump version.
   select * into v_renew from ils_aes_control.renew_task_lease(
     '11111111-1111-4111-8111-111111111111',
