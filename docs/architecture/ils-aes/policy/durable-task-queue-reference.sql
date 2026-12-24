@@ -133,3 +133,48 @@ alter table ils_aes_control.tasks enable row level security;
 alter table ils_aes_control.task_events enable row level security;
 alter table ils_aes_control.task_idempotency enable row level security;
 alter table ils_aes_control.task_leases enable row level security;
+
+-- The control row is the durable stop/policy floor. Until a separately
+-- authenticated human-clear protocol exists, direct SQL must never clear the
+-- kill switch or roll either monotonic generation backwards.
+create function ils_aes_control.enforce_control_state_monotonicity()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.singleton is distinct from new.singleton then
+    raise exception 'ILS_AES_CONTROL_SINGLETON_IMMUTABLE';
+  end if;
+  if new.kill_switch_generation < old.kill_switch_generation then
+    raise exception 'ILS_AES_KILL_SWITCH_GENERATION_ROLLBACK';
+  end if;
+  if new.minimum_policy_generation < old.minimum_policy_generation then
+    raise exception 'ILS_AES_POLICY_GENERATION_ROLLBACK';
+  end if;
+  if old.kill_switch_active and not new.kill_switch_active then
+    raise exception 'ILS_AES_KILL_SWITCH_CLEAR_REQUIRES_APPROVED_PROTOCOL';
+  end if;
+  if not old.kill_switch_active and new.kill_switch_active
+     and new.kill_switch_generation <= old.kill_switch_generation then
+    raise exception 'ILS_AES_KILL_SWITCH_REENABLE_REQUIRES_NEW_GENERATION';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger control_state_monotonic_update
+before update on ils_aes_control.control_state
+for each row execute function ils_aes_control.enforce_control_state_monotonicity();
+
+create function ils_aes_control.reject_control_state_delete()
+returns trigger
+language plpgsql
+as $$
+begin
+  raise exception 'ILS_AES_CONTROL_STATE_DELETE_FORBIDDEN';
+end;
+$$;
+
+create trigger control_state_no_delete
+before delete on ils_aes_control.control_state
+for each row execute function ils_aes_control.reject_control_state_delete();
