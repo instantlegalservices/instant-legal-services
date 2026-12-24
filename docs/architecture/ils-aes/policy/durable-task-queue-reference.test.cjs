@@ -10,6 +10,7 @@ const sql = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference.s
 const design = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference-design.md'), 'utf8');
 const smoke = fs.readFileSync(path.join(__dirname, 'durable-task-queue-postgres-smoke.sql'), 'utf8');
 const concurrency = fs.readFileSync(path.join(__dirname, 'durable-task-queue-concurrency-smoke.sh'), 'utf8');
+const sinkContract = fs.readFileSync(path.join(__dirname, 'side-effect-sink-fencing-contract.md'), 'utf8');
 
 test('reference SQL explicitly identifies itself as non-deployable design', () => {
   assert.match(sql, /NOT A SUPABASE MIGRATION/i);
@@ -57,6 +58,18 @@ test('renewal response-loss retry reuses event identity and rolls back duplicate
   assert.match(smoke, /LEASE_RENEWAL_RETRY_MUTATED_STATE/);
   assert.match(design, /retry after an unknown response MUST reuse the original event ID/i);
   assert.match(design, /dedicated renewal-idempotency ledger/i);
+});
+
+test('side-effect sink contract requires commit-time fencing and provider-specific reconciliation', () => {
+  assert.match(sinkContract, /NO SINK IMPLEMENTED OR ENABLED/i);
+  assert.match(sinkContract, /same transaction locks authoritative task\/lease\/control\/approval rows/i);
+  assert.match(sinkContract, /same idempotency key \+ same digest/i);
+  assert.match(sinkContract, /same key \+ different digest rejects/i);
+  assert.match(sinkContract, /stale worker delayed/i);
+  assert.match(sinkContract, /response lost after commit/i);
+  assert.match(sinkContract, /provider-supported idempotency/i);
+  assert.match(sinkContract, /UPI\/payment processing is explicitly out of scope/i);
+  assert.match(sinkContract, /G1-B4 and G1-B6 remain OPEN \/ HOLD/i);
 });
 
 test('design requires transactional claim, sink fencing and quarantine-first recovery', () => {
