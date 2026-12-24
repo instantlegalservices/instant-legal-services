@@ -135,6 +135,15 @@ Workflow run `51554562142` (job `159334574400`) executed the then-current candid
 The workflow run did not upload its expected evidence artifact because the suite exited non-zero before evidence generation. No pass claim is made. Exact-head CI for `88865ee6183e3f32b5e1ab59456cd50faea55f71` is not yet visible; the failure on the earlier SHA remains recorded until a fresh exact-head run passes.
 
 
+## Policy ledger idempotency and outage reconciliation hardening
+
+A ledger audit found that the transactional policy ledger checked its in-memory idempotency cache before checking ledger/witness availability. After a response-loss event, an identical retry could therefore return `accepted: true` while the witness or ledger dependency was unavailable. The retry path now checks both dependencies first and validates that current and witness records still agree and have not regressed below the recorded transition before returning an idempotent success. A regression test exercises response loss, witness outage, ledger outage, and successful reconciliation after recovery.
+
+A separate shared-coordinator audit found that this coordinator did not persist idempotency-key bindings at all. It now binds each key to the proposed policy tuple and expected current sequence, reconciles exact retries against the current/witness state, and rejects key reuse with a different proposal. Regression coverage verifies exact retry reconciliation and conflicting reuse without a second history entry.
+
+Latest implementation/test commits: `36664ddb3dac9532c8592263213d2ef9663f48fa`, `00d762d50115203ea1e49b7e25b67ef5756d6dbb`, `be04c70becd026b8a53d1823b3382c5969556ddf`, `30f270184b5fe0f164a35728d5f62462996a246a`. The corrected earlier CI failure (177/178) is still the only observed run; exact-head CI for these changes is not yet visible.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
