@@ -538,6 +538,30 @@ test('transactional authority serializes revocation before consume; approval is 
   assert.equal((await f.authority.snapshot()).generation, 1);
 });
 
+test('transactional authority reconciles lost consume response by same idempotency key', async () => {
+  const f = transactionalApprovalFixture();
+  f.authority.setFault('loseConsumeResponseAfterCommit', true);
+  const first = await f.authority.consume(f.verified, 'same-consume-id');
+  const retry = await f.authority.consume(f.verified, 'same-consume-id');
+  assert.equal(first.reason, 'APPROVAL_CONSUME_OUTCOME_UNKNOWN');
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal((await f.authority.snapshot()).consumedNonces.length, 1);
+});
+
+test('transactional authority rejects consume idempotency key reuse for another approval', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'reused-consume-id')).accepted, true);
+  const secondEnvelope = { ...f.envelope, approval_id: 'approval-test-002', nonce: 'nonce-test-002' };
+  secondEnvelope.signature = crypto.sign(null, Buffer.from(canonicalize(
+    Object.fromEntries(Object.entries(secondEnvelope).filter(([key]) => key !== 'signature'))
+  )), f.pair.privateKey).toString('base64url');
+  const second = verifyApprovalEnvelope(secondEnvelope, f.context, f.keyRegistry);
+  assert.equal(second.verified, true);
+  assert.equal((await f.authority.consume(second, 'reused-consume-id')).reason,
+    'APPROVAL_CONSUME_IDEMPOTENCY_CONFLICT');
+});
+
 test('transactional authority permits exactly one concurrent nonce consumption', async () => {
   const f = transactionalApprovalFixture();
   const results = await Promise.all(Array.from({ length: 24 }, (_, i) =>
