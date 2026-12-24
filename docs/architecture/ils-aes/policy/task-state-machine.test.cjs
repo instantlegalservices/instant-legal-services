@@ -179,3 +179,30 @@ test('non-canonical and impossible UTC timestamps are rejected', () => {
     assert.equal(result.reason_code, REASONS.INVALID_INPUT);
   }
 });
+
+test('verification can advance only the exact frozen candidate hash', () => {
+  const candidate = 'e'.repeat(64);
+  const s = state({ current_state: 'VERIFYING', state_version: 7 });
+  const r = request({ expected_state_version: 7, target_state: 'REVIEWING',
+    candidate_hash: candidate, evidence_refs: ['synthetic://checks/pass'] });
+  const guards = { all_required_checks_passed: true, exact_candidate_revision_verified: true,
+    candidate_hash_matches: true };
+  const ok = plan(s, r, facts({ guards, verified_candidate_hash: candidate }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const mismatch = plan(s, r, facts({ guards, verified_candidate_hash: 'f'.repeat(64) }));
+  assert.equal(mismatch.reason_code, REASONS.GUARD_FAILED);
+});
+test('DELIVERABLE requires a distinct reviewer and exact candidate evidence', () => {
+  const candidate = 'e'.repeat(64);
+  const s = state({ current_state: 'REVIEWING', state_version: 8 });
+  const r = request({ expected_state_version: 8, target_state: 'DELIVERABLE',
+    candidate_hash: candidate, evidence_refs: ['synthetic://review/pass'] });
+  const guards = { independent_review_passed: true, reviewer_identity_distinct: true,
+    evidence_complete: true, destination_permitted: true,
+    exact_candidate_revision_verified: true, candidate_hash_matches: true };
+  const ok = plan(s, r, facts({ guards, verified_candidate_hash: candidate }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const sameReviewer = plan(s, r, facts({ guards: { ...guards, reviewer_identity_distinct: false },
+    verified_candidate_hash: candidate }));
+  assert.equal(sameReviewer.reason_code, REASONS.GUARD_FAILED);
+});
