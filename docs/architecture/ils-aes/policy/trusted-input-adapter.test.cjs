@@ -490,6 +490,25 @@ test('approval and key revocation reject non-canonical identifiers', () => {
   });
 });
 
+test('separate synthetic ledger instances do not share approval replay state', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const firstLedger = createSyntheticApprovalLedger();
+  const secondLedger = createSyntheticApprovalLedger();
+  assert.equal(firstLedger.consume(verified, f.context.now).accepted, true);
+  assert.equal(secondLedger.consume(verified, f.context.now).accepted, true);
+});
+
+test('revocation in one synthetic ledger does not propagate to another instance', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const firstLedger = createSyntheticApprovalLedger();
+  const secondLedger = createSyntheticApprovalLedger();
+  firstLedger.revokeKey(verified.keyId);
+  assert.equal(firstLedger.consume(verified, f.context.now).reason, 'APPROVAL_REVOKED');
+  assert.equal(secondLedger.consume(verified, f.context.now).accepted, true);
+});
+
 test('revocation blocks consumption and later use', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
