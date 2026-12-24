@@ -548,3 +548,10 @@ Latest verified PR head at this checkpoint: `fc83772cbac8ffe409d373cdf923c3ab7ba
 - Coverage includes path traversal and reserved-name rejection, deny-overrides-allow, simulated symlink escape and loop denial, workspace/task/source binding, operation allowlist, lease/expiry/kill-switch checks, path-scope attenuation, file/byte quotas, create/update semantics, idempotent replay/conflict and destruction.
 - This proves only the synthetic in-memory adapter contract. The capability is caller-supplied and unauthenticated; no host filesystem, OS sandbox, real workload identity, lease authority, durable replay store or external side-effect sink is implemented.
 - PR #483 remains Draft/open/unmerged. No runtime activation, production/TEST integration, UPI/payment change or deployment occurred.
+
+
+## Synthetic IPC envelope verifier
+
+Added `policy/ipc-envelope.cjs`, `policy/ipc-envelope.test.cjs` and `policy/ipc-envelope-implementation-prototype.md`. The verifier checks strict duplicate-key-safe serialized frames, exact schemas, Ed25519 signature over domain-separated canonical payload, issuer/key/audience/environment binding, adapter/evaluator/session/channel-binding equality, task/policy digest and operation-scope binding, canonical UTC expiry/max TTL, and process-local replay/conflicting-replay rejection. Verified results are opaque process-local branded objects. Offline CI now includes the IPC suite.
+
+Critical limitation: authority and channel inputs are caller-supplied fixtures; the verifier does not authenticate the transport, pin a real trust root, establish workload identity, use a TLS exporter, or provide durable cross-process replay/revocation ordering. It is not a live IPC boundary and MUST NOT authorize the real evaluator. Exact-head CI is pending for this new code.
