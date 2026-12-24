@@ -453,6 +453,23 @@ test('canonicalization enforces total string-byte and collection limits', () => 
   assert.throws(() => canonicalize(new Array(100001).fill(0)), /JSON_COLLECTION_LIMIT_EXCEEDED/);
 });
 
+test('canonicalization byte limit counts JSON escaping expansion', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  const escapedExpansion = '\\u0000'.repeat(700000);
+  assert.throws(() => canonicalize({ payload: escapedExpansion }), /JSON_SIZE_LIMIT_EXCEEDED/);
+});
+
+test('canonicalization treats prototype-sensitive keys as inert own data', () => {
+  const { canonicalize, parseJsonNoDuplicateKeys } = require('./trusted-input-adapter.cjs');
+  const input = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}');
+  const encoded = canonicalize(input);
+  const parsed = parseJsonNoDuplicateKeys(encoded);
+  assert.equal(Object.prototype.polluted, undefined);
+  assert.equal(Object.hasOwn(parsed, '__proto__'), true);
+  assert.equal(Object.hasOwn(parsed, 'constructor'), true);
+  assert.equal(Object.prototype.polluted, undefined);
+});
+
 test('canonicalization enforces aggregate node limit across nested values', () => {
   const { canonicalize } = require('./trusted-input-adapter.cjs');
   const value = new Array(50001).fill(null).map(() => [null]);
