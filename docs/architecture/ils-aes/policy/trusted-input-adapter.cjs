@@ -892,7 +892,9 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
     if (envelope.schema_version !== '1.0.0' || envelope.algorithm !== SIGNATURE_ALGORITHM ||
         envelope.decision !== 'APPROVE' || typeof envelope.approval_id !== 'string' || !envelope.approval_id ||
         typeof envelope.approver_principal_id !== 'string' || !envelope.approver_principal_id ||
+        envelope.approver_principal_id !== envelope.approver_principal_id.trim() ||
         typeof envelope.approver_role !== 'string' || !envelope.approver_role ||
+        envelope.approver_role !== envelope.approver_role.trim() ||
         typeof envelope.key_id !== 'string' || !envelope.key_id ||
         typeof envelope.nonce !== 'string' || !envelope.nonce ||
         !/^[a-f0-9]{64}$/.test(envelope.task_sha256) ||
