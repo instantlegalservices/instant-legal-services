@@ -647,19 +647,38 @@ function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
     }
   }
   let previousHash = '0'.repeat(64);
+  const replayed = new Map();
   for (const entry of snapshot.history) {
     if (!entry || typeof entry !== 'object' || typeof entry.entryHash !== 'string') {
       return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
     }
     const { entryHash, ...body } = entry;
     const expected = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
-    if (body.previousHash !== previousHash || entryHash !== expected) {
+    if (body.previousHash !== previousHash || entryHash !== expected ||
+        typeof body.policyId !== 'string' || !body.policyId ||
+        !body.previous || !body.next ||
+        body.previous.policyId !== body.policyId || body.next.policyId !== body.policyId ||
+        !Number.isSafeInteger(body.previous.sequence) || body.previous.sequence < 0 ||
+        !Number.isSafeInteger(body.next.sequence) || body.next.sequence !== body.previous.sequence + 1 ||
+        typeof body.next.version !== 'string' || !/^[a-f0-9]{64}$/.test(body.next.digest)) {
       return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
     }
+    const last = replayed.get(body.policyId);
+    if (last && canonicalize(last) !== canonicalize(body.previous)) {
+      return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+    }
+    replayed.set(body.policyId, body.next);
     previousHash = entryHash;
   }
   if (snapshot.historyHead !== previousHash) {
     return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+  }
+  for (const [policyId, finalRecord] of replayed) {
+    const stateRecord = snapshot.state[policyId];
+    if (!stateRecord || stateRecord.sequence !== finalRecord.sequence ||
+        stateRecord.version !== finalRecord.version || stateRecord.digest !== finalRecord.digest) {
+      return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+    }
   }
   return Object.freeze({ valid: true, historyEntries: snapshot.history.length, historyHead: previousHash });
 }
