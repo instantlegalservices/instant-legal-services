@@ -96,8 +96,8 @@ test('PostgreSQL smoke harness verifies default-deny RLS as a non-owner role', (
 test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
   const opens = smoke.match(/\bdo \$\$/gi) || [];
   const closes = smoke.match(/^\$\$;$/gm) || [];
-  assert.equal(opens.length, 3);
-  assert.equal(closes.length, 3);
+  assert.equal(opens.length, 4);
+  assert.equal(closes.length, 4);
   assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
 });
 
@@ -129,4 +129,32 @@ test('control state prevents direct stop clearing, generation rollback and singl
   assert.match(smoke, /POLICY_GENERATION_ROLLBACK_ACCEPTED/);
   assert.match(smoke, /KILL_SWITCH_CLEAR_ACCEPTED/);
   assert.match(smoke, /CONTROL_STATE_DELETE_ACCEPTED/);
+});
+
+test('atomic claim procedure locks stop state and claims one eligible task with SKIP LOCKED', () => {
+  assert.match(sql, /create function ils_aes_control\.claim_next_task/i);
+  assert.match(sql, /for share/i);
+  assert.match(sql, /limit 1\s+for update skip locked/i);
+  assert.match(sql, /kill_switch_active/i);
+  assert.match(sql, /minimum_policy_generation/i);
+  assert.match(sql, /current_lease_epoch = v_epoch/i);
+  assert.match(sql, /state_version = v_next_version/i);
+  assert.match(sql, /revoke all on function ils_aes_control\.claim_next_task[\s\S]*?from public/i);
+  assert.doesNotMatch(sql, /security definer/i);
+});
+test('claim idempotency serializes duplicate worker keys and never persists raw lease token', () => {
+  assert.match(sql, /create table ils_aes_control\.claim_idempotency/i);
+  assert.match(sql, /pg_advisory_xact_lock/i);
+  assert.match(sql, /ILS_AES_CLAIM_IDEMPOTENCY_CONFLICT/i);
+  assert.match(sql, /REPLAY_TOKEN_NOT_RETAINED/i);
+  assert.match(sql, /token_digest bytea/i);
+  assert.match(smoke, /CLAIM_REPLAY_CREATED_SECOND_LEASE/i);
+  assert.match(smoke, /CLAIM_IDEMPOTENCY_CONFLICT_ACCEPTED/i);
+});
+test('PostgreSQL smoke validates stopped claim, successful atomic claim and replay', () => {
+  assert.match(smoke, /CLAIM_IGNORED_ACTIVE_KILL_SWITCH/i);
+  assert.match(smoke, /ATOMIC_CLAIM_RESULT_INVALID/i);
+  assert.match(smoke, /ATOMIC_CLAIM_DID_NOT_COMMIT_ONCE/i);
+  assert.match(smoke, /CLAIM_IDEMPOTENT_REPLAY_INVALID/i);
+  assert.match(smoke, /alter table ils_aes_control\.control_state disable trigger/i);
 });
