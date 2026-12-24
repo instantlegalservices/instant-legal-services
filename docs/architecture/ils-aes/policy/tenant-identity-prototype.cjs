@@ -192,7 +192,21 @@ function createSyntheticTenantNonceLedger(options = {}) {
     return Object.freeze({ consumed: true, reason: 'TENANT_NONCE_ACCEPTED' });
   }
 
-  return Object.freeze({ consume, get size() { return consumed.size; } });
+  function authorizeAndConsume(attestation, membershipRecords, now) {
+    // Synchronous process-local critical section: no await, callback or external
+    // side effect occurs between membership revalidation and nonce consumption.
+    const membership = revalidateSyntheticTenantMembership(attestation, membershipRecords, now);
+    if (!membership.authorized) {
+      return Object.freeze({ authorized: false, reason: membership.reason });
+    }
+    const nonce = consume(attestation, now);
+    if (!nonce.consumed) {
+      return Object.freeze({ authorized: false, reason: nonce.reason });
+    }
+    return Object.freeze({ authorized: true, reason: 'TENANT_AUTHORIZED_NONCE_CONSUMED' });
+  }
+
+  return Object.freeze({ consume, authorizeAndConsume, get size() { return consumed.size; } });
 }
 
 
