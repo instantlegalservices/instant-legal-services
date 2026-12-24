@@ -13,6 +13,8 @@ declare
   v_digest bytea := decode(repeat('a', 64), 'hex');
   v_now timestamptz := clock_timestamp();
   v_failed boolean := false;
+  v_rls_count integer := 0;
+  v_policy_count integer := 0;
 begin
   -- Fail-closed singleton must exist and be active on first initialization.
   if (select count(*) from ils_aes_control.control_state) <> 1 then
@@ -21,6 +23,22 @@ begin
   if not (select kill_switch_active from ils_aes_control.control_state where singleton) then
     raise exception 'CONTROL_STATE_NOT_FAIL_CLOSED';
   end if;
+
+  -- Every protected table must have RLS enabled; no permissive policy may
+  -- accidentally be introduced before an independently reviewed auth design.
+  select count(*) into v_rls_count
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'ils_aes_control'
+     and c.relkind = 'r'
+     and c.relname in ('control_state','tasks','task_events','task_idempotency','task_leases')
+     and c.relrowsecurity;
+  if v_rls_count <> 5 then raise exception 'RLS_NOT_ENABLED_ON_ALL_TABLES'; end if;
+
+  select count(*) into v_policy_count
+    from pg_policies
+   where schemaname = 'ils_aes_control';
+  if v_policy_count <> 0 then raise exception 'UNREVIEWED_RLS_POLICY_PRESENT'; end if;
 
   insert into ils_aes_control.tasks (
     task_id, tenant_id, task_hash, source_revision, policy_generation, state,
@@ -82,6 +100,24 @@ begin
     end if;
   end;
   if not v_failed then raise exception 'EVENT_MUTATION_ACCEPTED'; end if;
+
+  -- Composite tenant/task foreign keys must reject cross-tenant event linkage.
+  v_failed := false;
+  begin
+    insert into ils_aes_control.task_events (
+      event_id, tenant_id, task_id, previous_version, next_version,
+      event_type, actor_principal, reason_code, command_digest,
+      event_payload, event_digest
+    ) values (
+      '77777777-7777-4777-8777-777777777777',
+      '88888888-8888-4888-8888-888888888888', v_task, -1, 0,
+      'CROSS_TENANT_EVENT', 'ci:postgres-smoke', 'EXPECTED_REJECT',
+      v_digest, '{}'::jsonb, v_digest
+    );
+  exception when foreign_key_violation then
+    v_failed := true;
+  end;
+  if not v_failed then raise exception 'CROSS_TENANT_EVENT_ACCEPTED'; end if;
 
   -- Idempotency primary key must reject duplicate tenant/task/key.
   v_failed := false;
