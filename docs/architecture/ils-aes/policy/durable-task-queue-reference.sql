@@ -694,3 +694,148 @@ $$;
 revoke all on function ils_aes_control.renew_task_lease(
   uuid, uuid, uuid, text, bytea, bigint, uuid, bytea, bytea, interval
 ) from public;
+
+
+-- Successful lease renewals have a durable idempotency receipt. This ledger is
+-- separate from task_idempotency (which is task-command scoped) and is keyed
+-- by the worker principal plus caller-persisted renewal key. The request digest
+-- is caller-supplied and compared, not independently recomputed by this SQL.
+create table ils_aes_control.lease_renewal_idempotency (
+  worker_principal text not null check (length(worker_principal) between 1 and 256),
+  idempotency_key text not null check (length(idempotency_key) between 1 and 128),
+  request_digest bytea not null check (octet_length(request_digest) = 32),
+  tenant_id uuid not null,
+  task_id uuid not null,
+  lease_id uuid not null,
+  expected_fencing_epoch bigint not null check (expected_fencing_epoch > 0),
+  event_id uuid not null,
+  command_digest bytea not null check (octet_length(command_digest) = 32),
+  event_digest bytea not null check (octet_length(event_digest) = 32),
+  lease_ttl interval not null check (lease_ttl between interval '1 second' and interval '15 minutes'),
+  renewal_status text not null check (renewal_status = 'RENEWED'),
+  lease_expires_at timestamptz not null,
+  task_state_version bigint not null check (task_state_version > 0),
+  created_at timestamptz not null default clock_timestamp(),
+  primary key (worker_principal, idempotency_key),
+  foreign key (tenant_id, task_id, lease_id)
+    references ils_aes_control.task_leases (tenant_id, task_id, lease_id)
+    on delete restrict,
+  foreign key (task_id, event_id)
+    references ils_aes_control.task_events (task_id, event_id)
+    on delete restrict
+);
+
+alter table ils_aes_control.lease_renewal_idempotency enable row level security;
+
+-- Idempotent renewal wrapper: serialize a worker key before entering the
+-- existing control -> task -> lease lock order. A successful renewal and its
+-- replay receipt commit in the same transaction. Only successful mutations
+-- are memoized; non-mutating HOLD/NOT_CURRENT results may be retried later.
+create function ils_aes_control.renew_task_lease_idempotent(
+  p_tenant_id uuid,
+  p_task_id uuid,
+  p_lease_id uuid,
+  p_worker_principal text,
+  p_token_digest bytea,
+  p_expected_fencing_epoch bigint,
+  p_idempotency_key text,
+  p_request_digest bytea,
+  p_event_id uuid,
+  p_command_digest bytea,
+  p_event_digest bytea,
+  p_lease_ttl interval
+)
+returns table (
+  renewal_status text,
+  renewed_task_id uuid,
+  renewed_tenant_id uuid,
+  renewed_lease_id uuid,
+  fencing_epoch bigint,
+  lease_expires_at timestamptz,
+  task_state_version bigint,
+  replayed boolean
+)
+language plpgsql
+as $$
+declare
+  v_existing record;
+  v_renewal record;
+begin
+  if p_tenant_id is null or p_task_id is null or p_lease_id is null
+     or p_worker_principal is null
+     or length(p_worker_principal) not between 1 and 256
+     or p_token_digest is null or octet_length(p_token_digest) <> 32
+     or p_expected_fencing_epoch is null or p_expected_fencing_epoch < 1
+     or p_idempotency_key is null
+     or length(p_idempotency_key) not between 1 and 128
+     or p_request_digest is null or octet_length(p_request_digest) <> 32
+     or p_event_id is null
+     or p_command_digest is null or octet_length(p_command_digest) <> 32
+     or p_event_digest is null or octet_length(p_event_digest) <> 32
+     or p_lease_ttl is null
+     or p_lease_ttl < interval '1 second'
+     or p_lease_ttl > interval '15 minutes' then
+    raise exception 'ILS_AES_RENEW_IDEMPOTENCY_INPUT_INVALID';
+  end if;
+
+  -- Hash collisions only serialize unrelated keys; they cannot merge their
+  -- ledger identities because the table primary key remains authoritative.
+  perform pg_advisory_xact_lock(hashtextextended(
+    p_worker_principal || ':' || p_idempotency_key, 0
+  ));
+
+  select * into v_existing
+    from ils_aes_control.lease_renewal_idempotency
+   where worker_principal = p_worker_principal
+     and idempotency_key = p_idempotency_key;
+
+  if found then
+    if v_existing.request_digest <> p_request_digest
+       or v_existing.tenant_id <> p_tenant_id
+       or v_existing.task_id <> p_task_id
+       or v_existing.lease_id <> p_lease_id
+       or v_existing.expected_fencing_epoch <> p_expected_fencing_epoch
+       or v_existing.event_id <> p_event_id
+       or v_existing.command_digest <> p_command_digest
+       or v_existing.event_digest <> p_event_digest
+       or v_existing.lease_ttl <> p_lease_ttl then
+      raise exception 'ILS_AES_RENEW_IDEMPOTENCY_CONFLICT';
+    end if;
+
+    return query select 'REPLAY'::text, v_existing.task_id, v_existing.tenant_id,
+      v_existing.lease_id, v_existing.expected_fencing_epoch,
+      v_existing.lease_expires_at, v_existing.task_state_version, true;
+    return;
+  end if;
+
+  select * into v_renewal from ils_aes_control.renew_task_lease(
+    p_tenant_id, p_task_id, p_lease_id, p_worker_principal,
+    p_token_digest, p_expected_fencing_epoch, p_event_id,
+    p_command_digest, p_event_digest, p_lease_ttl
+  );
+
+  if v_renewal.renewal_status = 'RENEWED' then
+    insert into ils_aes_control.lease_renewal_idempotency (
+      worker_principal, idempotency_key, request_digest,
+      tenant_id, task_id, lease_id, expected_fencing_epoch,
+      event_id, command_digest, event_digest, lease_ttl,
+      renewal_status, lease_expires_at, task_state_version
+    ) values (
+      p_worker_principal, p_idempotency_key, p_request_digest,
+      p_tenant_id, p_task_id, p_lease_id, p_expected_fencing_epoch,
+      p_event_id, p_command_digest, p_event_digest, p_lease_ttl,
+      v_renewal.renewal_status, v_renewal.lease_expires_at,
+      v_renewal.task_state_version
+    );
+  end if;
+
+  return query select v_renewal.renewal_status, v_renewal.renewed_task_id,
+    v_renewal.renewed_tenant_id, v_renewal.renewed_lease_id,
+    v_renewal.fencing_epoch, v_renewal.lease_expires_at,
+    v_renewal.task_state_version, false;
+end;
+$$;
+
+revoke all on function ils_aes_control.renew_task_lease_idempotent(
+  uuid, uuid, uuid, text, bytea, bigint, text, bytea, uuid, bytea, bytea, interval
+) from public;
