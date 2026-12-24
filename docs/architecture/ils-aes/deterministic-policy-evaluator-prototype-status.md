@@ -114,6 +114,13 @@ A call-site audit found that object-value recursion initially failed to propagat
 Latest implementation/test commits: `503dc0a655052e13cf0e99706acf271501b713a9`, `533f2ab9d715342b864eaf87384a89a9621686e1`, `4d997fd1022aa2c9fc75c4c626b03f9d57d03e37`, `9b6653b0620624258f691c795971745e71eb1e93`. The suite currently contains 122 declared tests; this count is source inspection only, not an execution result. Exact-head CI remains pending/unobserved.
 
 
+## Trusted signing-key registry and parser hardening
+
+A further verifier audit found that caller-supplied signing-key registries and individual key records were inspected with property-descriptor operations without first rejecting Proxy objects. This could allow attacker-controlled traps to execute during approval, policy, or checkpoint verification. The adapter now rejects Proxy-backed registry containers at all three verifier entry points and rejects Proxy-backed key records in the shared own-data-record reader. Added regression coverage confirms approval verification rejects a Proxy registry and Proxy key record without executing traps.
+
+The duplicate-key JSON parser now also enforces a 100,000-value aggregate node limit in addition to its 1 MiB input and depth-64 limits, with a regression test for node exhaustion. Current source has 125 declared tests; this is a source count, not evidence that tests executed. Latest code/test commits: `0d075c60ecfac5772571a4ce65ad40e4f1c9b088`, `4ba6b65a3f679c21b075618f229dbab82e2f36e1`, `15b718cc10c6ec70d86094f6e3df699aa1d2944c`, `43e064fe3f044cf6603027f70208fb2dc21238a1`, `7fbdb04e34b73428a0915c75d41430db64218da4`. Exact-head CI remains pending/unobserved.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
