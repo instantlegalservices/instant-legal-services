@@ -99,7 +99,7 @@ function createSyntheticLeaseAuthority(configBytes) {
         worker_id: state.worker_id, decision_id: state.decision_id,
         operations: Object.freeze([...state.operations]),
         allowed_paths: Object.freeze([...state.allowed_paths]),
-        epoch, stop_generation, issued_at: state.issued_at, expires_at: state.expires_at
+        epoch, stop_generation: stopGeneration, issued_at: state.issued_at, expires_at: state.expires_at
       })
     });
   }
