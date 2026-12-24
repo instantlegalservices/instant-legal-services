@@ -204,3 +204,10 @@ A separate trust-boundary review confirms `verifySyntheticSignedCheckpoint()` ca
 A further design audit identified that the existing contract named atomic witness advancement and revocation ordering but did not spell out a single durable acceptance linearization point. Added a required protocol specifying an authoritative witness/policy record, key-status generation, serializable compare-and-advance, unique checkpoint acceptance identity, exact retry reconciliation, UNKNOWN/HOLD handling, stale coordinator fencing and stale-backup recovery. Added explicit race/failure test matrix for competing checkpoints, key revocation/rotation, response loss, ID reuse, failover and authority outage. This is a design requirement only; no durable store or runtime implementation is claimed.
 
 Contract update commit: f257ec79e4d2dc7f285d6fc311c28311a2486e39. Exact-head CI pending.
+
+
+## Synthetic concurrent checkpoint transition tests
+
+Added two deterministic concurrency regressions to the existing restart-aware in-memory coordinator harness: (1) two clients concurrently proposing the same next sequence with distinct idempotency keys must yield exactly one accepted transition and one `POLICY_CAS_CONFLICT`; (2) two clients concurrently submitting the exact same proposal and idempotency key must yield one original acceptance plus one idempotent reconciliation, with identical entry hash and exactly one history entry. These tests exercise the current single-process serialized synthetic coordinator only. They do not establish cross-process linearizability, durable checkpoint acceptance, key-revocation ordering, or external side-effect atomicity.
+
+Test commit: `213754f3cf3e7b28cca42d7ee1e96394f1bc14b2`. Exact-head CI pending.
