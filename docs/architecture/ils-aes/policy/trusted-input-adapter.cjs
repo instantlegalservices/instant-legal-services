@@ -889,8 +889,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
       'approver_role', 'task_id', 'task_sha256', 'source_revision', 'environment', 'operations',
       'resource_scope', 'decision', 'issued_at', 'expires_at', 'nonce', 'signature'];
     if (required.some(k => !Object.hasOwn(envelope, k))) return hold('APPROVAL_FIELDS_MISSING');
-    if (Reflect.ownKeys(envelope).length !== required.length ||
-        required.some(k => !Object.hasOwn(envelope, k))) return hold('APPROVAL_FORMAT_INVALID');
+    if (Reflect.ownKeys(envelope).length !== required.length) return hold('APPROVAL_FORMAT_INVALID');
     if (envelope.schema_version !== '1.0.0' || envelope.algorithm !== SIGNATURE_ALGORITHM ||
         envelope.decision !== 'APPROVE' || typeof envelope.approval_id !== 'string' || !envelope.approval_id ||
         typeof envelope.approver_principal_id !== 'string' || !envelope.approver_principal_id ||
