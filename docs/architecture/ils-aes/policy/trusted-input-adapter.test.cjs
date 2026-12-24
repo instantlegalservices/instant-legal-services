@@ -380,6 +380,18 @@ test('duplicate operation requests with the same key and digest execute exactly 
   assert.equal(results.filter(x => x.idempotent === true).length, 31);
 });
 
+test('commit boundary rejects approval scope drift before invoking the effect', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let effects = 0;
+  const drifted = { ...f.context, operations: ['read', 'update_file'] };
+  const result = ledger.commitUse(verified, drifted, 'scope-drift-operation', { type: 'write', resource: 'out-of-scope' }, () => { effects += 1; });
+  assert.equal(result.reason, 'APPROVAL_SCOPE_MISMATCH');
+  assert.equal(effects, 0);
+});
+
 test('operation idempotency key cannot be reused for a different digest', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
