@@ -1,0 +1,113 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { planTransition, REASONS } = require('./task-state-machine.cjs');
+
+const taskHash = 'a'.repeat(64);
+const sourceRevision = 'b'.repeat(64);
+const expiry = '2027-01-01T00:00:00Z';
+
+function state(overrides = {}) {
+  return {
+    schema_version: '1.0.0', task_id: 'task-001', task_hash: taskHash,
+    source_revision: sourceRevision, current_state: 'RECEIVED', state_version: 0,
+    expires_at: expiry, retry_count: 0, max_retries: 2, max_changed_files: 3,
+    idempotency_records: [], ...overrides
+  };
+}
+function request(overrides = {}) {
+  return {
+    task_id: 'task-001', expected_state_version: 0, target_state: 'NORMALIZED',
+    idempotency_key: 'idem-001', actor_id: 'control-plane-test',
+    reason_code: 'INPUT_NORMALIZED', evidence_refs: ['synthetic://evidence/input'],
+    ...overrides
+  };
+}
+function facts(overrides = {}) {
+  return {
+    now: '2026-12-25T12:00:00Z', source_revision: sourceRevision,
+    policy_outcome: 'NOT_APPLICABLE', policy_task_hash: taskHash,
+    authorization_expires_at: expiry,
+    guards: { envelope_parsed: true, untrusted_content_labeled: true, sensitive_data_screened: true },
+    ...overrides
+  };
+}
+function plan(s = state(), r = request(), f = facts()) {
+  return planTransition(JSON.stringify(s), JSON.stringify(r), JSON.stringify(f));
+}
+
+test('valid guarded transition increments exactly one state version', () => {
+  const result = plan();
+  assert.equal(result.outcome, 'PLANNED');
+  assert.equal(result.next_state.current_state, 'NORMALIZED');
+  assert.equal(result.next_state.state_version, 1);
+  assert.equal(result.event.previous_version, 0);
+  assert.equal(result.event.next_version, 1);
+});
+test('same idempotency key and same command replays without another version increment', () => {
+  const first = plan();
+  const replayState = first.next_state;
+  const replay = plan(replayState, request(), facts());
+  assert.equal(replay.outcome, 'REPLAY');
+  assert.equal(replay.next_state.state_version, 1);
+  assert.equal(replay.event.event_id, first.event.event_id);
+});
+test('same idempotency key with changed command is rejected', () => {
+  const first = plan();
+  const replay = plan(first.next_state, request({ target_state: 'TRIAGED' }), facts());
+  assert.equal(replay.outcome, 'REJECT');
+  assert.equal(replay.reason_code, REASONS.IDEMPOTENCY_CONFLICT);
+});
+test('stale state version is rejected', () => {
+  const result = plan(state({ state_version: 2 }), request(), facts());
+  assert.equal(result.reason_code, REASONS.VERSION_CONFLICT);
+});
+test('terminal states cannot transition', () => {
+  const result = plan(state({ current_state: 'DELIVERABLE' }), request({ expected_state_version: 0 }), facts());
+  assert.equal(result.reason_code, REASONS.TERMINAL_IMMUTABLE);
+});
+test('unlisted state transition is rejected', () => {
+  const result = plan(state(), request({ target_state: 'DELIVERABLE' }), facts());
+  assert.equal(result.reason_code, REASONS.TRANSITION_NOT_ALLOWED);
+});
+test('normalization requires all input-safety guards', () => {
+  const result = plan(state(), request(), facts({ guards: { envelope_parsed: true, untrusted_content_labeled: true } }));
+  assert.equal(result.reason_code, REASONS.GUARD_FAILED);
+});
+test('authorization requires policy ALLOW bound to exact task hash and expiry', () => {
+  const s = state({ current_state: 'PLANNED', state_version: 3 });
+  const r = request({ expected_state_version: 3, target_state: 'AUTHORIZED' });
+  assert.equal(plan(s, r, facts({ policy_outcome: 'DENY' })).reason_code, REASONS.GUARD_FAILED);
+  assert.equal(plan(s, r, facts({ policy_outcome: 'ALLOW', policy_task_hash: 'c'.repeat(64) })).reason_code, REASONS.TASK_BINDING_MISMATCH);
+  assert.equal(plan(s, r, facts({ policy_outcome: 'ALLOW', authorization_expires_at: '2026-12-26T00:00:00Z' })).reason_code, REASONS.GUARD_FAILED);
+});
+test('trusted cancellation requires worker lease revocation', () => {
+  const result = plan(state(), request({ target_state: 'CANCELLED' }),
+    facts({ guards: { trusted_cancellation: true, worker_lease_revoked: false } }));
+  assert.equal(result.reason_code, REASONS.GUARD_FAILED);
+});
+test('expiry requires trusted time at or after task expiry', () => {
+  const s = state();
+  assert.equal(plan(s, request({ target_state: 'EXPIRED' }), facts()).reason_code, REASONS.GUARD_FAILED);
+  const result = plan(s, request({ target_state: 'EXPIRED' }), facts({ now: expiry }));
+  assert.equal(result.outcome, 'PLANNED');
+  assert.equal(result.next_state.current_state, 'EXPIRED');
+});
+test('source revision drift blocks transition', () => {
+  const result = plan(state(), request(), facts({ source_revision: 'd'.repeat(64) }));
+  assert.equal(result.reason_code, REASONS.SOURCE_REVISION_MISMATCH);
+});
+test('duplicate JSON keys are rejected before transition planning', () => {
+  const result = planTransition('{"schema_version":"1.0.0","schema_version":"1.0.0"}', '{}', '{}');
+  assert.equal(result.reason_code, REASONS.INVALID_INPUT);
+});
+test('unknown fields are rejected', () => {
+  const result = plan(state(), request({ model_says_approved: true }), facts());
+  assert.equal(result.reason_code, REASONS.INVALID_INPUT);
+});
+test('malformed serialized input fails closed without throwing', () => {
+  const result = planTransition('{bad', '{}', '{}');
+  assert.equal(result.outcome, 'REJECT');
+  assert.equal(result.reason_code, REASONS.INVALID_INPUT);
+});
