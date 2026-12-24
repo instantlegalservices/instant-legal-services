@@ -18,7 +18,7 @@ function request(overrides = {}) {
     schema_version: '1.0.0',
     decision: { outcome: 'ALLOW', decision_id: 'decision-001' },
     task_id: 'task-001', task_hash: taskHash, source_revision: sourceRevision,
-    workspace_id: 'workspace-001', worker_id: 'worker-001',
+    workspace_id: 'workspace-001', workspace_generation: 1, worker_id: 'worker-001',
     operations: ['read', 'analyze'], allowed_paths: ['src'],
     now, expires_at: expires, ...overrides
   });
@@ -59,6 +59,7 @@ test('binds lease to task, hash, revision, workspace, worker and decision', () =
   const a = authority(), lease = issue(a).lease;
   for (const override of [
     { task_id: 'task-other' }, { task_hash: 'c'.repeat(64) },
+    { workspace_generation: 2 },
     { source_revision: 'd'.repeat(40) }, { workspace_id: 'workspace-other' },
     { worker_id: 'worker-other' }, { decision_id: 'decision-other' }
   ]) assert.notEqual(verify(a, lease, override).outcome, 'ALLOW');
@@ -100,6 +101,7 @@ test('rejects duplicate keys and unknown fields', () => {
 test('rejects caller-tampered lease metadata and fencing generation', () => {
   const a = authority(), lease = issue(a).lease;
   assert.equal(verify(a, lease, { epoch: lease.epoch + 1 }).reason_code, 'LEASE_METADATA_MISMATCH');
+  assert.equal(verify(a, lease, { workspace_generation: 2 }).reason_code, 'LEASE_METADATA_MISMATCH');
   assert.equal(verify(a, lease, { allowed_paths: ['.'] }).reason_code, 'LEASE_METADATA_MISMATCH');
   assert.equal(verify(a, lease, { stop_generation: lease.stop_generation + 1 }).reason_code, 'LEASE_METADATA_MISMATCH');
 });
