@@ -366,3 +366,24 @@ test('nonce ledger configuration rejects proxies, null and unknown options', () 
   assert.throws(() => createSyntheticTenantNonceLedger({ maxEntries: 2, eviction: true }),
     /TENANT_NONCE_LEDGER_OPTIONS_INVALID/);
 });
+
+
+test('trusted workload identity contract remains provider-neutral and explicitly design-only', () => {
+  const contract = fs.readFileSync(path.join(__dirname, 'trusted-workload-identity-tenant-authorization-contract.md'), 'utf8');
+  assert.match(contract, /DESIGN \/ REVIEW ARTIFACT ONLY — NOT IMPLEMENTED, NOT DEPLOYED/);
+  assert.match(contract, /No provider is selected in this contract/i);
+  assert.match(contract, /caller-supplied p_worker_principal and p_tenant_id are untrusted/i);
+  assert.match(contract, /A caller-set PostgreSQL GUC is not authenticated context/i);
+  assert.match(contract, /Keep all six queue tables RLS-enabled with no permissive policies and no application grants/i);
+  assert.match(contract, /membership revocation racing with claim/i);
+  assert.match(contract, /Connection-pool reuse/i);
+  assert.match(contract, /zero side effect/i);
+  assert.match(contract, /does not authenticate a workload/i);
+});
+
+test('synthetic tenant identity prototype is not promoted to a live trust authority', () => {
+  const contract = fs.readFileSync(path.join(__dirname, 'trusted-workload-identity-tenant-authorization-contract.md'), 'utf8');
+  assert.match(contract, /Provider selection and threat-model review are explicit prerequisites/i);
+  assert.match(contract, /This document does not authenticate a workload/i);
+  assert.match(contract, /independent security review/i);
+});
