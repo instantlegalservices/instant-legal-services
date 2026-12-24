@@ -459,6 +459,25 @@ test('ambiguous effect failure is held and never blindly re-executed', () => {
   assert.equal(attempts, 1);
 });
 
+test('failure before the synthetic effect returns HOLD and does not retry blindly', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let attempts = 0;
+  let effects = 0;
+  const effect = () => {
+    attempts += 1;
+    throw new Error('simulated failure before effect');
+  };
+  const first = ledger.commitUse(verified, f.context, 'pre-effect-failure', { type: 'write', resource: 'not-applied' }, effect);
+  const retry = ledger.commitUse(verified, f.context, 'pre-effect-failure', { type: 'write', resource: 'not-applied' }, () => { effects += 1; });
+  assert.equal(first.reason, 'OPERATION_OUTCOME_UNKNOWN');
+  assert.equal(retry.reason, 'OPERATION_OUTCOME_UNKNOWN');
+  assert.equal(attempts, 1);
+  assert.equal(effects, 0);
+});
+
 test('operation commit rejects malformed idempotency, digest and effect inputs', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
