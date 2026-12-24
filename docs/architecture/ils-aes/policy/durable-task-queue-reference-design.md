@@ -63,3 +63,10 @@ A review found that a singleton control-state table with a `CHECK (singleton)` c
 Added `durable-task-queue-postgres-smoke.sql` and a separate CI job named `PostgreSQL reference schema smoke test (disposable only)`. The job starts a disposable PostgreSQL 16.6 CI service, applies the reference schema only to its ephemeral `ils_aes_ci` database, and checks fail-closed singleton seeding, valid task/event/idempotency/lease inserts, duplicate event-version rejection, append-only event mutation rejection, duplicate idempotency rejection and duplicate fencing-epoch rejection. All fixture rows are rolled back.
 
 This is a real PostgreSQL DDL/constraint/trigger smoke test, but it is NOT a concurrency or distributed-systems test. It does not validate `FOR UPDATE SKIP LOCKED` claim procedures because no production claim/transition functions are defined. It does not test replication, failover, crash recovery or stale-worker sink fencing. The PostgreSQL service exists only within CI and no Supabase or production environment is contacted.
+
+
+### Additional PostgreSQL assertions
+
+The disposable smoke harness now also checks PostgreSQL catalog state: all five protected tables must have row-level security enabled, and no RLS policies may exist yet. This deliberately validates the fail-closed posture rather than inventing tenant policies before a trusted principal-to-tenant identity model exists. It also attempts a cross-tenant event-to-task association and requires the composite foreign key to reject it.
+
+Important limitation: the smoke job connects as the disposable database owner, which bypasses RLS. The catalog checks prove RLS is enabled and no policies exist; they do NOT prove end-user isolation or test a non-owner application role. That requires a separately designed principal/tenant mapping and role-specific integration tests. No grants or RLS policies are introduced by this test.
