@@ -68,8 +68,9 @@ UPI/payment processing is explicitly out of scope. Existing ILS UPI payment func
 
 - Queue claim, reclaim and renewal are reference SQL only; their worker/tenant parameters are not authenticated.
 - Renewal retry behavior has disposable PostgreSQL evidence for duplicate event-ID rollback, but no dedicated renewal idempotency ledger.
-- No sink adapter, protected target, provider integration, sink-local fencing floor, effect receipt ledger or real downstream mutation is implemented or selected.
-- The current CI proves queue/reference behavior only. It does not prove B4.
+- A synthetic same-process wrapper now composes the in-memory lease authority with a private in-memory workspace (`fenced-workspace-sink.cjs`). It verifies current lease state immediately before the workspace mutation without an asynchronous yield and tests revocation, stop, expiry, scope, replay and changed-payload denial.
+- This is not a durable or independent sink: no real protected target, provider integration, sink-local persistent fencing floor, authenticated principal, independent receipt ledger, cross-process transaction or restore/failover proof exists.
+- CI validates only the synthetic linearization demonstration and the queue reference suite. It does not prove G1-B4 for any real sink.
 - G1-B4 and G1-B6 remain OPEN / HOLD. All six G1 blockers remain conjunctive.
 
 ## Exit criteria before implementation
