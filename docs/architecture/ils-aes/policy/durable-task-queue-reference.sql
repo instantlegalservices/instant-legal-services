@@ -385,3 +385,156 @@ revoke all on function ils_aes_control.claim_next_task(
   uuid, text, text, bytea, uuid, uuid, bytea, bytea, bytea, interval
 ) from public;
 
+-- Expired-lease recovery fences the old worker before returning the task to
+-- retry, terminal, cancellation or HOLD state. No raw lease token is accepted.
+create function ils_aes_control.reclaim_expired_lease(
+  p_tenant_id uuid,
+  p_task_id uuid,
+  p_actor_principal text,
+  p_event_id uuid,
+  p_command_digest bytea,
+  p_event_digest bytea,
+  p_retry_backoff interval
+)
+returns table (
+  reclaim_status text,
+  reclaimed_task_id uuid,
+  reclaimed_tenant_id uuid,
+  resulting_state text,
+  new_fencing_epoch bigint,
+  new_state_version bigint,
+  revoked_lease_id uuid
+)
+language plpgsql
+as $
+declare
+  v_control record;
+  v_task record;
+  v_lease record;
+  v_now timestamptz;
+  v_new_epoch bigint;
+  v_new_version bigint;
+  v_result_state text;
+  v_previous_event_digest bytea;
+begin
+  if p_tenant_id is null or p_task_id is null
+     or p_actor_principal is null
+     or length(p_actor_principal) not between 1 and 256
+     or p_event_id is null
+     or p_command_digest is null or octet_length(p_command_digest) <> 32
+     or p_event_digest is null or octet_length(p_event_digest) <> 32
+     or p_retry_backoff is null
+     or p_retry_backoff < interval '0 seconds'
+     or p_retry_backoff > interval '15 minutes' then
+    raise exception 'ILS_AES_RECLAIM_INPUT_INVALID';
+  end if;
+
+  select kill_switch_active, kill_switch_generation, minimum_policy_generation
+    into v_control
+    from ils_aes_control.control_state
+   where singleton = true
+   for share;
+
+  if not found then
+    return query select 'HOLD_CONTROL_STATE_MISSING'::text, p_task_id, p_tenant_id,
+      null::text, null::bigint, null::bigint, null::uuid;
+    return;
+  end if;
+
+  v_now := clock_timestamp();
+
+  select t.* into v_task
+    from ils_aes_control.tasks t
+   where t.tenant_id = p_tenant_id
+     and t.task_id = p_task_id
+     and t.state in ('LEASED', 'RUNNING', 'VERIFYING', 'CANCEL_REQUESTED')
+   for update;
+
+  if not found then
+    return query select 'EMPTY'::text, p_task_id, p_tenant_id,
+      null::text, null::bigint, null::bigint, null::uuid;
+    return;
+  end if;
+
+  select l.* into v_lease
+    from ils_aes_control.task_leases l
+   where l.tenant_id = p_tenant_id
+     and l.task_id = p_task_id
+     and l.fencing_epoch = v_task.current_lease_epoch
+     and l.revoked_at is null
+     and l.expires_at <= v_now
+   order by l.issued_at desc
+   limit 1
+   for update;
+
+  if not found then
+    return query select 'EMPTY'::text, p_task_id, p_tenant_id,
+      null::text, null::bigint, null::bigint, null::uuid;
+    return;
+  end if;
+
+  v_new_epoch := v_task.current_lease_epoch + 1;
+  v_new_version := v_task.state_version + 1;
+
+  if v_task.expires_at <= v_now then
+    v_result_state := 'EXPIRED';
+  elsif v_task.state = 'CANCEL_REQUESTED' then
+    v_result_state := 'CANCELLED';
+  elsif v_task.attempt_count >= v_task.max_attempts then
+    v_result_state := 'FAILED_FINAL';
+  elsif v_control.kill_switch_active
+     or v_task.policy_generation < v_control.minimum_policy_generation then
+    v_result_state := 'HOLD';
+  else
+    v_result_state := 'RETRY_WAIT';
+  end if;
+
+  update ils_aes_control.task_leases
+     set revoked_at = v_now
+   where lease_id = v_lease.lease_id;
+
+  update ils_aes_control.tasks
+     set state = v_result_state,
+         state_version = v_new_version,
+         current_lease_epoch = v_new_epoch,
+         next_attempt_at = case
+           when v_result_state = 'RETRY_WAIT'
+             then least(v_now + p_retry_backoff, expires_at)
+           else next_attempt_at
+         end,
+         updated_at = v_now
+   where tenant_id = p_tenant_id and task_id = p_task_id;
+
+  select event_digest into v_previous_event_digest
+    from ils_aes_control.task_events
+   where tenant_id = p_tenant_id and task_id = p_task_id
+   order by next_version desc
+   limit 1;
+
+  insert into ils_aes_control.task_events (
+    event_id, tenant_id, task_id, previous_version, next_version,
+    event_type, actor_principal, reason_code, command_digest,
+    event_payload, previous_event_digest, event_digest
+  ) values (
+    p_event_id, p_tenant_id, p_task_id, v_task.state_version, v_new_version,
+    'TASK_LEASE_RECLAIMED', p_actor_principal, 'EXPIRED_LEASE_RECLAIMED',
+    p_command_digest,
+    jsonb_build_object('state', v_result_state,
+      'revoked_lease_id', v_lease.lease_id,
+      'previous_fencing_epoch', v_task.current_lease_epoch,
+      'new_fencing_epoch', v_new_epoch,
+      'kill_switch_generation', v_control.kill_switch_generation),
+    v_previous_event_digest, p_event_digest
+  );
+
+  return query select 'RECLAIMED'::text, p_task_id, p_tenant_id,
+    v_result_state, v_new_epoch, v_new_version, v_lease.lease_id;
+end;
+$;
+
+-- No application role can execute this design function until identity,
+-- scheduler authorization and sink-side fencing have been independently reviewed.
+revoke all on function ils_aes_control.reclaim_expired_lease(
+  uuid, uuid, text, uuid, bytea, bytea, interval
+) from public;
+
