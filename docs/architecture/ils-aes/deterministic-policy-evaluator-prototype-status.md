@@ -226,3 +226,8 @@ Added two explicit characterization tests. First, a checkpoint attestation issue
 ## Fresh checkpoint key-rotation verification
 
 Added a generated-Ed25519-key rotation test: with the old checkpoint key marked revoked and the replacement key active for the checkpoint purpose, a checkpoint signed by the old key is rejected as `CHECKPOINT_SIGNING_KEY_UNTRUSTED`, while a checkpoint with the same payload signed by the replacement key verifies. This demonstrates fresh-verification behaviour across a registry rotation only. It does not establish atomic ordering between key-status changes and durable checkpoint acceptance; that remains a gateway/authority requirement. Test commit: `d1dcb0e4dd13468fbf9d777f5e757252741c7102`. Exact-head CI pending.
+
+
+### CI correction for key-rotation test
+
+The first exact-head run after adding the rotation test reported 194 passed and one failed. The failure was in the new test assertion: it expected a `keyId` field that the verifier's documented attestation shape does not expose. The verifier had accepted the replacement-key signature; the test was corrected to assert the returned `verified` flag and checkpoint identity instead. No production implementation behaviour was changed. Correction commit: `37602e6911dd9780a0289aa8351a795b8a25d0a6`. Fresh exact-head CI pending.
