@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {
+  generateSyntheticTenantNonce,
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
   isVerifiedSyntheticTenantAttestation,
@@ -51,6 +52,14 @@ function fixture() {
   }];
   return { envelope, context, issuerRegistry, membershipRecords, pair };
 }
+
+test('tenant assertion nonce generator returns independent 256-bit base64url values', () => {
+  const first = generateSyntheticTenantNonce();
+  const second = generateSyntheticTenantNonce();
+  assert.match(first, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(second, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(first, second);
+});
 
 test('valid signed identity plus current server-side membership produces a verified synthetic attestation', () => {
   const f = fixture();
