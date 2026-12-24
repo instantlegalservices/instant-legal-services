@@ -395,3 +395,8 @@ Added `policy/g1-b1-canonical-attestation-schema-and-cryptographic-verification.
 ## G1-B1 independent oracle and differential conformance — design only
 
 Added `policy/g1-b1-independent-verification-oracle-conformance-and-differential-fuzzing.md`. It defines oracle independence, pinned normative vectors, canonical/crypto/semantic/stateful vector families, intermediate-result differential comparison, grammar-aware and byte-level fuzzing, metamorphic properties, multi-process replay/revocation/rollback schedules, failure classification and closure evidence. No oracle, fuzzer, test key, CI job or runtime integration was created. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 evidence provenance and independent review — design only
+
+Added `policy/g1-b1-security-evidence-provenance-and-independent-review-chain.md`. It defines evidence-bundle identity, deterministic manifest/digest coverage, build/test provenance binding, artifact custody, signer separation, reviewer independence, monotonic chain-of-custody states, revocation/incident handling, 26 failure cases and independent reproduction criteria. No evidence service, signer, storage, CI workflow, credential or reviewer authority was provisioned. G1-B1 remains OPEN / HOLD.
