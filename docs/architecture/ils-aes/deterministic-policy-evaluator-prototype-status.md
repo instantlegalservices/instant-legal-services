@@ -597,3 +597,10 @@ These are source-level contract checks only, not SQL parsing or PostgreSQL concu
 The prior latest-head offline workflow passed on `852b8bc86caf04b9e0a79c3cd12e9a8679eb2bbb` (run `51651120812`). Added `policy/durable-task-queue-postgres-smoke.sql` and a separate disposable PostgreSQL 16.6 CI service job. The smoke harness applies only the reference schema to an ephemeral CI database, asserts fail-closed control-state initialization, valid task/event/idempotency/lease inserts, duplicate event version rejection, append-only trigger enforcement, duplicate idempotency rejection and unique fencing epochs, then rolls back fixtures.
 
 The test is PostgreSQL-backed DDL/constraint/trigger verification, not concurrency, claim-procedure, failover or side-effect sink verification. It cannot authorize production work. CI for the new job and latest commit is pending. No Supabase database, production system or UPI payment flow was accessed or changed.
+
+
+### RLS posture and tenant-boundary smoke assertions
+
+The successful PostgreSQL 16.6 disposable CI run at `fe861c7af3efa1065eade67cdc9ad09d9c5c92aa` confirmed the reference schema and original smoke assertions execute successfully. The next revision extends the smoke harness to verify RLS is enabled on all five protected tables, that no RLS policies have been introduced prematurely, and that a cross-tenant event/task association is rejected by the composite foreign key. Static tests assert these checks remain present.
+
+The new assertions are awaiting exact-head CI. RLS catalog checks are not an end-user authorization test: the CI connection is the database owner and bypasses RLS. No trusted principal-to-tenant mapping or application grants exist yet. No Supabase/production changes or UPI changes.
