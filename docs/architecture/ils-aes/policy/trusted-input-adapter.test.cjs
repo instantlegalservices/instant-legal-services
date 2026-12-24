@@ -504,6 +504,15 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   assert.equal(ledger.operationSnapshot().length, 1);
 });
 
+test('approval verifier rejects signing-key metadata with unknown fields', () => {
+  const f = fixture();
+  const key = f.keyRegistry['ephemeral-test-key'];
+  const registry = { ...f.keyRegistry, 'ephemeral-test-key': { ...key, unexpected: true } };
+  const result = verifyApprovalEnvelope(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+});
+
 test('canonicalization rejects revoked Proxy values', () => {
   const { canonicalize } = require('./trusted-input-adapter.cjs');
   const revocable = Proxy.revocable({ value: 1 }, {});
@@ -769,6 +778,21 @@ test('valid signed policy bundle verifies digest, version and Ed25519 signature'
   assert.equal(result.verification, 'signature_digest_version_and_static_time_only');
   assert.equal(result.policySha256, f.bundle.policy_sha256);
 });
+test('policy verifier rejects malformed context and key registry containers', () => {
+  const f = policyFixture();
+  assert.equal(verifyPolicyBundle(JSON.stringify(f.bundle), [], f.keyRegistry).reason, 'POLICY_INPUT_INVALID');
+  assert.equal(verifyPolicyBundle(JSON.stringify(f.bundle), f.context, []).reason, 'POLICY_INPUT_INVALID');
+});
+
+test('policy verifier rejects signing-key metadata with unknown fields', () => {
+  const f = policyFixture();
+  const key = f.keyRegistry['ephemeral-policy-key-v1'];
+  const registry = { ...f.keyRegistry, 'ephemeral-policy-key-v1': { ...key, unexpected: true } };
+  const result = verifyPolicyBundle(JSON.stringify(f.bundle), f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'POLICY_KEY_UNTRUSTED');
+});
+
 test('policy object tampering without digest update is rejected', () => {
   const f = policyFixture();
   f.bundle.policy.network = 'allow_all';
