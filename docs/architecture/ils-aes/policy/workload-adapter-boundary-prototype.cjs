@@ -37,18 +37,24 @@ function createSyntheticWorkloadAdapter(ports) {
   if (!ports || typeof ports !== 'object' || Array.isArray(ports) || utilTypes.isProxy(ports)) {
     throw new Error('WORKLOAD_ADAPTER_PORTS_INVALID');
   }
-  let safePorts;
-  try { safePorts = snapshot(ports, 'WORKLOAD_ADAPTER_PORTS_INVALID'); }
+  let keys;
+  try { keys = Reflect.ownKeys(ports); }
   catch { throw new Error('WORKLOAD_ADAPTER_PORTS_INVALID'); }
-  if (!exactFields(safePorts, requiredPorts) ||
-      requiredPorts.some(name => typeof ports[name] !== 'function')) {
+  if (keys.length !== requiredPorts.length ||
+      keys.some(key => typeof key !== 'string' || !requiredPorts.includes(key))) {
     throw new Error('WORKLOAD_ADAPTER_PORTS_INCOMPLETE');
+  }
+  const entries = [];
+  for (const name of requiredPorts) {
+    const descriptor = Object.getOwnPropertyDescriptor(ports, name);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value') || typeof descriptor.value !== 'function') {
+      throw new Error('WORKLOAD_ADAPTER_PORTS_INCOMPLETE');
+    }
+    entries.push([name, descriptor.value]);
   }
   // Keep references private. The adapter never accepts per-request authority
   // callbacks, so a request cannot replace a verifier or membership resolver.
-  const dependencies = Object.freeze(Object.fromEntries(
-    requiredPorts.map(name => [name, ports[name]])
-  ));
+  const dependencies = Object.freeze(Object.fromEntries(entries));
 
   function hold(reason) { return Object.freeze({ authorized: false, reason }); }
 
@@ -56,7 +62,7 @@ function createSyntheticWorkloadAdapter(ports) {
     const result = dependencies[name](...args);
     // Async/thenable ports cannot be safely composed in this synchronous
     // prototype: no await or yield may occur between checks and handoff.
-    if (result && (utilTypes.isPromise(result) || typeof result.then === 'function')) {
+    if (result && utilTypes.isPromise(result)) {
       throw new Error('WORKLOAD_ADAPTER_ASYNC_PORT_UNSUPPORTED');
     }
     return snapshot(result, 'WORKLOAD_ADAPTER_PORT_RESULT_INVALID');
