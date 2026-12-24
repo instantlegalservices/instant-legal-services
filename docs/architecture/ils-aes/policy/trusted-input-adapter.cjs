@@ -526,6 +526,7 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
   }
   let queue = Promise.resolve();
   let history = [];
+  const idempotency = new Map();
   const serialized = async work => {
     const prior = queue;
     let release;
@@ -541,6 +542,31 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
         return Object.freeze({ accepted: false, reason: 'POLICY_LEDGER_INPUT_INVALID' });
       }
       const id = verified.policyId;
+      const proposed = Object.freeze({
+        policyId: id,
+        sequence: verified.policySequence,
+        version: verified.policyVersion,
+        digest: verified.policySha256
+      });
+      const prior = idempotency.get(key);
+      if (prior) {
+        if (canonicalize(prior.proposed) !== canonicalize(proposed) ||
+            prior.expectedCurrentSequence !== expected) {
+          return Object.freeze({ accepted: false, reason: 'POLICY_IDEMPOTENCY_CONFLICT' });
+        }
+        const currentRow = state.get(id);
+        const trustedRow = anchor.current.get(id);
+        if (!currentRow || !trustedRow || canonicalize(currentRow) !== canonicalize(trustedRow) ||
+            currentRow.sequence < prior.proposed.sequence) {
+          return Object.freeze({ accepted: false, reason: 'POLICY_CHECKPOINT_UNTRUSTED' });
+        }
+        return Object.freeze({
+          accepted: true,
+          idempotent: true,
+          current: Object.freeze({ policyId: id, ...currentRow }),
+          entryHash: prior.entryHash
+        });
+      }
       const row = state.get(id);
       const trusted = anchor.current.get(id);
       if (!row || !trusted || canonicalize(row) !== canonicalize(trusted)) {
@@ -558,7 +584,8 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
       state.set(id, next);
       anchor.current.set(id, next);
       history = [...history, entry];
-      return Object.freeze({ accepted: true, current: Object.freeze({ policyId: id, ...next }), entryHash });
+      idempotency.set(key, Object.freeze({ proposed, expectedCurrentSequence: expected, entryHash }));
+      return Object.freeze({ accepted: true, idempotent: false, current: Object.freeze({ policyId: id, ...next }), entryHash });
     });
   }
   async function read(clientId, epoch, id) {
