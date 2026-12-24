@@ -119,7 +119,7 @@ test('expired assertion and expired signing key are denied', () => {
 
 test('tampered tenant claim invalidates signature', () => {
   const f = fixture();
-  f.envelope.payload.tenant_id = 'tenant-b';
+  f.envelope = { ...f.envelope, payload: { ...f.envelope.payload, tenant_id: 'tenant-b' } };
   const result = verifySyntheticTenantMembership(f.envelope, f.context, f.issuerRegistry, f.membershipRecords);
   assert.equal(result.verified, false);
 });
