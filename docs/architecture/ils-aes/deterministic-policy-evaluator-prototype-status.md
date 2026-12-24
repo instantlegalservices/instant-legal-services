@@ -574,3 +574,10 @@ Second lease CI finding and correction:
 - Run `51650397734` on the first variable-name correction still failed: the verifier schema rejected the full lease object returned by issuance, and the test exposed that the verifier was not validating returned epoch/scope metadata.
 - Updated the verifier to require and compare the complete issued metadata (epoch, stop generation, issued/expiry timestamps, operation set and path set) against the authority's stored record. Added tampering regressions.
 - Implementation commit `e7250afe101a4da73775809f3e810d80469dae13`; test commit `17ab171c1e19dc99827037e451926b1360216bfb`. Fresh exact-head CI pending.
+
+
+## Durable queue / recovery reference schema (design only)
+
+Added `policy/durable-task-queue-reference.sql` and `policy/durable-task-queue-reference-design.md`. The SQL reference defines tenant-bound task records, versioned append-only event history, idempotency keys, lease records with fencing epochs, persisted kill-switch/policy-floor state, claim indexes, default-deny RLS (no policies) and no grants. The design specifies atomic enqueue/claim/renew/reclaim/commit/revoke/recovery transaction ordering and outbox reconciliation for external side effects.
+
+This is documentation/reference SQL only. It is not a Supabase migration and has not been executed against PostgreSQL. No database objects, RLS policies, grants, credentials or runtime state were changed. Authenticated principal mapping, tenant policy, trusted time, event canonicalization, transactional side-effect sinks, backup anti-rollback and PostgreSQL concurrency/failover tests remain blocking prerequisites. Existing UPI payment implementation remains out of scope and untouched.
