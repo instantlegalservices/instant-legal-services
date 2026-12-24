@@ -485,3 +485,8 @@ Added `policy/g1-upi-payment-security-transaction-authorization-ledger-integrity
 ## AI model security, prompt injection, context isolation and output verification — design only
 
 Added `policy/g1-ai-model-security-prompt-injection-context-isolation-and-output-verification.md`. Covers direct/indirect/multimodal/tool-output injection, trust labels and instruction hierarchy, context and tenant isolation, RAG/source provenance, model/provider boundary, deterministic tool broker, commit-time authorization, output/citation validation, legal-domain safeguards, confidentiality, memory poisoning, bounded agents, incident response and 60 adversarial scenarios. No model call, live prompt-injection probe, provider/endpoint/key/prompt/vector store/connector/tool/user document/client data or TEST/Production service was inspected or changed. Gate remains DESIGN ONLY / OPEN / HOLD.
+
+
+## Autonomous code modification, self-repair, regression prevention and rollback security — design only
+
+Added `policy/g1-autonomous-code-modification-self-repair-regression-and-rollback-security.md`. Defines approved task envelopes, exact-base/path allowlists, protected paths, minimal patch discipline, isolated builds, secret/network isolation, dependency and artifact provenance, regression test layers, independent review, draft PR lifecycle, migration/side-effect rollback and 60 adversarial scenarios. No application code, tests, dependencies, workflow, branch protection, secret, credential, database, migration, TEST/Production resource, deployment or existing ILS feature was changed; no autonomous runtime was enabled. Gate remains DESIGN ONLY / OPEN / HOLD.
