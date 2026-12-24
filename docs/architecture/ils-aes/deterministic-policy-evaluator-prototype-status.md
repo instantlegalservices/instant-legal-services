@@ -166,3 +166,10 @@ A subsequent audit found that the restart-aware synthetic coordinator did not bi
 ## Restart-aware idempotency exact-head CI evidence
 
 GitHub Actions run 51555418499 completed successfully against exact candidate SHA 1702e567efd97332b93efe808d2eadcbf78cb591. Node test output: 184 passed, 0 failed, 0 skipped. The schema/negative/cross-document validation step and machine-readable evidence artifact upload also succeeded. Artifact ID 17756025664; artifact ZIP SHA-256 da1384341406bd9adfa630fa35074a4231c5c90b570337b2d8b6e1198cf0952c; run ID 51555418499. This validates the restart-aware idempotency implementation and its regression test on the exact SHA above. It does not establish durable or distributed idempotency.
+
+
+## Snapshot history replay-consistency hardening
+
+A further audit found that the snapshot verifier checked only the hash-chain links and history head. A self-consistent rehashed history could still contain invalid per-policy sequence transitions or end at a state different from the snapshot/witness state. The verifier now requires each entry to identify one policy, bind previous/next policy tuples, advance exactly one sequence, preserve per-policy continuity between entries, and replay the final touched-policy record to the snapshot state. Added adversarial tests that recompute entry hashes and history head after forging a final sequence, and that insert a discontinuous per-policy transition. This closes a consistency gap, not the authenticity problem: an unsigned synthetic hash chain is still not proof of trusted provenance.
+
+Source commit: 427eec2ef58b631bff1ed7854a8192614df6c02e. Regression-test commit: dfaed2df2614dc222315c957a6dfeb605c2aa635. Exact-head CI pending.
