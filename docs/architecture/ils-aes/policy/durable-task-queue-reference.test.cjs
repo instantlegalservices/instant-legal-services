@@ -83,3 +83,12 @@ test('PostgreSQL smoke harness checks RLS posture and tenant-bound event referen
 test('cross-tenant negative fixture avoids colliding with event-version uniqueness first', () => {
   assert.match(smoke, /'88888888-8888-4888-8888-888888888888', v_task, 0, 1/);
 });
+
+test('PostgreSQL smoke harness verifies default-deny RLS as a non-owner role', () => {
+  assert.match(smoke, /create role ils_aes_app_test nologin nosuperuser nobypassrls/i);
+  assert.match(smoke, /grant select, insert on ils_aes_control\.tasks to ils_aes_app_test/i);
+  assert.match(smoke, /set local role ils_aes_app_test/i);
+  assert.match(smoke, /APP_ROLE_CAN_READ_WITHOUT_TENANT_POLICY/);
+  assert.match(smoke, /APP_ROLE_CAN_INSERT_WITHOUT_TENANT_POLICY/);
+  assert.match(smoke, /reset role/i);
+});
