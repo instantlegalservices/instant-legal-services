@@ -635,6 +635,23 @@ test('transactional authority rejects an operation outside approved operation sc
   assert.equal((await f.authority.snapshot()).operations.length, 0);
 });
 
+test('transactional authority rejects encoded, backslash and ambiguous resource paths', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'ambiguous-path-consume')).accepted, true);
+  const candidates = [
+    'docs/architecture/ils-aes/%2e%2e/production',
+    'docs/architecture/ils-aes\\\\production',
+    'docs/architecture/ils-aes//production',
+    'docs/architecture/ils-aes/./production'
+  ];
+  for (const [index, resource] of candidates.entries()) {
+    const result = await f.authority.commitUse(f.verified, 'ambiguous-path-' + index,
+      { operation: 'analyze', resource });
+    assert.equal(result.reason, 'APPROVAL_OPERATION_OUT_OF_SCOPE');
+  }
+  assert.equal((await f.authority.snapshot()).operations.length, 0);
+});
+
 test('transactional authority rejects resource path traversal outside approval scope', async () => {
   const f = transactionalApprovalFixture();
   assert.equal((await f.authority.consume(f.verified, 'path-consume')).accepted, true);
