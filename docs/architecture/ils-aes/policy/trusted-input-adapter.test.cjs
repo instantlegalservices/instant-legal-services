@@ -490,6 +490,118 @@ test('approval and key revocation reject non-canonical identifiers', () => {
   });
 });
 
+function transactionalApprovalFixture(faults = {}) {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(verified.verified, true);
+  const digest = canonicalTaskDigest({
+    approvalId: verified.approvalId, keyId: verified.keyId, nonce: verified.nonce,
+    approverPrincipalId: verified.approverPrincipalId, approverRole: verified.approverRole,
+    taskId: verified.taskId, taskSha256: verified.taskSha256,
+    sourceRevision: verified.sourceRevision, environment: verified.environment,
+    operations: [...verified.operations].sort(), resourceScope: verified.resourceScope,
+    expiresAt: verified.expiresAt
+  });
+  const authority = createSyntheticTransactionalApprovalAuthority({
+    initialState: {
+      generation: 0,
+      approvals: [{ approvalId: verified.approvalId, keyId: verified.keyId,
+        nonce: verified.nonce, digest, status: 'ACTIVE' }],
+      keys: [{ keyId: verified.keyId, status: 'ACTIVE' }]
+    },
+    faults
+  });
+  return { ...f, verified, authority };
+}
+
+test('transactional authority serializes consume before revocation; later commit is blocked', async () => {
+  const f = transactionalApprovalFixture();
+  const consumed = await f.authority.consume(f.verified, 'consume-before-revoke');
+  assert.equal(consumed.accepted, true);
+  const revoked = await f.authority.revokeApproval(f.verified.approvalId, 'event-approval-1');
+  assert.equal(revoked.accepted, true);
+  const committed = await f.authority.commitUse(f.verified, 'op-after-revoke', { type: 'write', resource: 'x' });
+  assert.equal(committed.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
+  const snapshot = await f.authority.snapshot();
+  assert.equal(snapshot.generation, 1);
+  assert.equal(snapshot.operations.length, 0);
+});
+
+test('transactional authority serializes revocation before consume; approval is rejected', async () => {
+  const f = transactionalApprovalFixture();
+  const [revoked, consumed] = await Promise.all([
+    f.authority.revokeApproval(f.verified.approvalId, 'event-approval-2'),
+    f.authority.consume(f.verified, 'consume-after-revoke')
+  ]);
+  assert.equal(revoked.accepted, true);
+  assert.equal(consumed.reason, 'APPROVAL_REVOKED_OR_UNTRUSTED');
+  assert.equal((await f.authority.snapshot()).generation, 1);
+});
+
+test('transactional authority permits exactly one concurrent nonce consumption', async () => {
+  const f = transactionalApprovalFixture();
+  const results = await Promise.all(Array.from({ length: 24 }, (_, i) =>
+    f.authority.consume(f.verified, 'consume-race-' + i)));
+  assert.equal(results.filter(x => x.accepted).length, 1);
+  assert.equal(results.filter(x => x.reason === 'APPROVAL_REPLAY').length, 23);
+  assert.deepEqual((await f.authority.snapshot()).consumedNonces, [f.verified.nonce]);
+});
+
+test('transactional authority orders key revocation before gated commit', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'consume-key-race')).accepted, true);
+  const [revoked, committed] = await Promise.all([
+    f.authority.revokeKey(f.verified.keyId, 'event-key-1'),
+    f.authority.commitUse(f.verified, 'operation-key-revoked', { type: 'write', resource: 'x' })
+  ]);
+  assert.equal(revoked.accepted, true);
+  assert.equal(committed.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
+  assert.equal((await f.authority.snapshot()).operations.length, 0);
+});
+
+test('transactional authority preserves a commit ordered before later key revocation', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'consume-commit-first')).accepted, true);
+  const committed = await f.authority.commitUse(f.verified, 'operation-before-revoke', { type: 'write', resource: 'x' });
+  const revoked = await f.authority.revokeKey(f.verified.keyId, 'event-key-2');
+  const later = await f.authority.commitUse(f.verified, 'operation-after-revoke', { type: 'write', resource: 'y' });
+  assert.equal(committed.committed, true);
+  assert.equal(revoked.generation, 1);
+  assert.equal(later.reason, 'APPROVAL_REVOKED_OR_NOT_CONSUMED');
+  assert.equal((await f.authority.snapshot()).operations.length, 1);
+});
+
+test('transactional authority rejects revocation event ID reuse with changed target', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.revokeApproval(f.verified.approvalId, 'same-event')).accepted, true);
+  const conflict = await f.authority.revokeKey(f.verified.keyId, 'same-event');
+  assert.equal(conflict.reason, 'APPROVAL_REVOCATION_EVENT_CONFLICT');
+  assert.equal((await f.authority.snapshot()).generation, 1);
+});
+
+test('transactional authority fails closed during outage and audit failure', async () => {
+  const f = transactionalApprovalFixture();
+  f.authority.setFault('authorityUnavailable', true);
+  assert.equal((await f.authority.consume(f.verified, 'authority-down')).reason, 'APPROVAL_AUTHORITY_UNAVAILABLE');
+  f.authority.setFault('authorityUnavailable', false);
+  f.authority.setFault('auditUnavailable', true);
+  assert.equal((await f.authority.revokeApproval(f.verified.approvalId, 'audit-down')).reason,
+    'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE');
+  assert.equal((await f.authority.snapshot()).generation, 0);
+});
+
+test('transactional authority reconciles lost commit response by immutable operation ID', async () => {
+  const f = transactionalApprovalFixture();
+  assert.equal((await f.authority.consume(f.verified, 'consume-lost-response')).accepted, true);
+  f.authority.setFault('loseResponseAfterCommit', true);
+  const first = await f.authority.commitUse(f.verified, 'same-operation-id', { type: 'write', resource: 'x' });
+  const retry = await f.authority.commitUse(f.verified, 'same-operation-id', { type: 'write', resource: 'x' });
+  assert.equal(first.reason, 'APPROVAL_OPERATION_OUTCOME_UNKNOWN');
+  assert.equal(retry.committed, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal((await f.authority.snapshot()).operations.length, 1);
+});
+
 test('separate synthetic ledger instances do not share approval replay state', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
