@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const sql = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference.sql'), 'utf8');
 const design = fs.readFileSync(path.join(__dirname, 'durable-task-queue-reference-design.md'), 'utf8');
+const smoke = fs.readFileSync(path.join(__dirname, 'durable-task-queue-postgres-smoke.sql'), 'utf8');
 
 test('reference SQL explicitly identifies itself as non-deployable design', () => {
   assert.match(sql, /NOT A SUPABASE MIGRATION/i);
@@ -59,4 +60,14 @@ test('design requires transactional claim, sink fencing and quarantine-first rec
 test('design prohibits blind replay of external side effects and protects UPI scope', () => {
   assert.match(design, /Never replay a side effect solely because a worker crashed or timed out/i);
   assert.match(design, /UPI payment handling is out of scope/i);
+});
+
+test('PostgreSQL smoke harness asserts constraints and rolls back all fixtures', () => {
+  assert.match(smoke, /begin;/i);
+  assert.match(smoke, /rollback;/i);
+  assert.match(smoke, /CONTROL_STATE_NOT_FAIL_CLOSED/i);
+  assert.match(smoke, /DUPLICATE_EVENT_VERSION_ACCEPTED/i);
+  assert.match(smoke, /EVENT_MUTATION_ACCEPTED/i);
+  assert.match(smoke, /DUPLICATE_IDEMPOTENCY_ACCEPTED/i);
+  assert.match(smoke, /DUPLICATE_FENCING_EPOCH_ACCEPTED/i);
 });
