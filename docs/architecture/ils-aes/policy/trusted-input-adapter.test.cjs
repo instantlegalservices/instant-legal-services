@@ -1779,6 +1779,10 @@ test('restart-aware witness generation rejects stale restore and authority misma
   assert.equal((await client.advance(f.verified, 1, 'generation-advance')).accepted, true);
   const currentSnapshot = await coordinator.snapshot();
   assert.equal(currentSnapshot.witnessGeneration, 1);
+  const exactRetry = await client.advance(f.verified, 1, 'generation-advance');
+  assert.equal(exactRetry.accepted, true);
+  assert.equal(exactRetry.idempotent, true);
+  assert.equal((await coordinator.snapshot()).witnessGeneration, 1);
   assert.throws(() => createSyntheticRestartAwareCoordinator({
     initialState: staleSnapshot.state, witnessAuthority: witness,
     witnessGeneration: staleSnapshot.witnessGeneration
