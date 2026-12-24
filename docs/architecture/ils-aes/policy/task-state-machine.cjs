@@ -65,10 +65,9 @@ function validId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
 }
 function validTime(value) {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$/.test(value)) return false;
   const ms = Date.parse(value);
-  return Number.isFinite(ms) && new Date(ms).toISOString() === value.replace(/\\.\\d+Z$/, 'Z') ||
-    (Number.isFinite(ms) && /^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d+Z$/.test(value));
+  return Number.isFinite(ms) && new Date(ms).toISOString() === value.replace('Z', '.000Z');
 }
 function validIdempotencyRecords(records, taskId, stateVersion) {
   const seen = new Set();
@@ -81,13 +80,16 @@ function validIdempotencyRecords(records, taskId, stateVersion) {
         !exactKeys(record.event, eventKeys) || record.event.task_id !== taskId ||
         record.event.schema_version !== '1.0.0' || !validId(record.event.event_id) ||
         !STATES.includes(record.event.previous_state) || !STATES.includes(record.event.next_state) ||
-        !Number.isSafeInteger(record.event.previous_version) ||
+        !Number.isSafeInteger(record.event.previous_version) || record.event.previous_version < 0 ||
         !Number.isSafeInteger(record.event.next_version) ||
         record.event.next_version !== record.event.previous_version + 1 ||
         record.event.next_version > stateVersion || !validId(record.event.actor_id) ||
-        typeof record.event.reason_code !== 'string' || !validTime(record.event.occurred_at) ||
+        typeof record.event.reason_code !== 'string' || record.event.reason_code.length < 1 ||
+        record.event.reason_code.length > 128 || !validTime(record.event.occurred_at) ||
         !validHash(record.event.task_hash) || !validRevision(record.event.source_revision) ||
-        !Array.isArray(record.event.evidence_refs) || !validHash(record.event.command_digest) ||
+        !Array.isArray(record.event.evidence_refs) || record.event.evidence_refs.length > 64 ||
+        record.event.evidence_refs.some(v => typeof v !== 'string' || v.length < 1 || v.length > 256) ||
+        !validHash(record.event.command_digest) ||
         record.event.command_digest !== record.command_digest) return false;
     seen.add(record.key);
   }
@@ -101,9 +103,32 @@ function hasEvidence(value) {
   return Array.isArray(value) && value.length > 0 &&
     value.length <= 64 && value.every(v => typeof v === 'string' && v.length > 0 && v.length <= 256);
 }
+const GUARD_KEYS = Object.freeze([
+  'envelope_parsed', 'untrusted_content_labeled', 'sensitive_data_screened',
+  'required_fields_valid', 'task_identity_valid', 'source_reference_valid',
+  'component_recorded', 'severity_recorded', 'impact_recorded', 'uncertainty_recorded',
+  'duplicate_signature_recorded', 'no_change_evidence', 'required_trusted_fact_missing',
+  'workspace_disposable', 'workspace_identity_verified', 'source_revision_immutable',
+  'isolation_verified', 'lease_verified', 'workspace_integrity_verified',
+  'path_scope_rechecked', 'operation_scope_rechecked', 'budget_rechecked',
+  'candidate_frozen', 'verification_failed', 'retry_authorized',
+  'original_authorization_valid', 'source_revision_unchanged',
+  'all_required_checks_passed', 'exact_candidate_revision_verified',
+  'candidate_hash_matches', 'evidence_mismatch', 'environment_uncertain',
+  'required_check_unavailable', 'reviewer_requested_changes',
+  'reviewer_independence_insufficient', 'review_evidence_insufficient',
+  'independent_review_passed', 'evidence_complete', 'destination_permitted',
+  'trusted_cancellation', 'worker_lease_revoked', 'unrecoverable_integrity_error',
+  'retry_budget_exhausted', 'kill_switch_inactive'
+]);
+function authorizationCurrent(state, facts) {
+  return facts.policy_outcome === 'ALLOW' && facts.policy_task_hash === state.task_hash &&
+    facts.now < facts.authorization_expires_at &&
+    facts.authorization_expires_at <= state.expires_at;
+}
 function guardsPass(from, to, state, request, facts) {
   const g = facts.guards;
-  if (!isRecord(g)) return false;
+  if (!exactKeys(g, [], GUARD_KEYS) || Object.values(g).some(v => typeof v !== 'boolean')) return false;
   switch (from + '>' + to) {
     case 'RECEIVED>NORMALIZED':
       return g.envelope_parsed === true && g.untrusted_content_labeled === true && g.sensitive_data_screened === true;
@@ -115,26 +140,27 @@ function guardsPass(from, to, state, request, facts) {
     case 'TRIAGED>NO_CHANGE':
       return g.no_change_evidence === true && hasEvidence(request.evidence_refs);
     case 'PLANNED>AUTHORIZED':
-      return facts.policy_outcome === 'ALLOW' && facts.policy_task_hash === state.task_hash &&
-        facts.authorization_expires_at === state.expires_at && facts.now < state.expires_at;
+      return authorizationCurrent(state, facts);
     case 'PLANNED>DENIED':
       return facts.policy_outcome === 'DENY';
     case 'PLANNED>HOLD':
       return facts.policy_outcome === 'HOLD' || g.required_trusted_fact_missing === true;
     case 'AUTHORIZED>WORKSPACE_READY':
       return g.workspace_disposable === true && g.workspace_identity_verified === true &&
-        g.source_revision_immutable === true && g.isolation_verified === true && g.lease_verified === true;
+        g.source_revision_immutable === true && g.isolation_verified === true && g.lease_verified === true &&
+        authorizationCurrent(state, facts);
     case 'WORKSPACE_READY>IMPLEMENTING':
       return g.workspace_integrity_verified === true && g.path_scope_rechecked === true &&
-        g.operation_scope_rechecked === true && g.budget_rechecked === true;
+        g.operation_scope_rechecked === true && g.budget_rechecked === true && g.kill_switch_inactive === true &&
+        authorizationCurrent(state, facts);
     case 'IMPLEMENTING>VERIFYING':
       return g.candidate_frozen === true && validHash(request.candidate_hash) &&
         Number.isSafeInteger(request.changed_file_count) && request.changed_file_count >= 0 &&
         request.changed_file_count <= state.max_changed_files && hasEvidence(request.evidence_refs);
     case 'VERIFYING>IMPLEMENTING':
       return g.verification_failed === true && g.retry_authorized === true &&
-        g.original_authorization_valid === true && state.retry_count < state.max_retries &&
-        facts.now < state.expires_at && g.source_revision_unchanged === true &&
+        g.original_authorization_valid === true && authorizationCurrent(state, facts) &&
+        state.retry_count < state.max_retries && facts.now < state.expires_at && g.source_revision_unchanged === true &&
         g.workspace_integrity_verified === true;
     case 'VERIFYING>REVIEWING':
       return g.all_required_checks_passed === true && g.exact_candidate_revision_verified === true &&
@@ -143,8 +169,8 @@ function guardsPass(from, to, state, request, facts) {
       return g.evidence_mismatch === true || g.environment_uncertain === true || g.required_check_unavailable === true;
     case 'REVIEWING>IMPLEMENTING':
       return g.reviewer_requested_changes === true && g.retry_authorized === true &&
-        g.original_authorization_valid === true && state.retry_count < state.max_retries &&
-        facts.now < state.expires_at && g.source_revision_unchanged === true;
+        g.original_authorization_valid === true && authorizationCurrent(state, facts) &&
+        state.retry_count < state.max_retries && facts.now < state.expires_at && g.source_revision_unchanged === true;
     case 'REVIEWING>HOLD':
       return g.reviewer_independence_insufficient === true || g.review_evidence_insufficient === true;
     case 'REVIEWING>DELIVERABLE':
@@ -192,6 +218,7 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
       !validId(request.actor_id) || typeof request.reason_code !== 'string' ||
       request.reason_code.length < 1 || request.reason_code.length > 128 ||
       !Array.isArray(request.evidence_refs) || request.evidence_refs.length > 64 ||
+      request.evidence_refs.some(v => typeof v !== 'string' || v.length < 1 || v.length > 256) ||
       !validTime(facts.now) || !validRevision(facts.source_revision) ||
       !['ALLOW', 'DENY', 'HOLD', 'NOT_APPLICABLE'].includes(facts.policy_outcome) ||
       !validHash(facts.policy_task_hash) || !validTime(facts.authorization_expires_at) ||
