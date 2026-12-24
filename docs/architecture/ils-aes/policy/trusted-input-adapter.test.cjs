@@ -163,6 +163,33 @@ test('approval key registry does not resolve inherited properties', () => {
   assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
 });
 
+test('approval verifier rejects Proxy key registry without invoking traps', () => {
+  const f = fixture();
+  let trapCalled = false;
+  const registry = new Proxy(f.keyRegistry, {
+    getOwnPropertyDescriptor() { trapCalled = true; throw new Error('trap must not run'); },
+    ownKeys() { trapCalled = true; throw new Error('trap must not run'); }
+  });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_INPUT_INVALID');
+  assert.equal(trapCalled, false);
+});
+
+test('approval verifier rejects Proxy key records without invoking traps', () => {
+  const f = fixture();
+  let trapCalled = false;
+  const registry = {
+    'ephemeral-test-key': new Proxy(f.keyRegistry['ephemeral-test-key'], {
+      getOwnPropertyDescriptor() { trapCalled = true; throw new Error('trap must not run'); }
+    })
+  };
+  const result = verifyApprovalEnvelope(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_KEY_UNTRUSTED');
+  assert.equal(trapCalled, false);
+});
+
 test('approval key registry rejects accessor properties without invoking getters', () => {
   const f = fixture();
   let getterCalled = false;
