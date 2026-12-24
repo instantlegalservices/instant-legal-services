@@ -1767,6 +1767,32 @@ test('restart-aware coordinator reconciles concurrent exact retries to one histo
   assert.equal(snapshot.history.length, 1);
 });
 
+test('restart-aware witness generation rejects stale restore and authority mismatch', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const coordinator = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness, witnessGeneration: 0
+  });
+  const staleSnapshot = await coordinator.snapshot();
+  assert.equal(staleSnapshot.witnessGeneration, 0);
+  const client = coordinator.createClient('generation-worker');
+  assert.equal((await client.advance(f.verified, 1, 'generation-advance')).accepted, true);
+  const currentSnapshot = await coordinator.snapshot();
+  assert.equal(currentSnapshot.witnessGeneration, 1);
+  assert.throws(() => createSyntheticRestartAwareCoordinator({
+    initialState: staleSnapshot.state, witnessAuthority: witness,
+    witnessGeneration: staleSnapshot.witnessGeneration
+  }), /SYNTHETIC_WITNESS_GENERATION_MISMATCH/);
+  assert.throws(() => createSyntheticRestartAwareCoordinator({
+    initialState: currentSnapshot.state, witnessAuthority: witness, witnessGeneration: 0
+  }), /SYNTHETIC_WITNESS_GENERATION_MISMATCH/);
+  const recovered = createSyntheticRestartAwareCoordinator({
+    initialState: currentSnapshot.state, witnessAuthority: witness,
+    witnessGeneration: currentSnapshot.witnessGeneration
+  });
+  assert.equal((await recovered.snapshot()).witnessGeneration, 1);
+});
+
 test('restart-aware witness rejects restoring a stale pre-advance snapshot', async () => {
   const f = transactionalPolicyFixture();
   const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
