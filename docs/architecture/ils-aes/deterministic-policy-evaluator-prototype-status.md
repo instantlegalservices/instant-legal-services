@@ -385,3 +385,8 @@ Added `policy/g1-b1-adapter-identity-and-workload-attestation-threat-model.md`. 
 ## G1-B1 authenticated IPC, channel binding and replay protection — design only
 
 Added `policy/g1-b1-authenticated-ipc-channel-binding-and-replay-protection.md`. It specifies mutual peer authentication versus authorization, channel-bound attestation, strict message framing, durable global replay/idempotency semantics, revocation ordering, proxy delegation risks, 26 adversarial cases and required distributed acceptance evidence. No transport, endpoint, credential, proxy or replay store was selected or provisioned. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 canonical attestation and cryptographic verification — design only
+
+Added `policy/g1-b1-canonical-attestation-schema-and-cryptographic-verification.md`. It defines layered verification, canonical signed-byte requirements, strict schema and cross-claim validation, key-purpose/audience checks, downgrade/rollback resistance, freshness, bounded parsing, 30 adversarial cases and required cross-language/distributed evidence. No schema code, algorithm, library, key, certificate or runtime service was selected or provisioned. G1-B1 remains OPEN / HOLD.
