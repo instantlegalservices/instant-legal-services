@@ -1,0 +1,54 @@
+name: Government Route RPC Security PostgreSQL E2E
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261215100000_harden_government_route_rpc_authorization.sql"
+      - "supabase/functions/ils-government-route-verifier/index.ts"
+      - "scripts/test-government-route-rpc-security-postgres.sql"
+      - ".github/workflows/gov-route-rpc-security-postgres.yml"
+  push:
+    branches: ["security/gov-route-rpc-boundary-20261215"]
+    paths:
+      - "supabase/migrations/20261215100000_harden_government_route_rpc_authorization.sql"
+      - "supabase/functions/ils-government-route-verifier/index.ts"
+      - "scripts/test-government-route-rpc-security-postgres.sql"
+      - ".github/workflows/gov-route-rpc-security-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  government-route-rpc-security:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ils_gov_route_security_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_gov_route_security_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          # Limit package index refresh to Ubuntu archives; third-party runner mirrors
+          # can intermittently return 403 and must not block this disposable DB test.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" \
+            -o Dir::Etc::sourceparts="-" \
+            -o APT::Get::List-Cleanup="0"
+          sudo apt-get install -y postgresql-client
+      - name: Execute migration and security integration tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ils_gov_route_security_test -v ON_ERROR_STOP=1 -f scripts/test-government-route-rpc-security-postgres.sql
