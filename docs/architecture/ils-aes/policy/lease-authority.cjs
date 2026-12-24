@@ -110,7 +110,7 @@ function createSyntheticLeaseAuthority(configBytes) {
     catch { return reject('LEASE_VERIFICATION_INPUT_INVALID'); }
     if (!exact(supplied, ['schema_version', 'lease_id', 'token', 'task_id', 'task_hash',
       'source_revision', 'workspace_id', 'worker_id', 'decision_id', 'operation',
-      'path', 'now']) || !exact(context, ['schema_version', 'kill_switch_generation'])) {
+      'path']) || !exact(context, ['schema_version', 'kill_switch_generation', 'now'])) {
       return reject('LEASE_VERIFICATION_SCHEMA_INVALID');
     }
     if (stopped) return reject('KILL_SWITCH_ACTIVE');
@@ -119,7 +119,7 @@ function createSyntheticLeaseAuthority(configBytes) {
         !/^[A-Za-z0-9_-]{43}$/.test(supplied.token) || !id(supplied.task_id) ||
         !hash(supplied.task_hash) || !id(supplied.workspace_id) || !id(supplied.worker_id) ||
         !id(supplied.decision_id) || !OPERATIONS.has(supplied.operation) ||
-        !path(supplied.path) || !utc(supplied.now) ||
+        !path(supplied.path) || !utc(context.now) ||
         !Number.isSafeInteger(context.kill_switch_generation) || context.kill_switch_generation < 0) {
       return reject('LEASE_VERIFICATION_FIELD_INVALID');
     }
@@ -129,7 +129,7 @@ function createSyntheticLeaseAuthority(configBytes) {
     if (digest !== state.token_digest) return reject('LEASE_TOKEN_INVALID');
     if (state.epoch !== (taskEpochs.get(state.task_id) || 1)) return reject('LEASE_FENCED');
     if (state.stop_generation !== stopGeneration || context.kill_switch_generation !== stopGeneration) return reject('LEASE_STOP_GENERATION_MISMATCH');
-    if (Date.parse(supplied.now) >= Date.parse(state.expires_at)) return reject('LEASE_EXPIRED');
+    if (Date.parse(context.now) >= Date.parse(state.expires_at)) return reject('LEASE_EXPIRED');
     if (supplied.task_id !== state.task_id || supplied.task_hash !== state.task_hash ||
         supplied.source_revision !== state.source_revision || supplied.workspace_id !== state.workspace_id ||
         supplied.worker_id !== state.worker_id || supplied.decision_id !== state.decision_id) return reject('LEASE_BINDING_MISMATCH');
