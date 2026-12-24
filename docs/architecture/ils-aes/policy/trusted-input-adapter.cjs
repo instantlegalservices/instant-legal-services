@@ -872,14 +872,22 @@ function createSyntheticApprovalLedger() {
     return Object.freeze({ allowed: true, approvalId: verified.approvalId });
   }
   function commitUse(verified, context, idempotencyKey, operationDescriptor, effect) {
-    if (typeof idempotencyKey !== 'string' || !idempotencyKey ||
+    if (!verified || !verifiedApprovalAttestations.has(verified) ||
+        !context || typeof context !== 'object' ||
+        typeof idempotencyKey !== 'string' || !idempotencyKey ||
         !operationDescriptor || typeof operationDescriptor !== 'object' ||
         Array.isArray(operationDescriptor) || typeof effect !== 'function') {
       return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
     }
     let operationDigest;
     try {
-      operationDigest = canonicalTaskDigest(operationDescriptor);
+      // Bind the retry key to the approval identity, complete canonical context,
+      // and immutable operation descriptor; callers cannot supply a chosen digest.
+      operationDigest = canonicalTaskDigest({
+        approvalId: verified.approvalId,
+        contextDigest: canonicalTaskDigest(context),
+        operationDescriptor
+      });
     } catch {
       return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
     }
