@@ -93,6 +93,13 @@ At candidate code revision `94efe71032178b9df7004a02b2390e2a795390b0` with test 
 The candidate adds domain-separated key-ID binding, strict envelope-field validation and own-property-only checkpoint key-registry lookup, with corresponding negative tests. An intermediate test exposed that the own-property guard had initially been added to the policy-bundle lookup rather than the checkpoint verifier; the checkpoint-specific guard was then added and the exact latest code revision above passed all 134 tests. Passing offline tests do not establish independent witness provenance, durable replay protection, real process restart recovery, distributed fencing, secure key custody, trusted clock provenance, or production readiness.
 
 
+## Latest adversarial input hardening
+
+The operation commit path now canonicalizes and reparses caller context before any field access, then uses the same immutable-by-construction JSON snapshot for digest calculation and authorization. Canonicalization rejects Proxy objects using Node's `util.types.isProxy` before reflective operations can invoke Proxy traps. Tests cover top-level and nested Proxy values and assert that no trap executes and no operation journal entry is created. This is still an in-process test adapter; it does not make caller-supplied configuration registries trusted or establish a production security boundary.
+
+Current implementation commits: `a51a37627daf1c127662e443a9b2a1cb0216f949`, `7b631eac27ae795e780d15121657f36823fbc074`, `9a0c41329d24b22c86516050bbfcf5b786f7b273`, `3a1acb52a4c51fec85db6a0f0ed51807964c4bba`. Exact-head CI for `3a1acb52a4c51fec85db6a0f0ed51807964c4bba` has not yet been observed; earlier CI evidence does not cover these commits.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
