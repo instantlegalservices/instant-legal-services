@@ -1,0 +1,49 @@
+# ILS-AES Durable Queue and Recovery — PostgreSQL Reference Design
+
+Status: DESIGN / REVIEW ARTIFACT ONLY — NOT A MIGRATION, NOT DEPLOYED
+
+## Why this is the next boundary
+
+The existing state-machine, workspace, IPC and lease modules are synthetic process-local prototypes. They cannot survive process restart, coordinate multiple workers or establish durable revocation. This design records a PostgreSQL data model for the next review without creating or applying any Supabase migration.
+
+## Reference schema
+
+`durable-task-queue-reference.sql` defines isolated `ils_aes_control` tables for:
+- tenant-bound task records with state version, source revision, policy generation, payload digest and bounded attempts;
+- append-only task events with per-task version uniqueness and digest-chain fields;
+- idempotency keys uniquely scoped to tenant and task;
+- task leases with unique fencing epochs, token digests, expiry, kill-switch generation and revocation timestamp;
+- singleton persisted kill-switch and minimum policy-generation state;
+- claim and tenant lookup indexes.
+
+RLS is enabled with no policies and no grants are issued. Event update/delete is rejected by a trigger. This intentionally leaves the schema inaccessible until a separate authenticated principal/tenant design is approved.
+
+## Required transaction protocol before any adapter implementation
+
+1. **Enqueue:** In one transaction, validate tenant/task identity, insert the task, append version-zero enqueue event and bind the idempotency key. Same key + same command digest returns the original event; same key + different digest rejects.
+2. **Claim:** Lock the kill-switch row and one eligible task using `FOR UPDATE SKIP LOCKED`; reject if stopped, expired, over retry budget or policy generation stale. Increment fencing epoch and state version, insert lease and event, and commit atomically. Reveal raw random token only once; persist only its digest.
+3. **Renew:** Lock task and lease; compare tenant, task, worker, token digest, current fencing epoch, expiry and kill-switch generation. Renewal cannot exceed task deadline or configured maximum lease TTL.
+4. **Reclaim:** Expired/revoked lease is never revived. Increment the task fencing epoch before a replacement worker can claim. Stale workers must fail at the side-effect sink.
+5. **Transition/commit:** In the same database transaction as every internal side effect, lock task and lease and re-check current epoch, owner, expiry, task hash, source revision, policy generation, cancellation and kill-switch generation. Compare expected state version, append event and mutate state atomically.
+6. **Idempotency:** Insert unique idempotency key and event reference in the same transaction as the state transition. Conflict with a different digest is a hard reject.
+7. **Stop/revoke:** Increment the persisted kill-switch generation and set active state in a serializable/row-locked transaction. A stop must fence all earlier generations. Clearing stop requires a separately authenticated human approval workflow; no clear function is defined here.
+8. **Recovery:** Restore into quarantine. Reconcile the newest stop generation, policy floor, revocations, tenant grants, deletion tombstones, lease epochs, idempotency rows and event-chain continuity before admitting workers.
+
+## External side effects
+
+A database transaction cannot atomically commit a remote payment, email, WhatsApp, legal filing or other provider operation. Use an outbox with provider-supported idempotency and an explicit UNKNOWN/RECONCILIATION_REQUIRED outcome. Never replay a side effect solely because a worker crashed or timed out. Existing ILS UPI payment handling is out of scope and must not be changed by this design.
+
+## Blocking design decisions
+
+- Confirm the actual PostgreSQL/Supabase deployment topology and supported isolation/replication semantics.
+- Define authenticated worker principal mapping and tenant authorization without trusting caller-supplied strings.
+- Select trusted time source and maximum clock uncertainty.
+- Define canonical event serialization and independently verifiable digest-chain format.
+- Define retention, legal hold, privacy deletion and backup anti-rollback policy.
+- Define transactional sink APIs that enforce fencing at commit time.
+- Define operational owners, RTO/RPO and human approval for kill-switch clearing and recovery.
+- Run PostgreSQL integration tests for concurrent claim, idempotency races, lease expiry/reclaim, stale-worker commit, kill-switch ordering, response loss, failover and restore.
+
+## Explicit non-claims
+
+This reference file has not been executed against PostgreSQL, Supabase or any live environment. It does not create durable queue functionality, authenticate workers, provide distributed locking, or enforce fencing in an actual side-effect sink. Do not deploy or apply it as-is. A DBA/security review and integration test environment are prerequisites.
