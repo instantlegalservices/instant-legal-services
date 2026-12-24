@@ -912,9 +912,12 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
     let approverAuthorized = false;
     for (const authorization of context.approverAuthorizations) {
       if (!authorization || typeof authorization !== 'object' || Array.isArray(authorization) ||
+          Reflect.ownKeys(authorization).length !== 2 ||
+          !Object.hasOwn(authorization, 'principalId') || !Object.hasOwn(authorization, 'roles') ||
           typeof authorization.principalId !== 'string' || !authorization.principalId.trim() ||
+          authorization.principalId !== authorization.principalId.trim() ||
           !Array.isArray(authorization.roles) || authorization.roles.length === 0 ||
-          authorization.roles.some(role => typeof role !== 'string' || !role.trim()) ||
+          authorization.roles.some(role => typeof role !== 'string' || !role.trim() || role !== role.trim()) ||
           new Set(authorization.roles).size !== authorization.roles.length ||
           authorizedPrincipals.has(authorization.principalId)) {
         return hold('APPROVER_NOT_AUTHORIZED');
