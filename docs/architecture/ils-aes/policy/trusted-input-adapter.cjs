@@ -871,10 +871,16 @@ function createSyntheticApprovalLedger() {
     }
     return Object.freeze({ allowed: true, approvalId: verified.approvalId });
   }
-  function commitUse(verified, context, idempotencyKey, operationDigest, effect) {
+  function commitUse(verified, context, idempotencyKey, operationDescriptor, effect) {
     if (typeof idempotencyKey !== 'string' || !idempotencyKey ||
-        typeof operationDigest !== 'string' || !/^[a-f0-9]{64}$/.test(operationDigest) ||
-        typeof effect !== 'function') {
+        !operationDescriptor || typeof operationDescriptor !== 'object' ||
+        Array.isArray(operationDescriptor) || typeof effect !== 'function') {
+      return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
+    }
+    let operationDigest;
+    try {
+      operationDigest = canonicalTaskDigest(operationDescriptor);
+    } catch {
       return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
     }
     const prior = operations.get(idempotencyKey);
