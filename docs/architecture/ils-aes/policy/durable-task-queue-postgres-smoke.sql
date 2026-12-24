@@ -110,7 +110,7 @@ begin
       event_payload, event_digest
     ) values (
       '77777777-7777-4777-8777-777777777777',
-      '88888888-8888-4888-8888-888888888888', v_task, -1, 0,
+      '88888888-8888-4888-8888-888888888888', v_task, 0, 1,
       'CROSS_TENANT_EVENT', 'ci:postgres-smoke', 'EXPECTED_REJECT',
       v_digest, '{}'::jsonb, v_digest
     );
