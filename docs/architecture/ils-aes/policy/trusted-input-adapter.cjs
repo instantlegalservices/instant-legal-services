@@ -219,7 +219,9 @@ function verifyPolicyBundle(source, context, keyRegistry) {
   const hold = reason => Object.freeze({ verified: false, reason });
   try {
     if (typeof source !== 'string' || !context || typeof context !== 'object' ||
-        !keyRegistry || typeof keyRegistry !== 'object' || utilTypes.isProxy(keyRegistry)) return hold('POLICY_INPUT_INVALID');
+        Array.isArray(context) || utilTypes.isProxy(context) ||
+        !keyRegistry || typeof keyRegistry !== 'object' ||
+        Array.isArray(keyRegistry) || utilTypes.isProxy(keyRegistry)) return hold('POLICY_INPUT_INVALID');
     context = parseJsonNoDuplicateKeys(canonicalize(context));
     const bundle = parseJsonNoDuplicateKeys(source);
     if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle) ||
@@ -261,7 +263,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
     if (!keyRecord || typeof keyRecord !== 'object' || Array.isArray(keyRecord) ||
         utilTypes.isProxy(keyRecord) || Reflect.ownKeys(keyRecord).length !== keyFields.length ||
         keyFields.some(field => !Object.hasOwn(keyRecord, field))) {
-      return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+      return hold('POLICY_KEY_UNTRUSTED');
     }
     const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
@@ -920,8 +922,12 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
     }
     const keyDescriptor = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
     if (!keyDescriptor || !Object.hasOwn(keyDescriptor, 'value')) return hold('APPROVAL_KEY_UNTRUSTED');
-    const key = readOwnDataRecord(keyDescriptor.value,
-      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
+    const keyFields = ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at'];
+    const keyRecord = keyDescriptor.value;
+    if (!keyRecord || typeof keyRecord !== 'object' || Array.isArray(keyRecord) ||
+        utilTypes.isProxy(keyRecord) || Reflect.ownKeys(keyRecord).length !== keyFields.length ||
+        keyFields.some(field => !Object.hasOwn(keyRecord, field))) return hold('APPROVAL_KEY_UNTRUSTED');
+    const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
