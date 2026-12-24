@@ -52,6 +52,13 @@ test('RLS is enabled on every control table without permissive policies or grant
   assert.doesNotMatch(sql, /create policy/i);
   assert.doesNotMatch(sql, /\bgrant\b/i);
 });
+test('renewal response-loss retry reuses event identity and rolls back duplicate event writes', () => {
+  assert.match(smoke, /LEASE_RENEWAL_RESPONSE_LOSS_RETRY_NOT_REJECTED/);
+  assert.match(smoke, /LEASE_RENEWAL_RETRY_MUTATED_STATE/);
+  assert.match(design, /retry after an unknown response MUST reuse the original event ID/i);
+  assert.match(design, /dedicated renewal-idempotency ledger/i);
+});
+
 test('design requires transactional claim, sink fencing and quarantine-first recovery', () => {
   assert.match(design, /FOR UPDATE SKIP LOCKED/i);
   assert.match(design, /side-effect sink/i);
