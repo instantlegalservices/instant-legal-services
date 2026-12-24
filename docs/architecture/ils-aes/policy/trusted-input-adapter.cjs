@@ -980,6 +980,15 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       let safeDescriptor;
       try { safeDescriptor = parseJsonNoDuplicateKeys(canonicalize(descriptor)); }
       catch { return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_INPUT_INVALID' }); }
+      const resource = safeDescriptor.resource;
+      const operation = safeDescriptor.operation;
+      const scope = verified.resourceScope;
+      const resourceInScope = typeof resource === 'string' &&
+        (resource === scope || resource.startsWith(scope + '/')) &&
+        !resource.split('/').some(segment => segment === '.' || segment === '..');
+      if (typeof operation !== 'string' || !verified.operations.includes(operation) || !resourceInScope) {
+        return Object.freeze({ committed: false, reason: 'APPROVAL_OPERATION_OUT_OF_SCOPE' });
+      }
       const digest = canonicalTaskDigest({
         approvalId: verified.approvalId, keyId: verified.keyId,
         approvalDigest: attestationDigest(verified), descriptor: safeDescriptor
