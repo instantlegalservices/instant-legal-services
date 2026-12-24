@@ -465,3 +465,8 @@ Added `policy/g1-secure-build-artifact-signing-release-verification-and-supply-c
 ## Continuous security testing, adversarial fuzzing and independent red-team verification — design only
 
 Added `policy/g1-continuous-security-testing-adversarial-fuzzing-and-independent-red-team.md`. It defines authorized scope and rules of engagement, layered testing, independent oracle quality, reproducible fuzz corpora, cross-process concurrency schedules, fault injection, evidence provenance, finding severity, independent red-team review, exact-head CI gating, regression lifecycle, AI testing guardrails and 70 adversarial acceptance scenarios. No live target was scanned or probed; no TEST/Production data, credentials, payment system, database, workflow, dependency, security tool, runner or runtime permission was changed. Gate remains DESIGN ONLY / OPEN / HOLD.
+
+
+## Identity assurance, human authorization, privileged access and insider-threat protection — design only
+
+Added `policy/g1-identity-assurance-human-authorization-privileged-access-and-insider-threat.md`. It defines principal taxonomy, identity proofing, authentication/step-up, session and token assurance, object-level authorization, role separation, just-in-time privileged access, canonical human approval, AI workload identity boundaries, delegation, account lifecycle/recovery, insider-threat controls, break-glass, workload identity, cache/revocation consistency and 70 adversarial scenarios. No identity provider, MFA policy, account, session, role, credential, access grant or runtime permission was provisioned; no existing ILS account, Supabase role, GitHub permission, payment credential, TEST/Production resource or live data was inspected or changed. Gate remains DESIGN ONLY / OPEN / HOLD.
