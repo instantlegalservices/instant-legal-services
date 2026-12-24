@@ -616,3 +616,12 @@ The new non-owner role test is awaiting exact-head CI. It proves default-deny be
 ### Non-owner RLS CI result and correction
 
 The first exact-head run for the non-owner role test failed at SQL parsing, before executing any RLS assertion: the new PL/pgSQL blocks had malformed dollar-quote delimiters. This is a test harness defect, not evidence of an RLS bypass. Both blocks have been corrected to balanced `DO $$ ... $$;` and a static regression assertion now guards the delimiters. Latest corrected exact-head CI is pending; no default-deny RLS pass is claimed yet.
+
+
+## Latest verification and tenant-context hardening
+
+- Exact candidate `6f25fc837c501777478916140f7be144149f9240`: both offline synthetic-contract and disposable PostgreSQL smoke jobs passed.
+- The PostgreSQL smoke proves only default-deny RLS for a non-owner role while no policies exist. It is not tenant A/B isolation evidence.
+- Follow-up design now explicitly rejects caller-settable PostgreSQL GUCs (including `app.tenant_id`) as sole tenant authority and specifies anti-spoofing, trusted context establishment, SECURITY DEFINER hardening and negative tests.
+- A static regression test guards that the reference SQL does not add a tenant-GUC policy or any RLS policy prematurely.
+- These follow-up changes are unverified until exact-head CI completes. Tenant isolation remains DESIGN ONLY / OPEN / HOLD; no policy, grant, migration or runtime integration is enabled.
