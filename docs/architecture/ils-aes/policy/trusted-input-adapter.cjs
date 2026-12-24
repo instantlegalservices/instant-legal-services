@@ -801,7 +801,8 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
 }
 
 
-function createSyntheticApprovalLedger() {
+function createSyntheticApprovalLedger({ faults = {} } = {}) {
+  const faultState = { ...faults };
   const consumedApprovalIds = new Set();
   const consumedNonces = new Set();
   const revokedApprovalIds = new Set();
@@ -871,21 +872,28 @@ function createSyntheticApprovalLedger() {
     }
     return Object.freeze({ allowed: true, approvalId: verified.approvalId });
   }
-  function commitUse(verified, context, idempotencyKey, operationDescriptor, effect) {
+  function commitUse(verified, context, idempotencyKey, operationDescriptor) {
     if (!verified || !verifiedApprovalAttestations.has(verified) ||
         !context || typeof context !== 'object' ||
         typeof idempotencyKey !== 'string' || !idempotencyKey ||
         !operationDescriptor || typeof operationDescriptor !== 'object' ||
-        Array.isArray(operationDescriptor) || typeof effect !== 'function') {
+        Array.isArray(operationDescriptor)) {
       return Object.freeze({ committed: false, reason: 'OPERATION_INPUT_INVALID' });
     }
     let operationDigest;
     try {
-      // Bind the retry key to the approval identity, complete canonical context,
-      // and immutable operation descriptor; callers cannot supply a chosen digest.
+      // Time is deliberately excluded: retries may arrive at a later trusted
+      // time, while all approval-bound scope fields remain identical.
       operationDigest = canonicalTaskDigest({
         approvalId: verified.approvalId,
-        contextDigest: canonicalTaskDigest(context),
+        context: {
+          taskId: context.taskId,
+          taskSha256: context.taskSha256,
+          sourceRevision: context.sourceRevision,
+          environment: context.environment,
+          resourceScope: context.resourceScope,
+          operations: context.operations
+        },
         operationDescriptor
       });
     } catch {
@@ -902,36 +910,42 @@ function createSyntheticApprovalLedger() {
       return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
     }
 
-    // This check and the synchronous effect invocation are one JS turn. This
-    // models ordering only inside this process; it is not a distributed commit.
     const authorization = checkUse(verified, context);
     if (!authorization.allowed) {
       return Object.freeze({ committed: false, reason: authorization.reason });
     }
-    // Persist an in-memory unknown intent before invoking the effect. If the
-    // effect throws or its outcome is ambiguous, retries must not execute it again.
+
+    // The synthetic side effect is the journal's committed record itself.
+    // Never invoke an arbitrary callback here: a callback could re-enter the
+    // authority, revoke approval, or perform an external write outside this
+    // simulator's linearization point.
     operations.set(idempotencyKey, {
       operationDigest,
       approvalId: verified.approvalId,
+      operationDescriptor: canonicalize(operationDescriptor),
       status: 'unknown'
     });
-    try {
-      const result = effect();
-      if (result && (typeof result === 'object' || typeof result === 'function') &&
-          typeof result.then === 'function') {
-        return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
-      }
-      operations.set(idempotencyKey, {
-        operationDigest,
-        approvalId: verified.approvalId,
-        status: 'committed'
-      });
-      return Object.freeze({ committed: true, idempotent: false, approvalId: verified.approvalId });
-    } catch {
+    if (faultState.failBeforeCommit) {
+      faultState.failBeforeCommit = false;
       return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
     }
+    operations.set(idempotencyKey, {
+      operationDigest,
+      approvalId: verified.approvalId,
+      operationDescriptor: canonicalize(operationDescriptor),
+      status: 'committed'
+    });
+    if (faultState.loseResponseAfterCommit) {
+      faultState.loseResponseAfterCommit = false;
+      return Object.freeze({ committed: false, reason: 'OPERATION_OUTCOME_UNKNOWN' });
+    }
+    return Object.freeze({ committed: true, idempotent: false, approvalId: verified.approvalId });
   }
-  return Object.freeze({ consume, revoke, revokeKey, checkUse, commitUse });
+  function operationSnapshot() {
+    return Object.freeze([...operations.entries()].map(([idempotencyKey, row]) =>
+      Object.freeze({ idempotencyKey, ...row })));
+  }
+  return Object.freeze({ consume, revoke, revokeKey, checkUse, commitUse, operationSnapshot });
 }
 
 
