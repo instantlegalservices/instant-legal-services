@@ -406,7 +406,7 @@ returns table (
   revoked_lease_id uuid
 )
 language plpgsql
-as $
+as $$
 declare
   v_control record;
   v_task record;
@@ -530,7 +530,7 @@ begin
   return query select 'RECLAIMED'::text, p_task_id, p_tenant_id,
     v_result_state, v_new_epoch, v_new_version, v_lease.lease_id;
 end;
-$;
+$$;
 
 -- No application role can execute this design function until identity,
 -- scheduler authorization and sink-side fencing have been independently reviewed.
