@@ -202,7 +202,12 @@ function revalidateSyntheticTenantMembership(attestation, membershipRecords, now
     if (!strictUtc(attestation.expiresAt) || Date.parse(attestation.expiresAt) <= nowMs) {
       return deny('TENANT_REVALIDATION_ASSERTION_EXPIRED');
     }
-    const records = snapshot(membershipRecords, 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+    let records;
+    try {
+      records = snapshot(membershipRecords, 'TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+    } catch {
+      return deny('TENANT_REVALIDATION_MEMBERSHIP_INVALID');
+    }
     const matches = records.filter(m => m && m.subject_id === attestation.principalId &&
       m.tenant_id === attestation.tenantId && m.membership_id === attestation.membershipId);
     if (matches.length !== 1) return deny('TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
