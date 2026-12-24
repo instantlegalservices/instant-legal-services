@@ -1237,8 +1237,14 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
     }
     const registryEntry = Object.getOwnPropertyDescriptor(keyRegistry, envelope.key_id);
     if (!registryEntry || !Object.hasOwn(registryEntry, 'value')) return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
-    const key = readOwnDataRecord(registryEntry.value,
-      ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
+    const keyFields = ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at'];
+    const keyRecord = registryEntry.value;
+    if (!keyRecord || typeof keyRecord !== 'object' || Array.isArray(keyRecord) ||
+        utilTypes.isProxy(keyRecord) || Reflect.ownKeys(keyRecord).length !== keyFields.length ||
+        keyFields.some(field => !Object.hasOwn(keyRecord, field))) {
+      return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+    }
+    const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
         !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
