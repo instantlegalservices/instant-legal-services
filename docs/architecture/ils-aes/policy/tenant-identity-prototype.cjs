@@ -122,6 +122,8 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
       membershipId: p.membership_id,
       role: p.role,
       sessionId: p.session_id,
+      nonce: p.nonce,
+      expiresAt: p.expires_at,
       membershipGeneration: membership.generation,
       verification: 'synthetic_signature_and_fixture_membership_only'
     });
@@ -132,6 +134,49 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
   }
 }
 
+
+// Process-local, synthetic replay ledger. A production implementation must use
+// a durable, shared store with atomic insert-if-absent semantics across workers.
+function createSyntheticTenantNonceLedger(options = {}) {
+  const maxEntries = options.maxEntries === undefined ? 10000 : options.maxEntries;
+  if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) {
+    throw new Error('TENANT_NONCE_LEDGER_CAPACITY_INVALID');
+  }
+  const consumed = new Map();
+
+  function consume(attestation, now) {
+    if (!isVerifiedSyntheticTenantAttestation(attestation)) {
+      return Object.freeze({ consumed: false, reason: 'TENANT_NONCE_ATTESTATION_UNTRUSTED' });
+    }
+    if (!strictUtc(now) || !strictUtc(attestation.expiresAt) ||
+        typeof attestation.nonce !== 'string' || !attestation.nonce ||
+        attestation.nonce.length > 256) {
+      return Object.freeze({ consumed: false, reason: 'TENANT_NONCE_INPUT_INVALID' });
+    }
+    const nowMs = Date.parse(now);
+    const expiresMs = Date.parse(attestation.expiresAt);
+    if (expiresMs <= nowMs) {
+      return Object.freeze({ consumed: false, reason: 'TENANT_NONCE_EXPIRED' });
+    }
+
+    // Prune only entries that are already expired. Never evict a live nonce
+    // to make room: capacity exhaustion must fail closed.
+    for (const [nonce, expiry] of consumed) {
+      if (expiry <= nowMs) consumed.delete(nonce);
+    }
+    if (consumed.has(attestation.nonce)) {
+      return Object.freeze({ consumed: false, reason: 'TENANT_NONCE_REPLAY' });
+    }
+    if (consumed.size >= maxEntries) {
+      return Object.freeze({ consumed: false, reason: 'TENANT_NONCE_LEDGER_FULL' });
+    }
+    consumed.set(attestation.nonce, expiresMs);
+    return Object.freeze({ consumed: true, reason: 'TENANT_NONCE_ACCEPTED' });
+  }
+
+  return Object.freeze({ consume, get size() { return consumed.size; } });
+}
+
 function isVerifiedSyntheticTenantAttestation(value) {
   return Boolean(value && verifiedTenantAttestations.has(value));
 }
@@ -139,5 +184,6 @@ function isVerifiedSyntheticTenantAttestation(value) {
 module.exports = {
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
-  isVerifiedSyntheticTenantAttestation
+  isVerifiedSyntheticTenantAttestation,
+  createSyntheticTenantNonceLedger
 };
