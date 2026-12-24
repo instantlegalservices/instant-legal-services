@@ -128,10 +128,16 @@ function parseJsonNoDuplicateKeys(source) {
   return result;
 }
 
-function canonicalize(value, depth = 0, ancestors = new Set()) {
+function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes: 0, bytes: 0 }) {
   if (depth > 64) throw new Error('JSON_DEPTH_EXCEEDED');
+  budget.nodes += 1;
+  if (budget.nodes > 100000) throw new Error('JSON_NODE_LIMIT_EXCEEDED');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') {
-    if (typeof value === 'string') assertValidUnicode(value);
+    if (typeof value === 'string') {
+      assertValidUnicode(value);
+      budget.bytes += Buffer.byteLength(value, 'utf8');
+      if (budget.bytes > 4 * 1024 * 1024) throw new Error('JSON_SIZE_LIMIT_EXCEEDED');
+    }
     return JSON.stringify(value);
   }
   if (typeof value === 'number') {
@@ -161,18 +167,21 @@ function canonicalize(value, depth = 0, ancestors = new Set()) {
         if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
           throw new Error('INVALID_JSON_ARRAY');
         }
-        parts.push(canonicalize(descriptor.value, depth + 1, ancestors));
+        parts.push(canonicalize(descriptor.value, depth + 1, ancestors, budget));
       }
       return '[' + parts.join(',') + ']';
     }
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) throw new Error('NON_PLAIN_JSON_OBJECT');
     const keys = Reflect.ownKeys(value);
+    if (keys.length > 100000) throw new Error('JSON_COLLECTION_LIMIT_EXCEEDED');
     if (keys.some(key => typeof key !== 'string')) throw new Error('NON_JSON_OBJECT_PROPERTY');
     keys.sort();
     const parts = [];
     for (const key of keys) {
       assertValidUnicode(key);
+      budget.bytes += Buffer.byteLength(key, 'utf8');
+      if (budget.bytes > 4 * 1024 * 1024) throw new Error('JSON_SIZE_LIMIT_EXCEEDED');
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
         throw new Error('NON_JSON_OBJECT_PROPERTY');
