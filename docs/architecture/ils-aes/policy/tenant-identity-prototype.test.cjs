@@ -295,3 +295,23 @@ test('use-time revalidation rejects a membership bound to another tenant', () =>
   assert.equal(result.reason, 'TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
 });
 
+test('nonce ledger configuration rejects accessors without invoking them', () => {
+  let invoked = false;
+  const options = {};
+  Object.defineProperty(options, 'maxEntries', {
+    enumerable: true,
+    get() { invoked = true; return 5; }
+  });
+  assert.throws(() => createSyntheticTenantNonceLedger(options), /TENANT_NONCE_LEDGER_OPTIONS_INVALID/);
+  assert.equal(invoked, false);
+});
+
+test('nonce ledger configuration rejects proxies, null and unknown options', () => {
+  const proxied = new Proxy({ maxEntries: 2 }, {
+    ownKeys() { throw new Error('trap must not run'); }
+  });
+  assert.throws(() => createSyntheticTenantNonceLedger(proxied), /TENANT_NONCE_LEDGER_OPTIONS_INVALID/);
+  assert.throws(() => createSyntheticTenantNonceLedger(null), /TENANT_NONCE_LEDGER_OPTIONS_INVALID/);
+  assert.throws(() => createSyntheticTenantNonceLedger({ maxEntries: 2, eviction: true }),
+    /TENANT_NONCE_LEDGER_OPTIONS_INVALID/);
+});
