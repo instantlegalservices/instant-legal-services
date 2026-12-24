@@ -420,6 +420,10 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   const retry = ledger.commitUse(verified, laterTime, 'context-bound-key', descriptor);
   assert.equal(retry.committed, true);
   assert.equal(retry.idempotent, true);
+  const reorderedContext = { ...f.context, operations: [...f.context.operations].reverse() };
+  const reorderedRetry = ledger.commitUse(verified, reorderedContext, 'context-bound-key', descriptor);
+  assert.equal(reorderedRetry.committed, true);
+  assert.equal(reorderedRetry.idempotent, true);
   const changedContext = { ...f.context, taskId: 'different-task' };
   const conflict = ledger.commitUse(verified, changedContext, 'context-bound-key', descriptor);
   assert.equal(conflict.reason, 'OPERATION_IDEMPOTENCY_CONFLICT');
