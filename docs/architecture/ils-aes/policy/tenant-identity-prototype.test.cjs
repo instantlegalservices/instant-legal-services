@@ -389,3 +389,16 @@ test('synthetic tenant identity prototype is not promoted to a live trust author
   assert.match(contract, /This document does not authenticate a workload/i);
   assert.match(contract, /independent security review/i);
 });
+
+
+test('workload adapter boundary prototype remains synthetic and has no execution authority', () => {
+  const prototype = fs.readFileSync(path.join(__dirname, 'workload-adapter-boundary-prototype.md'), 'utf8');
+  const implementation = fs.readFileSync(path.join(__dirname, 'workload-adapter-boundary-prototype.cjs'), 'utf8');
+  assert.match(prototype, /SYNTHETIC ORCHESTRATION TEST ONLY — NOT AUTHENTICATED, NOT DEPLOYED/);
+  assert.match(prototype, /Dependency injection does not authenticate those ports/i);
+  assert.match(prototype, /does not verify a real signature/i);
+  assert.match(prototype, /no RLS policies, grants, migrations, secrets, Supabase changes or runtime activation/i);
+  assert.match(implementation, /synthetic_injected_ports_only_not_runtime_authority/);
+  assert.match(implementation, /return Object\.freeze\(\{ authorize \}\)/);
+  assert.doesNotMatch(implementation, /function execute\s*\(|function dispatch\s*\(/);
+});
