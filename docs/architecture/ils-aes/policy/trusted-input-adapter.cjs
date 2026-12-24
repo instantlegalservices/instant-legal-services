@@ -684,9 +684,15 @@ function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
   if (snapshot.historyHead !== previousHash) {
     return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
   }
-  for (const [policyId, finalRecord] of replayed) {
-    const stateRecord = snapshot.state[policyId];
-    if (!stateRecord || stateRecord.sequence !== finalRecord.sequence ||
+  for (const [policyId, stateRecord] of Object.entries(snapshot.state)) {
+    const finalRecord = replayed.get(policyId);
+    if (stateRecord.sequence === 0) {
+      if (finalRecord) {
+        return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
+      }
+      continue;
+    }
+    if (!finalRecord || stateRecord.sequence !== finalRecord.sequence ||
         stateRecord.version !== finalRecord.version || stateRecord.digest !== finalRecord.digest) {
       return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
     }
