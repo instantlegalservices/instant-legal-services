@@ -996,7 +996,7 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
   const operations = new Map();
 
   function validNow(now) {
-    return typeof now === 'string' && Number.isFinite(Date.parse(now));
+    return isStrictUtcTimestamp(now);
   }
   function consume(verified, now) {
     if (!verified || !verifiedApprovalAttestations.has(verified) ||
@@ -1020,14 +1020,14 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
     return Object.freeze({ accepted: true, approvalId: verified.approvalId });
   }
   function revoke(approvalId) {
-    if (typeof approvalId !== 'string' || !approvalId) {
+    if (typeof approvalId !== 'string' || !approvalId || approvalId !== approvalId.trim()) {
       return Object.freeze({ revoked: false, reason: 'REVOCATION_ID_INVALID' });
     }
     revokedApprovalIds.add(approvalId);
     return Object.freeze({ revoked: true, approvalId });
   }
   function revokeKey(keyId) {
-    if (typeof keyId !== 'string' || !keyId) {
+    if (typeof keyId !== 'string' || !keyId || keyId !== keyId.trim()) {
       return Object.freeze({ revoked: false, reason: 'REVOCATION_KEY_ID_INVALID' });
     }
     revokedKeyIds.add(keyId);
