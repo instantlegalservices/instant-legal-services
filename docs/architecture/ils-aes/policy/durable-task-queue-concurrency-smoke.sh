@@ -115,7 +115,7 @@ fi
 # A stop writer must wait for A's shared control-row lock. Once A commits,
 # the stop advances the generation; a later claim must observe HOLD.
 docker exec -e PGAPPNAME=ils_aes_stop_writer "$DB_CONTAINER" \
-  psql "\${DB_ARGS[@]}" -c \
+  psql "${DB_ARGS[@]}" -c \
   "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
   >"$STOP_OUT" &
 STOP_PID=$!
@@ -144,6 +144,34 @@ wait "$A_PID"
 if ! grep -q '^CLAIMED|' "$A_OUT"; then
   cat "$A_OUT" >&2
   echo "FIRST_WORKER_DID_NOT_CLAIM_TASK" >&2
+  exit 1
+fi
+
+wait "$STOP_PID"
+if ! grep -q 'UPDATE 1' "$STOP_OUT"; then
+  cat "$STOP_OUT" >&2
+  echo "STOP_WRITER_DID_NOT_COMMIT" >&2
+  exit 1
+fi
+
+docker exec -e PGAPPNAME=ils_aes_claim_worker_c -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$STOP_OUT.claim" <<'SQL'
+select * from ils_aes_control.claim_next_task(
+  '12121212-1212-4121-8121-121212121212',
+  'ci:concurrent-worker-c', 'concurrent-claim-c',
+  decode(repeat('9', 64), 'hex'),
+  'abab0000-0000-4000-8000-000000000003',
+  'abab0000-0000-4000-8000-000000000004',
+  decode(repeat('a', 64), 'hex'),
+  decode(repeat('b', 64), 'hex'),
+  decode(repeat('c', 64), 'hex'),
+  interval '30 seconds'
+);
+SQL
+
+if ! grep -q '^HOLD_KILL_SWITCH_ACTIVE|' "$STOP_OUT.claim"; then
+  cat "$STOP_OUT.claim" >&2
+  echo "POST_STOP_CLAIM_WAS_NOT_HELD" >&2
   exit 1
 fi
 
