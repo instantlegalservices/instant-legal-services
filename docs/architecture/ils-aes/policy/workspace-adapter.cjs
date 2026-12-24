@@ -69,7 +69,7 @@ function validateRoots(values) {
   const out = [];
   for (const value of values) {
     const path = normalizePath(value);
-    if (!path || out.includes(path)) return null;
+    if (!path || out.some(existing => covers(existing, path) || covers(path, existing))) return null;
     out.push(path);
   }
   return out;
@@ -118,6 +118,9 @@ function createSyntheticWorkspace(snapshotBytes) {
     if (!path || !target || !underAny(path, allowed) || underAny(path, denied) ||
         links.has(path) || files.has(path)) throw new Error('WORKSPACE_SYMLINK_INVALID');
     links.set(path, target);
+  }
+  for (const path of files.keys()) {
+    if ([...links.keys()].some(link => covers(link, path))) throw new Error('WORKSPACE_FILE_UNDER_SYMLINK');
   }
 
   let destroyed = false;
@@ -207,13 +210,17 @@ function createSyntheticWorkspace(snapshotBytes) {
       workspace_id: op.workspace_id, generation: op.generation, task_hash: op.task_hash,
       source_revision: op.source_revision, operation: op.operation, requested_path: requested,
       resolved_path: path, content_digest: Object.hasOwn(op, 'content') ? digest(op.content) : null,
-      lease_id: cap.lease_id, idempotency_key: op.idempotency_key
+      lease_id: cap.lease_id, lease_expires_at: cap.expires_at,
+      capability_operations: [...cap.allowed_operations].sort(),
+      capability_paths: [...capRoots].sort(), idempotency_key: op.idempotency_key
     });
     const prior = idempotency.get(op.idempotency_key);
     if (prior) {
       if (prior.digest !== operationDigest) return reject('IDEMPOTENCY_CONFLICT');
       return Object.freeze({ outcome: 'REPLAY', result: prior.result, event: prior.event });
     }
+    if (idempotency.size >= 256) return reject('IDEMPOTENCY_CAPACITY_EXCEEDED');
+    if (audit.length >= 1024) return reject('AUDIT_CAPACITY_EXCEEDED');
 
     let result;
     if (op.operation === 'read') {
@@ -239,7 +246,6 @@ function createSyntheticWorkspace(snapshotBytes) {
       result = Object.freeze({ path, version });
     }
     const event = record(op.operation, path, 'SUCCESS', 'OPERATION_APPLIED', operationDigest);
-    if (idempotency.size >= 256) idempotency.delete(idempotency.keys().next().value);
     idempotency.set(op.idempotency_key, { digest: operationDigest, result, event });
     return Object.freeze({ outcome: 'SUCCESS', result, event });
   }
