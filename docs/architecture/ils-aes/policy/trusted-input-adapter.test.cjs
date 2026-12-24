@@ -1741,6 +1741,17 @@ test('checkpoint witness or policy substitution is rejected', () => {
   assert.equal(result.reason, 'CHECKPOINT_SCOPE_MISMATCH');
 });
 
+test('checkpoint verifier rejects a fresh acceptance attempt after signing-key revocation', () => {
+  const f = signedCheckpointFixture();
+  const beforeRevocation = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(beforeRevocation.verified, true);
+
+  f.keyRegistry['ephemeral-checkpoint-key'].status = 'revoked';
+  const afterRevocation = verifySyntheticSignedCheckpoint(f.envelope, f.context, f.keyRegistry);
+  assert.equal(afterRevocation.verified, false);
+  assert.equal(afterRevocation.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
   const f = signedCheckpointFixture();
   const registry = {
