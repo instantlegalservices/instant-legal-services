@@ -71,6 +71,11 @@ test('valid JSON is parsed and canonicalized deterministically', () => {
   const value = parseJsonNoDuplicateKeys(' { "z": 1, "a": [true, null, "ok"] } ');
   assert.equal(canonicalize(value), '{"a":[true,null,"ok"],"z":1}');
 });
+test('duplicate-key JSON parser enforces aggregate node limit', () => {
+  const source = '[' + Array(100000).fill('0').join(',') + ']';
+  assert.throws(() => parseJsonNoDuplicateKeys(source), /JSON_NODE_LIMIT_EXCEEDED/);
+});
+
 test('trailing content and malformed JSON are rejected', () => {
   assert.throws(() => parseJsonNoDuplicateKeys('{"x":1} false'));
   assert.throws(() => parseJsonNoDuplicateKeys('{"x":'));
