@@ -430,3 +430,8 @@ Added `policy/g1-security-monitoring-observability-audit-and-anomaly-detection.m
 ## Policy governance, versioning, conflict resolution and safe self-improvement — design only
 
 Added `policy/g1-policy-governance-versioning-conflict-resolution-and-safe-self-improvement.md`. It defines separation of proposer/reviewer/approver/signer/activator roles, immutable policy manifests, lifecycle and risk classes, protected non-relaxable invariants, deterministic conflict precedence, monotonic anti-rollback versioning, AI proposal-only boundaries, differential/adversarial evidence, fenced activation, commit-time policy binding and 30 adversarial acceptance cases. No policy registry, authority, signer, activation controller, runtime update or permission was provisioned. AI cannot approve, sign or activate policy. G1 remains OPEN / HOLD.
+
+
+## Multi-tenant isolation, data boundaries and cross-tenant access prevention — design only
+
+Added `policy/g1-multi-tenant-isolation-data-boundaries-and-cross-tenant-access-prevention.md`. It defines authoritative server-derived tenant context, immutable task/capability scope, object-level authorization, database/RLS and privileged-role review, cache/CDN, queue/worker, search/vector/AI-context isolation, explicit sharing and revocation, operator break-glass boundaries, derived-data lifecycle, containment, 36 adversarial cases and independent closure evidence. No tenant authority, RLS rule, service role, cache, queue, search index, worker, credential or runtime integration was provisioned. This does not claim current ILS application tenancy has been audited or secured. G1 remains OPEN / HOLD.
