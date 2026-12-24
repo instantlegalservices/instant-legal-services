@@ -1031,6 +1031,39 @@ test('unknown response after commit is reconciled by retrying the same idempoten
   assert.equal(retry.idempotent, true);
   assert.equal((await f.ledger.historySnapshot()).length, 1);
 });
+test('idempotent retry remains HOLD while witness or ledger is unavailable', async () => {
+  const f = transactionalPolicyFixture();
+  f.ledger.setFault('loseResponseAfterCommit', true);
+  const first = await f.ledger.advance({
+    verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'retry-after-outage'
+  });
+  assert.equal(first.reason, 'POLICY_STATE_UNKNOWN');
+
+  f.ledger.setFault('witnessUnavailable', true);
+  const witnessDown = await f.ledger.advance({
+    verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'retry-after-outage'
+  });
+  assert.equal(witnessDown.accepted, false);
+  assert.equal(witnessDown.reason, 'POLICY_WITNESS_UNAVAILABLE');
+
+  f.ledger.setFault('witnessUnavailable', false);
+  f.ledger.setFault('ledgerUnavailable', true);
+  const ledgerDown = await f.ledger.advance({
+    verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'retry-after-outage'
+  });
+  assert.equal(ledgerDown.accepted, false);
+  assert.equal(ledgerDown.reason, 'POLICY_LEDGER_UNAVAILABLE');
+
+  f.ledger.setFault('ledgerUnavailable', false);
+  const reconciled = await f.ledger.advance({
+    verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'retry-after-outage'
+  });
+  assert.equal(reconciled.accepted, true);
+  assert.equal(reconciled.idempotent, true);
+  assert.equal(reconciled.current.sequence, 2);
+  assert.equal((await f.ledger.historySnapshot()).length, 1);
+});
+
 test('sequence gaps are rejected without changing the ledger', async () => {
   const f = transactionalPolicyFixture();
   const gapBundle = signPolicyBundle({ ...f.bundle, policy_sequence: 3 }, f.pair.privateKey);
