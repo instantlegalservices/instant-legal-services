@@ -38,11 +38,15 @@ The operation MUST run in a durable serializable transaction or equivalent linea
 3. Require `new_sequence > current_sequence`; normal promotion should be exactly `current_sequence + 1` unless an independently approved gap policy is defined.
 4. Require the verified signed bundle's policy ID, sequence, version and digest to exactly match the proposed transition.
 5. Reject same-sequence changes, lower sequences, reused idempotency keys with different payloads, and any attempt to skip or rewrite history.
-6. Atomically write the new current row, append-only transition record, idempotency result, and next checkpoint in the same transaction.
+6. Atomically write the immutable PREPARED intent and idempotency binding in the ledger. Because the ledger and independent witness are separate failure domains, do not claim a cross-system atomic transaction. Follow the recoverable intent, witness compare-and-advance, and idempotent ledger-finalization protocol in `durable-witness-and-failover-fencing-protocol.md` §4. The ledger current pointer becomes usable only after the exact witness checkpoint is confirmed and the committed transition is atomically finalized in the ledger.
 7. Commit only if all integrity checks and audit writes succeed. If any participant is unavailable, abort and return HOLD.
 8. Return the committed checkpoint ID and exact resulting tuple. A timeout or unknown commit outcome must be reconciled by idempotency key and authoritative read; it must never blindly retry as a new transition.
 
 Two writers racing from the same expected sequence must not both commit. One may commit; the other must receive a stale-version/CAS conflict and re-read through the trusted authority. It must not silently overwrite the winner.
+
+## 3.1 Independent witness and coordinator fencing
+
+The durable witness, failover epoch, coordinator lease, and commit-time fencing requirements are specified in `durable-witness-and-failover-fencing-protocol.md`. The witness epoch is distinct from policy sequence. A stale coordinator token must be rejected by the actual mutation sink at its serialization/commit point; a gateway-only pre-check is insufficient. The ledger and witness are not assumed to share a distributed transaction. Any ambiguous or unreconciled state is HOLD.
 
 ## 4. Read and use protocol
 
