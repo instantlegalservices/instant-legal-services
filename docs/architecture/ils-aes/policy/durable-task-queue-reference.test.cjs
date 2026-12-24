@@ -94,9 +94,9 @@ test('PostgreSQL smoke harness verifies default-deny RLS as a non-owner role', (
 });
 
 test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
-  const opens = smoke.match(/\\bdo \\$\\$/gi) || [];
-  const closes = smoke.match(/^\\$\\$;$/gm) || [];
+  const opens = smoke.match(/\bdo \$\$/gi) || [];
+  const closes = smoke.match(/^\$\$;$/gm) || [];
   assert.equal(opens.length, 2);
   assert.equal(closes.length, 2);
-  assert.doesNotMatch(smoke, /\\bdo \\$(?!\\$)/i);
+  assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
 });
