@@ -206,3 +206,80 @@ test('DELIVERABLE requires a distinct reviewer and exact candidate evidence', ()
     verified_candidate_hash: candidate }));
   assert.equal(sameReviewer.reason_code, REASONS.GUARD_FAILED);
 });
+
+test('remaining triage and planning transitions require their complete evidence guards', () => {
+  const triage = plan(state({ current_state: 'NORMALIZED' }),
+    request({ expected_state_version: 1, target_state: 'TRIAGED' }),
+    facts({ guards: { required_fields_valid: true, task_identity_valid: true, source_reference_valid: true } }));
+  assert.equal(triage.outcome, 'PLANNED');
+  const planned = plan(state({ current_state: 'TRIAGED' }),
+    request({ expected_state_version: 2, target_state: 'PLANNED' }),
+    facts({ guards: { component_recorded: true, severity_recorded: true, impact_recorded: true,
+      uncertainty_recorded: true, duplicate_signature_recorded: true } }));
+  assert.equal(planned.outcome, 'PLANNED');
+});
+test('NO_CHANGE requires evidence; DENIED and HOLD require matching policy outcomes', () => {
+  const noChange = plan(state({ current_state: 'TRIAGED' }),
+    request({ target_state: 'NO_CHANGE' }),
+    facts({ guards: { no_change_evidence: true } }));
+  assert.equal(noChange.outcome, 'PLANNED');
+  const denied = plan(state({ current_state: 'PLANNED' }),
+    request({ target_state: 'DENIED' }), facts({ policy_outcome: 'DENY' }));
+  assert.equal(denied.outcome, 'PLANNED');
+  const held = plan(state({ current_state: 'PLANNED' }),
+    request({ target_state: 'HOLD' }), facts({ policy_outcome: 'HOLD' }));
+  assert.equal(held.outcome, 'PLANNED');
+});
+test('candidate freeze requires a hash, changed-file bound and evidence', () => {
+  const s = state({ current_state: 'IMPLEMENTING', state_version: 9 });
+  const r = request({ expected_state_version: 9, target_state: 'VERIFYING',
+    candidate_hash: 'e'.repeat(64), changed_file_count: 2,
+    evidence_refs: ['synthetic://candidate/frozen'] });
+  const ok = plan(s, r, facts({ guards: { candidate_frozen: true } }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const tooMany = plan(s, request({ expected_state_version: 9, target_state: 'VERIFYING',
+    candidate_hash: 'e'.repeat(64), changed_file_count: 4,
+    evidence_refs: ['synthetic://candidate/frozen'] }),
+    facts({ guards: { candidate_frozen: true } }));
+  assert.equal(tooMany.reason_code, REASONS.GUARD_FAILED);
+});
+test('verification repair requires the original current authorization and unchanged workspace', () => {
+  const s = state({ current_state: 'VERIFYING', state_version: 10 });
+  const r = request({ expected_state_version: 10, target_state: 'IMPLEMENTING' });
+  const guards = { verification_failed: true, retry_authorized: true,
+    original_authorization_valid: true, source_revision_unchanged: true,
+    workspace_integrity_verified: true };
+  const ok = plan(s, r, facts({ policy_outcome: 'ALLOW', guards }));
+  assert.equal(ok.outcome, 'PLANNED');
+  const drift = plan(s, r, facts({ policy_outcome: 'ALLOW',
+    guards: { ...guards, source_revision_unchanged: false } }));
+  assert.equal(drift.reason_code, REASONS.GUARD_FAILED);
+});
+test('verification uncertainty and reviewer uncertainty move to HOLD only', () => {
+  const verifying = plan(state({ current_state: 'VERIFYING' }),
+    request({ target_state: 'HOLD' }), facts({ guards: { required_check_unavailable: true } }));
+  assert.equal(verifying.next_state.current_state, 'HOLD');
+  const reviewing = plan(state({ current_state: 'REVIEWING' }),
+    request({ target_state: 'HOLD' }), facts({ guards: { reviewer_independence_insufficient: true } }));
+  assert.equal(reviewing.next_state.current_state, 'HOLD');
+});
+test('review correction consumes retry budget and requires the exact reviewed candidate', () => {
+  const candidate = 'e'.repeat(64);
+  const s = state({ current_state: 'REVIEWING', state_version: 11 });
+  const r = request({ expected_state_version: 11, target_state: 'IMPLEMENTING', candidate_hash: candidate });
+  const guards = { reviewer_requested_changes: true, retry_authorized: true,
+    original_authorization_valid: true, source_revision_unchanged: true };
+  const ok = plan(s, r, facts({ policy_outcome: 'ALLOW', guards, verified_candidate_hash: candidate }));
+  assert.equal(ok.outcome, 'PLANNED');
+  assert.equal(ok.next_state.retry_count, 1);
+  const noRetry = plan(state({ current_state: 'REVIEWING', retry_count: 2 }),
+    r, facts({ policy_outcome: 'ALLOW', guards, verified_candidate_hash: candidate }));
+  assert.equal(noRetry.reason_code, REASONS.RETRY_BUDGET_EXHAUSTED);
+});
+test('FAILED requires an unrecoverable condition or exhausted retry budget', () => {
+  const r = request({ target_state: 'FAILED' });
+  assert.equal(plan(state(), r, facts()).reason_code, REASONS.GUARD_FAILED);
+  const failed = plan(state(), r, facts({ guards: { unrecoverable_integrity_error: true } }));
+  assert.equal(failed.outcome, 'PLANNED');
+  assert.equal(failed.next_state.current_state, 'FAILED');
+});
