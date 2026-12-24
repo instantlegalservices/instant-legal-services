@@ -117,7 +117,7 @@ const GUARD_KEYS = Object.freeze([
   'candidate_hash_matches', 'evidence_mismatch', 'environment_uncertain',
   'required_check_unavailable', 'reviewer_requested_changes',
   'reviewer_independence_insufficient', 'review_evidence_insufficient',
-  'independent_review_passed', 'evidence_complete', 'destination_permitted',
+  'independent_review_passed', 'reviewer_identity_distinct', 'evidence_complete', 'destination_permitted',
   'trusted_cancellation', 'worker_lease_revoked', 'unrecoverable_integrity_error',
   'retry_budget_exhausted', 'kill_switch_inactive'
 ]);
@@ -125,6 +125,10 @@ function authorizationCurrent(state, facts) {
   return facts.policy_outcome === 'ALLOW' && facts.policy_task_hash === state.task_hash &&
     facts.now < facts.authorization_expires_at &&
     facts.authorization_expires_at <= state.expires_at;
+}
+function candidateBound(request, facts) {
+  return validHash(request.candidate_hash) && validHash(facts.verified_candidate_hash) &&
+    request.candidate_hash === facts.verified_candidate_hash;
 }
 function guardsPass(from, to, state, request, facts) {
   const g = facts.guards;
@@ -164,19 +168,20 @@ function guardsPass(from, to, state, request, facts) {
         g.workspace_integrity_verified === true;
     case 'VERIFYING>REVIEWING':
       return g.all_required_checks_passed === true && g.exact_candidate_revision_verified === true &&
-        g.candidate_hash_matches === true && hasEvidence(request.evidence_refs);
+        g.candidate_hash_matches === true && candidateBound(request, facts) && hasEvidence(request.evidence_refs);
     case 'VERIFYING>HOLD':
       return g.evidence_mismatch === true || g.environment_uncertain === true || g.required_check_unavailable === true;
     case 'REVIEWING>IMPLEMENTING':
-      return g.reviewer_requested_changes === true && g.retry_authorized === true &&
+      return g.reviewer_requested_changes === true && g.retry_authorized === true && candidateBound(request, facts) &&
         g.original_authorization_valid === true && authorizationCurrent(state, facts) &&
         state.retry_count < state.max_retries && facts.now < state.expires_at && g.source_revision_unchanged === true;
     case 'REVIEWING>HOLD':
       return g.reviewer_independence_insufficient === true || g.review_evidence_insufficient === true;
     case 'REVIEWING>DELIVERABLE':
-      return g.independent_review_passed === true && g.evidence_complete === true &&
-        g.destination_permitted === true && g.exact_candidate_revision_verified === true &&
-        g.candidate_hash_matches === true && hasEvidence(request.evidence_refs);
+      return g.independent_review_passed === true && g.reviewer_identity_distinct === true &&
+        g.evidence_complete === true && g.destination_permitted === true &&
+        g.exact_candidate_revision_verified === true && g.candidate_hash_matches === true &&
+        candidateBound(request, facts) && hasEvidence(request.evidence_refs);
     default:
       return false;
   }
@@ -200,7 +205,7 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
     'actor_id', 'reason_code', 'evidence_refs'
   ], ['candidate_hash', 'changed_file_count']) ||
       !exactKeys(facts, ['now', 'source_revision', 'policy_outcome', 'policy_task_hash',
-        'authorization_expires_at', 'guards'])) return fail(REASONS.INVALID_INPUT);
+        'authorization_expires_at', 'guards'], ['verified_candidate_hash'])) return fail(REASONS.INVALID_INPUT);
 
   if (state.schema_version !== '1.0.0' || !validId(state.task_id) ||
       !validHash(state.task_hash) || !validRevision(state.source_revision) ||
@@ -223,7 +228,8 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
       !['ALLOW', 'DENY', 'HOLD', 'NOT_APPLICABLE'].includes(facts.policy_outcome) ||
       !validHash(facts.policy_task_hash) || !validTime(facts.authorization_expires_at) ||
       !exactKeys(facts.guards, [], GUARD_KEYS) ||
-      Object.values(facts.guards).some(v => typeof v !== 'boolean')) return fail(REASONS.INVALID_INPUT);
+      Object.values(facts.guards).some(v => typeof v !== 'boolean') ||
+      (facts.verified_candidate_hash !== undefined && !validHash(facts.verified_candidate_hash))) return fail(REASONS.INVALID_INPUT);
 
   if (request.task_id !== state.task_id || facts.policy_task_hash !== state.task_hash) return fail(REASONS.TASK_BINDING_MISMATCH);
   if (facts.source_revision !== state.source_revision) return fail(REASONS.SOURCE_REVISION_MISMATCH);
