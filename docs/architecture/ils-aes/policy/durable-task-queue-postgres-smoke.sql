@@ -152,6 +152,76 @@ begin
 end;
 $$;
 
+-- The durable stop row cannot be cleared, deleted or rolled backwards by
+-- direct SQL. A future clear path must be separately authenticated and reviewed.
+do $
+declare
+  v_failed boolean := false;
+begin
+  update ils_aes_control.control_state
+     set kill_switch_generation = kill_switch_generation + 1
+   where singleton;
+
+  v_failed := false;
+  begin
+    update ils_aes_control.control_state
+       set kill_switch_generation = 0
+     where singleton;
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_KILL_SWITCH_GENERATION_ROLLBACK' then
+      v_failed := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_failed then raise exception 'KILL_SWITCH_GENERATION_ROLLBACK_ACCEPTED'; end if;
+
+  update ils_aes_control.control_state
+     set minimum_policy_generation = minimum_policy_generation + 1
+   where singleton;
+
+  v_failed := false;
+  begin
+    update ils_aes_control.control_state
+       set minimum_policy_generation = 0
+     where singleton;
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_POLICY_GENERATION_ROLLBACK' then
+      v_failed := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_failed then raise exception 'POLICY_GENERATION_ROLLBACK_ACCEPTED'; end if;
+
+  v_failed := false;
+  begin
+    update ils_aes_control.control_state
+       set kill_switch_active = false
+     where singleton;
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_KILL_SWITCH_CLEAR_REQUIRES_APPROVED_PROTOCOL' then
+      v_failed := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_failed then raise exception 'KILL_SWITCH_CLEAR_ACCEPTED'; end if;
+
+  v_failed := false;
+  begin
+    delete from ils_aes_control.control_state where singleton;
+  exception when raise_exception then
+    if sqlerrm = 'ILS_AES_CONTROL_STATE_DELETE_FORBIDDEN' then
+      v_failed := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_failed then raise exception 'CONTROL_STATE_DELETE_ACCEPTED'; end if;
+end;
+$;
+
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
 do $$
