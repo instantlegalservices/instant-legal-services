@@ -107,6 +107,13 @@ Canonical JSON traversal now rejects Proxy objects (including revoked Proxies) b
 Latest implementation/test commits: `6d9867a6211313008fe08b54308ae030002331ca`, `18f1069c35c1627fd52d488ace544d846588c8e5`, `1b1fc6cd29507508d7ef5cb1833c83be958efbfe`. Exact-head CI remains unobserved; previous successful CI is not evidence for this revision.
 
 
+## Aggregate canonicalization budget correction
+
+A call-site audit found that object-value recursion initially failed to propagate the shared aggregate resource budget, even though array recursion did. This could allow nested objects to reset the node/byte counters and bypass aggregate limits. The object recursion now passes the same budget object, and regression tests cover nested-object node exhaustion and escaped-string expansion. The byte budget counts JSON-serialized UTF-8 bytes (including escaping), not only raw string bytes. Prototype-sensitive keys (`__proto__`, `constructor.prototype`) are treated as inert own JSON data by the canonicalizer/parser test; no `Object.prototype` mutation occurs.
+
+Latest implementation/test commits: `503dc0a655052e13cf0e99706acf271501b713a9`, `533f2ab9d715342b864eaf87384a89a9621686e1`, `4d997fd1022aa2c9fc75c4c626b03f9d57d03e37`, `9b6653b0620624258f691c795971745e71eb1e93`. The suite currently contains 122 declared tests; this count is source inspection only, not an execution result. Exact-head CI remains pending/unobserved.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
