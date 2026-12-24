@@ -1814,15 +1814,18 @@ test('checkpoint key rotation accepts the new active key and rejects the revoked
 test('checkpoint signing key validity window includes not-before and excludes expiry', () => {
   const f = signedCheckpointFixture();
   const key = f.keyRegistry['ephemeral-checkpoint-key'];
-
-  const atNotBefore = verifySyntheticSignedCheckpoint(f.envelope, {
-    ...f.context, now: key.not_before
-  }, f.keyRegistry);
+  const notBeforeRegistry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': { ...key, not_before: f.context.now }
+  };
+  const atNotBefore = verifySyntheticSignedCheckpoint(f.envelope, f.context, notBeforeRegistry);
   assert.equal(atNotBefore.verified, true);
 
-  const atExpiry = verifySyntheticSignedCheckpoint(f.envelope, {
-    ...f.context, now: key.expires_at
-  }, f.keyRegistry);
+  const expiryRegistry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': { ...key, expires_at: f.context.now }
+  };
+  const atExpiry = verifySyntheticSignedCheckpoint(f.envelope, f.context, expiryRegistry);
   assert.equal(atExpiry.verified, false);
   assert.equal(atExpiry.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
 });
