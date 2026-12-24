@@ -154,3 +154,8 @@ The offline Ed25519 credential-verification primitive and negative tests are doc
 ## Durable workload credential replay and key revocation reference
 
 The PostgreSQL reference and disposable smoke assertions are documented in [workload-credential-replay-revocation-reference.md](workload-credential-replay-revocation-reference.md). The JTI ledger uses a unique issuer/JTI key and digest-only evidence. Consumption and revocation lock the same key row so their database transactions serialize; revocation increments the key generation. This does not authenticate SQL parameters, prove adapter identity, or establish backup/restore continuity. The SQL is not a migration and has no application grants or RLS policies. G1-B1/B2/B6 remain OPEN / HOLD.
+
+
+## Concurrent workload credential revocation race validation
+
+The disposable PostgreSQL race harness and its findings are documented in [workload-credential-revocation-race-validation.md](workload-credential-revocation-race-validation.md). It exercises consume-before-revoke, revoke-before-consume, and credential-expiry-during-lock-wait. It also caught and corrected a stale-clock ordering flaw: credential freshness is now sampled only after acquiring the key-row serialization lock. This is a single disposable database reference test, not production or failover evidence. G1-B1/B2/B6 remain OPEN / HOLD.
