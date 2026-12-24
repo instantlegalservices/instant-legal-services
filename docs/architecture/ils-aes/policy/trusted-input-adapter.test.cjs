@@ -303,6 +303,24 @@ test('Production approval is always rejected by autonomous adapter', () => {
   assert.equal(result.verified, false);
   assert.equal(result.reason, 'PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
 });
+test('approval envelope v1 rejects issuer and assurance fields not defined by its schema', () => {
+  for (const field of ['issuer_id', 'approval_channel', 'authentication_assurance_ref']) {
+    const f = fixture();
+    f.envelope[field] = 'untrusted-caller-value';
+    const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.equal(result.reason, 'APPROVAL_FORMAT_INVALID');
+  }
+});
+
+test('approval envelope v1 rejects unknown extension fields', () => {
+  const f = fixture();
+  f.envelope.extensions = { issuer: 'claimed-issuer' };
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVAL_FORMAT_INVALID');
+});
+
 test('malformed signature encoding is rejected', () => {
   const f = fixture();
   f.envelope.signature = '***';
