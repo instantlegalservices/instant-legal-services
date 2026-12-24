@@ -311,3 +311,10 @@ Within one ledger instance, synchronous consume performs check-and-set without a
 ## Authoritative revocation protocol — design only
 
 Contract §5.3 now defines an issuer/trust-domain-scoped monotonic revocation generation, approval/key status records, atomic nonce consumption conditioned on current generation, final-use revocation ordering, bounded signed-snapshot requirements, rollback recovery, fail-closed error handling, and a 12-scenario adversarial acceptance matrix. This is a design contract only. No revocation service, database schema, generation counter, signed snapshot, persistence, credential, or runtime integration was added. The synthetic ledger remains instance-local and does not satisfy this protocol.
+
+
+## Synthetic transactional approval-authority harness — not durable
+
+A separate `createSyntheticTransactionalApprovalAuthority()` harness now models a serialized approval authority state transition in one JavaScript process. Its bootstrap binds approval IDs, signing-key IDs, nonce IDs and an exact digest of the verified approval scope. It provides serialized nonce consumption, approval/key revocation with a monotonic in-memory generation, revocation event-ID conflict detection, final operation revalidation, immutable operation idempotency, and fault injection for authority/audit outage and lost consume/commit responses.
+
+New tests cover revocation-before-consume, consume-before-revocation followed by blocked use, key revocation racing the final operation, commit-before-revocation ordering, concurrent nonce consumption, revocation event conflict, authority/audit outage, and exact-idempotency reconciliation after lost responses. The harness is a control-flow model only. Its queue, generation, approvals, keys, nonce set, event map and operation journal are volatile process memory; no database transaction, independent witness, cryptographic revocation snapshot, authenticated issuer, multi-process coordination, crash recovery or downstream atomic side effect exists. It must not be used as a production authority or described as durable/linearizable across processes.
