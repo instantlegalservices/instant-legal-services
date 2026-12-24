@@ -26,7 +26,8 @@ async function getClientByAccess(accessToken: string, mobile: string) {
     .select("id, client_name, assigned_advocate_id, client_access_expires_at")
     .eq("client_access_token", accessToken).eq("mobile", mobile).limit(1).maybeSingle();
   if (error || !data) return null;
-  if (data.client_access_expires_at && new Date(data.client_access_expires_at) <= new Date()) return null;
+  const expiresAt = data.client_access_expires_at ? Date.parse(data.client_access_expires_at) : Number.NaN;
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
   return data;
 }
 async function getClientById(clientId: number) {

@@ -5,11 +5,14 @@ on:
     paths:
       - "supabase/functions/client-matter-documents/index.ts"
       - "customer-portal.html"
+      - "portal.html"
       - "supabase/functions/admin-delete-data/index.ts"
       - "supabase/functions/storage-cleanup-worker/index.ts"
       - "supabase/migrations/20261211130000_add_admin_storage_cleanup_retry_queue.sql"
       - "scripts/test-admin-storage-cleanup-retry-contract.js"
       - "scripts/test-client-matter-document-ownership-contract.js"
+      - "scripts/test-client-matter-documents-supabase-runtime.sql"
+      - "scripts/test-client-matter-documents-supabase-runtime.mjs"
       - ".github/workflows/test-client-matter-document-ownership-contract.yml"
   workflow_dispatch:
 
@@ -27,3 +30,107 @@ jobs:
         run: node scripts/test-admin-storage-cleanup-retry-contract.js
       - name: Verify document ownership contract
         run: node scripts/test-client-matter-document-ownership-contract.js
+
+  client-matter-documents-local-supabase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install pinned Supabase CLI with checksum verification
+        run: |
+          version=2.122.1
+          archive="supabase_${version}_linux_amd64.tar.gz"
+          base="https://github.com/supabase/cli/releases/download/v${version}"
+          curl -fsSL "${base}/${archive}" -o "/tmp/${archive}"
+          curl -fsSL "${base}/checksums.txt" -o /tmp/supabase-checksums.txt
+          (cd /tmp && grep "  ${archive}$" supabase-checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${archive}" -C /tmp
+          sudo install -m 0755 /tmp/supabase /usr/local/bin/supabase
+          supabase --version
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Initialize isolated local Supabase project with only the target Edge Function
+        shell: bash
+        run: |
+          mkdir -p /tmp/ils-document-runtime
+          cd /tmp/ils-document-runtime
+          supabase init
+          mkdir -p supabase/functions
+          cp -R "$GITHUB_WORKSPACE/supabase/functions/client-matter-documents" supabase/functions/
+      - name: Start disposable local Supabase stack
+        working-directory: /tmp/ils-document-runtime
+        run: supabase start --exclude studio,mail,analytics
+      - name: Prepare disposable credentials and local endpoints
+        shell: bash
+        working-directory: /tmp/ils-document-runtime
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          const ids = execFileSync('docker', ['ps', '-q'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
+          let secret = '';
+          for (const id of ids) {
+            const raw = execFileSync('docker', ['inspect', id], { encoding: 'utf8' });
+            const container = JSON.parse(raw)[0];
+            const entry = (container?.Config?.Env || []).find((value) => value.startsWith('GOTRUE_JWT_SECRET='));
+            if (entry) { secret = entry.slice('GOTRUE_JWT_SECRET='.length); break; }
+          }
+          if (!secret) throw new Error('Disposable local GoTrue JWT secret unavailable.');
+          const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000);
+          const unsigned = b64({alg:'HS256',typ:'JWT'}) + '.' + b64({iss:'supabase',role:'service_role',iat:now,exp:now+3600});
+          const serviceRole = unsigned + '.' + crypto.createHmac('sha256', secret).update(unsigned).digest('base64url');
+          const apiUrl = 'http://127.0.0.1:54321';
+          const lines = [
+            `SUPABASE_URL=${apiUrl}`,
+            `SUPABASE_SERVICE_ROLE_KEY=${serviceRole}`,
+            `API_URL=${apiUrl}`,
+            `SERVICE_ROLE_KEY=${serviceRole}`,
+            `DOCUMENT_FUNCTION_URL=${apiUrl}/functions/v1/client-matter-documents`,
+            'DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          ];
+          fs.writeFileSync('/tmp/ils-document-runtime.env', lines.join('\n')+'\n', {mode:0o600});
+          NODE
+      - name: Create minimal synthetic matter and Storage fixtures
+        shell: bash
+        run: |
+          set -a
+          source /tmp/ils-document-runtime.env
+          set +a
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -f scripts/test-client-matter-documents-supabase-runtime.sql
+      - name: Serve the real Edge Function against disposable local Supabase
+        shell: bash
+        working-directory: /tmp/ils-document-runtime
+        run: |
+          set -a
+          source /tmp/ils-document-runtime.env
+          set +a
+          supabase functions serve client-matter-documents --env-file /tmp/ils-document-runtime.env --no-verify-jwt > /tmp/ils-document-runtime.log 2>&1 &
+          echo $! > /tmp/ils-document-runtime.pid
+          for attempt in $(seq 1 45); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$DOCUMENT_FUNCTION_URL" || true)
+            if [ "$status" = "405" ]; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/ils-document-runtime.log
+          exit 1
+      - name: Verify client upload, list, download, expiry and matter isolation
+        shell: bash
+        run: |
+          set -a
+          source /tmp/ils-document-runtime.env
+          set +a
+          node scripts/test-client-matter-documents-supabase-runtime.mjs
+      - name: Stop disposable local Supabase stack
+        if: always()
+        working-directory: /tmp/ils-document-runtime
+        run: |
+          if command -v supabase >/dev/null 2>&1; then supabase stop --no-backup; fi
