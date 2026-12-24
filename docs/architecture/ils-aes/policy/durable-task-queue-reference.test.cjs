@@ -97,8 +97,8 @@ test('PostgreSQL smoke harness verifies default-deny RLS as a non-owner role', (
 test('PostgreSQL smoke harness uses balanced dollar-quoted DO blocks', () => {
   const opens = smoke.match(/\bdo \$\$/gi) || [];
   const closes = smoke.match(/^\$\$;$/gm) || [];
-  assert.equal(opens.length, 4);
-  assert.equal(closes.length, 4);
+  assert.equal(opens.length, 5);
+  assert.equal(closes.length, 5);
   assert.doesNotMatch(smoke, /\bdo \$(?!\$)/i);
 });
 
@@ -173,4 +173,18 @@ test('concurrent PostgreSQL smoke holds worker A lease while worker B must skip 
   assert.match(concurrency, /SECOND_WORKER_DID_NOT_SKIP_LOCKED_TASK/);
   assert.match(concurrency, /CONCURRENT_CLAIM_SKIP_LOCKED_PASS/);
   assert.match(concurrency, /1\|2\|LEASED\|1\|1/);
+});
+
+test('expired lease reclaim revokes the old lease and advances the fencing epoch', () => {
+  assert.match(sql, /create function ils_aes_control\.reclaim_expired_lease/i);
+  assert.match(sql, /l\.fencing_epoch = v_task\.current_lease_epoch/i);
+  assert.match(sql, /l\.expires_at <= v_now/i);
+  assert.match(sql, /set revoked_at = v_now/i);
+  assert.match(sql, /current_lease_epoch = v_new_epoch/i);
+  assert.match(sql, /RETRY_WAIT/i);
+  assert.match(sql, /revoke all on function ils_aes_control\.reclaim_expired_lease[\s\S]*?from public/i);
+  assert.match(smoke, /EXPIRED_LEASE_RECLAIM_RESULT_INVALID/);
+  assert.match(smoke, /EXPIRED_LEASE_NOT_REVOKED_AND_FENCED/);
+  assert.match(smoke, /EXPIRED_LEASE_RECLAIM_NOT_IDEMPOTENT/);
+  assert.match(smoke, /RECLAIMED_TASK_REPLACEMENT_CLAIM_INVALID/);
 });
