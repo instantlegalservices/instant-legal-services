@@ -161,3 +161,8 @@ This is still a bounded CI test of one task and one stop writer. It does not pro
 The reference renewal procedure writes the lease extension, task state-version increment and renewal event in one transaction. A retry after an unknown response MUST reuse the original event ID. The unique event constraint then aborts the retry transaction, rolling back any second extension/version change; the caller must reconcile by reading the event and current lease state. A caller that invents a new event ID for an ambiguous retry can request another legitimate extension, so stable command identity is a caller contract, not yet enforced by a dedicated renewal-idempotency ledger. The disposable PostgreSQL smoke test covers same-event-ID retry rollback. A durable worker adapter must persist and replay the original command identity and must never interpret a uniqueness error as proof of successful renewal without reconciliation.
 
 This does not implement downstream sink fencing. Every external side-effect sink must still atomically compare the supplied fencing epoch with authoritative current lease state at its own commit point.
+
+
+## Side-effect sink fencing contract
+
+See [side-effect-sink-fencing-contract.md](side-effect-sink-fencing-contract.md) for the commit-time enforcement boundary, sink-class dispositions, external-provider outbox/reconciliation requirements and adversarial acceptance matrix. This is a design contract only. No sink has been selected or implemented. A queue lease or preflight authorization is not sufficient: each protected sink must atomically enforce current authority with its own target mutation. Until then, protected autonomous writes remain HOLD; existing UPI/payment remains out of scope.
