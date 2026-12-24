@@ -555,3 +555,10 @@ Latest verified PR head at this checkpoint: `fc83772cbac8ffe409d373cdf923c3ab7ba
 Added `policy/ipc-envelope.cjs`, `policy/ipc-envelope.test.cjs` and `policy/ipc-envelope-implementation-prototype.md`. The verifier checks strict duplicate-key-safe serialized frames, exact schemas, Ed25519 signature over domain-separated canonical payload, issuer/key/audience/environment binding, adapter/evaluator/session/channel-binding equality, task/policy digest and operation-scope binding, canonical UTC expiry/max TTL, and process-local replay/conflicting-replay rejection. Verified results are opaque process-local branded objects. Offline CI now includes the IPC suite.
 
 Critical limitation: authority and channel inputs are caller-supplied fixtures; the verifier does not authenticate the transport, pin a real trust root, establish workload identity, use a TLS exporter, or provide durable cross-process replay/revocation ordering. It is not a live IPC boundary and MUST NOT authorize the real evaluator. Exact-head CI is pending for this new code.
+
+
+## Synthetic lease and fencing authority
+
+Added `policy/lease-authority.cjs`, `policy/lease-authority.test.cjs`, and `policy/lease-authority-implementation-prototype.md`. The in-memory prototype provides ALLOW-only issuance, bounded operation/path scopes, task/hash/source/workspace/worker/decision binding, opaque random tokens, authority-context clock checking, exclusive expiry, per-task fencing epochs, revocation, kill-switch stop generation and capacity limits. The offline CI workflow now includes the lease suite.
+
+This is process-local synthetic state only. Identity, decision, clock and kill-switch context are fixture inputs; there is no durable queue lease, authenticated worker, trusted time, distributed revocation, restart/failover safety or commit-time sink enforcement. It MUST NOT authorize real ILS mutations. Exact-head CI for this implementation is pending.
