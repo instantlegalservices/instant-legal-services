@@ -625,3 +625,8 @@ The first exact-head run for the non-owner role test failed at SQL parsing, befo
 - Follow-up design now explicitly rejects caller-settable PostgreSQL GUCs (including `app.tenant_id`) as sole tenant authority and specifies anti-spoofing, trusted context establishment, SECURITY DEFINER hardening and negative tests.
 - A static regression test guards that the reference SQL does not add a tenant-GUC policy or any RLS policy prematurely.
 - These follow-up changes are unverified until exact-head CI completes. Tenant isolation remains DESIGN ONLY / OPEN / HOLD; no policy, grant, migration or runtime integration is enabled.
+
+
+## Follow-up: caller-controlled tenant GUC negative test
+
+The previously verified exact head `7cbdde733cac6e344b373f55d36e062d368a202c` passed both CI jobs. A further disposable PostgreSQL test now attempts to set `app.tenant_id` to a synthetic foreign tenant as the non-owner application role and confirms that default-deny RLS still returns no rows and rejects inserts. A static test requires this attempt to remain present. This is only a regression check for the current no-policy posture, not tenant A/B authorization proof. The new commits require exact-head CI; no RLS tenant policy, grant, migration or runtime integration has been enabled.
