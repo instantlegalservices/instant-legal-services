@@ -1290,6 +1290,29 @@ test('client epochs are isolated by client identity', async () => {
   assert.equal(workerARead.current.sequence, 2);
 });
 
+test('restart-aware coordinator reconciles exact idempotent retry and rejects key reuse', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const coordinator = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const client = coordinator.createClient('restart-idempotency-worker');
+  const first = await client.advance(f.verified, 1, 'restart-fixed-key');
+  assert.equal(first.accepted, true);
+  assert.equal(first.idempotent, false);
+
+  const retry = await client.advance(f.verified, 1, 'restart-fixed-key');
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.idempotent, true);
+  assert.equal(retry.entryHash, first.entryHash);
+
+  const conflict = await client.advance(f.verified, 0, 'restart-fixed-key');
+  assert.equal(conflict.accepted, false);
+  assert.equal(conflict.reason, 'POLICY_IDEMPOTENCY_CONFLICT');
+  const snapshot = await coordinator.snapshot();
+  assert.equal(snapshot.history.length, 1);
+});
+
 test('restart-aware witness rejects restoring a stale pre-advance snapshot', async () => {
   const f = transactionalPolicyFixture();
   const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
