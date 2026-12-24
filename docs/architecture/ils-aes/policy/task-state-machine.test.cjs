@@ -208,11 +208,11 @@ test('DELIVERABLE requires a distinct reviewer and exact candidate evidence', ()
 });
 
 test('remaining triage and planning transitions require their complete evidence guards', () => {
-  const triage = plan(state({ current_state: 'NORMALIZED' }),
+  const triage = plan(state({ current_state: 'NORMALIZED', state_version: 1 }),
     request({ expected_state_version: 1, target_state: 'TRIAGED' }),
     facts({ guards: { required_fields_valid: true, task_identity_valid: true, source_reference_valid: true } }));
   assert.equal(triage.outcome, 'PLANNED');
-  const planned = plan(state({ current_state: 'TRIAGED' }),
+  const planned = plan(state({ current_state: 'TRIAGED', state_version: 2 }),
     request({ expected_state_version: 2, target_state: 'PLANNED' }),
     facts({ guards: { component_recorded: true, severity_recorded: true, impact_recorded: true,
       uncertainty_recorded: true, duplicate_signature_recorded: true } }));
@@ -272,7 +272,7 @@ test('review correction consumes retry budget and requires the exact reviewed ca
   const ok = plan(s, r, facts({ policy_outcome: 'ALLOW', guards, verified_candidate_hash: candidate }));
   assert.equal(ok.outcome, 'PLANNED');
   assert.equal(ok.next_state.retry_count, 1);
-  const noRetry = plan(state({ current_state: 'REVIEWING', retry_count: 2 }),
+  const noRetry = plan(state({ current_state: 'REVIEWING', state_version: 11, retry_count: 2 }),
     r, facts({ policy_outcome: 'ALLOW', guards, verified_candidate_hash: candidate }));
   assert.equal(noRetry.reason_code, REASONS.RETRY_BUDGET_EXHAUSTED);
 });
