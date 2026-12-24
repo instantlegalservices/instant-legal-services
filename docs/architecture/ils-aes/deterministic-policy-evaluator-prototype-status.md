@@ -231,3 +231,8 @@ Added a generated-Ed25519-key rotation test: with the old checkpoint key marked 
 ### CI correction for key-rotation test
 
 The first exact-head run after adding the rotation test reported 194 passed and one failed. The failure was in the new test assertion: it expected a `keyId` field that the verifier's documented attestation shape does not expose. The verifier had accepted the replacement-key signature; the test was corrected to assert the returned `verified` flag and checkpoint identity instead. No production implementation behaviour was changed. Correction commit: `37602e6911dd9780a0289aa8351a795b8a25d0a6`. Fresh exact-head CI pending.
+
+
+### Exact-head CI evidence — checkpoint key rotation
+
+GitHub Actions run `51561407714` completed successfully against exact candidate SHA `bfd60b72802ab205590b7c1d24cd0bacc2262108`. The offline schema, policy, negative, format and cross-document validation job `159357354313` reported 195 passed, 0 failed and 0 skipped. Evidence artifact `17756849084` has SHA-256 `40cc060b93c286f2b4a9b6af978110f47c48af6a5c8c4650678aa6ad4c63e9c0`. This validates the corrected rotation test and current synthetic suite on this exact SHA only; it does not establish durable/atomic revocation or acceptance.
