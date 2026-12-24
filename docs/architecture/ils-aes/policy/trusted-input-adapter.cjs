@@ -882,6 +882,7 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
   const approvals = new Map(state.approvals.map(x => [x.approvalId, { ...x }]));
   const keys = new Map(state.keys.map(x => [x.keyId, { ...x }]));
   const consumed = new Set();
+  const consumptionRequests = new Map();
   const events = new Map();
   function attestationDigest(verified) {
     return canonicalTaskDigest({
@@ -916,6 +917,13 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
           typeof idempotencyKey !== 'string' || !idempotencyKey) {
         return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_INPUT_INVALID' });
       }
+      const requestDigest = canonicalTaskDigest({
+        approvalId: verified.approvalId, keyId: verified.keyId, nonce: verified.nonce
+      });
+      const priorRequest = consumptionRequests.get(idempotencyKey);
+      if (priorRequest) return priorRequest.digest === requestDigest
+        ? Object.freeze({ accepted: true, idempotent: true, generation: priorRequest.generation })
+        : Object.freeze({ accepted: false, reason: 'APPROVAL_CONSUME_IDEMPOTENCY_CONFLICT' });
       const record = approvals.get(verified.approvalId);
       const key = keys.get(verified.keyId);
       if (!record || !key || record.status !== 'ACTIVE' || key.status !== 'ACTIVE' ||
@@ -926,7 +934,12 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       if (consumed.has(verified.nonce)) return Object.freeze({ accepted: false, reason: 'APPROVAL_REPLAY' });
       if (faultState.auditUnavailable) return Object.freeze({ accepted: false, reason: 'APPROVAL_AUTHORITY_AUDIT_UNAVAILABLE' });
       consumed.add(verified.nonce);
-      return Object.freeze({ accepted: true, generation, approvalId: verified.approvalId });
+      consumptionRequests.set(idempotencyKey, Object.freeze({ digest: requestDigest, generation }));
+      if (faultState.loseConsumeResponseAfterCommit) {
+        faultState.loseConsumeResponseAfterCommit = false;
+        return Object.freeze({ accepted: false, reason: 'APPROVAL_CONSUME_OUTCOME_UNKNOWN' });
+      }
+      return Object.freeze({ accepted: true, idempotent: false, generation, approvalId: verified.approvalId });
     });
   }
   async function revoke(targetType, targetId, eventId) {
@@ -993,11 +1006,12 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       approvals: Object.freeze([...approvals.values()].map(x => Object.freeze({ ...x }))),
       keys: Object.freeze([...keys.values()].map(x => Object.freeze({ ...x }))),
       consumedNonces: Object.freeze([...consumed].sort()),
+      consumptionRequests: Object.freeze([...consumptionRequests.entries()].map(([id, value]) => Object.freeze({ idempotencyKey: id, ...value }))),
       operations: Object.freeze([...operations.entries()].map(([id, value]) => Object.freeze({ operationId: id, ...value })))
     }));
   }
   function setFault(name, enabled) {
-    if (!['authorityUnavailable', 'auditUnavailable', 'loseResponseAfterCommit'].includes(name) ||
+    if (!['authorityUnavailable', 'auditUnavailable', 'loseResponseAfterCommit', 'loseConsumeResponseAfterCommit'].includes(name) ||
         typeof enabled !== 'boolean') return Object.freeze({ accepted: false, reason: 'FAULT_NAME_INVALID' });
     faultState[name] = enabled;
     return Object.freeze({ accepted: true });
