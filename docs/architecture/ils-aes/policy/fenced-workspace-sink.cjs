@@ -45,6 +45,25 @@ function createSyntheticFencedWorkspace(snapshotBytes, leaseAuthority) {
         typeof operation.operation !== 'string' || typeof operation.path !== 'string' ||
         typeof context.now !== 'string') return deny('SINK_INPUT_INVALID');
 
+    if (!Number.isSafeInteger(lease.workspace_generation) ||
+        lease.workspace_generation !== snapshot.generation) {
+      const deniedCapability = {
+        workspace_id: snapshot.workspace_id,
+        generation: snapshot.generation,
+        task_hash: snapshot.task_hash,
+        source_revision: snapshot.source_revision,
+        lease_id: 'synthetic-generation-denied',
+        now: context.now,
+        expires_at: typeof lease.expires_at === 'string' ? lease.expires_at : '1970-01-01T00:00:00Z',
+        active: false,
+        kill_switch_active: false,
+        allowed_operations: ['read'],
+        allowed_paths: snapshot.allowed_paths
+      };
+      workspace.execute(operationBytes, JSON.stringify(deniedCapability));
+      return deny('WORKSPACE_GENERATION_MISMATCH');
+    }
+
     const verificationLease = {
       ...lease,
       operation: operation.operation,
@@ -79,7 +98,7 @@ function createSyntheticFencedWorkspace(snapshotBytes, leaseAuthority) {
 
     const capability = {
       workspace_id: lease.workspace_id,
-      generation: snapshot.generation,
+      generation: lease.workspace_generation,
       task_hash: lease.task_hash,
       source_revision: lease.source_revision,
       lease_id: lease.lease_id,
