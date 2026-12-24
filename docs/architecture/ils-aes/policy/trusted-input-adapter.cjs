@@ -501,7 +501,7 @@ function createSyntheticRestartWitness(initialState) {
     current.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
   }
   const authority = Object.freeze({ kind: 'synthetic-independent-witness' });
-  syntheticWitnessAuthorityState.set(authority, { current, clientEpochs: new Map() });
+  syntheticWitnessAuthorityState.set(authority, { current, clientEpochs: new Map(), history: [], idempotency: new Map() });
   return authority;
 }
 
@@ -525,8 +525,8 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
     throw new Error('SYNTHETIC_RESTORE_WITNESS_MISMATCH');
   }
   let queue = Promise.resolve();
-  let history = [];
-  const idempotency = new Map();
+  let history = anchor.history;
+  const idempotency = anchor.idempotency;
   const serialized = async work => {
     const prior = queue;
     let release;
@@ -584,6 +584,7 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
       state.set(id, next);
       anchor.current.set(id, next);
       history = [...history, entry];
+      anchor.history = history;
       idempotency.set(key, Object.freeze({ proposed, expectedCurrentSequence: expected, entryHash }));
       return Object.freeze({ accepted: true, idempotent: false, current: Object.freeze({ policyId: id, ...next }), entryHash });
     });
