@@ -139,7 +139,16 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
 // Process-local, synthetic replay ledger. A production implementation must use
 // a durable, shared store with atomic insert-if-absent semantics across workers.
 function createSyntheticTenantNonceLedger(options = {}) {
-  const maxEntries = options.maxEntries === undefined ? 10000 : options.maxEntries;
+  let safeOptions;
+  try {
+    safeOptions = snapshot(options, 'TENANT_NONCE_LEDGER_OPTIONS_INVALID');
+  } catch {
+    throw new Error('TENANT_NONCE_LEDGER_OPTIONS_INVALID');
+  }
+  if (Object.keys(safeOptions).some(key => key !== 'maxEntries')) {
+    throw new Error('TENANT_NONCE_LEDGER_OPTIONS_INVALID');
+  }
+  const maxEntries = safeOptions.maxEntries === undefined ? 10000 : safeOptions.maxEntries;
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) {
     throw new Error('TENANT_NONCE_LEDGER_CAPACITY_INVALID');
   }
