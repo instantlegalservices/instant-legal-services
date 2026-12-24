@@ -289,5 +289,5 @@ test('tool gateway response loss remains UNKNOWN until authoritative sink reconc
   assert.match(gatewayContract, /same key \+ same digest returns the original result/i);
   assert.match(gatewayContract, /same key \+ different digest is a hard conflict/i);
   assert.match(gatewayContract, /zero tool dispatch and zero target mutation/i);
-  assert.match(gatewayContract, /fresh policy decision without a fresh policy decision/i);
+  assert.match(gatewayContract, /chained tool execution without a fresh policy decision/i);
 });
