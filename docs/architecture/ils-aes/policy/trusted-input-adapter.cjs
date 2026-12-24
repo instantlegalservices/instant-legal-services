@@ -905,9 +905,25 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
         envelope.source_revision !== context.sourceRevision || envelope.environment !== context.environment ||
         canonicalize([...envelope.operations].sort()) !== canonicalize([...context.operations].sort()) ||
         envelope.resource_scope !== context.resourceScope) return hold('APPROVAL_SCOPE_MISMATCH');
-    if (!Array.isArray(context.approverAuthorizations) ||
-        !context.approverAuthorizations.some(a => a && a.principalId === envelope.approver_principal_id &&
-          Array.isArray(a.roles) && a.roles.includes(envelope.approver_role))) return hold('APPROVER_NOT_AUTHORIZED');
+    if (!Array.isArray(context.approverAuthorizations) || context.approverAuthorizations.length === 0) {
+      return hold('APPROVER_NOT_AUTHORIZED');
+    }
+    const authorizedPrincipals = new Set();
+    let approverAuthorized = false;
+    for (const authorization of context.approverAuthorizations) {
+      if (!authorization || typeof authorization !== 'object' || Array.isArray(authorization) ||
+          typeof authorization.principalId !== 'string' || !authorization.principalId.trim() ||
+          !Array.isArray(authorization.roles) || authorization.roles.length === 0 ||
+          authorization.roles.some(role => typeof role !== 'string' || !role.trim()) ||
+          new Set(authorization.roles).size !== authorization.roles.length ||
+          authorizedPrincipals.has(authorization.principalId)) {
+        return hold('APPROVER_NOT_AUTHORIZED');
+      }
+      authorizedPrincipals.add(authorization.principalId);
+      if (authorization.principalId === envelope.approver_principal_id &&
+          authorization.roles.includes(envelope.approver_role)) approverAuthorized = true;
+    }
+    if (!approverAuthorized) return hold('APPROVER_NOT_AUTHORIZED');
     if (context.environment === 'production') return hold('PRODUCTION_AUTONOMOUS_APPROVAL_FORBIDDEN');
     if (!isStrictUtcTimestamp(context.now) ||
         !isStrictUtcTimestamp(envelope.issued_at) || !isStrictUtcTimestamp(envelope.expires_at) ||
