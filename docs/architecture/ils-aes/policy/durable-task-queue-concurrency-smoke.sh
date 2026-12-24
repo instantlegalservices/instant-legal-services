@@ -37,14 +37,50 @@ insert into ils_aes_control.task_events (
   decode(repeat('c', 64), 'hex'), '{"state":"QUEUED"}'::jsonb,
   decode(repeat('d', 64), 'hex')
 );
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'acacacac-acac-4cac-8cac-acacacacacac',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('e', 64), 'hex'), repeat('e', 40), 0, 'LEASED',
+  0, '{"kind":"concurrent-renewal-idempotency-smoke"}'::jsonb,
+  decode(repeat('f', 64), 'hex'), 1, 3,
+  clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest,
+  event_payload, event_digest
+) values (
+  'acacacac-bbbb-4bbb-8bbb-acacacacacac',
+  '12121212-1212-4121-8121-121212121212',
+  'acacacac-acac-4cac-8cac-acacacacacac',
+  -1, 0, 'TASK_ENQUEUED', 'ci:renewal-concurrency-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('1', 64), 'hex'), '{"state":"LEASED"}'::jsonb,
+  decode(repeat('2', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'acacacac-cccc-4ccc-8ccc-acacacacacac',
+  '12121212-1212-4121-8121-121212121212',
+  'acacacac-acac-4cac-8cac-acacacacacac',
+  1, 'ci:renew-concurrent-worker', decode(repeat('3', 64), 'hex'),
+  clock_timestamp(), clock_timestamp() + interval '30 seconds', 0
+);
 commit;
 SQL
 
 A_OUT="$(mktemp)"
 B_OUT="$(mktemp)"
 STOP_OUT="$(mktemp)"
+RENEW_A_OUT="$(mktemp)"
+RENEW_B_OUT="$(mktemp)"
 cleanup() {
-  rm -f "$A_OUT" "$B_OUT" "$STOP_OUT" "$STOP_OUT.claim"
+  rm -f "$A_OUT" "$B_OUT" "$STOP_OUT" "$STOP_OUT.claim" "$RENEW_A_OUT" "$RENEW_B_OUT"
 }
 trap cleanup EXIT
 
@@ -114,6 +150,93 @@ fi
 
 # A stop writer must wait for A's shared control-row lock. Once A commits,
 # the stop advances the generation; a later claim must observe HOLD.
+# Two independent sessions reuse the exact same successful renewal key.
+# Session A commits the renewal but holds the transaction open; B must wait on
+# the advisory key lock and then receive the original REPLAY receipt.
+docker exec -e PGAPPNAME=ils_aes_renew_worker_a -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RENEW_A_OUT" <<'SQL' &
+begin;
+select * from ils_aes_control.renew_task_lease_idempotent(
+  '12121212-1212-4121-8121-121212121212',
+  'acacacac-acac-4cac-8cac-acacacacacac',
+  'acacacac-cccc-4ccc-8ccc-acacacacacac',
+  'ci:renew-concurrent-worker', decode(repeat('3', 64), 'hex'), 1,
+  'concurrent-renew-key-001', decode(repeat('6', 64), 'hex'),
+  'acacacac-dddd-4ddd-8ddd-acacacacacac',
+  decode(repeat('7', 64), 'hex'), decode(repeat('8', 64), 'hex'),
+  interval '2 minutes'
+);
+select pg_sleep(3);
+commit;
+SQL
+RENEW_A_PID=$!
+
+RENEW_A_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_renew_worker_a' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then RENEW_A_LOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RENEW_A_LOCKED" != "1" ]]; then
+  kill "$RENEW_A_PID" 2>/dev/null || true
+  wait "$RENEW_A_PID" 2>/dev/null || true
+  echo "RENEWAL_WORKER_A_DID_NOT_HOLD_TRANSACTION" >&2
+  exit 1
+fi
+
+docker exec -e PGAPPNAME=ils_aes_renew_worker_b -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RENEW_B_OUT" <<'SQL' &
+select * from ils_aes_control.renew_task_lease_idempotent(
+  '12121212-1212-4121-8121-121212121212',
+  'acacacac-acac-4cac-8cac-acacacacacac',
+  'acacacac-cccc-4ccc-8ccc-acacacacacac',
+  'ci:renew-concurrent-worker', decode(repeat('3', 64), 'hex'), 1,
+  'concurrent-renew-key-001', decode(repeat('6', 64), 'hex'),
+  'acacacac-dddd-4ddd-8ddd-acacacacacac',
+  decode(repeat('7', 64), 'hex'), decode(repeat('8', 64), 'hex'),
+  interval '2 minutes'
+);
+SQL
+RENEW_B_PID=$!
+
+RENEW_B_BLOCKED=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_renew_worker_b' and state = 'active' and wait_event_type = 'Lock' and query ilike '%renew_task_lease_idempotent%';")"
+  if [[ "$WAITING" == "1" ]]; then RENEW_B_BLOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RENEW_B_BLOCKED" != "1" ]]; then
+  kill "$RENEW_B_PID" 2>/dev/null || true
+  wait "$RENEW_B_PID" 2>/dev/null || true
+  kill "$RENEW_A_PID" 2>/dev/null || true
+  wait "$RENEW_A_PID" 2>/dev/null || true
+  echo "DUPLICATE_RENEWAL_DID_NOT_WAIT_ON_IDEMPOTENCY_LOCK" >&2
+  exit 1
+fi
+
+wait "$RENEW_A_PID"
+wait "$RENEW_B_PID"
+if ! grep -q '^RENEWED|' "$RENEW_A_OUT" || ! grep -q '^REPLAY|' "$RENEW_B_OUT"; then
+  cat "$RENEW_A_OUT" "$RENEW_B_OUT" >&2
+  echo "CONCURRENT_RENEWAL_DID_NOT_RETURN_ONE_RENEWED_AND_ONE_REPLAY" >&2
+  exit 1
+fi
+A_EXPIRY="$(cut -d '|' -f 6 "$RENEW_A_OUT")"
+B_EXPIRY="$(cut -d '|' -f 6 "$RENEW_B_OUT")"
+if [[ -z "$A_EXPIRY" || "$A_EXPIRY" != "$B_EXPIRY" ]]; then
+  echo "CONCURRENT_RENEWAL_REPLAY_RECEIPT_MISMATCH" >&2
+  exit 1
+fi
+RENEWAL_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select (select count(*) from ils_aes_control.lease_renewal_idempotency where task_id = 'acacacac-acac-4cac-8cac-acacacacacac'::uuid), (select count(*) from ils_aes_control.task_events where task_id = 'acacacac-acac-4cac-8cac-acacacacacac'::uuid and event_type = 'TASK_LEASE_RENEWED'), t.state_version from ils_aes_control.tasks t where t.task_id = 'acacacac-acac-4cac-8cac-acacacacacac'::uuid;")"
+if [[ "$RENEWAL_STATE" != "1|1|1" ]]; then
+  echo "CONCURRENT_RENEWAL_LEDGER_STATE_INVALID: $RENEWAL_STATE" >&2
+  exit 1
+fi
+echo "CONCURRENT_RENEWAL_IDEMPOTENCY_SERIALIZATION_PASS"
+
 docker exec -e PGAPPNAME=ils_aes_stop_writer "$DB_CONTAINER" \
   psql "${DB_ARGS[@]}" -c \
   "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
