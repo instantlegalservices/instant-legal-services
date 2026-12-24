@@ -868,7 +868,8 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
   const hold = reason => Object.freeze({ verified: false, reason });
   try {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
-        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object' || utilTypes.isProxy(keyRegistry)) {
+        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object' ||
+        Array.isArray(keyRegistry) || utilTypes.isProxy(keyRegistry)) {
       return hold('APPROVAL_INPUT_INVALID');
     }
     // Snapshot caller-owned JSON records before validation or signature verification.
