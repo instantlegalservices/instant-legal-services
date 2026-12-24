@@ -251,3 +251,8 @@ The checkpoint signer/verifier now require canonical UTC timestamps in `YYYY-MM-
 ### Timestamp validation scope correction
 
 During post-change review, the strict key-bound validation was found to have landed on the signed-policy verifier call site rather than the checkpoint verifier call site. This was corrected before validation: existing policy timestamp semantics are restored, and strict UTC validation is applied only to checkpoint key `not_before`/`expires_at`, checkpoint `issued_at`, and checkpoint verifier `context.now`. Correction commit: `df265b002501ecaac1ae0bb5a71a153cf459fc64`. Exact-head CI pending.
+
+
+### Strict timestamp regex correction
+
+The first CI run on `c20eb1c2389c2341d0126e174044cda119ab13d2` exposed a test-blocking defect in the new helper: the regular expression was double-escaped, causing all canonical checkpoint timestamps to fail. The run reported 200 tests, 170 passed and 30 failed; the common failure was fixture creation rejecting the valid baseline timestamp. Corrected the regex to match digit characters, preserving the strict UTC grammar and calendar round-trip. Correction commit: `2825845e1168bf0962211f7e07ef5503d27d878d`. New exact-head CI evidence is pending; the failed run is not treated as passing.
