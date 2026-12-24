@@ -197,6 +197,14 @@ function canonicalize(value, depth = 0, ancestors = new Set(), budget = { nodes:
   }
 }
 
+function snapshotJsonInput(value, errorCode) {
+  try {
+    return parseJsonNoDuplicateKeys(canonicalize(value));
+  } catch {
+    throw new Error(errorCode);
+  }
+}
+
 function canonicalTaskDigest(task) {
   const bytes = Buffer.from(canonicalize(task), 'utf8');
   return crypto.createHash('sha256').update(bytes).digest('hex');
@@ -285,8 +293,10 @@ function verifyPolicyBundle(source, context, keyRegistry) {
 
 
 function createSyntheticPolicyVersionLedger(initialFloors = {}) {
+  const safeFloors = snapshotJsonInput(initialFloors, 'POLICY_LEDGER_INITIAL_FLOORS_INVALID');
+  if (!safeFloors || typeof safeFloors !== 'object' || Array.isArray(safeFloors)) throw new Error('POLICY_LEDGER_INITIAL_FLOORS_INVALID');
   const highest = new Map();
-  for (const [policyId, floor] of Object.entries(initialFloors)) {
+  for (const [policyId, floor] of Object.entries(safeFloors)) {
     if (!policyId || !Number.isSafeInteger(floor) || floor < 0) {
       throw new Error('POLICY_LEDGER_INITIAL_FLOOR_INVALID');
     }
@@ -348,16 +358,19 @@ function createSyntheticSharedPolicyLedgerCoordinator({ initialState, witnessSta
       !witnessState || typeof witnessState !== 'object' || Array.isArray(witnessState)) {
     throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
   }
+  const safeInitialState = snapshotJsonInput(initialState, 'SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+  const safeWitnessState = snapshotJsonInput(witnessState, 'SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
+  if (!safeInitialState || typeof safeInitialState !== 'object' || Array.isArray(safeInitialState) || !safeWitnessState || typeof safeWitnessState !== 'object' || Array.isArray(safeWitnessState)) throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
   const state = new Map();
   const witness = new Map();
-  for (const [id, row] of Object.entries(initialState)) {
+  for (const [id, row] of Object.entries(safeInitialState)) {
     if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
         (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
       throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
     }
     state.set(id, Object.freeze({ sequence: row.sequence, version: row.version || null, digest: row.digest || null }));
   }
-  for (const [id, row] of Object.entries(witnessState)) {
+  for (const [id, row] of Object.entries(safeWitnessState)) {
     if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
         (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
       throw new Error('SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
@@ -477,8 +490,10 @@ function createSyntheticRestartWitness(initialState) {
   if (!initialState || typeof initialState !== 'object' || Array.isArray(initialState)) {
     throw new Error('SYNTHETIC_WITNESS_BOOTSTRAP_INVALID');
   }
+  const safeInitialState = snapshotJsonInput(initialState, 'SYNTHETIC_WITNESS_STATE_INVALID');
+  if (!safeInitialState || typeof safeInitialState !== 'object' || Array.isArray(safeInitialState)) throw new Error('SYNTHETIC_WITNESS_BOOTSTRAP_INVALID');
   const current = new Map();
-  for (const [id, row] of Object.entries(initialState)) {
+  for (const [id, row] of Object.entries(safeInitialState)) {
     if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
         (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
       throw new Error('SYNTHETIC_WITNESS_STATE_INVALID');
@@ -495,8 +510,10 @@ function createSyntheticRestartAwareCoordinator({ initialState, witnessAuthority
   if (!anchor || !initialState || typeof initialState !== 'object' || Array.isArray(initialState)) {
     throw new Error('SYNTHETIC_WITNESS_AUTHORITY_REQUIRED');
   }
+  const safeInitialState = snapshotJsonInput(initialState, 'SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+  if (!safeInitialState || typeof safeInitialState !== 'object' || Array.isArray(safeInitialState)) throw new Error('SYNTHETIC_WITNESS_AUTHORITY_REQUIRED');
   const state = new Map();
-  for (const [id, row] of Object.entries(initialState)) {
+  for (const [id, row] of Object.entries(safeInitialState)) {
     if (!id || !row || !Number.isSafeInteger(row.sequence) || row.sequence < 0 ||
         (row.sequence > 0 && (typeof row.version !== 'string' || !/^[a-f0-9]{64}$/.test(row.digest)))) {
       throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
@@ -612,16 +629,19 @@ function createSyntheticTransactionalPolicyLedger({ initialState, witnessState, 
       !witnessState || typeof witnessState !== 'object' || Array.isArray(witnessState)) {
     throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
   }
+  const safeInitialState = snapshotJsonInput(initialState, 'SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
+  const safeWitnessState = snapshotJsonInput(witnessState, 'SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
+  if (!safeInitialState || typeof safeInitialState !== 'object' || Array.isArray(safeInitialState) || !safeWitnessState || typeof safeWitnessState !== 'object' || Array.isArray(safeWitnessState)) throw new Error('SYNTHETIC_LEDGER_BOOTSTRAP_REQUIRED');
   const current = new Map();
   const witness = new Map();
-  for (const [policyId, record] of Object.entries(initialState)) {
+  for (const [policyId, record] of Object.entries(safeInitialState)) {
     if (!policyId || !record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 ||
         (record.sequence > 0 && (typeof record.version !== 'string' || !/^[a-f0-9]{64}$/.test(record.digest)))) {
       throw new Error('SYNTHETIC_LEDGER_INITIAL_STATE_INVALID');
     }
     current.set(policyId, Object.freeze({ sequence: record.sequence, version: record.version || null, digest: record.digest || null }));
   }
-  for (const [policyId, record] of Object.entries(witnessState)) {
+  for (const [policyId, record] of Object.entries(safeWitnessState)) {
     if (!policyId || !record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 ||
         (record.sequence > 0 && (typeof record.version !== 'string' || !/^[a-f0-9]{64}$/.test(record.digest)))) {
       throw new Error('SYNTHETIC_LEDGER_WITNESS_STATE_INVALID');
