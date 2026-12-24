@@ -228,3 +228,26 @@ test('lease renewal is bound to current owner, token, epoch, stop generation and
   assert.match(smoke, /LEASE_RENEWAL_ACCEPTED_WRONG_TOKEN/);
   assert.match(smoke, /INVALID_LEASE_RENEWAL_MUTATED_STATE/);
 });
+
+
+test('successful lease renewal uses a durable worker-key idempotency receipt', () => {
+  assert.match(sql, /create table ils_aes_control\.lease_renewal_idempotency/i);
+  assert.match(sql, /primary key \(worker_principal, idempotency_key\)/i);
+  assert.match(sql, /token_digest bytea not null check \(octet_length\(token_digest\) = 32\)/i);
+  assert.match(sql, /create function ils_aes_control\.renew_task_lease_idempotent/i);
+  assert.match(sql, /pg_advisory_xact_lock\(hashtextextended/i);
+  assert.match(sql, /ILS_AES_RENEW_IDEMPOTENCY_CONFLICT/i);
+  assert.match(sql, /renewal_status = 'RENEWED'/i);
+  assert.match(sql, /return query select 'REPLAY'::text/i);
+  assert.match(sql, /revoke all on function ils_aes_control\.renew_task_lease_idempotent[\s\S]*?from public/i);
+  assert.match(smoke, /LEASE_RENEWAL_IDEMPOTENT_FIRST_RESULT_INVALID/);
+  assert.match(smoke, /LEASE_RENEWAL_IDEMPOTENT_REPLAY_INVALID/);
+  assert.match(smoke, /LEASE_RENEWAL_IDEMPOTENCY_CONFLICT_ACCEPTED/);
+  assert.match(smoke, /LEASE_RENEWAL_IDEMPOTENCY_CONFLICT_MUTATED_STATE/);
+});
+
+test('renewal idempotency ledger remains default-deny under RLS', () => {
+  assert.match(sql, /alter table ils_aes_control\.lease_renewal_idempotency enable row level security/i);
+  assert.match(smoke, /'lease_renewal_idempotency'/i);
+  assert.match(smoke, /v_rls_count <> 7/);
+});
