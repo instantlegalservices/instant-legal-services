@@ -17,7 +17,7 @@ function snapshot(value, code) {
 function strictUtc(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return false;
   const ms = Date.parse(value);
-  return Number.isFinite(ms) && new Date(ms).toISOString() === value;
+  return Number.isFinite(ms) && new Date(ms).toISOString().replace('.000Z', 'Z') === value;
 }
 
 function createSyntheticTenantAssertion(payload, keyId, privateKeyPem) {
