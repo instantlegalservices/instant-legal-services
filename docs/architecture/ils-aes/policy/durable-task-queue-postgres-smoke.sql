@@ -4,7 +4,12 @@
 
 begin;
 
-do $$
+-- Disposable least-privilege role. Transaction rollback removes role and grants.
+create role ils_aes_app_test nologin nosuperuser nobypassrls;
+grant usage on schema ils_aes_control to ils_aes_app_test;
+grant select, insert on ils_aes_control.tasks to ils_aes_app_test;
+
+do $
 declare
   v_tenant uuid := '11111111-1111-4111-8111-111111111111';
   v_task uuid := '22222222-2222-4222-8222-222222222222';
@@ -145,6 +150,35 @@ begin
   end;
   if not v_failed then raise exception 'DUPLICATE_FENCING_EPOCH_ACCEPTED'; end if;
 end;
-$$;
+$;
+
+-- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
+set local role ils_aes_app_test;
+do $
+declare
+  v_visible integer;
+  v_denied boolean := false;
+begin
+  select count(*) into v_visible from ils_aes_control.tasks;
+  if v_visible <> 0 then raise exception 'APP_ROLE_CAN_READ_WITHOUT_TENANT_POLICY'; end if;
+
+  begin
+    insert into ils_aes_control.tasks (
+      task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+      state_version, payload, payload_digest, max_attempts, expires_at
+    ) values (
+      '99999999-9999-4999-8999-999999999999',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      decode(repeat('c', 64), 'hex'), repeat('c', 40), 0, 'QUEUED',
+      0, '{"kind":"rls-deny-test"}'::jsonb, decode(repeat('c', 64), 'hex'),
+      1, clock_timestamp() + interval '1 hour'
+    );
+  exception when insufficient_privilege then
+    v_denied := true;
+  end;
+  if not v_denied then raise exception 'APP_ROLE_CAN_INSERT_WITHOUT_TENANT_POLICY'; end if;
+end;
+$;
+reset role;
 
 rollback;
