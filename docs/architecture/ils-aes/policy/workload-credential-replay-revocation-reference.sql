@@ -74,7 +74,6 @@ begin
     return;
   end if;
 
-  v_now := clock_timestamp();
   select k.* into v_key
     from ils_aes_identity.workload_keys k
    where k.issuer_id = p_issuer_id and k.key_id = p_key_id
@@ -84,6 +83,12 @@ begin
     return query select 'DENY_KEY_UNKNOWN'::text, null::timestamptz;
     return;
   end if;
+
+  -- Sample time only after acquiring the serialization lock. A timestamp
+  -- captured before a long lock wait could otherwise authorize an expired
+  -- credential using stale pre-wait time.
+  v_now := clock_timestamp();
+
   if v_key.algorithm <> 'Ed25519'
      or v_key.purpose <> 'ils-aes-workload-authentication'
      or v_key.status <> 'active'
