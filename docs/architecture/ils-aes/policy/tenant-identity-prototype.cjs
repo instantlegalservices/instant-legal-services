@@ -99,9 +99,11 @@ function verifySyntheticTenantMembership(envelope, context, issuerRegistry, memb
       return hold('TENANT_ASSERTION_SIGNATURE_INVALID');
     }
 
-    // Membership is an authoritative server-side fixture, never a claim supplied
-    // by the assertion. Runtime integration must replace this array with a
-    // fresh, authenticated membership lookup under a documented consistency model.
+    // Snapshot the entire authoritative fixture before enumeration or field access;
+    // no getter or caller-controlled array metadata may influence membership matching.
+    membershipRecords = snapshot(membershipRecords, 'TENANT_MEMBERSHIP_INVALID');
+    // Membership is a server-side fixture, never a claim supplied by the assertion.
+    // Runtime integration must replace it with a fresh authenticated lookup.
     const matches = membershipRecords.filter(m => m && m.subject_id === p.subject_id &&
       m.tenant_id === p.tenant_id && m.membership_id === p.membership_id);
     if (matches.length !== 1) return hold('TENANT_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
