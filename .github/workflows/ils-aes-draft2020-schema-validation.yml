@@ -80,6 +80,13 @@ jobs:
           cat docs/architecture/ils-aes/policy/workload-credential-replay-revocation-smoke.sql |
             docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
 
+      - name: Verify concurrent credential consumption, revocation and expiry races
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          bash docs/architecture/ils-aes/policy/workload-credential-revocation-race-smoke.sh
+
       - name: Verify concurrent worker claims with PostgreSQL SKIP LOCKED
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
