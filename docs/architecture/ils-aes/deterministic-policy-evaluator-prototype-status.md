@@ -450,3 +450,8 @@ Added `policy/g1-api-input-validation-ssrf-injection-and-secure-tool-execution.m
 ## Data protection, encryption, retention and secure deletion — design only
 
 Added `policy/g1-data-protection-encryption-retention-and-secure-deletion.md`. It specifies data classification and lineage, minimization and purpose limitation, authenticated encryption in transit, encryption at rest and key separation, temporary-data hygiene, model/provider boundaries, integrity/provenance, owner-approved retention, legal holds, deletion across derived artifacts and backups, export controls, privacy-safe audit, incident response, fail-safe behavior and 48 adversarial cases. No encryption service, key, certificate, storage policy, retention schedule, deletion job, backup configuration or runtime integration was provisioned. No existing ILS data or live service was inspected or changed. G1 remains OPEN / HOLD.
+
+
+## Business continuity, disaster recovery, backup integrity and high availability — design only
+
+Added `policy/g1-business-continuity-disaster-recovery-backup-integrity-and-high-availability.md`. It defines continuity invariants, BIA and owner-approved RTO/RPO, dependency/failure-domain mapping, isolated and authenticated backups, integrity/consistency checks, quarantine-first restore, anti-rollback reconciliation for revocations/policy/deletion tombstones/legal holds/emergency stop, database/object/queue recovery, external side-effect reconciliation, failover fencing, ransomware response, key recovery, recovery drills and 52 adversarial cases. No backup, replica, failover, recovery controller, region, key, credential, migration or runtime permission was provisioned; no live ILS data or service was inspected or changed. Gate remains DESIGN ONLY / OPEN / HOLD.
