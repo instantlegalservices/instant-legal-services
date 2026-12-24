@@ -154,7 +154,7 @@ $$;
 
 -- The durable stop row cannot be cleared, deleted or rolled backwards by
 -- direct SQL. A future clear path must be separately authenticated and reviewed.
-do $
+do $$
 declare
   v_failed boolean := false;
 begin
@@ -220,7 +220,7 @@ begin
   end;
   if not v_failed then raise exception 'CONTROL_STATE_DELETE_ACCEPTED'; end if;
 end;
-$;
+$$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
