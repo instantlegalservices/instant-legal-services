@@ -568,3 +568,9 @@ Lease-suite CI failure analysis and correction:
 - First integrated run `51650279831` exposed a real implementation defect: lease issuance returned an undefined `stop_generation` variable. This prevented issuance and caused related tests to fail.
 - Corrected the returned field to bind the current authority `stopGeneration` value in commit `c00f52429c7839b0c234849297dfc16ca812899b`.
 - The failed run is retained as evidence; it is not described as a pass. Fresh exact-head CI for the correction is required.
+
+
+Second lease CI finding and correction:
+- Run `51650397734` on the first variable-name correction still failed: the verifier schema rejected the full lease object returned by issuance, and the test exposed that the verifier was not validating returned epoch/scope metadata.
+- Updated the verifier to require and compare the complete issued metadata (epoch, stop generation, issued/expiry timestamps, operation set and path set) against the authority's stored record. Added tampering regressions.
+- Implementation commit `e7250afe101a4da73775809f3e810d80469dae13`; test commit `17ab171c1e19dc99827037e451926b1360216bfb`. Fresh exact-head CI pending.
