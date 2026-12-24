@@ -26,9 +26,10 @@ function request(overrides = {}) {
 function issue(a, r = request()) { return a.issue(r); }
 function verification(lease, overrides = {}) {
   const { token, ...rest } = lease;
+  const { now: verificationNow = now, ...leaseOverrides } = overrides;
   return {
-    lease: JSON.stringify({ ...rest, token, operation: 'read', path: 'src/index.js', now, ...overrides }),
-    context: JSON.stringify({ schema_version: '1.0.0', kill_switch_generation: lease.stop_generation })
+    lease: JSON.stringify({ ...rest, token, operation: 'read', path: 'src/index.js', ...leaseOverrides }),
+    context: JSON.stringify({ schema_version: '1.0.0', kill_switch_generation: lease.stop_generation, now: verificationNow })
   };
 }
 function verify(a, lease, overrides = {}) {
