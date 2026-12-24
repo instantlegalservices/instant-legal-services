@@ -138,4 +138,64 @@ if [[ "$STATE" != "1|0|12|22" ]]; then
   exit 1
 fi
 
-echo "WORKLOAD_CREDENTIAL_CONCURRENT_REVOCATION_RACE_PASS"
+# Scenario C: a credential expires while waiting for the key-row lock.
+# The verifier must sample clock_timestamp() after FOR UPDATE, not before it.
+docker exec -e PGAPPNAME=ils_aes_race_expiry_lock_holder -i "$DB" \
+  psql "${DB_ARGS[@]}" -At >"$TMP/expiry-holder.out" <<'SQL' &
+begin;
+select key_id from ils_aes_identity.workload_keys
+ where issuer_id='ci-race-issuer' and key_id='expiry-after-wait' for update;
+select pg_sleep(2);
+commit;
+SQL
+EXPIRY_HOLDER_PID=$!
+
+LOCK_HELD=0
+for _ in $(seq 1 100); do
+  ACTIVE="$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name='ils_aes_race_expiry_lock_holder' and state='active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then LOCK_HELD=1; break; fi
+  sleep 0.1
+done
+if [[ "$LOCK_HELD" != "1" ]]; then
+  kill "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  wait "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  echo "EXPIRY_TEST_DID_NOT_HOLD_KEY_LOCK" >&2
+  exit 1
+fi
+
+docker exec -e PGAPPNAME=ils_aes_race_expiring_consumer -i "$DB" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$TMP/expiring-consumer.out" <<'SQL' &
+select * from ils_aes_identity.consume_workload_credential_jti(
+ 'ci-race-issuer','expiry-after-wait',31,'jti-expires-during-lock-wait',
+ decode(repeat('e',64),'hex'),clock_timestamp()+interval '1 second');
+SQL
+EXPIRING_CONSUMER_PID=$!
+
+WAITING=0
+for _ in $(seq 1 100); do
+  BLOCKED="$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name='ils_aes_race_expiring_consumer' and state='active' and wait_event_type='Lock' and query ilike '%consume_workload_credential_jti%';")"
+  if [[ "$BLOCKED" == "1" ]]; then WAITING=1; break; fi
+  sleep 0.1
+done
+if [[ "$WAITING" != "1" ]]; then
+  kill "$EXPIRING_CONSUMER_PID" 2>/dev/null || true
+  wait "$EXPIRING_CONSUMER_PID" 2>/dev/null || true
+  kill "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  wait "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  echo "EXPIRING_CONSUMER_DID_NOT_WAIT_FOR_KEY_LOCK" >&2
+  exit 1
+fi
+
+wait "$EXPIRY_HOLDER_PID"
+wait "$EXPIRING_CONSUMER_PID"
+grep -q '^DENY_KEY_STALE_OR_INACTIVE|' "$TMP/expiring-consumer.out"
+EXPIRED_ROWS="$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -c \
+  "select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-expires-during-lock-wait';")"
+if [[ "$EXPIRED_ROWS" != "0" ]]; then
+  echo "CREDENTIAL_EXPIRED_DURING_LOCK_WAIT_WAS_CONSUMED" >&2
+  exit 1
+fi
+
+echo "WORKLOAD_CREDENTIAL_CONCURRENT_REVOCATION_AND_EXPIRY_RACE_PASS"
