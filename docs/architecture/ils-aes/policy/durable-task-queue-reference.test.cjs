@@ -46,7 +46,7 @@ test('lease schema binds fencing epoch, owner, token digest and stop generation'
   assert.match(sql, /kill_switch_generation bigint not null/i);
 });
 test('RLS is enabled on every control table without permissive policies or grants', () => {
-  for (const table of ['control_state', 'tasks', 'task_events', 'task_idempotency', 'task_leases']) {
+  for (const table of ['control_state', 'tasks', 'task_events', 'task_idempotency', 'task_leases', 'claim_idempotency']) {
     assert.match(sql, new RegExp('alter table ils_aes_control\\.' + table + ' enable row level security', 'i'));
   }
   assert.doesNotMatch(sql, /create policy/i);
