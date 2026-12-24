@@ -98,7 +98,40 @@ A future action gateway MUST provide one linearizable authorization-and-operatio
 
 **Required race outcomes:** tests must force both orderings (revocation-before-commit and operation-commit-before-revocation), simultaneous duplicate operation requests, coordinator loss, and crash/timeout before and after commit. Assertions must inspect the side-effect ledger, not only the returned decision.
 
-The current in-memory synthetic ledger does not satisfy this distributed/linearizable contract. Its synchronous check-and-set is limited to one JavaScript process and must remain labelled synthetic-only. The adapter now exposes a synthetic `commitUse()` test seam that rechecks the approval predicate and orders a synchronous test effect in one JavaScript turn, binds retries to an idempotency key plus a locally derived canonical digest of the verified approval identity, full approval context, and operation descriptor, and holds ambiguous outcomes rather than blindly retrying. Its tests cover revocation-before-commit, commit-before-revocation, duplicate requests, digest conflicts, and ambiguous effect failure. This is only a single-process semantic simulator: it does not prove cross-process serialization, durable intent/outcome recovery, coordinator-loss handling, trusted time, or production side-effect atomicity. The current tests additionally force approval-scope drift and synthetic effect failures before and after the callback's side-effect point; both ambiguous outcomes remain held and are never blindly retried. Coordinator loss and durable post-crash reconciliation remain unimplemented acceptance gates.
+The current in-memory synthetic ledger does not satisfy this distributed/linearizable contract. Its synchronous check-and-set is limited to one JavaScript process and must remain labelled synthetic-only. The adapter exposes a synthetic journal-only `commitUse()` test seam: it rechecks approval scope/revocation/expiry and records a committed operation in its own in-memory journal without invoking an arbitrary callback. The idempotency digest binds the verified approval identity, stable approval-scope fields and canonical operation descriptor; changing wall-clock time alone does not change the digest. Fault injection covers failure before commit and response loss after commit. This is only a single-process semantic simulator: it does not prove cross-process serialization, durable intent/outcome recovery, coordinator-loss handling, trusted time, or production side-effect atomicity.
+
+### 5.2 Durable operation journal and recovery protocol — required design
+
+A future implementation MUST NOT treat a durable intent row as proof that an external side effect has committed. The authority and the side-effect target must share a real conditional commit boundary, or the operation must remain HOLD.
+
+**Stable operation identity:** derive an immutable digest from the verified approval ID, task digest, candidate/source revision, environment, exact resource and operation scope, policy digest/version, and canonical operation descriptor. Exclude transient observation fields such as current time, retry count, transport metadata and request arrival time. Bind the idempotency key to the authority tenant/issuer scope; never accept a caller-selected digest.
+
+**Durable journal record:** at minimum persist operation ID, scoped idempotency key, operation digest, approval/key IDs, task/candidate/policy digests, resource and operation, lease/fencing epoch, authorization snapshot/version, state, created/updated timestamps from the trusted authority, downstream idempotency reference, and a hash-linked audit reference. Sensitive payloads must not be copied into the journal; store bounded references and hashes.
+
+**State machine:**
+- `INTENT`: immutable request and digest durably recorded; no side effect is claimed.
+- `COMMITTED`: downstream target has durably confirmed the exact idempotency key and digest committed.
+- `ABORTED`: downstream/transaction authority has positively confirmed no side effect occurred and the operation cannot later commit.
+- `UNKNOWN`: an observation/result is ambiguous; this is a HOLD state, not permission to retry.
+
+Only `INTENT -> COMMITTED`, `INTENT -> ABORTED`, or `INTENT -> UNKNOWN` are permitted. `UNKNOWN` may be reconciled to `COMMITTED` or `ABORTED` only from authoritative downstream evidence. A terminal state is immutable. Reusing a key with another digest is a conflict. Repeating a key with the same digest returns/reconciles the same operation; it never creates a second operation.
+
+**Commit and revocation ordering:** the final approval/key/revocation/kill-switch/policy/lease/fencing predicate must be checked in the same serializable transaction or conditional protocol that authorizes the downstream commit. The downstream target must enforce the current fencing epoch and idempotency key at its own commit point, or participate in a transaction that gives an equivalent atomic guarantee. A preflight read, a journal insert, an outbox enqueue, or a signed token by itself is not this guarantee. If the target cannot enforce the predicate at commit and cannot join an atomic protocol, the gateway MUST refuse the gated side effect and return HOLD.
+
+**Crash and response-loss recovery:**
+1. Persist the immutable intent and idempotency identity.
+2. Submit to a downstream operation that atomically checks the fencing epoch and idempotency key/digest with the side effect.
+3. Persist the downstream commit receipt and transition to `COMMITTED`; if the response is lost, query by the same key/digest.
+4. If the target positively proves no commit, transition to `ABORTED`; if the result cannot be proven, transition to `UNKNOWN` and stop.
+5. A restarted worker must reconcile the existing journal record before any dispatch. It must never generate a new key for the same logical operation.
+
+**Coordinator failover:** a new coordinator obtains a monotonically increasing fencing epoch from an authority that survives failover. Every downstream commit rejects stale epochs. A local process lock, lease cache or coordinator-local counter is not a fencing authority. Revocation, kill-switch and epoch updates must be serialized against the downstream commit condition.
+
+**Retention and audit:** retain idempotency tombstones and immutable terminal outcomes for at least the full approval validity, replay horizon, backup/restore horizon and downstream retry horizon; if any horizon is unbounded, retain a compact tombstone indefinitely. Audit records must allow independent verification of intent, authorization predicate version, downstream receipt and reconciliation decision without exposing secrets.
+
+**Required failure-injection evidence:** process termination after intent persistence; termination before downstream commit; downstream commit followed by lost response; duplicate dispatch from two workers; stale coordinator after failover; revocation racing the downstream commit; kill-switch racing the downstream commit; downstream unavailable; audit/journal unavailable; and restoration from a stale backup. For every case, assert the downstream side-effect ledger, journal state, idempotency uniqueness and fencing epoch—not only the API response.
+
+The existing synthetic `commitUse()` journal is deliberately narrower: its in-memory `operations` map is the simulated side-effect ledger. It no longer calls a user callback, because arbitrary callback code could re-enter revocation or perform an external write outside the simulator's commit point. Its fault flags model pre-commit uncertainty and lost response after an in-memory commit only. These tests do not establish crash persistence, distributed fencing, a durable journal, or external side-effect atomicity.
 
 ## 6. Runtime attestation envelope
 
