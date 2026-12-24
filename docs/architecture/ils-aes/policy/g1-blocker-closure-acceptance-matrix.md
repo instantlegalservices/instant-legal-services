@@ -124,3 +124,8 @@ All six blockers are conjunctive. There is no partial autonomous release based o
 5. Production remains excluded unless a separate explicit production governance process is designed and approved; this G1 prototype currently always HOLDs production.
 
 No evidence package, infrastructure selection, service, database, migration, secret, deployment or runtime permission is created by this document. Current disposition for G1-B1 through G1-B6 remains OPEN / HOLD.
+
+
+## Trusted workload identity and tenant authorization design contract
+
+The provider-neutral design and mandatory adversarial acceptance cases are specified in [trusted-workload-identity-tenant-authorization-contract.md](trusted-workload-identity-tenant-authorization-contract.md). This is a design-only companion: no provider is selected, no adapter or membership authority is implemented, no RLS policy or application grant is added, and G1-B1/G1-B2 remain OPEN / HOLD until the provider-selection and real-component evidence gates are satisfied.
