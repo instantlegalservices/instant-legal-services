@@ -562,3 +562,9 @@ Critical limitation: authority and channel inputs are caller-supplied fixtures; 
 Added `policy/lease-authority.cjs`, `policy/lease-authority.test.cjs`, and `policy/lease-authority-implementation-prototype.md`. The in-memory prototype provides ALLOW-only issuance, bounded operation/path scopes, task/hash/source/workspace/worker/decision binding, opaque random tokens, authority-context clock checking, exclusive expiry, per-task fencing epochs, revocation, kill-switch stop generation and capacity limits. The offline CI workflow now includes the lease suite.
 
 This is process-local synthetic state only. Identity, decision, clock and kill-switch context are fixture inputs; there is no durable queue lease, authenticated worker, trusted time, distributed revocation, restart/failover safety or commit-time sink enforcement. It MUST NOT authorize real ILS mutations. Exact-head CI for this implementation is pending.
+
+
+Lease-suite CI failure analysis and correction:
+- First integrated run `51650279831` exposed a real implementation defect: lease issuance returned an undefined `stop_generation` variable. This prevented issuance and caused related tests to fail.
+- Corrected the returned field to bind the current authority `stopGeneration` value in commit `c00f52429c7839b0c234849297dfc16ca812899b`.
+- The failed run is retained as evidence; it is not described as a pass. Fresh exact-head CI for the correction is required.
