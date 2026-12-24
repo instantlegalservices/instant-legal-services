@@ -415,3 +415,8 @@ Added `policy/g1-b1-supply-chain-build-reproducibility-and-dependency-integrity.
 ## Runtime isolation, sandbox escape and capability security — design only
 
 Added `policy/g1-runtime-isolation-sandbox-escape-and-capability-security.md`. It defines planner/policy/broker/worker/evidence/control trust zones, default-deny sandbox controls, filesystem and process confinement, network/IPC isolation, object-capability binding and delegation limits, resource exhaustion controls, secret minimization, kill/revocation lifecycle, output egress controls, 30 adversarial cases and required real-platform evidence. No sandbox, worker, broker, capability issuer, runtime permission, network rule or infrastructure was created. Runtime execution remains prohibited / HOLD.
+
+
+## Emergency stop, kill switch, incident containment and recovery — design only
+
+Added `policy/g1-emergency-stop-kill-switch-incident-containment-and-recovery.md`. It defines independent stop authority, monotonic stop-state ledger, admission freeze, capability revocation, worker termination verification, partial-containment quarantine, in-flight side-effect reconciliation, evidence preservation, separate staged recovery, 28 adversarial cases and actual-platform closure criteria. No stop authority, control plane, ledger, kill switch, worker or runtime permission was provisioned. Autonomous runtime remains prohibited / HOLD.
