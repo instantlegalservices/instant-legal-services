@@ -538,3 +538,159 @@ revoke all on function ils_aes_control.reclaim_expired_lease(
   uuid, uuid, text, uuid, bytea, bytea, interval
 ) from public;
 
+
+
+-- Lease renewal reference procedure. Renewal is allowed only for the current,
+-- unrevoked, unexpired lease with matching worker, token digest, fencing epoch
+-- and stop generation. This function remains inaccessible to application roles.
+create function ils_aes_control.renew_task_lease(
+  p_tenant_id uuid,
+  p_task_id uuid,
+  p_lease_id uuid,
+  p_worker_principal text,
+  p_token_digest bytea,
+  p_expected_fencing_epoch bigint,
+  p_event_id uuid,
+  p_command_digest bytea,
+  p_event_digest bytea,
+  p_lease_ttl interval
+)
+returns table (
+  renewal_status text,
+  renewed_task_id uuid,
+  renewed_tenant_id uuid,
+  renewed_lease_id uuid,
+  fencing_epoch bigint,
+  lease_expires_at timestamptz,
+  task_state_version bigint
+)
+language plpgsql
+as $$
+declare
+  v_control record;
+  v_task record;
+  v_lease record;
+  v_now timestamptz;
+  v_new_expiry timestamptz;
+  v_next_version bigint;
+  v_previous_event_digest bytea;
+begin
+  if p_tenant_id is null or p_task_id is null or p_lease_id is null
+     or p_worker_principal is null
+     or length(p_worker_principal) not between 1 and 256
+     or p_token_digest is null or octet_length(p_token_digest) <> 32
+     or p_expected_fencing_epoch is null or p_expected_fencing_epoch < 1
+     or p_event_id is null
+     or p_command_digest is null or octet_length(p_command_digest) <> 32
+     or p_event_digest is null or octet_length(p_event_digest) <> 32
+     or p_lease_ttl is null
+     or p_lease_ttl < interval '1 second'
+     or p_lease_ttl > interval '15 minutes' then
+    raise exception 'ILS_AES_RENEW_INPUT_INVALID';
+  end if;
+
+  -- Share-lock the stop/policy row so a concurrent stop is ordered against
+  -- renewal exactly as it is against claim. Stop wins for later renewals.
+  select kill_switch_active, kill_switch_generation, minimum_policy_generation
+    into v_control
+    from ils_aes_control.control_state
+   where singleton = true
+   for share;
+
+  if not found then
+    return query select 'HOLD_CONTROL_STATE_MISSING'::text, p_task_id, p_tenant_id,
+      p_lease_id, null::bigint, null::timestamptz, null::bigint;
+    return;
+  end if;
+  if v_control.kill_switch_active then
+    return query select 'HOLD_KILL_SWITCH_ACTIVE'::text, p_task_id, p_tenant_id,
+      p_lease_id, p_expected_fencing_epoch, null::timestamptz, null::bigint;
+    return;
+  end if;
+
+  v_now := clock_timestamp();
+
+  select t.* into v_task
+    from ils_aes_control.tasks t
+   where t.tenant_id = p_tenant_id and t.task_id = p_task_id
+   for update;
+
+  if not found then
+    return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
+      p_lease_id, p_expected_fencing_epoch, null::timestamptz, null::bigint;
+    return;
+  end if;
+
+  if v_task.current_lease_epoch <> p_expected_fencing_epoch
+     or v_task.expires_at <= v_now
+     or v_task.policy_generation < v_control.minimum_policy_generation
+     or v_task.state not in ('LEASED', 'RUNNING', 'VERIFYING') then
+    return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
+      p_lease_id, v_task.current_lease_epoch, null::timestamptz, v_task.state_version;
+    return;
+  end if;
+
+  select l.* into v_lease
+    from ils_aes_control.task_leases l
+   where l.tenant_id = p_tenant_id
+     and l.task_id = p_task_id
+     and l.lease_id = p_lease_id
+     and l.worker_principal = p_worker_principal
+     and l.fencing_epoch = p_expected_fencing_epoch
+     and l.token_digest = p_token_digest
+     and l.kill_switch_generation = v_control.kill_switch_generation
+     and l.revoked_at is null
+     and l.expires_at > v_now
+   for update;
+
+  if not found then
+    return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
+      p_lease_id, v_task.current_lease_epoch, null::timestamptz, v_task.state_version;
+    return;
+  end if;
+
+  v_new_expiry := least(v_now + p_lease_ttl, v_task.expires_at);
+  if v_new_expiry <= v_lease.expires_at then
+    return query select 'LEASE_RENEWAL_NOT_EXTENDED'::text, p_task_id, p_tenant_id,
+      p_lease_id, p_expected_fencing_epoch, v_lease.expires_at, v_task.state_version;
+    return;
+  end if;
+
+  v_next_version := v_task.state_version + 1;
+  update ils_aes_control.task_leases
+     set expires_at = v_new_expiry
+   where lease_id = p_lease_id;
+
+  update ils_aes_control.tasks
+     set state_version = v_next_version, updated_at = v_now
+   where tenant_id = p_tenant_id and task_id = p_task_id;
+
+  select event_digest into v_previous_event_digest
+    from ils_aes_control.task_events
+   where tenant_id = p_tenant_id and task_id = p_task_id
+   order by next_version desc
+   limit 1;
+
+  insert into ils_aes_control.task_events (
+    event_id, tenant_id, task_id, previous_version, next_version,
+    event_type, actor_principal, reason_code, command_digest,
+    event_payload, previous_event_digest, event_digest
+  ) values (
+    p_event_id, p_tenant_id, p_task_id, v_task.state_version, v_next_version,
+    'TASK_LEASE_RENEWED', p_worker_principal, 'CURRENT_LEASE_RENEWAL',
+    p_command_digest,
+    jsonb_build_object('state', v_task.state, 'lease_id', p_lease_id,
+      'fencing_epoch', p_expected_fencing_epoch,
+      'lease_expires_at', v_new_expiry,
+      'kill_switch_generation', v_control.kill_switch_generation),
+    v_previous_event_digest, p_event_digest
+  );
+
+  return query select 'RENEWED'::text, p_task_id, p_tenant_id,
+    p_lease_id, p_expected_fencing_epoch, v_new_expiry, v_next_version;
+end;
+$$;
+
+revoke all on function ils_aes_control.renew_task_lease(
+  uuid, uuid, uuid, text, bytea, bigint, uuid, bytea, bytea, interval
+) from public;
