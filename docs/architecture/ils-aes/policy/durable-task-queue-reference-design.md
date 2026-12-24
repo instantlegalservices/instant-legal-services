@@ -84,3 +84,8 @@ Corrected the fixture to use the next valid event version (previous 0, next 1), 
 The disposable PostgreSQL smoke harness now creates a transaction-scoped test role with `NOLOGIN`, `NOSUPERUSER` and `NOBYPASSRLS`, grants only schema usage plus SELECT/INSERT on the task table, and switches to that role. It asserts that an existing task is invisible without an RLS policy and that an INSERT is rejected by row-level security. The role and grants are rolled back with the enclosing transaction.
 
 This verifies PostgreSQL's default-deny behavior for this test role in the absence of policies. It is not a tenant-aware authorization implementation: there is deliberately no principal-to-tenant mapping, no application grants beyond this disposable smoke test, and no live role or policy provisioning. A future tenant policy must be independently designed and tested for tenant A/B isolation, forged tenant context, connection-pool context reset and privileged-owner bypass.
+
+
+### CI finding and correction: malformed PL/pgSQL dollar quoting
+
+The first non-owner RLS execution attempt failed before reaching the RLS assertions. The smoke SQL had malformed DO block delimiters (`DO $` / `$;`) introduced while adding the role test. PostgreSQL correctly rejected the syntax. Both anonymous blocks now use balanced `DO $$ ... $$;` delimiters, and a static regression test checks exactly two balanced blocks and rejects the malformed opener. The corrected PostgreSQL job must pass before the non-owner RLS behavior is considered verified.
