@@ -1135,6 +1135,23 @@ test('synthetic append-only history detects a modified transition record', async
   };
   assert.equal(verifySyntheticPolicyLedgerSnapshot(tampered, witness).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
 });
+test('policy snapshot verifier rejects accessors and Proxies without executing traps', () => {
+  let getterCalls = 0;
+  const accessorSnapshot = {};
+  Object.defineProperty(accessorSnapshot, 'state', {
+    enumerable: true,
+    get() { getterCalls += 1; return {}; }
+  });
+  const proxy = new Proxy({}, {
+    ownKeys() { getterCalls += 1; throw new Error('unexpected ownKeys'); },
+    getPrototypeOf() { getterCalls += 1; throw new Error('unexpected getPrototypeOf'); }
+  });
+  const validWitness = { policy: { sequence: 1, version: '1.0.0', digest: 'a'.repeat(64) } };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(accessorSnapshot, validWitness).reason, 'POLICY_SNAPSHOT_INVALID');
+  assert.equal(verifySyntheticPolicyLedgerSnapshot({}, proxy).reason, 'POLICY_SNAPSHOT_INVALID');
+  assert.equal(getterCalls, 0);
+});
+
 test('snapshot verification rejects an older restored backup against a newer witness', async () => {
   const f = transactionalPolicyFixture();
   const staleSnapshot = await f.ledger.exportSnapshot();
