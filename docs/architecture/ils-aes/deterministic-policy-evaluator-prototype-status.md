@@ -176,3 +176,10 @@ Source commit: 427eec2ef58b631bff1ed7854a8192614df6c02e. Regression-test commit:
 
 
 The first exact-head run after replay-consistency hardening exposed a compatibility defect in the verifier: the transactional ledger history format stores the policy identifier in `previous.policyId` (and `next.policyId`) rather than at the entry top level, and state records omit that identifier. The verifier was corrected to accept the two existing synthetic history shapes, derive the policy identity from the entry or previous tuple, and compare normalized `{sequence, version, digest}` tuples. The original exact-head run `51556094537` failed at test 156 (`current synthetic snapshot verifies against matching witness and history head`); the two newly added adversarial tests passed. Fix commit: `ac86a6c8c68d75afd3416e6b5983ae7d7e783dce`. Fresh exact-head CI is pending; no pass claim is made.
+
+
+## Snapshot history truncation resistance
+
+After the history replay verifier passed its compatibility correction, a further adversarial review found that a snapshot with a nonzero policy sequence could omit its entire history and reset `historyHead` to the zero hash while still matching the witness state. The verifier now requires every policy state with sequence greater than zero to have a replayed history terminal tuple that exactly matches state; sequence-zero bootstrap records may have no history. Added a regression test that advances a policy, strips all history and resets the head, and expects `POLICY_HISTORY_INTEGRITY_FAILED`.
+
+Fix commit: `f187a049f56ea68e779e19cd41b2ad2be2b0c754`. Test commit: `7f6af7963f04f42a18be9499cde9823681b2c448`. Exact-head CI pending.
