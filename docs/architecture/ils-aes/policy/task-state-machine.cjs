@@ -70,6 +70,29 @@ function validTime(value) {
   return Number.isFinite(ms) && new Date(ms).toISOString() === value.replace(/\\.\\d+Z$/, 'Z') ||
     (Number.isFinite(ms) && /^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d+Z$/.test(value));
 }
+function validIdempotencyRecords(records, taskId, stateVersion) {
+  const seen = new Set();
+  const eventKeys = ['schema_version', 'event_id', 'task_id', 'previous_state', 'next_state',
+    'previous_version', 'next_version', 'actor_id', 'reason_code', 'occurred_at',
+    'task_hash', 'source_revision', 'evidence_refs', 'command_digest'];
+  for (const record of records) {
+    if (!exactKeys(record, ['key', 'command_digest', 'event']) || !validId(record.key) ||
+        !validHash(record.command_digest) || seen.has(record.key) ||
+        !exactKeys(record.event, eventKeys) || record.event.task_id !== taskId ||
+        record.event.schema_version !== '1.0.0' || !validId(record.event.event_id) ||
+        !STATES.includes(record.event.previous_state) || !STATES.includes(record.event.next_state) ||
+        !Number.isSafeInteger(record.event.previous_version) ||
+        !Number.isSafeInteger(record.event.next_version) ||
+        record.event.next_version !== record.event.previous_version + 1 ||
+        record.event.next_version > stateVersion || !validId(record.event.actor_id) ||
+        typeof record.event.reason_code !== 'string' || !validTime(record.event.occurred_at) ||
+        !validHash(record.event.task_hash) || !validRevision(record.event.source_revision) ||
+        !Array.isArray(record.event.evidence_refs) || !validHash(record.event.command_digest) ||
+        record.event.command_digest !== record.command_digest) return false;
+    seen.add(record.key);
+  }
+  return true;
+}
 function parseBytes(bytes) {
   if (typeof bytes !== 'string') throw new Error('SERIALIZED_INPUT_REQUIRED');
   return parseJsonNoDuplicateKeys(bytes);
@@ -161,7 +184,8 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
       !Number.isSafeInteger(state.max_retries) || state.max_retries < 0 ||
       state.retry_count > state.max_retries ||
       !Number.isSafeInteger(state.max_changed_files) || state.max_changed_files < 0 ||
-      !Array.isArray(state.idempotency_records) || state.idempotency_records.length > 256) return fail(REASONS.INVALID_STATE);
+      !Array.isArray(state.idempotency_records) || state.idempotency_records.length > 256 ||
+      !validIdempotencyRecords(state.idempotency_records, state.task_id, state.state_version)) return fail(REASONS.INVALID_STATE);
 
   if (!validId(request.task_id) || !Number.isSafeInteger(request.expected_state_version) ||
       !STATES.includes(request.target_state) || !validId(request.idempotency_key) ||
