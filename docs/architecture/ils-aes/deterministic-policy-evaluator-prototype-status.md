@@ -435,3 +435,8 @@ Added `policy/g1-policy-governance-versioning-conflict-resolution-and-safe-self-
 ## Multi-tenant isolation, data boundaries and cross-tenant access prevention — design only
 
 Added `policy/g1-multi-tenant-isolation-data-boundaries-and-cross-tenant-access-prevention.md`. It defines authoritative server-derived tenant context, immutable task/capability scope, object-level authorization, database/RLS and privileged-role review, cache/CDN, queue/worker, search/vector/AI-context isolation, explicit sharing and revocation, operator break-glass boundaries, derived-data lifecycle, containment, 36 adversarial cases and independent closure evidence. No tenant authority, RLS rule, service role, cache, queue, search index, worker, credential or runtime integration was provisioned. This does not claim current ILS application tenancy has been audited or secured. G1 remains OPEN / HOLD.
+
+
+## Secrets management, credential isolation, zero-trust identity and key lifecycle — design only
+
+Added `policy/g1-secrets-credential-isolation-zero-trust-and-key-lifecycle.md`. It defines workload identity separation, audience/environment-bound authentication, secret-broker boundaries, least-privilege attenuating capabilities, AI/build secret minimization, key lifecycle and rotation, revocation/compromise response, CI/runtime separation, break-glass access, failure behavior, 36 adversarial cases and closure evidence. No secret store, identity provider, key, credential, token, service account or runtime integration was provisioned. Existing ILS credentials and live services were not inspected or changed. G1 remains OPEN / HOLD.
