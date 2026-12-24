@@ -56,13 +56,13 @@ function createSyntheticLeaseAuthority(configBytes) {
     let request;
     try { request = parse(requestBytes); } catch { return reject('LEASE_REQUEST_INVALID'); }
     if (!exact(request, ['schema_version', 'decision', 'task_id', 'task_hash', 'source_revision',
-      'workspace_id', 'worker_id', 'operations', 'allowed_paths', 'now', 'expires_at'])) {
+      'workspace_id', 'workspace_generation', 'worker_id', 'operations', 'allowed_paths', 'now', 'expires_at'])) {
       return reject('LEASE_REQUEST_SCHEMA_INVALID');
     }
     if (stopped) return reject('KILL_SWITCH_ACTIVE');
     if (request.schema_version !== '1.0.0' || !id(request.task_id) || !hash(request.task_hash) ||
         !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(request.source_revision) ||
-        !id(request.workspace_id) || !id(request.worker_id) ||
+        !id(request.workspace_id) || !Number.isSafeInteger(request.workspace_generation) || request.workspace_generation < 1 || !id(request.worker_id) ||
         !utc(request.now) || !utc(request.expires_at) ||
         !Array.isArray(request.operations) || request.operations.length < 1 || request.operations.length > 16 ||
         request.operations.some(op => !OPERATIONS.has(op)) ||
@@ -84,7 +84,7 @@ function createSyntheticLeaseAuthority(configBytes) {
     const state = {
       lease_id: leaseId, token_digest: tokenDigest, task_id: request.task_id,
       task_hash: request.task_hash, source_revision: request.source_revision,
-      workspace_id: request.workspace_id, worker_id: request.worker_id,
+      workspace_id: request.workspace_id, workspace_generation: request.workspace_generation, worker_id: request.worker_id,
       decision_id: request.decision.decision_id, operations: [...request.operations].sort(),
       allowed_paths: [...request.allowed_paths], epoch, stop_generation: stopGeneration,
       issued_at: request.now, expires_at: request.expires_at, revoked: false
@@ -96,6 +96,7 @@ function createSyntheticLeaseAuthority(configBytes) {
         schema_version: '1.0.0', lease_id: leaseId, token,
         task_id: state.task_id, task_hash: state.task_hash,
         source_revision: state.source_revision, workspace_id: state.workspace_id,
+        workspace_generation: state.workspace_generation,
         worker_id: state.worker_id, decision_id: state.decision_id,
         operations: Object.freeze([...state.operations]),
         allowed_paths: Object.freeze([...state.allowed_paths]),
@@ -109,7 +110,7 @@ function createSyntheticLeaseAuthority(configBytes) {
     try { supplied = parse(leaseBytes); context = parse(contextBytes); }
     catch { return reject('LEASE_VERIFICATION_INPUT_INVALID'); }
     if (!exact(supplied, ['schema_version', 'lease_id', 'token', 'task_id', 'task_hash',
-      'source_revision', 'workspace_id', 'worker_id', 'decision_id', 'operations', 'allowed_paths', 'epoch', 'stop_generation',
+      'source_revision', 'workspace_id', 'workspace_generation', 'worker_id', 'decision_id', 'operations', 'allowed_paths', 'epoch', 'stop_generation',
       'issued_at', 'expires_at', 'operation', 'path']) || !exact(context, ['schema_version', 'kill_switch_generation', 'now'])) {
       return reject('LEASE_VERIFICATION_SCHEMA_INVALID');
     }
@@ -117,7 +118,8 @@ function createSyntheticLeaseAuthority(configBytes) {
     if (supplied.schema_version !== '1.0.0' || context.schema_version !== '1.0.0' ||
         !id(supplied.lease_id) || typeof supplied.token !== 'string' ||
         !/^[A-Za-z0-9_-]{43}$/.test(supplied.token) || !id(supplied.task_id) ||
-        !hash(supplied.task_hash) || !id(supplied.workspace_id) || !id(supplied.worker_id) ||
+        !hash(supplied.task_hash) || !id(supplied.workspace_id) ||
+        !Number.isSafeInteger(supplied.workspace_generation) || supplied.workspace_generation < 1 || !id(supplied.worker_id) ||
         !id(supplied.decision_id) || !Array.isArray(supplied.operations) ||
         !Array.isArray(supplied.allowed_paths) || !Number.isSafeInteger(supplied.epoch) ||
         !Number.isSafeInteger(supplied.stop_generation) || !utc(supplied.issued_at) ||
@@ -133,17 +135,19 @@ function createSyntheticLeaseAuthority(configBytes) {
     if (state.epoch !== (taskEpochs.get(state.task_id) || 1)) return reject('LEASE_FENCED');
     if (supplied.epoch !== state.epoch || supplied.stop_generation !== state.stop_generation ||
         supplied.issued_at !== state.issued_at || supplied.expires_at !== state.expires_at ||
+        supplied.workspace_generation !== state.workspace_generation ||
         JSON.stringify(supplied.operations) !== JSON.stringify(state.operations) ||
         JSON.stringify(supplied.allowed_paths) !== JSON.stringify(state.allowed_paths)) return reject('LEASE_METADATA_MISMATCH');
     if (state.stop_generation !== stopGeneration || context.kill_switch_generation !== stopGeneration) return reject('LEASE_STOP_GENERATION_MISMATCH');
     if (Date.parse(context.now) >= Date.parse(state.expires_at)) return reject('LEASE_EXPIRED');
     if (supplied.task_id !== state.task_id || supplied.task_hash !== state.task_hash ||
         supplied.source_revision !== state.source_revision || supplied.workspace_id !== state.workspace_id ||
+        supplied.workspace_generation !== state.workspace_generation ||
         supplied.worker_id !== state.worker_id || supplied.decision_id !== state.decision_id) return reject('LEASE_BINDING_MISMATCH');
     if (!state.operations.includes(supplied.operation)) return reject('LEASE_OPERATION_OUT_OF_SCOPE');
     if (!state.allowed_paths.some(root => covers(root, supplied.path))) return reject('LEASE_PATH_OUT_OF_SCOPE');
     return Object.freeze({ outcome: 'ALLOW', lease_id: state.lease_id, task_id: state.task_id,
-      epoch: state.epoch, operation: supplied.operation, path: supplied.path,
+      workspace_generation: state.workspace_generation, epoch: state.epoch, operation: supplied.operation, path: supplied.path,
       expires_at: state.expires_at, trust_level: 'synthetic_in_memory_only' });
   }
 
