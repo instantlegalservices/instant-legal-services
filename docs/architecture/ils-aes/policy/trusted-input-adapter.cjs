@@ -246,7 +246,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
         (context.expectedDigest !== undefined && bundle.policy_sha256 !== context.expectedDigest)) {
       return hold('POLICY_VERSION_OR_BINDING_MISMATCH');
     }
-    if (!isStrictUtcTimestamp(context.now) ||
+    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
         !Number.isFinite(Date.parse(bundle.issued_at)) ||
         !Number.isFinite(Date.parse(bundle.expires_at)) ||
         Date.parse(bundle.issued_at) > Date.parse(context.now) ||
@@ -1217,7 +1217,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
     if (payload.previous_checkpoint_hash !== context.expectedPreviousCheckpointHash) {
       return reject('CHECKPOINT_CHAIN_MISMATCH');
     }
-    if (typeof context.now !== 'string' || !Number.isFinite(Date.parse(context.now)) ||
+    if (!isStrictUtcTimestamp(context.now) ||
         !Number.isSafeInteger(context.maximumAgeMs) || context.maximumAgeMs < 1 ||
         Date.parse(payload.issued_at) > Date.parse(context.now)) {
       return reject('CHECKPOINT_TIME_INVALID');
