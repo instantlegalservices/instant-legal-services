@@ -36,9 +36,9 @@ begin
     join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'ils_aes_control'
      and c.relkind = 'r'
-     and c.relname in ('control_state','tasks','task_events','task_idempotency','task_leases','claim_idempotency')
+     and c.relname in ('control_state','tasks','task_events','task_idempotency','task_leases','claim_idempotency','lease_renewal_idempotency')
      and c.relrowsecurity;
-  if v_rls_count <> 6 then raise exception 'RLS_NOT_ENABLED_ON_ALL_TABLES'; end if;
+  if v_rls_count <> 7 then raise exception 'RLS_NOT_ENABLED_ON_ALL_TABLES'; end if;
 
   select count(*) into v_policy_count
     from pg_policies
