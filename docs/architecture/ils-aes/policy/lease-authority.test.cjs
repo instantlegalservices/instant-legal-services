@@ -48,6 +48,8 @@ test('rejects missing, invalid and non-ALLOW decisions', () => {
   assert.equal(issue(a, request({ decision: { outcome: 'HOLD', decision_id: 'decision-001' } })).reason_code,
     'LEASE_REQUEST_FIELD_INVALID');
   assert.equal(issue(a, request({ operations: ['run_shell'] })).reason_code, 'LEASE_REQUEST_FIELD_INVALID');
+  assert.equal(issue(a, request({ workspace_generation: undefined })).reason_code, 'LEASE_REQUEST_SCHEMA_INVALID');
+  assert.equal(issue(a, request({ workspace_generation: 0 })).reason_code, 'LEASE_REQUEST_FIELD_INVALID');
   assert.equal(issue(a, '{bad').reason_code, 'LEASE_REQUEST_INVALID');
 });
 test('rejects expired, zero and excessive TTL', () => {
