@@ -7,6 +7,7 @@ const {
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
   isVerifiedSyntheticTenantAttestation,
+  revalidateSyntheticTenantMembership,
   createSyntheticTenantNonceLedger
 } = require('./tenant-identity-prototype.cjs');
 
@@ -220,4 +221,38 @@ test('synthetic nonce ledger fails closed at capacity without evicting live nonc
   assert.equal(ledger.consume(first, '2026-12-25T00:00:01Z').consumed, true);
   assert.equal(ledger.consume(second, '2026-12-25T00:00:01Z').reason, 'TENANT_NONCE_LEDGER_FULL');
   assert.equal(ledger.size, 1);
+});
+
+
+test('use-time revalidation rejects membership revoked after assertion issuance', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  assert.equal(attestation.verified, true);
+  f.membershipRecords[0].status = 'revoked';
+  assert.deepEqual(revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:00:02Z'),
+    { authorized: false, reason: 'TENANT_REVALIDATION_MEMBERSHIP_INACTIVE_OR_STALE' });
+});
+
+test('use-time revalidation rejects membership generation changes after issuance', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  f.membershipRecords[0].generation += 1;
+  assert.equal(revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:00:02Z').authorized, false);
+});
+
+test('use-time revalidation rejects duplicate or missing membership rows', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  f.membershipRecords.push({ ...f.membershipRecords[0] });
+  assert.equal(revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:00:02Z').reason,
+    'TENANT_REVALIDATION_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
+});
+
+test('use-time revalidation rejects forged and expired attestations', () => {
+  const f = fixture();
+  const attestation = verifiedAttestation(f);
+  assert.equal(revalidateSyntheticTenantMembership({ ...attestation }, f.membershipRecords, '2026-12-25T00:00:02Z').reason,
+    'TENANT_REVALIDATION_ATTESTATION_UNTRUSTED');
+  assert.equal(revalidateSyntheticTenantMembership(attestation, f.membershipRecords, '2026-12-25T00:05:00Z').reason,
+    'TENANT_REVALIDATION_ASSERTION_EXPIRED');
 });
