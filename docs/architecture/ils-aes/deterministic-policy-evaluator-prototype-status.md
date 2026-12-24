@@ -604,3 +604,10 @@ The test is PostgreSQL-backed DDL/constraint/trigger verification, not concurren
 The successful PostgreSQL 16.6 disposable CI run at `fe861c7af3efa1065eade67cdc9ad09d9c5c92aa` confirmed the reference schema and original smoke assertions execute successfully. The next revision extends the smoke harness to verify RLS is enabled on all five protected tables, that no RLS policies have been introduced prematurely, and that a cross-tenant event/task association is rejected by the composite foreign key. Static tests assert these checks remain present.
 
 The new assertions are awaiting exact-head CI. RLS catalog checks are not an end-user authorization test: the CI connection is the database owner and bypasses RLS. No trusted principal-to-tenant mapping or application grants exist yet. No Supabase/production changes or UPI changes.
+
+
+### Non-owner PostgreSQL RLS execution test
+
+The corrected cross-tenant fixture passed exact-head PostgreSQL CI at `553ca58352a2f395d7057acb64c593a9ee346361`. The next test increment creates a disposable `NOLOGIN NOSUPERUSER NOBYPASSRLS` role, grants only schema usage and SELECT/INSERT on the task table, then verifies that the role cannot see existing rows and cannot insert without a policy. The role and grants are transaction-scoped and rolled back. Static assertions guard these checks.
+
+The new non-owner role test is awaiting exact-head CI. It proves default-deny behavior only, not tenant-aware access or authenticated identity mapping. No production or Supabase changes; UPI remains untouched.
