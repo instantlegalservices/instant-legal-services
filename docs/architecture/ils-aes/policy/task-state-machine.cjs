@@ -75,8 +75,8 @@ function validIdempotencyRecords(records, taskId, stateVersion) {
     'previous_version', 'next_version', 'actor_id', 'reason_code', 'occurred_at',
     'task_hash', 'source_revision', 'evidence_refs', 'command_digest'];
   for (const record of records) {
-    if (!exactKeys(record, ['key', 'command_digest', 'event']) || !validId(record.key) ||
-        !validHash(record.command_digest) || seen.has(record.key) ||
+    if (!exactKeys(record, ['key', 'command_digest', 'event_digest', 'event']) || !validId(record.key) ||
+        !validHash(record.command_digest) || !validHash(record.event_digest) || seen.has(record.key) ||
         !exactKeys(record.event, eventKeys) || record.event.task_id !== taskId ||
         record.event.schema_version !== '1.0.0' || !validId(record.event.event_id) ||
         !STATES.includes(record.event.previous_state) || !STATES.includes(record.event.next_state) ||
@@ -90,7 +90,7 @@ function validIdempotencyRecords(records, taskId, stateVersion) {
         !Array.isArray(record.event.evidence_refs) || record.event.evidence_refs.length > 64 ||
         record.event.evidence_refs.some(v => typeof v !== 'string' || v.length < 1 || v.length > 256) ||
         !validHash(record.event.command_digest) ||
-        record.event.command_digest !== record.command_digest) return false;
+        record.event.command_digest !== record.command_digest || digest(record.event) !== record.event_digest) return false;
     seen.add(record.key);
   }
   return true;
@@ -289,7 +289,7 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
     retry_count: state.retry_count + (request.target_state === 'IMPLEMENTING' &&
       ['VERIFYING', 'REVIEWING'].includes(state.current_state) ? 1 : 0),
     idempotency_records: [...state.idempotency_records, {
-      key: request.idempotency_key, command_digest: commandDigest, event
+      key: request.idempotency_key, command_digest: commandDigest, event_digest: digest(event), event
     }].slice(-256)
   };
   return Object.freeze({ outcome: 'PLANNED', reason_code: 'TRANSITION_VALID',
