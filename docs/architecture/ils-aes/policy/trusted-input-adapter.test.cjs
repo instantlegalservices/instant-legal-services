@@ -440,6 +440,36 @@ test('idempotency binds stable approval scope but excludes changing trusted time
   assert.equal(ledger.operationSnapshot().length, 1);
 });
 
+test('canonicalization rejects Proxy values before invoking traps', () => {
+  const { canonicalize } = require('./trusted-input-adapter.cjs');
+  let trapCalled = false;
+  const proxy = new Proxy({ safe: true }, {
+    ownKeys() { trapCalled = true; throw new Error('trap must not run'); },
+    getPrototypeOf() { trapCalled = true; throw new Error('trap must not run'); },
+    getOwnPropertyDescriptor() { trapCalled = true; throw new Error('trap must not run'); }
+  });
+  assert.throws(() => canonicalize(proxy), /PROXY_JSON_VALUE/);
+  assert.equal(trapCalled, false);
+});
+
+test('operation context rejects nested Proxy values before invoking traps', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let trapCalled = false;
+  const context = { ...f.context, authorityScope: new Proxy({ scope: 'x' }, {
+    ownKeys() { trapCalled = true; throw new Error('trap must not run'); }
+  }) };
+  const result = ledger.commitUse(verified, context, 'proxy-context', {
+    type: 'write',
+    resource: 'must-not-commit'
+  });
+  assert.equal(result.reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(trapCalled, false);
+  assert.equal(ledger.operationSnapshot().length, 0);
+});
+
 test('operation context accessors are rejected without invoking getters', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
