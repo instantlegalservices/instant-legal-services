@@ -922,7 +922,6 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
     operations.set(idempotencyKey, {
       operationDigest,
       approvalId: verified.approvalId,
-      operationDescriptor: canonicalize(operationDescriptor),
       status: 'unknown'
     });
     if (faultState.failBeforeCommit) {
@@ -932,7 +931,6 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
     operations.set(idempotencyKey, {
       operationDigest,
       approvalId: verified.approvalId,
-      operationDescriptor: canonicalize(operationDescriptor),
       status: 'committed'
     });
     if (faultState.loseResponseAfterCommit) {
