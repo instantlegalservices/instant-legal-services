@@ -100,6 +100,13 @@ The operation commit path now canonicalizes and reparses caller context before a
 Current implementation commits: `a51a37627daf1c127662e443a9b2a1cb0216f949`, `7b631eac27ae795e780d15121657f36823fbc074`, `9a0c41329d24b22c86516050bbfcf5b786f7b273`, `3a1acb52a4c51fec85db6a0f0ed51807964c4bba`. Exact-head CI for `3a1acb52a4c51fec85db6a0f0ed51807964c4bba` has not yet been observed; earlier CI evidence does not cover these commits.
 
 
+## Canonicalization resource bounds and revoked Proxy coverage
+
+Canonical JSON traversal now rejects Proxy objects (including revoked Proxies) before reflective inspection and enforces bounded traversal: maximum depth 64, 100,000 visited values, 100,000 own keys per collection, and 4 MiB aggregate UTF-8 string/key content. Array collection size is checked before iterating elements. Regression tests cover revoked Proxies, byte and collection limits, and aggregate node limits. These are defensive in-process input bounds, not a substitute for upstream request-size limits or process-level resource isolation.
+
+Latest implementation/test commits: `6d9867a6211313008fe08b54308ae030002331ca`, `18f1069c35c1627fd52d488ace544d846588c8e5`, `1b1fc6cd29507508d7ef5cb1833c83be958efbfe`. Exact-head CI remains unobserved; previous successful CI is not evidence for this revision.
+
+
 ## Gate
 
 G1 remains **HOLD** pending independent security review, expanded adversarial tests, implementation and verification of a trusted-input adapter, policy integrity/signature verification, and proof that no runtime authority can be inferred from an `ALLOW` object alone. No autonomous execution is activated. No merge, deployment or Production action is authorized.
