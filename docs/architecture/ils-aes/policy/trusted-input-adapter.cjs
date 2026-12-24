@@ -1169,7 +1169,8 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
   const reject = reason => Object.freeze({ verified: false, reason });
   try {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
-        !context || typeof context !== 'object' || !keyRegistry || typeof keyRegistry !== 'object' ||
+        !context || typeof context !== 'object' || Array.isArray(context) || utilTypes.isProxy(context) ||
+        !keyRegistry || typeof keyRegistry !== 'object' ||
         Array.isArray(keyRegistry) || utilTypes.isProxy(keyRegistry)) {
       return reject('CHECKPOINT_INPUT_INVALID');
     }
