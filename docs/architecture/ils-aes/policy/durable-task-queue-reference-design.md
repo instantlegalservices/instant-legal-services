@@ -108,3 +108,23 @@ The reference schema now protects the singleton stop/policy-floor row with datab
 This is deliberately fail-closed. No kill-switch clear procedure or application grant is provided. A future clear workflow must authenticate a human approver, bind approval to the exact control-state digest and expected generation, and commit the clear plus generation advance through a separately reviewed transaction protocol. The disposable PostgreSQL smoke test exercises each rejection against PostgreSQL itself.
 
 These guards protect against ordinary SQL paths that fire triggers; they are not protection against a superuser or privileged operator disabling/dropping triggers or altering the schema. Independent administration, backup anti-rollback and operational separation remain mandatory.
+
+## Atomic queue-claim reference procedure
+
+The reference SQL now includes claim_next_task(...) and a worker-scoped claim_idempotency table. The procedure:
+- serializes reuse of a worker/idempotency key with a transaction-scoped advisory lock;
+- returns HOLD when the singleton control row is missing or the kill switch is active;
+- takes a shared lock on the stop row before selecting work, so a concurrent stop-row update is ordered after already-running claim transactions;
+- selects one eligible task for the requested tenant using FOR UPDATE SKIP LOCKED;
+- excludes expired tasks, exhausted attempts, future retries and tasks below the current policy floor;
+- increments task state version and fencing epoch, writes the lease, appends the event and records idempotency in the same transaction;
+- persists only a caller-supplied token digest, never the raw lease token;
+- returns REPLAY_TOKEN_NOT_RETAINED for a repeated successful claim key. This prevents a retry from claiming a second task, but deliberately does not re-disclose the raw token after an ambiguous response. The caller must let the lease expire/reconcile rather than assume it can recover the secret.
+
+The procedure is invoker-security only and explicitly revokes PostgreSQL's default EXECUTE grant from PUBLIC. No application role is granted execution. This is not an authenticated worker service: p_worker_principal and p_tenant_id are still caller-provided parameters and must be bound to a trusted workload identity and server-side tenant membership before any role can invoke the function. The supplied command/event digests are length-checked but not independently recomputed by this reference procedure. Canonical serialization, digest verification and secret generation remain separate required controls.
+
+The disposable PostgreSQL smoke test now exercises the kill-switch HOLD path, a successful atomic claim, state/epoch advancement, single lease/event creation, duplicate request replay without a second lease, and same-key/different-digest rejection. It temporarily disables the monotonic control trigger only inside the rolled-back disposable CI transaction to construct an inactive control-state fixture; this is test-only setup and is not an operational stop-clear path.
+
+## Remaining queue proof before adapter activation
+
+The smoke test is still sequential. It does not yet prove two concurrent sessions cannot claim the same task, that a stop update races safely with a claim, or that a lost database response and worker crash recover correctly across process boundaries. Add concurrent multi-session tests for SKIP LOCKED, advisory-key serialization, stop ordering, lease expiry/reclaim, stale-epoch rejection and database restart before considering a durable queue adapter. Also add authenticated tenant mapping, server-generated secrets, trusted event hashing, renewal/revocation and a sink-side fencing check. No runtime, worker, role grant, RLS policy or Supabase migration is enabled by this reference change.
