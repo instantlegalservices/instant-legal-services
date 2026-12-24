@@ -321,6 +321,38 @@ test('approval exceeding the maximum TTL is rejected even with a valid signature
   assert.equal(result.reason, 'APPROVAL_TTL_EXCEEDED');
 });
 
+test('public checkUse rejects accessor context without invoking getters', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let getterCalled = false;
+  const context = { ...f.context };
+  Object.defineProperty(context, 'now', {
+    enumerable: true,
+    get() { getterCalled = true; return f.context.now; }
+  });
+  const result = ledger.checkUse(verified, context);
+  assert.equal(result.allowed, false);
+  assert.equal(result.reason, 'LEDGER_INPUT_INVALID');
+  assert.equal(getterCalled, false);
+});
+
+test('public checkUse rejects Proxy context without invoking traps', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let trapCalled = false;
+  const context = new Proxy(f.context, {
+    ownKeys() { trapCalled = true; throw new Error('trap must not run'); }
+  });
+  const result = ledger.checkUse(verified, context);
+  assert.equal(result.allowed, false);
+  assert.equal(result.reason, 'LEDGER_INPUT_INVALID');
+  assert.equal(trapCalled, false);
+});
+
 test('synthetic ledger consumes an approval once and checks exact bound use', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
