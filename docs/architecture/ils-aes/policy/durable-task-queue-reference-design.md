@@ -70,3 +70,10 @@ This is a real PostgreSQL DDL/constraint/trigger smoke test, but it is NOT a con
 The disposable smoke harness now also checks PostgreSQL catalog state: all five protected tables must have row-level security enabled, and no RLS policies may exist yet. This deliberately validates the fail-closed posture rather than inventing tenant policies before a trusted principal-to-tenant identity model exists. It also attempts a cross-tenant event-to-task association and requires the composite foreign key to reject it.
 
 Important limitation: the smoke job connects as the disposable database owner, which bypasses RLS. The catalog checks prove RLS is enabled and no policies exist; they do NOT prove end-user isolation or test a non-owner application role. That requires a separately designed principal/tenant mapping and role-specific integration tests. No grants or RLS policies are introduced by this test.
+
+
+### CI finding and correction: cross-tenant negative fixture
+
+The first RLS/tenant-assertion run exposed a test-fixture defect, not a schema failure: the cross-tenant event fixture reused event version 0, so PostgreSQL correctly raised the earlier `(task_id, next_version)` unique constraint before reaching the intended composite tenant/task foreign key. The negative test was therefore not isolating the property it claimed to test.
+
+Corrected the fixture to use the next valid event version (previous 0, next 1), so the unique-version constraint no longer masks the cross-tenant foreign-key rejection. Added a static regression assertion for this fixture. Exact-head PostgreSQL CI must pass before treating the revised assertion as verified.
