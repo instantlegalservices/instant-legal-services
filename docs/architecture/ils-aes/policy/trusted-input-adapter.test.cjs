@@ -1135,6 +1135,68 @@ test('synthetic append-only history detects a modified transition record', async
   };
   assert.equal(verifySyntheticPolicyLedgerSnapshot(tampered, witness).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
 });
+test('snapshot verifier rejects rehashed history that does not replay to witnessed state', async () => {
+  const f = transactionalPolicyFixture();
+  await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'replay-check' });
+  const snapshot = await f.ledger.exportSnapshot();
+  const witness = {
+    [f.bundle.policy_id]: {
+      sequence: 2, version: f.bundle.policy_version, digest: f.bundle.policy_sha256
+    }
+  };
+  const original = snapshot.history[0];
+  const { entryHash: ignored, ...body } = original;
+  const forgedBody = {
+    ...body,
+    next: { ...body.next, sequence: 99 }
+  };
+  const forgedHash = crypto.createHash('sha256').update(canonicalize(forgedBody)).digest('hex');
+  const forged = {
+    ...snapshot,
+    history: [{ ...forgedBody, entryHash: forgedHash }],
+    historyHead: forgedHash
+  };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(forged, witness).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
+});
+
+test('snapshot verifier rejects discontinuous per-policy history transitions', async () => {
+  const f = transactionalPolicyFixture();
+  await f.ledger.advance({ verified: f.verified, expectedCurrentSequence: 1, idempotencyKey: 'first-transition' });
+  const nextBundle = signPolicyBundle({
+    ...f.bundle,
+    policy_version: '1.2.0',
+    policy_sequence: 3
+  }, f.pair.privateKey);
+  nextBundle.policy_sha256 = policyDigest(nextBundle.policy);
+  const resigned = signPolicyBundle(nextBundle, f.pair.privateKey);
+  const nextVerified = verifyPolicyBundle(JSON.stringify(resigned), {
+    ...f.context,
+    expectedVersion: '1.2.0',
+    expectedDigest: resigned.policy_sha256,
+    minimumSequence: 3
+  }, f.keyRegistry);
+  assert.equal(nextVerified.verified, true);
+  // Build a structurally valid but discontinuous second transition and rehash it.
+  const snapshot = await f.ledger.exportSnapshot();
+  const first = snapshot.history[0];
+  const secondBody = {
+    checkpoint: 'synthetic-checkpoint-2',
+    previous: { policyId: f.bundle.policy_id, sequence: 7, version: '1.2.0', digest: resigned.policy_sha256 },
+    next: { policyId: f.bundle.policy_id, sequence: 8, version: '1.3.0', digest: '8'.repeat(64) },
+    idempotencyKey: 'discontinuous',
+    previousHash: first.entryHash
+  };
+  const secondHash = crypto.createHash('sha256').update(canonicalize(secondBody)).digest('hex');
+  const forged = {
+    ...snapshot,
+    history: [...snapshot.history, { ...secondBody, entryHash: secondHash }],
+    historyHead: secondHash
+  };
+  assert.equal(verifySyntheticPolicyLedgerSnapshot(forged, {
+    [f.bundle.policy_id]: snapshot.state[f.bundle.policy_id]
+  }).reason, 'POLICY_HISTORY_INTEGRITY_FAILED');
+});
+
 test('policy snapshot verifier rejects accessors and Proxies without executing traps', () => {
   let getterCalls = 0;
   const accessorSnapshot = {};
