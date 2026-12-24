@@ -153,7 +153,10 @@ function createSyntheticSignedWorkloadCredential(payload, keyId, privateKeyPem) 
   try {
     const safePayload = parseJsonNoDuplicateKeys(canonicalize(payload));
     if (!safePayload || typeof safePayload !== 'object' || Array.isArray(safePayload) ||
-        typeof keyId !== 'string' || !keyId || typeof privateKeyPem !== 'string') {
+        typeof keyId !== 'string' || !keyId ||
+        !(typeof privateKeyPem === 'string' ||
+          (privateKeyPem && typeof privateKeyPem === 'object' &&
+           privateKeyPem.type === 'private' && privateKeyPem.asymmetricKeyType === 'ed25519'))) {
       throw new Error('WORKLOAD_CREDENTIAL_SIGNING_INPUT_INVALID');
     }
     const signature = crypto.sign(null, credentialSigningBytes(safePayload), privateKeyPem)
