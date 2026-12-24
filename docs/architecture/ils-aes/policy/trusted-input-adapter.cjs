@@ -867,20 +867,31 @@ function createSyntheticApprovalLedger({ faults = {} } = {}) {
   }
   function checkUse(verified, context) {
     if (!verified || !verifiedApprovalAttestations.has(verified) ||
-        !context || !validNow(context.now) || !validNow(verified.expiresAt)) {
+        !context || typeof context !== 'object' || !validNow(verified.expiresAt)) {
+      return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
+    }
+    let safeContext;
+    try {
+      // checkUse is public as well as an internal commit precondition. Snapshot
+      // here too so direct callers cannot execute accessors or Proxy traps.
+      safeContext = parseJsonNoDuplicateKeys(canonicalize(context));
+    } catch {
+      return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
+    }
+    if (!validNow(safeContext.now)) {
       return Object.freeze({ allowed: false, reason: 'LEDGER_INPUT_INVALID' });
     }
     if (revokedApprovalIds.has(verified.approvalId) || revokedKeyIds.has(verified.keyId)) {
       return Object.freeze({ allowed: false, reason: 'APPROVAL_REVOKED' });
     }
-    if (Date.parse(verified.expiresAt) <= Date.parse(context.now)) {
+    if (Date.parse(verified.expiresAt) <= Date.parse(safeContext.now)) {
       return Object.freeze({ allowed: false, reason: 'APPROVAL_EXPIRED' });
     }
-    if (verified.taskId !== context.taskId || verified.taskSha256 !== context.taskSha256 ||
-        verified.sourceRevision !== context.sourceRevision || verified.environment !== context.environment ||
-        verified.resourceScope !== context.resourceScope ||
-        !Array.isArray(context.operations) ||
-        canonicalize([...verified.operations].sort()) !== canonicalize([...context.operations].sort())) {
+    if (verified.taskId !== safeContext.taskId || verified.taskSha256 !== safeContext.taskSha256 ||
+        verified.sourceRevision !== safeContext.sourceRevision || verified.environment !== safeContext.environment ||
+        verified.resourceScope !== safeContext.resourceScope ||
+        !Array.isArray(safeContext.operations) ||
+        canonicalize([...verified.operations].sort()) !== canonicalize([...safeContext.operations].sort())) {
       return Object.freeze({ allowed: false, reason: 'APPROVAL_SCOPE_MISMATCH' });
     }
     if (!consumedApprovalIds.has(verified.approvalId) || !consumedNonces.has(verified.nonce)) {
