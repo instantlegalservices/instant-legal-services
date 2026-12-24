@@ -163,7 +163,7 @@ function createSyntheticWorkspace(snapshotBytes) {
     return reject(code);
   }
   function execute(operationBytes, capabilityBytes) {
-    if (destroyed) return deny('WORKSPACE_DESTROYED');
+    if (destroyed) return reject('WORKSPACE_DESTROYED');
     let op, cap;
     try { op = parseBytes(operationBytes); cap = parseBytes(capabilityBytes); }
     catch { return deny('INVALID_OPERATION_INPUT', op); }
