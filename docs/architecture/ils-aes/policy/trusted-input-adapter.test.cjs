@@ -1392,6 +1392,45 @@ test('restart-aware coordinator reconciles exact idempotent retry and rejects ke
   assert.equal(snapshot.history.length, 1);
 });
 
+test('restart-aware coordinator accepts only one concurrent checkpoint transition from the same predecessor', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const coordinator = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const workerA = coordinator.createClient('checkpoint-racer-A');
+  const workerB = coordinator.createClient('checkpoint-racer-B');
+  const results = await Promise.all([
+    workerA.advance(f.verified, 1, 'checkpoint-race-A'),
+    workerB.advance(f.verified, 1, 'checkpoint-race-B')
+  ]);
+  assert.equal(results.filter(result => result.accepted).length, 1);
+  assert.equal(results.filter(result => result.reason === 'POLICY_CAS_CONFLICT').length, 1);
+  const snapshot = await coordinator.snapshot();
+  assert.equal(snapshot.state[f.bundle.policy_id].sequence, 2);
+  assert.equal(snapshot.history.length, 1);
+});
+
+test('restart-aware coordinator reconciles concurrent exact retries to one history entry', async () => {
+  const f = transactionalPolicyFixture();
+  const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
+  const coordinator = createSyntheticRestartAwareCoordinator({
+    initialState: { [f.bundle.policy_id]: f.base }, witnessAuthority: witness
+  });
+  const workerA = coordinator.createClient('checkpoint-retry-A');
+  const workerB = coordinator.createClient('checkpoint-retry-B');
+  const results = await Promise.all([
+    workerA.advance(f.verified, 1, 'checkpoint-shared-idempotency'),
+    workerB.advance(f.verified, 1, 'checkpoint-shared-idempotency')
+  ]);
+  assert.equal(results.filter(result => result.accepted && !result.idempotent).length, 1);
+  assert.equal(results.filter(result => result.accepted && result.idempotent).length, 1);
+  assert.equal(results[0].entryHash, results[1].entryHash);
+  const snapshot = await coordinator.snapshot();
+  assert.equal(snapshot.state[f.bundle.policy_id].sequence, 2);
+  assert.equal(snapshot.history.length, 1);
+});
+
 test('restart-aware witness rejects restoring a stale pre-advance snapshot', async () => {
   const f = transactionalPolicyFixture();
   const witness = createSyntheticRestartWitness({ [f.bundle.policy_id]: f.base });
