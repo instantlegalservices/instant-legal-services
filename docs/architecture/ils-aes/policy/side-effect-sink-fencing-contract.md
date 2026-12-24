@@ -84,3 +84,8 @@ UPI/payment processing is explicitly out of scope. Existing ILS UPI payment func
 7. Independent security review and separate human approval before any runtime enablement.
 
 No provider, sink, database migration, grant, secret, deployment, API or runtime permission is selected or created by this contract.
+
+
+### Synthetic workspace-generation binding
+
+The current synthetic lease authority additionally binds a positive `workspace_generation` in its stored lease record and verification payload. The fenced workspace wrapper compares it with the immutable workspace snapshot generation before mutation; an older/different generation is denied. Tests cover tampered lease metadata and cross-generation sink rejection. This is process-local synthetic state only and does not satisfy durable sink fencing or G1-B4.
