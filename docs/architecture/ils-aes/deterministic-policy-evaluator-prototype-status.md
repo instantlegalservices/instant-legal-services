@@ -400,3 +400,8 @@ Added `policy/g1-b1-independent-verification-oracle-conformance-and-differential
 ## G1-B1 evidence provenance and independent review — design only
 
 Added `policy/g1-b1-security-evidence-provenance-and-independent-review-chain.md`. It defines evidence-bundle identity, deterministic manifest/digest coverage, build/test provenance binding, artifact custody, signer separation, reviewer independence, monotonic chain-of-custody states, revocation/incident handling, 26 failure cases and independent reproduction criteria. No evidence service, signer, storage, CI workflow, credential or reviewer authority was provisioned. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 build supply chain and dependency integrity — design only
+
+Added `policy/g1-b1-build-supply-chain-reproducibility-and-dependency-integrity.md`. Repository inspection confirmed the isolated validator has a nested exact-version package manifest and lockfile with integrity fields, and the current draft schema-validation workflow pins its referenced actions by commit SHA, uses Node 20.20.2, performs `npm ci --ignore-scripts`, and disables network for its validation stage. These controls do not establish complete ILS dependency coverage, publisher provenance, reproducible artifacts, SBOM completeness or test-to-release artifact identity. The document defines these gaps, build provenance, independent clean-build comparison, SBOM/vulnerability evidence, cache/network controls, 26 failure cases and closure criteria. No dependency, lockfile, workflow, build or runtime was changed. G1-B1 remains OPEN / HOLD.
