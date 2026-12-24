@@ -77,3 +77,10 @@ Important limitation: the smoke job connects as the disposable database owner, w
 The first RLS/tenant-assertion run exposed a test-fixture defect, not a schema failure: the cross-tenant event fixture reused event version 0, so PostgreSQL correctly raised the earlier `(task_id, next_version)` unique constraint before reaching the intended composite tenant/task foreign key. The negative test was therefore not isolating the property it claimed to test.
 
 Corrected the fixture to use the next valid event version (previous 0, next 1), so the unique-version constraint no longer masks the cross-tenant foreign-key rejection. Added a static regression assertion for this fixture. Exact-head PostgreSQL CI must pass before treating the revised assertion as verified.
+
+
+### Non-owner RLS default-deny test
+
+The disposable PostgreSQL smoke harness now creates a transaction-scoped test role with `NOLOGIN`, `NOSUPERUSER` and `NOBYPASSRLS`, grants only schema usage plus SELECT/INSERT on the task table, and switches to that role. It asserts that an existing task is invisible without an RLS policy and that an INSERT is rejected by row-level security. The role and grants are rolled back with the enclosing transaction.
+
+This verifies PostgreSQL's default-deny behavior for this test role in the absence of policies. It is not a tenant-aware authorization implementation: there is deliberately no principal-to-tenant mapping, no application grants beyond this disposable smoke test, and no live role or policy provisioning. A future tenant policy must be independently designed and tested for tenant A/B isolation, forged tenant context, connection-pool context reset and privileged-owner bypass.
