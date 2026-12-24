@@ -154,3 +154,10 @@ The disposable schema smoke now includes the sixth protected table, claim_idempo
 The concurrent two-session harness now extends the worker A/worker B race: while worker A holds the shared control-row lock inside its successful claim transaction, a separate stop-writer session attempts to activate the kill switch and advance its generation. The harness verifies that the stop writer is waiting on a PostgreSQL lock, allows A to commit, waits for the stop update to commit, and then verifies a third worker receives HOLD_KILL_SWITCH_ACTIVE. This tests the intended serialization order: the in-flight claim completes before the stop update, and claims beginning after the stop commit are denied.
 
 This is still a bounded CI test of one task and one stop writer. It does not prove distributed failover, privileged DDL tamper resistance, external sink fencing, or authorization of the stop writer. The stop-writer principal in the disposable harness is the database test owner only.
+
+
+### Lease-renewal response-loss boundary
+
+The reference renewal procedure writes the lease extension, task state-version increment and renewal event in one transaction. A retry after an unknown response MUST reuse the original event ID. The unique event constraint then aborts the retry transaction, rolling back any second extension/version change; the caller must reconcile by reading the event and current lease state. A caller that invents a new event ID for an ambiguous retry can request another legitimate extension, so stable command identity is a caller contract, not yet enforced by a dedicated renewal-idempotency ledger. The disposable PostgreSQL smoke test covers same-event-ID retry rollback. A durable worker adapter must persist and replay the original command identity and must never interpret a uniqueness error as proof of successful renewal without reconciliation.
+
+This does not implement downstream sink fencing. Every external side-effect sink must still atomically compare the supplied fencing epoch with authoritative current lease state at its own commit point.
