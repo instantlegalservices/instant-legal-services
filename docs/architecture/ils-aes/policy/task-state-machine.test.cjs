@@ -131,7 +131,7 @@ test('model cannot promote a task by asserting an unknown guard', () => {
     request({ target_state: 'AUTHORIZED' }),
     facts({ policy_outcome: 'ALLOW', guards: { approval_from_model: true } }));
   assert.equal(result.outcome, 'REJECT');
-  assert.equal(result.reason_code, REASONS.GUARD_FAILED);
+  assert.equal(result.reason_code, REASONS.INVALID_INPUT);
 });
 test('expired authorization cannot enter AUTHORIZED', () => {
   const s = state({ current_state: 'PLANNED', state_version: 2 });
