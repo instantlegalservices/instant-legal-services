@@ -1613,6 +1613,50 @@ test('checkpoint key metadata rejects accessor properties without invoking gette
   assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
   assert.equal(getterCalled, false);
 });
+test('checkpoint verifier rejects Proxy-backed key registry without invoking traps', () => {
+  const f = signedCheckpointFixture();
+  let trapCalled = false;
+  const registry = new Proxy(f.keyRegistry, {
+    ownKeys() { trapCalled = true; throw new Error('unexpected ownKeys'); },
+    getOwnPropertyDescriptor() { trapCalled = true; throw new Error('unexpected descriptor'); }
+  });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_INPUT_INVALID');
+  assert.equal(trapCalled, false);
+});
+
+test('checkpoint verifier rejects Proxy-backed key metadata without invoking traps', () => {
+  const f = signedCheckpointFixture();
+  let trapCalled = false;
+  const key = new Proxy(f.keyRegistry['ephemeral-checkpoint-key'], {
+    getOwnPropertyDescriptor() { trapCalled = true; throw new Error('unexpected descriptor'); }
+  });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, {
+    'ephemeral-checkpoint-key': key
+  });
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+  assert.equal(trapCalled, false);
+});
+
+test('checkpoint verifier rejects non-string and non-canonical key validity bounds', () => {
+  const f = signedCheckpointFixture();
+  for (const bounds of [
+    { not_before: new Date('2026-12-22T17:00:00Z'), expires_at: f.keyRegistry['ephemeral-checkpoint-key'].expires_at },
+    { not_before: 123, expires_at: f.keyRegistry['ephemeral-checkpoint-key'].expires_at },
+    { not_before: '2026-12-22T17:00:00+00:00', expires_at: f.keyRegistry['ephemeral-checkpoint-key'].expires_at },
+    { not_before: f.keyRegistry['ephemeral-checkpoint-key'].not_before, expires_at: '2026-12-23T18:00:00' }
+  ]) {
+    const key = { ...f.keyRegistry['ephemeral-checkpoint-key'], ...bounds };
+    const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, {
+      'ephemeral-checkpoint-key': key
+    });
+    assert.equal(result.verified, false);
+    assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+  }
+});
+
 test('checkpoint key registry does not resolve inherited properties', () => {
   const f = signedCheckpointFixture();
   const registry = Object.create({
