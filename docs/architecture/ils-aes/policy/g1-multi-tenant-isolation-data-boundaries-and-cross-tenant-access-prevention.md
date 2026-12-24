@@ -310,3 +310,28 @@ This gate remains OPEN until all resource paths enforce server-derived tenant co
 No tenant authority, database policy, RLS rule, service role, cache, queue, search index, vector store, worker, credential, runtime integration or permission is provisioned. No TEST/Production resource, customer data, payment system, database, canonical repository or existing ILS working chain is changed.
 
 Multi-tenant isolation remains **DESIGN ONLY / OPEN / HOLD**. This document is not evidence that current ILS application tenancy has been audited or secured. G1 autonomous runtime remains prohibited until all applicable gates are implemented, independently verified and separately authorized.
+
+
+## 21. Database session context: spoofing resistance (mandatory design constraint)
+
+A tenant identifier placed in a session variable, request header, connection parameter, temporary table or caller-controlled JWT field is not an authenticated identity. In particular, a policy equivalent to `tenant_id = current_setting('app.tenant_id')::uuid` is unsafe when the application role can execute `SET app.tenant_id` or `set_config(...)` itself. A client can select another tenant's identifier; transaction-local scope limits lifetime but does not establish provenance.
+
+Therefore:
+- Never treat a caller-settable PostgreSQL GUC as the sole tenant authority or as proof of membership.
+- Never add a permissive RLS policy that trusts an unverified tenant GUC.
+- A signed claim is usable only after signature, issuer, audience, expiry, revocation/freshness and principal-to-membership binding are verified by a trusted boundary; merely decoding a JWT is insufficient.
+- Prefer database identities that cannot be impersonated by the untrusted caller, or a narrowly privileged, audited context-establishment boundary that validates authenticated principal and active membership from authoritative records before exposing a tenant scope.
+- If using SECURITY DEFINER, require a fixed safe search_path, schema-qualified object references, non-login/non-superuser owner with no BYPASSRLS, tightly restricted EXECUTE grants, no caller-controlled dynamic SQL, explicit tenant/resource checks, and tests proving the caller cannot invoke the routine to assert an arbitrary tenant.
+- Ensure table ownership, FORCE ROW LEVEL SECURITY decisions, function ownership, role inheritance, SET ROLE, connection pooling and service-role bypass are explicitly reviewed. RLS policies alone do not constrain superusers or BYPASSRLS roles.
+- Reset and verify session state at transaction/connection boundaries; a stale tenant context must never carry into another request. Reset is hygiene, not authentication.
+- Keep direct table privileges absent until the authenticated boundary and policies are independently reviewed. Default-deny remains the only acceptable interim posture.
+
+Required negative tests before any policy is enabled:
+1. Untrusted application role attempts `SET app.tenant_id = '<other-tenant>'` and `set_config`; neither action may grant access.
+2. A valid principal for tenant A supplies tenant B in a request, token metadata or task payload; all read/write/list paths deny.
+3. A caller invokes every context-establishment function with another tenant ID; the function denies absent authoritative membership.
+4. Reused pooled connections cannot retain a previous tenant's authority.
+5. App role cannot SET ROLE into owner, bypass, migration or privileged roles, and cannot execute unapproved SECURITY DEFINER routines.
+6. The same tests run against every exposed table and every privileged view/function using synthetic tenant A/B fixtures.
+
+The present reference schema intentionally has no tenant policies, no grants and no tenant-context function. The disposable PostgreSQL smoke test proves only that an ordinary non-owner role is denied while no policy exists. It does not yet test a trusted tenant context, tenant A/B authorization, GUC spoofing, SECURITY DEFINER, FORCE RLS, pool reuse or privileged-role bypass. Do not interpret it as proof of tenant isolation.
