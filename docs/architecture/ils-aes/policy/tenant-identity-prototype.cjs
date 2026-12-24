@@ -20,6 +20,12 @@ function strictUtc(value) {
   return Number.isFinite(ms) && new Date(ms).toISOString().replace('.000Z', 'Z') === value;
 }
 
+function generateSyntheticTenantNonce() {
+  // Generate 256 bits from the operating system CSPRNG. The trusted issuer
+  // must generate this value server-side and bind it into the signed payload.
+  return crypto.randomBytes(32).toString('base64url');
+}
+
 function createSyntheticTenantAssertion(payload, keyId, privateKeyPem) {
   if (typeof keyId !== 'string' || !keyId || typeof privateKeyPem !== 'string' || !privateKeyPem) {
     throw new Error('TENANT_ASSERTION_SIGNING_INPUT_INVALID');
@@ -234,6 +240,7 @@ function isVerifiedSyntheticTenantAttestation(value) {
 }
 
 module.exports = {
+  generateSyntheticTenantNonce,
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
   isVerifiedSyntheticTenantAttestation,
