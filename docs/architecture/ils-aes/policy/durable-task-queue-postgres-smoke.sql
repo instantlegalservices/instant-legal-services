@@ -515,7 +515,7 @@ begin
     '11111111-1111-4111-8111-111111111111',
     '14141414-aaaa-4aaa-8aaa-141414141414',
     1, 'ci:renew-worker', decode(repeat('3', 64), 'hex'),
-    clock_timestamp(), clock_timestamp() + interval '30 seconds', 0
+    clock_timestamp(), clock_timestamp() + interval '30 seconds', 1
   );
 
   select * into v_renew from ils_aes_control.renew_task_lease(
