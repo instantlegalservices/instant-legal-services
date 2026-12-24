@@ -379,7 +379,7 @@ begin
 end;
 $;
 
--- PostgreSQL grants EXECUTE to PUBLIC by default. Keep this reference function
+-- PostgreSQL makes EXECUTE available to PUBLIC by default. Keep this reference function
 -- closed until a reviewed authenticated adapter and role grants exist.
 revoke all on function ils_aes_control.claim_next_task(
   uuid, text, text, bytea, uuid, uuid, bytea, bytea, bytea, interval
