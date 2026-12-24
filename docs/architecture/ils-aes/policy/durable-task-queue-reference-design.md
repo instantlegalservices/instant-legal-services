@@ -146,3 +146,11 @@ Added an invoker-security reference procedure, reclaim_expired_lease(...), which
 The disposable PostgreSQL smoke now creates an expired lease, verifies revocation and epoch advancement, repeats the reclaim to prove no duplicate event/epoch change, then claims the retry task and verifies the replacement lease receives the next fencing epoch. This demonstrates database-side stale-lease invalidation and safe retry eligibility in a sequential test.
 
 Important limitation: advancing an epoch and revoking a database lease does not itself stop an already-running worker from calling an external system. Every side-effect sink must independently compare the presented fencing epoch with the authoritative current epoch at commit time. That sink-side enforcement, lease renewal, crash/response-loss recovery, stop-vs-claim ordering and authenticated scheduler identity remain open.
+
+### Stop-versus-claim ordering and claim-ledger RLS coverage
+
+The disposable schema smoke now includes the sixth protected table, claim_idempotency, in the PostgreSQL RLS catalog assertion. It must also have RLS enabled and remain without a permissive policy until trusted identity is designed.
+
+The concurrent two-session harness now extends the worker A/worker B race: while worker A holds the shared control-row lock inside its successful claim transaction, a separate stop-writer session attempts to activate the kill switch and advance its generation. The harness verifies that the stop writer is waiting on a PostgreSQL lock, allows A to commit, waits for the stop update to commit, and then verifies a third worker receives HOLD_KILL_SWITCH_ACTIVE. This tests the intended serialization order: the in-flight claim completes before the stop update, and claims beginning after the stop commit are denied.
+
+This is still a bounded CI test of one task and one stop writer. It does not prove distributed failover, privileged DDL tamper resistance, external sink fencing, or authorization of the stop writer. The stop-writer principal in the disposable harness is the database test owner only.
