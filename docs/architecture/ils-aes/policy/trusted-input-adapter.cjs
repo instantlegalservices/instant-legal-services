@@ -883,6 +883,16 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
   const keys = new Map(state.keys.map(x => [x.keyId, { ...x }]));
   const consumed = new Set();
   const events = new Map();
+  function attestationDigest(verified) {
+    return canonicalTaskDigest({
+      approvalId: verified.approvalId, keyId: verified.keyId, nonce: verified.nonce,
+      approverPrincipalId: verified.approverPrincipalId, approverRole: verified.approverRole,
+      taskId: verified.taskId, taskSha256: verified.taskSha256,
+      sourceRevision: verified.sourceRevision, environment: verified.environment,
+      operations: [...verified.operations].sort(), resourceScope: verified.resourceScope,
+      expiresAt: verified.expiresAt
+    });
+  }
   const operations = new Map();
   let generation = state.generation;
   let queue = Promise.resolve();
@@ -910,7 +920,7 @@ function createSyntheticTransactionalApprovalAuthority({ initialState, faults = 
       const key = keys.get(verified.keyId);
       if (!record || !key || record.status !== 'ACTIVE' || key.status !== 'ACTIVE' ||
           record.keyId !== verified.keyId || record.nonce !== verified.nonce ||
-          record.digest !== verified.approvalDigest) {
+          record.digest !== attestationDigest(verified)) {
         return Object.freeze({ accepted: false, reason: 'APPROVAL_REVOKED_OR_UNTRUSTED' });
       }
       if (consumed.has(verified.nonce)) return Object.freeze({ accepted: false, reason: 'APPROVAL_REPLAY' });
