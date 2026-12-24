@@ -654,20 +654,31 @@ function verifySyntheticPolicyLedgerSnapshot(snapshot, witnessState) {
     }
     const { entryHash, ...body } = entry;
     const expected = crypto.createHash('sha256').update(canonicalize(body)).digest('hex');
+    const policyId = body.policyId || body.previous?.policyId;
     if (body.previousHash !== previousHash || entryHash !== expected ||
-        typeof body.policyId !== 'string' || !body.policyId ||
+        typeof policyId !== 'string' || !policyId ||
         !body.previous || !body.next ||
-        body.previous.policyId !== body.policyId || body.next.policyId !== body.policyId ||
+        (body.previous.policyId !== undefined && body.previous.policyId !== policyId) ||
+        (body.next.policyId !== undefined && body.next.policyId !== policyId) ||
         !Number.isSafeInteger(body.previous.sequence) || body.previous.sequence < 0 ||
         !Number.isSafeInteger(body.next.sequence) || body.next.sequence !== body.previous.sequence + 1 ||
         typeof body.next.version !== 'string' || !/^[a-f0-9]{64}$/.test(body.next.digest)) {
       return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
     }
-    const last = replayed.get(body.policyId);
-    if (last && canonicalize(last) !== canonicalize(body.previous)) {
+    const previousTuple = {
+      sequence: body.previous.sequence,
+      version: body.previous.version,
+      digest: body.previous.digest
+    };
+    const last = replayed.get(policyId);
+    if (last && canonicalize(last) !== canonicalize(previousTuple)) {
       return Object.freeze({ valid: false, reason: 'POLICY_HISTORY_INTEGRITY_FAILED' });
     }
-    replayed.set(body.policyId, body.next);
+    replayed.set(policyId, {
+      sequence: body.next.sequence,
+      version: body.next.version,
+      digest: body.next.digest
+    });
     previousHash = entryHash;
   }
   if (snapshot.historyHead !== previousHash) {
