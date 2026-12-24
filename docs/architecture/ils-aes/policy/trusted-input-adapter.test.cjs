@@ -526,7 +526,7 @@ test('canonicalization byte limit counts JSON escaping expansion', () => {
 test('canonicalization shares aggregate resource budget through object recursion', () => {
   const { canonicalize } = require('./trusted-input-adapter.cjs');
   const nestedObjects = Object.fromEntries(
-    Array.from({ length: 50000 }, (_, index) => ['k' + index, {}])
+    Array.from({ length: 50001 }, (_, index) => ['k' + index, [null]])
   );
   assert.throws(() => canonicalize(nestedObjects), /JSON_NODE_LIMIT_EXCEEDED/);
   const nestedEscapes = Object.fromEntries(
