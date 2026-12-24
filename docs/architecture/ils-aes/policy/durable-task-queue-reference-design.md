@@ -128,3 +128,13 @@ The disposable PostgreSQL smoke test now exercises the kill-switch HOLD path, a 
 ## Remaining queue proof before adapter activation
 
 The smoke test is still sequential. It does not yet prove two concurrent sessions cannot claim the same task, that a stop update races safely with a claim, or that a lost database response and worker crash recover correctly across process boundaries. Add concurrent multi-session tests for SKIP LOCKED, advisory-key serialization, stop ordering, lease expiry/reclaim, stale-epoch rejection and database restart before considering a durable queue adapter. Also add authenticated tenant mapping, server-generated secrets, trusted event hashing, renewal/revocation and a sink-side fencing check. No runtime, worker, role grant, RLS policy or Supabase migration is enabled by this reference change.
+
+### CI finding and correction: policy-floor claim fixture
+
+The first PostgreSQL claim-function smoke run returned no claim because an earlier assertion in the same transaction had advanced the minimum policy generation to 1, while the newly added task fixture still used policy generation 0. The function correctly excluded that stale-policy task. The fixture now uses policy generation 1 and a static assertion keeps the test task aligned with the policy floor. This was a test-data correction, not a relaxation of the claim eligibility rule.
+
+### Concurrent multi-session SKIP LOCKED proof
+
+Added a separate CI-only shell harness that seeds one eligible task in the disposable PostgreSQL service, starts worker A in an open transaction, waits until PostgreSQL reports A sleeping after its successful claim while still holding the row lock, then invokes worker B from a distinct database session. Worker B must return EMPTY while A owns the only task. After A commits, the harness checks that exactly one lease and one claim event exist and that the task is LEASED at fencing epoch 1/state version 1.
+
+This exercises the actual PostgreSQL row-lock behavior across two sessions. It is still a narrow single-task claim race test, not a complete distributed worker proof: stop-vs-claim ordering, advisory idempotency races, worker crash/response-loss recovery, lease expiry/reclaim, stale-worker side-effect rejection, replication/failover and authenticated tenant isolation remain open.
