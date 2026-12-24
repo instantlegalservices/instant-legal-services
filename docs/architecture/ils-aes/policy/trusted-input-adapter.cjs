@@ -930,7 +930,7 @@ function verifyApprovalEnvelope(envelope, context, keyRegistry) {
     const key = readOwnDataRecord(keyRecord, keyFields);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== APPROVAL_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
-        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
         Date.parse(context.now) < Date.parse(key.not_before) ||
         Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('APPROVAL_KEY_UNTRUSTED');
     const unsigned = Object.create(null);
