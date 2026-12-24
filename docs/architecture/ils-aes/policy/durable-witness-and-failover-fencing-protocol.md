@@ -13,7 +13,7 @@ The design must not claim atomicity across two systems unless a concrete impleme
 ## 2. Authorities and failure domains
 
 - **Policy ledger:** durable authoritative transition intent and append-only transition history. It cannot mint signing keys or lower the witness floor.
-- **Monotonic witness:** independently administered, linearizable compare-and-advance authority. It stores the highest committed checkpoint tuple and fencing epoch. It cannot alter policy content.
+- **Monotonic witness:** independently administered, linearizable compare-and-advance authority. It stores the highest witnessed checkpoint tuple and the fencing epoch. A witness advance is not, by itself, a policy-ledger commit. It cannot alter policy content.
 - **Commit sink:** every protected mutation target. It validates the current fencing epoch at the mutation's actual serialization/commit point, not only at request admission.
 - **Coordinator:** untrusted orchestration. It may propose transitions but cannot grant itself a higher epoch.
 - **Recovery controller:** reconciles durable intent, witness state and ledger state. It cannot bypass a HOLD or invent missing history.
@@ -25,12 +25,14 @@ The witness must have an independent anti-rollback mechanism and administrative 
 
 For each immutable policy lineage, the witness maintains:
 
-`(policy_id, sequence, policy_digest, checkpoint_id, checkpoint_hash, witness_epoch, status)`
+`(policy_id, sequence, policy_digest, checkpoint_id, checkpoint_hash, transition_id, witness_record_state)`
+
+The witness checkpoint record must not overload policy commit status: its record state describes witness-side processing (for example, ADVANCED_PENDING_LEDGER or RECONCILED), not whether the ledger has made the policy current. The policy-ledger commit state remains authoritative for policy usability.
 
 - `sequence` increases for each policy transition.
-- `witness_epoch` increases when coordinator leadership is replaced or fenced.
+- The coordinator fencing epoch is a separate monotonic counter scoped to the protected resource/sink authority (or a documented narrower scope that covers every mutation target). It is not embedded as though it were a per-policy sequence. A lease binds both the exact policy checkpoint and the applicable sink/resource epoch.
 - `checkpoint_hash` binds the canonical checkpoint, previous checkpoint hash and transition-intent digest.
-- A policy sequence and a coordinator fencing epoch are separate monotonic dimensions. Key rotation does not reset either.
+- Policy sequence, coordinator fencing epoch and consensus term are distinct monotonic dimensions. Key rotation does not reset any of them.
 - The witness accepts only authenticated, domain-separated requests with exact policy scope and expected prior tuple.
 - Integer overflow, unknown lineage, missing predecessor, stale epoch, ambiguous outcome or unavailable witness means HOLD.
 
@@ -39,27 +41,27 @@ For each immutable policy lineage, the witness maintains:
 Do not assume a distributed transaction between the ledger and witness. Use a recoverable intent protocol:
 
 1. Validate the signed policy bundle, canonical digest, policy lineage, expected current tuple, idempotency key and authorization.
-2. In one serializable ledger transaction, write an immutable `PREPARED` intent with a unique transition ID, exact proposed tuple, previous checkpoint hash, request digest and idempotency binding. Do not expose the new policy as current.
-3. Ask the witness to compare-and-advance from the exact expected checkpoint to a checkpoint binding the prepared intent digest. The witness operation is idempotent by transition ID and request digest. A different digest under the same ID is rejected.
-4. Only after the witness confirms the exact checkpoint, finalize the ledger transaction: append the committed transition, update current policy pointer and record the witness checkpoint reference atomically.
+2. In one serializable ledger transaction, write an immutable `PREPARED` intent with a unique transition ID, exact proposed tuple, previous checkpoint hash, request digest and idempotency binding. Do not expose the new policy as current. Enforce at most one unresolved PREPARED intent per policy lineage; a second transition must not be prepared while an earlier intent is unresolved.
+3. Ask the witness to compare-and-advance from the exact expected checkpoint to a checkpoint binding the prepared intent digest. The witness operation is idempotent by transition ID and request digest. A different digest under the same ID is rejected. This is a witness advancement, not yet a usable policy commit.
+4. Only after the witness confirms the exact checkpoint, finalize the ledger transaction: append the committed transition, update current policy pointer and record the witness checkpoint reference atomically. The ledger's committed transition is the policy-commit linearization point; it may occur only after the matching witness advance is confirmed.
 5. Policy reads and action use accept only a tuple whose ledger committed record and witness checkpoint match exactly. A PREPARED intent is never usable.
-6. If the witness advanced but the ledger finalization did not complete, recovery verifies the immutable PREPARED intent against the witness and completes finalization idempotently. It must not issue a second policy advance.
+6. If the witness advanced but the ledger finalization did not complete, recovery verifies the immutable PREPARED intent against the witness and completes finalization idempotently. It must not issue a second policy advance. Until that intent is finalized or moved to an independently reviewed terminal recovery state, the policy lineage is blocked from preparing or advancing any successor transition.
 7. If the ledger is missing the matching intent, the witness checkpoint is unknown, or hashes/lineage disagree, enter HOLD and require audited recovery from independently retained evidence. Never reconstruct policy content from caller input.
-8. If the ledger prepared an intent but the witness did not advance, recovery may safely retry the same witness operation with the same transition ID and digest. It must not change the intent payload.
-9. An unknown network outcome is reconciled by transition ID against the authoritative witness and ledger before any retry. No blind retry with a new ID.
+8. If the ledger prepared an intent but the witness did not advance, recovery may safely retry the same witness operation with the same transition ID and digest. It must not change the intent payload. No later transition may overtake this intent.
+9. An unknown network outcome is reconciled by transition ID against the authoritative witness and ledger before any retry. No blind retry with a new ID. If either authority cannot prove whether the advance occurred, keep the lineage blocked and HOLD.
 
 This ordering intentionally prefers an unavailable policy over a split-brain or rollback acceptance. It does not guarantee availability during a partition.
 
 ## 5. Coordinator lease and fencing protocol
 
-1. A coordinator requests leadership from the witness using authenticated identity and the exact expected current epoch.
+1. A coordinator requests leadership for a declared protected resource/sink scope from the witness using authenticated identity and the exact expected current epoch. The epoch namespace and scope must be stable across all coordinator instances that can reach that sink.
 2. The witness atomically increments the epoch and issues a short-lived, audience-bound lease containing policy scope, coordinator identity, epoch, lease ID, issue/expiry times and checkpoint hash.
 3. A replacement coordinator receives a strictly higher epoch. A prior coordinator's lease is invalid immediately when the witness advances the epoch, even if the old lease's wall-clock expiry has not passed.
 4. Every protected write carries the fencing epoch and lease identity. The commit sink compares them against the current durable epoch at the same serialization point as the protected mutation.
 5. A sink must reject a lower epoch, expired lease, wrong audience/scope, revoked coordinator, stale checkpoint or unknown epoch. It must not rely on a coordinator-side pre-check.
 6. If the sink cannot establish the current epoch or cannot atomically couple epoch validation with mutation, it returns HOLD and performs no mutation.
 7. A delayed request from an old coordinator must fail even if it was admitted before failover. A request that committed before the epoch change remains ordered before failover; one serialized after the epoch change must be rejected.
-8. Epoch values are never reset by coordinator restart, database restore, lease expiry or key rotation.
+8. Epoch values are never reset by coordinator restart, database restore, lease expiry or key rotation. A policy transition must not create a fresh epoch namespace or weaken the sink's current epoch floor.
 
 A fencing token checked only by an API gateway and not by the actual mutation sink is insufficient.
 
