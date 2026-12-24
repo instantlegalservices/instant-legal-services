@@ -1844,6 +1844,52 @@ test('checkpoint signing key with malformed validity bounds is rejected', () => 
   assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
 });
 
+test('checkpoint signer rejects non-canonical or impossible UTC issued_at timestamps', () => {
+  const f = signedCheckpointFixture();
+  for (const issuedAt of [
+    '2026-12-22',
+    'December 22, 2026 18:00:00 UTC',
+    '2026-02-30T18:00:00Z',
+    '2026-12-22T18:00:00+00:00',
+    '2026-12-22T18:00:00'
+  ]) {
+    assert.throws(() => createSyntheticSignedCheckpoint(
+      { ...f.payload, issued_at: issuedAt },
+      'ephemeral-checkpoint-key',
+      f.signer.privateKey.export({ type: 'pkcs8', format: 'pem' })
+    ), /SYNTHETIC_CHECKPOINT_PAYLOAD_INVALID/);
+  }
+});
+
+test('checkpoint verifier rejects non-canonical current-time timestamps', () => {
+  const f = signedCheckpointFixture();
+  for (const now of [
+    'December 22, 2026 18:05:00 UTC',
+    '2026-12-22T18:05:00+00:00',
+    '2026-12-22T18:05:00'
+  ]) {
+    const result = verifySyntheticSignedCheckpoint(f.envelope, {
+      ...f.context, now
+    }, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.equal(result.reason, 'CHECKPOINT_TIME_INVALID');
+  }
+});
+
+test('checkpoint verifier rejects impossible key validity timestamps', () => {
+  const f = signedCheckpointFixture();
+  const registry = {
+    ...f.keyRegistry,
+    'ephemeral-checkpoint-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key'],
+      expires_at: '2026-02-30T18:00:00Z'
+    }
+  };
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+});
+
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
   const f = signedCheckpointFixture();
   const registry = {
