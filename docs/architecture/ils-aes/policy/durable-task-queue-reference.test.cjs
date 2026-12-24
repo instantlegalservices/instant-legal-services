@@ -11,6 +11,7 @@ const design = fs.readFileSync(path.join(__dirname, 'durable-task-queue-referenc
 const smoke = fs.readFileSync(path.join(__dirname, 'durable-task-queue-postgres-smoke.sql'), 'utf8');
 const concurrency = fs.readFileSync(path.join(__dirname, 'durable-task-queue-concurrency-smoke.sh'), 'utf8');
 const sinkContract = fs.readFileSync(path.join(__dirname, 'side-effect-sink-fencing-contract.md'), 'utf8');
+const gatewayContract = fs.readFileSync(path.join(__dirname, 'tool-gateway-execution-contract.md'), 'utf8');
 
 test('reference SQL explicitly identifies itself as non-deployable design', () => {
   assert.match(sql, /NOT A SUPABASE MIGRATION/i);
@@ -255,4 +256,38 @@ test('renewal idempotency ledger remains default-deny under RLS', () => {
   assert.match(sql, /alter table ils_aes_control\.lease_renewal_idempotency enable row level security/i);
   assert.match(smoke, /'lease_renewal_idempotency'/i);
   assert.match(smoke, /v_rls_count <> 7/);
+});
+
+
+test('tool gateway remains design-only and cannot be treated as a bearer authorization', () => {
+  assert.match(gatewayContract, /DESIGN \/ REVIEW ARTIFACT ONLY — NO GATEWAY IMPLEMENTED OR ENABLED/);
+  assert.match(gatewayContract, /gateway ALLOW\/preflight result is descriptive and cannot be replayed as a bearer credential/i);
+  assert.match(gatewayContract, /No runtime gateway, provider, tool catalog, workload identity issuer/i);
+  assert.match(gatewayContract, /caller-supplied worker or tenant IDs are selectors only/i);
+  assert.match(gatewayContract, /Tool discovery results are informational/i);
+  assert.match(gatewayContract, /G1-B1 through G1-B6 remain OPEN \/ HOLD/i);
+});
+
+test('tool gateway uses deny-by-default tool registration, typed scope and capability attenuation', () => {
+  assert.match(gatewayContract, /versioned, owner-approved registry record/i);
+  assert.match(gatewayContract, /Unknown tool IDs, unknown operation names, schema drift/i);
+  assert.match(gatewayContract, /arbitrary URLs, arbitrary SQL, arbitrary shell\/code/i);
+  assert.match(gatewayContract, /Capabilities are attenuated at each hop/i);
+  assert.match(gatewayContract, /canonical request digest and schema digest/i);
+  assert.match(gatewayContract, /Reject duplicate keys, ambiguous Unicode\/number encodings/i);
+});
+
+test('tool gateway holds consequential writes and excludes financial and production actions', () => {
+  assert.match(gatewayContract, /R3 — consequential external write[\s\S]*?HOLD/i);
+  assert.match(gatewayContract, /R4 — financial\/security\/irreversible[\s\S]*?Excluded from autonomous execution/i);
+  assert.match(gatewayContract, /Existing UPI\/payment flow is excluded and must remain untouched/i);
+  assert.match(gatewayContract, /merge, release and deployment remain separate approval gates/i);
+});
+
+test('tool gateway response loss remains UNKNOWN until authoritative sink reconciliation', () => {
+  assert.match(gatewayContract, /response timeout, process crash or connection loss after dispatch means UNKNOWN/i);
+  assert.match(gatewayContract, /same key \+ same digest returns the original result/i);
+  assert.match(gatewayContract, /same key \+ different digest is a hard conflict/i);
+  assert.match(gatewayContract, /zero tool dispatch and zero target mutation/i);
+  assert.match(gatewayContract, /fresh policy decision without a fresh policy decision/i);
 });
