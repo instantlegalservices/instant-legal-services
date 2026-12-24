@@ -6,7 +6,8 @@ const crypto = require('node:crypto');
 const {
   createSyntheticTenantAssertion,
   verifySyntheticTenantMembership,
-  isVerifiedSyntheticTenantAttestation
+  isVerifiedSyntheticTenantAttestation,
+  createSyntheticTenantNonceLedger
 } = require('./tenant-identity-prototype.cjs');
 
 function fixture() {
@@ -165,4 +166,58 @@ test('duplicate matching membership records fail closed', () => {
   f.membershipRecords.push({ ...f.membershipRecords[0] });
   const result = verifySyntheticTenantMembership(f.envelope, f.context, f.issuerRegistry, f.membershipRecords);
   assert.equal(result.reason, 'TENANT_MEMBERSHIP_NOT_UNIQUE_OR_MISSING');
+});
+
+
+function verifiedAttestation(f = fixture()) {
+  return verifySyntheticTenantMembership(f.envelope, f.context, f.issuerRegistry, f.membershipRecords);
+}
+
+test('synthetic nonce ledger consumes a verified assertion exactly once', () => {
+  const ledger = createSyntheticTenantNonceLedger();
+  const attestation = verifiedAttestation();
+  assert.equal(attestation.verified, true);
+  assert.deepEqual(ledger.consume(attestation, '2026-12-25T00:00:01Z'),
+    { consumed: true, reason: 'TENANT_NONCE_ACCEPTED' });
+  assert.deepEqual(ledger.consume(attestation, '2026-12-25T00:00:02Z'),
+    { consumed: false, reason: 'TENANT_NONCE_REPLAY' });
+  assert.equal(ledger.size, 1);
+});
+
+test('synthetic nonce ledger rejects forged attestations', () => {
+  const ledger = createSyntheticTenantNonceLedger();
+  assert.equal(ledger.consume({ verified: true, nonce: 'forged', expiresAt: '2026-12-25T00:05:00Z' },
+    '2026-12-25T00:00:01Z').reason, 'TENANT_NONCE_ATTESTATION_UNTRUSTED');
+});
+
+test('synthetic nonce ledger rejects expired verified attestations', () => {
+  const ledger = createSyntheticTenantNonceLedger();
+  const attestation = verifiedAttestation();
+  assert.equal(ledger.consume(attestation, '2026-12-25T00:05:00Z').reason, 'TENANT_NONCE_EXPIRED');
+  assert.equal(ledger.size, 0);
+});
+
+test('nonce collision across separate signed assertions is rejected as replay', () => {
+  const ledger = createSyntheticTenantNonceLedger();
+  const first = verifiedAttestation(fixture());
+  const second = verifiedAttestation(fixture());
+  assert.equal(first.verified, true);
+  assert.equal(second.verified, true);
+  assert.equal(ledger.consume(first, '2026-12-25T00:00:01Z').consumed, true);
+  assert.equal(ledger.consume(second, '2026-12-25T00:00:01Z').reason, 'TENANT_NONCE_REPLAY');
+});
+
+test('synthetic nonce ledger fails closed at capacity without evicting live nonces', () => {
+  const ledger = createSyntheticTenantNonceLedger({ maxEntries: 1 });
+  const first = verifiedAttestation();
+  const secondFixture = fixture();
+  secondFixture.envelope = createSyntheticTenantAssertion(
+    { ...secondFixture.envelope.payload, nonce: 'nonce-b-02' },
+    'tenant-key-1',
+    secondFixture.pair.privateKey.export({ type: 'pkcs8', format: 'pem' })
+  );
+  const second = verifiedAttestation(secondFixture);
+  assert.equal(ledger.consume(first, '2026-12-25T00:00:01Z').consumed, true);
+  assert.equal(ledger.consume(second, '2026-12-25T00:00:01Z').reason, 'TENANT_NONCE_LEDGER_FULL');
+  assert.equal(ledger.size, 1);
 });
