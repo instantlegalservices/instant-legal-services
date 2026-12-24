@@ -97,6 +97,13 @@ test('rejects duplicate keys and unknown fields', () => {
     'LEASE_REQUEST_INVALID');
   assert.equal(issue(a, request({ unexpected: true })).reason_code, 'LEASE_REQUEST_SCHEMA_INVALID');
 });
+test('rejects caller-tampered lease metadata and fencing generation', () => {
+  const a = authority(), lease = issue(a).lease;
+  assert.equal(verify(a, lease, { epoch: lease.epoch + 1 }).reason_code, 'LEASE_METADATA_MISMATCH');
+  assert.equal(verify(a, lease, { allowed_paths: ['.'] }).reason_code, 'LEASE_METADATA_MISMATCH');
+  assert.equal(verify(a, lease, { stop_generation: lease.stop_generation + 1 }).reason_code, 'LEASE_METADATA_MISMATCH');
+});
+
 test('cannot reuse another lease token or alter task scope', () => {
   const a = authority(), one = issue(a).lease, two = issue(a, request({ task_id: 'task-002' })).lease;
   assert.equal(verify(a, one, { token: two.token }).reason_code, 'LEASE_TOKEN_INVALID');
