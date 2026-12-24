@@ -318,6 +318,35 @@ test('unresolved or unauthorized approver role is rejected', () => {
   assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
 });
 
+test('approval authorization rejects duplicate principal records', () => {
+  const f = fixture();
+  f.context.approverAuthorizations.push({
+    principalId: f.envelope.approver_principal_id,
+    roles: ['security_reviewer']
+  });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
+
+test('approval authorization rejects malformed records even when another record matches', () => {
+  const f = fixture();
+  f.context.approverAuthorizations.push({ principalId: '', roles: ['security_reviewer'] });
+  const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+});
+
+test('approval authorization rejects duplicate and empty roles', () => {
+  for (const roles of [['security_reviewer', 'security_reviewer'], ['']]) {
+    const f = fixture();
+    f.context.approverAuthorizations[0].roles = roles;
+    const result = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+    assert.equal(result.verified, false);
+    assert.equal(result.reason, 'APPROVER_NOT_AUTHORIZED');
+  }
+});
+
 test('approval verification fails closed when maximum TTL policy is missing', () => {
   const f = fixture();
   delete f.context.maxApprovalTtlMs;
