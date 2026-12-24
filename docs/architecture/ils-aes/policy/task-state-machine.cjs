@@ -1,0 +1,238 @@
+'use strict';
+
+// Pure, synthetic-only task transition planner.
+// It consumes bounded serialized JSON, performs no I/O, and does not persist state.
+// A caller MUST commit next_state with an authoritative atomic compare-and-set.
+// This module is not a queue, worker, lease authority, durable journal, or runtime.
+const crypto = require('node:crypto');
+const { parseJsonNoDuplicateKeys, canonicalize } = require('./trusted-input-adapter.cjs');
+
+const STATES = Object.freeze([
+  'RECEIVED', 'NORMALIZED', 'TRIAGED', 'PLANNED', 'AUTHORIZED',
+  'WORKSPACE_READY', 'IMPLEMENTING', 'VERIFYING', 'REVIEWING',
+  'DELIVERABLE', 'NO_CHANGE', 'DENIED', 'HOLD', 'FAILED', 'CANCELLED', 'EXPIRED'
+]);
+const TERMINAL = new Set(['DELIVERABLE', 'NO_CHANGE', 'DENIED', 'HOLD', 'FAILED', 'CANCELLED', 'EXPIRED']);
+const TRANSITIONS = Object.freeze({
+  RECEIVED: ['NORMALIZED'],
+  NORMALIZED: ['TRIAGED'],
+  TRIAGED: ['PLANNED', 'NO_CHANGE'],
+  PLANNED: ['AUTHORIZED', 'DENIED', 'HOLD'],
+  AUTHORIZED: ['WORKSPACE_READY'],
+  WORKSPACE_READY: ['IMPLEMENTING'],
+  IMPLEMENTING: ['VERIFYING'],
+  VERIFYING: ['IMPLEMENTING', 'REVIEWING', 'HOLD'],
+  REVIEWING: ['IMPLEMENTING', 'HOLD', 'DELIVERABLE']
+});
+const REASONS = Object.freeze({
+  INVALID_INPUT: 'INVALID_INPUT',
+  INVALID_STATE: 'INVALID_STATE',
+  TERMINAL_IMMUTABLE: 'TERMINAL_IMMUTABLE',
+  TRANSITION_NOT_ALLOWED: 'TRANSITION_NOT_ALLOWED',
+  VERSION_CONFLICT: 'VERSION_CONFLICT',
+  TASK_BINDING_MISMATCH: 'TASK_BINDING_MISMATCH',
+  SOURCE_REVISION_MISMATCH: 'SOURCE_REVISION_MISMATCH',
+  IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  GUARD_FAILED: 'GUARD_FAILED',
+  RETRY_BUDGET_EXHAUSTED: 'RETRY_BUDGET_EXHAUSTED',
+  EXPIRED: 'EXPIRED'
+});
+
+function isRecord(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === null || proto === Object.prototype;
+}
+function exactKeys(value, required, optional = []) {
+  if (!isRecord(value)) return false;
+  const keys = Object.keys(value);
+  return required.every(k => Object.hasOwn(value, k)) &&
+    keys.every(k => required.includes(k) || optional.includes(k));
+}
+function fail(code) {
+  return Object.freeze({ outcome: 'REJECT', reason_code: code });
+}
+function digest(value) {
+  return crypto.createHash('sha256').update(canonicalize(value), 'utf8').digest('hex');
+}
+function validHash(value) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+function validId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+}
+function validTime(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z$/.test(value)) return false;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) && new Date(ms).toISOString() === value.replace(/\\.\\d+Z$/, 'Z') ||
+    (Number.isFinite(ms) && /^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d+Z$/.test(value));
+}
+function parseBytes(bytes) {
+  if (typeof bytes !== 'string') throw new Error('SERIALIZED_INPUT_REQUIRED');
+  return parseJsonNoDuplicateKeys(bytes);
+}
+function hasEvidence(value) {
+  return Array.isArray(value) && value.length > 0 &&
+    value.length <= 64 && value.every(v => typeof v === 'string' && v.length > 0 && v.length <= 256);
+}
+function guardsPass(from, to, state, request, facts) {
+  const g = facts.guards;
+  if (!isRecord(g)) return false;
+  switch (from + '>' + to) {
+    case 'RECEIVED>NORMALIZED':
+      return g.envelope_parsed === true && g.untrusted_content_labeled === true && g.sensitive_data_screened === true;
+    case 'NORMALIZED>TRIAGED':
+      return g.required_fields_valid === true && g.task_identity_valid === true && g.source_reference_valid === true;
+    case 'TRIAGED>PLANNED':
+      return g.component_recorded === true && g.severity_recorded === true &&
+        g.impact_recorded === true && g.uncertainty_recorded === true && g.duplicate_signature_recorded === true;
+    case 'TRIAGED>NO_CHANGE':
+      return g.no_change_evidence === true && hasEvidence(request.evidence_refs);
+    case 'PLANNED>AUTHORIZED':
+      return facts.policy_outcome === 'ALLOW' && facts.policy_task_hash === state.task_hash &&
+        facts.authorization_expires_at === state.expires_at && facts.now < state.expires_at;
+    case 'PLANNED>DENIED':
+      return facts.policy_outcome === 'DENY';
+    case 'PLANNED>HOLD':
+      return facts.policy_outcome === 'HOLD' || g.required_trusted_fact_missing === true;
+    case 'AUTHORIZED>WORKSPACE_READY':
+      return g.workspace_disposable === true && g.workspace_identity_verified === true &&
+        g.source_revision_immutable === true && g.isolation_verified === true && g.lease_verified === true;
+    case 'WORKSPACE_READY>IMPLEMENTING':
+      return g.workspace_integrity_verified === true && g.path_scope_rechecked === true &&
+        g.operation_scope_rechecked === true && g.budget_rechecked === true;
+    case 'IMPLEMENTING>VERIFYING':
+      return g.candidate_frozen === true && validHash(request.candidate_hash) &&
+        Number.isSafeInteger(request.changed_file_count) && request.changed_file_count >= 0 &&
+        request.changed_file_count <= state.max_changed_files && hasEvidence(request.evidence_refs);
+    case 'VERIFYING>IMPLEMENTING':
+      return g.verification_failed === true && g.retry_authorized === true &&
+        g.original_authorization_valid === true && state.retry_count < state.max_retries &&
+        facts.now < state.expires_at && g.source_revision_unchanged === true &&
+        g.workspace_integrity_verified === true;
+    case 'VERIFYING>REVIEWING':
+      return g.all_required_checks_passed === true && g.exact_candidate_revision_verified === true &&
+        g.candidate_hash_matches === true && hasEvidence(request.evidence_refs);
+    case 'VERIFYING>HOLD':
+      return g.evidence_mismatch === true || g.environment_uncertain === true || g.required_check_unavailable === true;
+    case 'REVIEWING>IMPLEMENTING':
+      return g.reviewer_requested_changes === true && g.retry_authorized === true &&
+        g.original_authorization_valid === true && state.retry_count < state.max_retries &&
+        facts.now < state.expires_at && g.source_revision_unchanged === true;
+    case 'REVIEWING>HOLD':
+      return g.reviewer_independence_insufficient === true || g.review_evidence_insufficient === true;
+    case 'REVIEWING>DELIVERABLE':
+      return g.independent_review_passed === true && g.evidence_complete === true &&
+        g.destination_permitted === true && g.exact_candidate_revision_verified === true &&
+        g.candidate_hash_matches === true && hasEvidence(request.evidence_refs);
+    default:
+      return false;
+  }
+}
+
+function planTransition(stateBytes, requestBytes, factsBytes) {
+  let state, request, facts;
+  try {
+    state = parseBytes(stateBytes);
+    request = parseBytes(requestBytes);
+    facts = parseBytes(factsBytes);
+  } catch {
+    return fail(REASONS.INVALID_INPUT);
+  }
+  if (!exactKeys(state, [
+    'schema_version', 'task_id', 'task_hash', 'source_revision', 'current_state',
+    'state_version', 'expires_at', 'retry_count', 'max_retries', 'max_changed_files',
+    'idempotency_records'
+  ]) || !exactKeys(request, [
+    'task_id', 'expected_state_version', 'target_state', 'idempotency_key',
+    'actor_id', 'reason_code', 'evidence_refs'
+  ], ['candidate_hash', 'changed_file_count']) ||
+      !exactKeys(facts, ['now', 'source_revision', 'policy_outcome', 'policy_task_hash',
+        'authorization_expires_at', 'guards'])) return fail(REASONS.INVALID_INPUT);
+
+  if (state.schema_version !== '1.0.0' || !validId(state.task_id) ||
+      !validHash(state.task_hash) || !validHash(state.source_revision) ||
+      !STATES.includes(state.current_state) || !Number.isSafeInteger(state.state_version) ||
+      state.state_version < 0 || !validTime(state.expires_at) ||
+      !Number.isSafeInteger(state.retry_count) || state.retry_count < 0 ||
+      !Number.isSafeInteger(state.max_retries) || state.max_retries < 0 ||
+      state.retry_count > state.max_retries ||
+      !Number.isSafeInteger(state.max_changed_files) || state.max_changed_files < 0 ||
+      !Array.isArray(state.idempotency_records) || state.idempotency_records.length > 256) return fail(REASONS.INVALID_STATE);
+
+  if (!validId(request.task_id) || !Number.isSafeInteger(request.expected_state_version) ||
+      !STATES.includes(request.target_state) || !validId(request.idempotency_key) ||
+      !validId(request.actor_id) || typeof request.reason_code !== 'string' ||
+      request.reason_code.length < 1 || request.reason_code.length > 128 ||
+      !Array.isArray(request.evidence_refs) || request.evidence_refs.length > 64 ||
+      !validTime(facts.now) || !validHash(facts.source_revision) ||
+      !['ALLOW', 'DENY', 'HOLD', 'NOT_APPLICABLE'].includes(facts.policy_outcome) ||
+      !validHash(facts.policy_task_hash) || !validTime(facts.authorization_expires_at) ||
+      !isRecord(facts.guards)) return fail(REASONS.INVALID_INPUT);
+
+  if (request.task_id !== state.task_id || facts.policy_task_hash !== state.task_hash) return fail(REASONS.TASK_BINDING_MISMATCH);
+  if (facts.source_revision !== state.source_revision) return fail(REASONS.SOURCE_REVISION_MISMATCH);
+
+  const commandDigest = digest({ task_id: request.task_id, expected_state_version: request.expected_state_version,
+    target_state: request.target_state, actor_id: request.actor_id, reason_code: request.reason_code,
+    evidence_refs: request.evidence_refs, candidate_hash: request.candidate_hash ?? null,
+    changed_file_count: request.changed_file_count ?? null });
+  const prior = state.idempotency_records.find(x => x && x.key === request.idempotency_key);
+  if (prior) {
+    if (prior.command_digest !== commandDigest) return fail(REASONS.IDEMPOTENCY_CONFLICT);
+    return Object.freeze({ outcome: 'REPLAY', reason_code: 'IDEMPOTENT_REPLAY',
+      event: prior.event, next_state: state });
+  }
+
+  if (TERMINAL.has(state.current_state)) return fail(REASONS.TERMINAL_IMMUTABLE);
+  if (request.expected_state_version !== state.state_version) return fail(REASONS.VERSION_CONFLICT);
+  if (facts.now >= state.expires_at && request.target_state !== 'EXPIRED') return fail(REASONS.EXPIRED);
+  if (request.target_state === 'EXPIRED') {
+    if (facts.now < state.expires_at) return fail(REASONS.GUARD_FAILED);
+  } else if (request.target_state === 'CANCELLED') {
+    if (facts.guards.trusted_cancellation !== true || facts.guards.worker_lease_revoked !== true) return fail(REASONS.GUARD_FAILED);
+  } else if (request.target_state === 'FAILED') {
+    if (facts.guards.unrecoverable_integrity_error !== true &&
+        facts.guards.retry_budget_exhausted !== true) return fail(REASONS.GUARD_FAILED);
+  } else {
+    const allowed = TRANSITIONS[state.current_state] || [];
+    if (!allowed.includes(request.target_state)) return fail(REASONS.TRANSITION_NOT_ALLOWED);
+    if (!guardsPass(state.current_state, request.target_state, state, request, facts)) {
+      return fail(state.retry_count >= state.max_retries &&
+        ['VERIFYING>IMPLEMENTING', 'REVIEWING>IMPLEMENTING'].includes(state.current_state + '>' + request.target_state)
+        ? REASONS.RETRY_BUDGET_EXHAUSTED : REASONS.GUARD_FAILED);
+    }
+  }
+
+  const event = Object.freeze({
+    schema_version: '1.0.0',
+    event_id: 'ils-aes-transition-' + digest({ task_id: state.task_id, next_version: state.state_version + 1,
+      idempotency_key: request.idempotency_key }).slice(0, 32),
+    task_id: state.task_id,
+    previous_state: state.current_state,
+    next_state: request.target_state,
+    previous_version: state.state_version,
+    next_version: state.state_version + 1,
+    actor_id: request.actor_id,
+    reason_code: request.reason_code,
+    occurred_at: facts.now,
+    task_hash: state.task_hash,
+    source_revision: state.source_revision,
+    evidence_refs: request.evidence_refs,
+    command_digest: commandDigest
+  });
+  const next = {
+    ...state,
+    current_state: request.target_state,
+    state_version: state.state_version + 1,
+    retry_count: state.retry_count + (request.target_state === 'IMPLEMENTING' &&
+      ['VERIFYING', 'REVIEWING'].includes(state.current_state) ? 1 : 0),
+    idempotency_records: [...state.idempotency_records, {
+      key: request.idempotency_key, command_digest: commandDigest, event
+    }].slice(-256)
+  };
+  return Object.freeze({ outcome: 'PLANNED', reason_code: 'TRANSITION_VALID',
+    expected_state_version: state.state_version, next_state: next, event });
+}
+
+module.exports = { planTransition, STATES, TERMINAL, TRANSITIONS, REASONS };
