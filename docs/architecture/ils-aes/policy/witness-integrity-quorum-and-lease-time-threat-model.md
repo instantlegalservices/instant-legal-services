@@ -28,7 +28,7 @@ If continuity cannot be proven from an independently protected trust anchor, the
 
 ## 3. Independent anti-rollback anchor
 
-A future design must identify a trust anchor outside the witness's own mutable storage and administrative failure domain. The review must establish:
+A future design must identify a trust anchor outside the witness's own mutable storage and administrative failure domain. The witness's externally visible acknowledgement semantics must be explicit: a checkpoint/epoch is not described as rollback-resistant and acknowledged until the selected protocol can prove that its quorum-committed state and the independent anchor's monotonic state are reconciled. If quorum commit succeeds but anchor reconciliation is incomplete, the witness must expose an unresolved recovery state, must not acknowledge a rollback-resistant advance, and must block later advances in that affected scope until reconciliation or audited HOLD. The review must establish:
 - who controls the anchor and its recovery credentials;
 - how it records the highest acknowledged witness term/epoch and checkpoint head;
 - how an anchor update is authenticated and made monotonic;
@@ -44,7 +44,7 @@ The selected implementation must document its actual consistency and failover gu
 1. Only a quorum that preserves the documented consensus safety rules may acknowledge a new checkpoint or fencing epoch.
 2. A minority partition must not issue a competing writable leader or acknowledge a conflicting advance.
 3. A new leader must recover the committed log/checkpoint head before accepting requests.
-4. Acknowledged writes must not be lost during supported failover.
+4. Acknowledged writes must not be lost during supported failover. The implementation must define whether acknowledgement requires synchronous anchor confirmation or another independently reviewed protocol; asynchronous best-effort replication is not sufficient evidence.
 5. Membership changes must be authenticated, audited and safely ordered; stale members cannot rejoin as writable authorities using old state.
 6. A quorum loss, uncertain term, divergent committed heads, or failed integrity check returns HOLD.
 7. Read replicas may serve non-authoritative diagnostics only unless a bounded, authenticated lease proves freshness; they cannot grant acceptance or lower the high-water mark.
