@@ -581,3 +581,12 @@ Second lease CI finding and correction:
 Added `policy/durable-task-queue-reference.sql` and `policy/durable-task-queue-reference-design.md`. The SQL reference defines tenant-bound task records, versioned append-only event history, idempotency keys, lease records with fencing epochs, persisted kill-switch/policy-floor state, claim indexes, default-deny RLS (no policies) and no grants. The design specifies atomic enqueue/claim/renew/reclaim/commit/revoke/recovery transaction ordering and outbox reconciliation for external side effects.
 
 This is documentation/reference SQL only. It is not a Supabase migration and has not been executed against PostgreSQL. No database objects, RLS policies, grants, credentials or runtime state were changed. Authenticated principal mapping, tenant policy, trusted time, event canonicalization, transactional side-effect sinks, backup anti-rollback and PostgreSQL concurrency/failover tests remain blocking prerequisites. Existing UPI payment implementation remains out of scope and untouched.
+
+
+## Durable queue reference contract review
+
+Added `policy/durable-task-queue-reference.test.cjs` and included it in the offline CI command. The static checks cover fail-closed singleton control-state seeding, tenant/source/task constraints, event version/append-only invariants, idempotency linkage, lease fencing metadata, RLS-without-policies/grants and quarantine/reconciliation design clauses.
+
+Review identified and corrected a fail-closed gap: a singleton CHECK constraint does not ensure a control-state row exists. The SQL reference now seeds one active-stop row at schema initialization. The design explicitly requires a future claim procedure to assert the row exists and fail closed.
+
+These are source-level contract checks only, not SQL parsing or PostgreSQL concurrency verification. No SQL was executed, no migration was applied, and no live database or UPI payment flow was changed. Exact-head CI pending.
