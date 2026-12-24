@@ -420,3 +420,8 @@ Added `policy/g1-runtime-isolation-sandbox-escape-and-capability-security.md`. I
 ## Emergency stop, kill switch, incident containment and recovery — design only
 
 Added `policy/g1-emergency-stop-kill-switch-incident-containment-and-recovery.md`. It defines independent stop authority, monotonic stop-state ledger, admission freeze, capability revocation, worker termination verification, partial-containment quarantine, in-flight side-effect reconciliation, evidence preservation, separate staged recovery, 28 adversarial cases and actual-platform closure criteria. No stop authority, control plane, ledger, kill switch, worker or runtime permission was provisioned. Autonomous runtime remains prohibited / HOLD.
+
+
+## Security monitoring, observability, audit and anomaly detection — design only
+
+Added `policy/g1-security-monitoring-observability-audit-and-anomaly-detection.md`. The specification defines authenticated canonical event envelopes, event taxonomy, sequence/time integrity, independently checkpointed tamper-evident audit, telemetry completeness, deterministic invariant and statistical anomaly detectors, high-risk signals, AI-assisted investigation boundaries, privacy/tenant isolation, fail-safe behavior, 28 adversarial cases and real-platform closure evidence. No telemetry pipeline, audit service, detector, dashboard, alert route, signing authority, storage or runtime integration was provisioned. Monitoring does not grant permissions or clear a stop. G1 runtime remains OPEN / HOLD.
