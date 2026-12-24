@@ -156,16 +156,22 @@ function createSyntheticWorkspace(snapshotBytes) {
     audit.push(event);
     return event;
   }
+  function deny(code, op) {
+    const operation = op && typeof op.operation === 'string' && op.operation.length <= 64 ? op.operation : 'unknown';
+    const path = op && typeof op.path === 'string' && op.path.length <= 240 ? op.path : null;
+    if (audit.length < 1024) record(operation, path, 'DENY', code, null);
+    return reject(code);
+  }
   function execute(operationBytes, capabilityBytes) {
-    if (destroyed) return reject('WORKSPACE_DESTROYED');
+    if (destroyed) return deny('WORKSPACE_DESTROYED');
     let op, cap;
     try { op = parseBytes(operationBytes); cap = parseBytes(capabilityBytes); }
-    catch { return reject('INVALID_OPERATION_INPUT'); }
+    catch { return deny('INVALID_OPERATION_INPUT', op); }
     if (!exactKeys(op, ['workspace_id', 'generation', 'task_hash', 'source_revision',
       'operation', 'path', 'idempotency_key'], ['content']) ||
         !exactKeys(cap, ['workspace_id', 'generation', 'task_hash', 'source_revision',
           'lease_id', 'now', 'expires_at', 'active', 'kill_switch_active',
-          'allowed_operations', 'allowed_paths'])) return reject('INVALID_OPERATION_INPUT');
+          'allowed_operations', 'allowed_paths'])) return deny('INVALID_OPERATION_INPUT', op);
     if (!validId(op.workspace_id) || !Number.isSafeInteger(op.generation) ||
         !validHash(op.task_hash) || !validRevision(op.source_revision) ||
         !OPERATIONS.has(op.operation) || !validId(op.idempotency_key) ||
@@ -176,35 +182,35 @@ function createSyntheticWorkspace(snapshotBytes) {
         !Array.isArray(cap.allowed_operations) || cap.allowed_operations.length < 1 ||
         cap.allowed_operations.length > 3 ||
         cap.allowed_operations.some(v => typeof v !== 'string' || !OPERATIONS.has(v)) ||
-        new Set(cap.allowed_operations).size !== cap.allowed_operations.length) return reject('CAPABILITY_INVALID');
+        new Set(cap.allowed_operations).size !== cap.allowed_operations.length) return deny('CAPABILITY_INVALID', op);
 
     if (op.workspace_id !== config.workspace_id || cap.workspace_id !== config.workspace_id ||
         op.generation !== config.generation || cap.generation !== config.generation ||
-        op.task_hash !== config.task_hash || cap.task_hash !== config.task_hash) return reject('WORKSPACE_BINDING_MISMATCH');
+        op.task_hash !== config.task_hash || cap.task_hash !== config.task_hash) return deny('WORKSPACE_BINDING_MISMATCH', op);
     if (op.source_revision !== config.source_revision || cap.source_revision !== config.source_revision) {
-      return reject('SOURCE_REVISION_MISMATCH');
+      return deny('SOURCE_REVISION_MISMATCH', op);
     }
-    if (cap.active !== true) return reject('LEASE_INACTIVE');
-    if (cap.kill_switch_active === true) return reject('KILL_SWITCH_ACTIVE');
-    if (cap.now >= cap.expires_at) return reject('LEASE_EXPIRED');
-    if (!cap.allowed_operations.includes(op.operation)) return reject('OPERATION_NOT_AUTHORIZED');
+    if (cap.active !== true) return deny('LEASE_INACTIVE', op);
+    if (cap.kill_switch_active === true) return deny('KILL_SWITCH_ACTIVE', op);
+    if (cap.now >= cap.expires_at) return deny('LEASE_EXPIRED', op);
+    if (!cap.allowed_operations.includes(op.operation)) return deny('OPERATION_NOT_AUTHORIZED', op);
 
     const capRoots = validateRoots(cap.allowed_paths);
     if (!capRoots || capRoots.some(root => !underAny(root, allowed) || underAny(root, denied))) {
-      return reject('CAPABILITY_PATH_SCOPE_INVALID');
+      return deny('CAPABILITY_PATH_SCOPE_INVALID', op);
     }
     const requested = normalizePath(op.path);
-    if (!requested) return reject('PATH_INVALID');
+    if (!requested) return deny('PATH_INVALID', op);
     const resolved = resolvePath(requested);
-    if (!resolved.ok) return reject(resolved.reason);
+    if (!resolved.ok) return deny(resolved.reason, op);
     const path = resolved.path;
-    if (underAny(requested, denied) || underAny(path, denied)) return reject('PATH_DENIED');
+    if (underAny(requested, denied) || underAny(path, denied)) return deny('PATH_DENIED', op);
     if (!underAny(requested, allowed) || !underAny(path, allowed) ||
-        !underAny(requested, capRoots) || !underAny(path, capRoots)) return reject('PATH_OUTSIDE_CAPABILITY');
+        !underAny(requested, capRoots) || !underAny(path, capRoots)) return deny('PATH_OUTSIDE_CAPABILITY', op);
 
-    if (op.operation === 'read' && Object.hasOwn(op, 'content')) return reject('OPERATION_ARGUMENT_INVALID');
+    if (op.operation === 'read' && Object.hasOwn(op, 'content')) return deny('OPERATION_ARGUMENT_INVALID', op);
     if (op.operation !== 'read' && (typeof op.content !== 'string' ||
-        Buffer.byteLength(op.content, 'utf8') > config.max_bytes)) return reject('OPERATION_ARGUMENT_INVALID');
+        Buffer.byteLength(op.content, 'utf8') > config.max_bytes)) return deny('OPERATION_ARGUMENT_INVALID', op);
 
     const operationDigest = digest({
       workspace_id: op.workspace_id, generation: op.generation, task_hash: op.task_hash,
@@ -216,30 +222,30 @@ function createSyntheticWorkspace(snapshotBytes) {
     });
     const prior = idempotency.get(op.idempotency_key);
     if (prior) {
-      if (prior.digest !== operationDigest) return reject('IDEMPOTENCY_CONFLICT');
+      if (prior.digest !== operationDigest) return deny('IDEMPOTENCY_CONFLICT', op);
       return Object.freeze({ outcome: 'REPLAY', result: prior.result, event: prior.event });
     }
-    if (idempotency.size >= 256) return reject('IDEMPOTENCY_CAPACITY_EXCEEDED');
-    if (audit.length >= 1024) return reject('AUDIT_CAPACITY_EXCEEDED');
+    if (idempotency.size >= 256) return deny('IDEMPOTENCY_CAPACITY_EXCEEDED', op);
+    if (audit.length >= 1024) return deny('AUDIT_CAPACITY_EXCEEDED', op);
 
     let result;
     if (op.operation === 'read') {
-      if (!files.has(path)) return reject('FILE_NOT_FOUND');
+      if (!files.has(path)) return deny('FILE_NOT_FOUND', op);
       result = Object.freeze({ content: files.get(path), path, version });
     } else if (op.operation === 'create_file') {
-      if (files.has(path) || links.has(path)) return reject('FILE_ALREADY_EXISTS');
-      if (files.size >= config.max_files) return reject('WORKSPACE_FILE_LIMIT_EXCEEDED');
+      if (files.has(path) || links.has(path)) return deny('FILE_ALREADY_EXISTS', op);
+      if (files.size >= config.max_files) return deny('WORKSPACE_FILE_LIMIT_EXCEEDED', op);
       const nextBytes = totalBytes + Buffer.byteLength(op.content, 'utf8');
-      if (nextBytes > config.max_bytes) return reject('WORKSPACE_BYTE_LIMIT_EXCEEDED');
+      if (nextBytes > config.max_bytes) return deny('WORKSPACE_BYTE_LIMIT_EXCEEDED', op);
       files.set(path, op.content);
       totalBytes = nextBytes;
       version += 1;
       result = Object.freeze({ path, version });
     } else {
-      if (!files.has(path)) return reject('FILE_NOT_FOUND');
+      if (!files.has(path)) return deny('FILE_NOT_FOUND', op);
       const nextBytes = totalBytes - Buffer.byteLength(files.get(path), 'utf8') +
         Buffer.byteLength(op.content, 'utf8');
-      if (nextBytes > config.max_bytes) return reject('WORKSPACE_BYTE_LIMIT_EXCEEDED');
+      if (nextBytes > config.max_bytes) return deny('WORKSPACE_BYTE_LIMIT_EXCEEDED', op);
       files.set(path, op.content);
       totalBytes = nextBytes;
       version += 1;
