@@ -370,3 +370,8 @@ Added `policy/g1-blocker-closure-acceptance-matrix.md`. It converts G1-B1 throug
 ## G1-B1 authenticated adapter boundary — design only
 
 Added `policy/g1-b1-authenticated-adapter-boundary-design.md`. This specifies the untrusted-request, adapter-validation, evaluator and future action-gateway trust domains; serialized input and canonical digest flow; required attestation bindings; evaluator rejection rules; same-process/Proxy caveats; 24 negative tests; evidence needed for closure; and unresolved architecture decisions. No algorithm, vendor, trust root or runtime was selected. G1-B1 remains OPEN / HOLD.
+
+
+## G1-B1 trust-root and key-custody threat model — design only
+
+Added `policy/g1-b1-trust-root-key-custody-and-rotation-threat-model.md`. It defines independent bootstrap, trust hierarchy and separation of duties, signer custody restrictions, key-purpose/audience/environment binding, monotonic rotation and revocation, compromise response, anti-rollback recovery, threat matrix and independent review questions. No vendor, algorithm, HSM/KMS, root model or deployment was selected; no key or service was provisioned. G1-B1 remains OPEN / HOLD.
