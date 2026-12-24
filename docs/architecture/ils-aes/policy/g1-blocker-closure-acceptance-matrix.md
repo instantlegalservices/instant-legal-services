@@ -134,3 +134,8 @@ The provider-neutral design and mandatory adversarial acceptance cases are speci
 ## Side-effect sink commit-time fencing contract
 
 The sink-specific design and adversarial acceptance matrix are specified in [side-effect-sink-fencing-contract.md](side-effect-sink-fencing-contract.md). This remains design-only: no concrete sink has been selected or implemented, no target mutation is enabled, and G1-B4/B6 remain OPEN / HOLD. Queue lease checks or coordinator/gateway preflight do not close B4; the actual sink must serialize current lease/epoch, stop, policy, approval, exact resource/operation and idempotency checks with its own mutation. Remote providers require provider-specific idempotency and UNKNOWN reconciliation; UPI/payment is explicitly excluded.
+
+
+## Tool Gateway execution contract
+
+The provider-neutral deny-by-default gateway boundary, typed tool catalog, canonical invocation envelope, risk tiers, response-loss reconciliation and mandatory negative tests are specified in [tool-gateway-execution-contract.md](tool-gateway-execution-contract.md). This is design-only: no gateway, provider, tool catalog, credential, role grant or runtime is implemented or enabled. R3/R4 writes remain HOLD/excluded, UPI/payment remains untouched, and merge/release/deployment remain separate human approval gates. The gateway contract does not close G1-B1/B2/B4/B6; those blockers remain OPEN / HOLD until selected real identity and sink components pass their acceptance evidence.
