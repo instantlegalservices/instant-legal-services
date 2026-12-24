@@ -1613,6 +1613,18 @@ test('checkpoint key metadata rejects accessor properties without invoking gette
   assert.equal(result.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
   assert.equal(getterCalled, false);
 });
+test('checkpoint verifier rejects array-shaped key registries', () => {
+  const f = signedCheckpointFixture();
+  const registry = [];
+  Object.defineProperty(registry, 'ephemeral-checkpoint-key', {
+    value: f.keyRegistry['ephemeral-checkpoint-key'],
+    enumerable: true
+  });
+  const result = verifySyntheticSignedCheckpoint(f.envelope, f.context, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'CHECKPOINT_INPUT_INVALID');
+});
+
 test('checkpoint verifier rejects Proxy-backed key registry without invoking traps', () => {
   const f = signedCheckpointFixture();
   let trapCalled = false;
