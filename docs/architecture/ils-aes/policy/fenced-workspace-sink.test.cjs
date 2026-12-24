@@ -94,7 +94,7 @@ test('kill switch and expiry are checked by the current authority, not caller bo
 
 test('operation and path are bound to the lease before the sink is reached', () => {
   const a = authority(), lease = issue(a), target = sink(snapshot(), a);
-  const outOfScope = target.execute(operation({ path: 'workspace/private.txt' }),
+  const outOfScope = target.execute(operation({ path: 'supabase/private.txt' }),
     JSON.stringify(lease), context(lease));
   assert.equal(outOfScope.reason_code, 'LEASE_PATH_OUT_OF_SCOPE');
   assert.equal(target.inspect().version, 0);
