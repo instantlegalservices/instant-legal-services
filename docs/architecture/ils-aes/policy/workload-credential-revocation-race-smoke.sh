@@ -8,10 +8,6 @@ TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 
-ISSUER='ci-race-issuer'
-DIGEST="$(printf 'a%.0s' {1..64})"
-EXPIRY_SQL="clock_timestamp() + interval '4 minutes'"
-
 docker exec -i "$DB" psql "${DB_ARGS[@]}" <<'SQL'
 insert into ils_aes_identity.workload_keys
  (issuer_id,key_id,algorithm,purpose,status,key_generation,public_key_sha256,not_before,expires_at)
@@ -191,8 +187,7 @@ fi
 wait "$EXPIRY_HOLDER_PID"
 wait "$EXPIRING_CONSUMER_PID"
 grep -q '^DENY_KEY_STALE_OR_INACTIVE|' "$TMP/expiring-consumer.out"
-EXPIRED_ROWS="$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -c \
-  "select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-expires-during-lock-wait';")"
+EXPIRED_ROWS=$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -c "select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-expires-during-lock-wait';")
 if [[ "$EXPIRED_ROWS" != "0" ]]; then
   echo "CREDENTIAL_EXPIRED_DURING_LOCK_WAIT_WAS_CONSUMED" >&2
   exit 1
