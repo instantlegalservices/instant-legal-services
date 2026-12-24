@@ -3,6 +3,7 @@
 // Offline synthetic adapter primitives. No I/O, key loading, network, clock,
 // replay store, identity provider, or authorization side effects are provided.
 const crypto = require('node:crypto');
+const { types: utilTypes } = require('node:util');
 
 const APPROVAL_PURPOSE = 'ils-aes-human-approval';
 const POLICY_PURPOSE = 'ils-aes-policy-signing';
@@ -138,6 +139,9 @@ function canonicalize(value, depth = 0, ancestors = new Set()) {
     return JSON.stringify(Object.is(value, -0) ? 0 : value);
   }
   if (!value || typeof value !== 'object') throw new Error('UNSUPPORTED_JSON_VALUE');
+  // Reject proxies before reflective operations: ownKeys, prototype and
+  // descriptor inspection can execute attacker-controlled Proxy traps.
+  if (utilTypes.isProxy(value)) throw new Error('PROXY_JSON_VALUE');
   if (ancestors.has(value)) throw new Error('CYCLIC_JSON_VALUE');
   ancestors.add(value);
   try {
