@@ -56,3 +56,10 @@ A review found that a singleton control-state table with a `CHECK (singleton)` c
 ## Static contract suite boundary
 
 `durable-task-queue-reference.test.cjs` checks required SQL/design invariants by source inspection and is included in the offline CI command. It does not parse SQL, run PostgreSQL, prove transaction isolation, simulate row locks, or establish race/failover correctness. Those require a disposable PostgreSQL integration environment and concurrent multi-session tests.
+
+
+## Disposable PostgreSQL smoke validation
+
+Added `durable-task-queue-postgres-smoke.sql` and a separate CI job named `PostgreSQL reference schema smoke test (disposable only)`. The job starts a disposable PostgreSQL 16.6 CI service, applies the reference schema only to its ephemeral `ils_aes_ci` database, and checks fail-closed singleton seeding, valid task/event/idempotency/lease inserts, duplicate event-version rejection, append-only event mutation rejection, duplicate idempotency rejection and duplicate fencing-epoch rejection. All fixture rows are rolled back.
+
+This is a real PostgreSQL DDL/constraint/trigger smoke test, but it is NOT a concurrency or distributed-systems test. It does not validate `FOR UPDATE SKIP LOCKED` claim procedures because no production claim/transition functions are defined. It does not test replication, failover, crash recovery or stale-worker sink fencing. The PostgreSQL service exists only within CI and no Supabase or production environment is contacted.
