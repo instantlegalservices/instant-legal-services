@@ -227,7 +227,7 @@ $$;
 -- must deny first. Only this disposable transaction temporarily disables the
 -- monotonic trigger to establish an inactive test fixture; rollback restores
 -- the original active fail-closed singleton and all schema state.
-do $
+do $$
 declare
   v_claim record;
   v_failed boolean := false;
@@ -350,7 +350,7 @@ begin
   end;
   if not v_failed then raise exception 'CLAIM_IDEMPOTENCY_CONFLICT_ACCEPTED'; end if;
 end;
-$;
+$$;
 
 -- Exercise RLS as a non-owner, non-BYPASSRLS role with explicit table privileges.
 set local role ils_aes_app_test;
