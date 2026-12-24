@@ -197,6 +197,11 @@ test('concurrent PostgreSQL smoke holds worker A lease while worker B must skip 
   assert.match(concurrency, /SECOND_WORKER_DID_NOT_SKIP_LOCKED_TASK/);
   assert.match(concurrency, /CONCURRENT_CLAIM_SKIP_LOCKED_AND_STOP_ORDERING_PASS/);
   assert.match(concurrency, /1\|2\|LEASED\|1\|1/);
+  assert.match(concurrency, /PGAPPNAME=ils_aes_renew_worker_a/);
+  assert.match(concurrency, /PGAPPNAME=ils_aes_renew_worker_b/);
+  assert.match(concurrency, /DUPLICATE_RENEWAL_DID_NOT_WAIT_ON_IDEMPOTENCY_LOCK/);
+  assert.match(concurrency, /CONCURRENT_RENEWAL_IDEMPOTENCY_SERIALIZATION_PASS/);
+  assert.match(concurrency, /RENEWAL_STATE !=/);
 });
 
 test('expired lease reclaim revokes the old lease and advances the fencing epoch', () => {
