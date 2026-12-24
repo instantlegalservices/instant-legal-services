@@ -260,7 +260,7 @@ function verifyPolicyBundle(source, context, keyRegistry) {
       ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== SIGNATURE_ALGORITHM || key.purpose !== POLICY_PURPOSE ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
-        !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
+        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
         Date.parse(context.now) < Date.parse(key.not_before) ||
         Date.parse(context.now) >= Date.parse(key.expires_at)) return hold('POLICY_KEY_UNTRUSTED');
     const unsigned = Object.create(null);
@@ -1231,7 +1231,7 @@ function verifySyntheticSignedCheckpoint(envelope, context, keyRegistry) {
       ['algorithm', 'purpose', 'status', 'publicKeyPem', 'not_before', 'expires_at']);
     if (!key || key.algorithm !== 'Ed25519' || key.purpose !== 'ils-aes-policy-checkpoint' ||
         key.status !== 'active' || typeof key.publicKeyPem !== 'string' ||
-        !Number.isFinite(Date.parse(key.not_before)) || !Number.isFinite(Date.parse(key.expires_at)) ||
+        !isStrictUtcTimestamp(key.not_before) || !isStrictUtcTimestamp(key.expires_at) ||
         Date.parse(context.now) < Date.parse(key.not_before) ||
         Date.parse(context.now) >= Date.parse(key.expires_at)) {
       return reject('CHECKPOINT_SIGNING_KEY_UNTRUSTED');
