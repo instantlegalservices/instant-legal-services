@@ -29,6 +29,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+
+  postgres-reference-smoke:
+    name: PostgreSQL reference schema smoke test (disposable only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16.6-bookworm
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: ils_aes_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_aes_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Apply reference schema to disposable CI database only
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat docs/architecture/ils-aes/policy/durable-task-queue-reference.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+
+      - name: Run PostgreSQL constraint and trigger smoke assertions
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat docs/architecture/ils-aes/policy/durable-task-queue-postgres-smoke.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+
   validate:
     name: Validate AES schemas and synthetic contracts (offline)
     runs-on: ubuntu-24.04
