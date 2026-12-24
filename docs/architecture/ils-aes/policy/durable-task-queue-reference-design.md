@@ -47,3 +47,12 @@ A database transaction cannot atomically commit a remote payment, email, WhatsAp
 ## Explicit non-claims
 
 This reference file has not been executed against PostgreSQL, Supabase or any live environment. It does not create durable queue functionality, authenticate workers, provide distributed locking, or enforce fencing in an actual side-effect sink. Do not deploy or apply it as-is. A DBA/security review and integration test environment are prerequisites.
+
+
+## Fail-closed schema review correction
+
+A review found that a singleton control-state table with a `CHECK (singleton)` constraint does not itself guarantee that a row exists. A future claim procedure that locks this row could otherwise encounter an empty control table. The reference SQL now seeds the singleton row at schema initialization with `kill_switch_active = true` and uses `ON CONFLICT DO NOTHING`. The static contract suite checks that the seed occurs after table creation and before task table definition. A real claim procedure must still assert exactly one row and fail closed if it is absent or duplicated/corrupt.
+
+## Static contract suite boundary
+
+`durable-task-queue-reference.test.cjs` checks required SQL/design invariants by source inspection and is included in the offline CI command. It does not parse SQL, run PostgreSQL, prove transaction isolation, simulate row locks, or establish race/failover correctness. Those require a disposable PostgreSQL integration environment and concurrent multi-session tests.
