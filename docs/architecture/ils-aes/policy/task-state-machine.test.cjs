@@ -111,3 +111,34 @@ test('malformed serialized input fails closed without throwing', () => {
   assert.equal(result.outcome, 'REJECT');
   assert.equal(result.reason_code, REASONS.INVALID_INPUT);
 });
+
+test('canonical 40-character Git source revision is accepted', () => {
+  const rev40 = '9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23';
+  const result = plan(state({ source_revision: rev40 }), request(),
+    facts({ source_revision: rev40 }));
+  assert.equal(result.outcome, 'PLANNED');
+});
+test('tampered persisted idempotency event is rejected as invalid state', () => {
+  const first = plan();
+  const corrupted = JSON.parse(JSON.stringify(first.next_state));
+  corrupted.idempotency_records[0].event.next_state = 'DELIVERABLE';
+  const result = plan(corrupted, request(), facts());
+  assert.equal(result.outcome, 'REJECT');
+  assert.equal(result.reason_code, REASONS.INVALID_STATE);
+});
+test('model cannot promote a task by asserting an unknown guard', () => {
+  const result = plan(state({ current_state: 'PLANNED' }),
+    request({ target_state: 'AUTHORIZED' }),
+    facts({ policy_outcome: 'ALLOW', guards: { approval_from_model: true } }));
+  assert.equal(result.outcome, 'REJECT');
+  assert.equal(result.reason_code, REASONS.GUARD_FAILED);
+});
+test('expired authorization cannot enter AUTHORIZED', () => {
+  const s = state({ current_state: 'PLANNED', state_version: 2 });
+  const r = request({ expected_state_version: 2, target_state: 'AUTHORIZED' });
+  const result = plan(s, r, facts({
+    policy_outcome: 'ALLOW', authorization_expires_at: expiry,
+    now: expiry
+  }));
+  assert.equal(result.reason_code, REASONS.EXPIRED);
+});
