@@ -149,3 +149,8 @@ The synchronous, fail-closed port orchestration prototype and its negative tests
 ## Workload credential verifier cryptographic prototype
 
 The offline Ed25519 credential-verification primitive and negative tests are documented in [workload-credential-verifier-prototype.md](workload-credential-verifier-prototype.md). It demonstrates fixed-algorithm, domain-separated signature verification and exact issuer/audience/environment/time/key-generation binding against a caller-supplied registry fixture. This is a cryptographic test primitive only: caller-supplied registry and clock are not authoritative, revocation is not serialized with later authorization, and no durable JTI replay or runtime trust boundary exists. It does not close G1-B1/B2/B6.
+
+
+## Durable workload credential replay and key revocation reference
+
+The PostgreSQL reference and disposable smoke assertions are documented in [workload-credential-replay-revocation-reference.md](workload-credential-replay-revocation-reference.md). The JTI ledger uses a unique issuer/JTI key and digest-only evidence. Consumption and revocation lock the same key row so their database transactions serialize; revocation increments the key generation. This does not authenticate SQL parameters, prove adapter identity, or establish backup/restore continuity. The SQL is not a migration and has no application grants or RLS policies. G1-B1/B2/B6 remain OPEN / HOLD.
