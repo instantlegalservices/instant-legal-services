@@ -392,6 +392,45 @@ test('operation idempotency key cannot be reused for a different digest', () => 
   assert.equal(effects, 1);
 });
 
+test('key revocation before commit prevents the effect', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  ledger.revokeKey(verified.keyId);
+  let effects = 0;
+  const result = ledger.commitUse(verified, f.context, 'revoked-key-operation', { type: 'write', resource: 'key-revoked' }, () => { effects += 1; });
+  assert.equal(result.reason, 'APPROVAL_REVOKED');
+  assert.equal(effects, 0);
+});
+
+test('idempotency is bound to the approval context as well as the operation descriptor', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let effects = 0;
+  const descriptor = { type: 'write', resource: 'bound-context' };
+  assert.equal(ledger.commitUse(verified, f.context, 'context-bound-key', descriptor, () => { effects += 1; }).committed, true);
+  const changedContext = { ...f.context, taskId: 'different-task' };
+  const conflict = ledger.commitUse(verified, changedContext, 'context-bound-key', descriptor, () => { effects += 1; });
+  assert.equal(conflict.reason, 'OPERATION_IDEMPOTENCY_CONFLICT');
+  assert.equal(effects, 1);
+});
+
+test('operation descriptor accessors are rejected without invoking getters', () => {
+  const f = fixture();
+  const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
+  const ledger = createSyntheticApprovalLedger();
+  assert.equal(ledger.consume(verified, f.context.now).accepted, true);
+  let getterCalled = false;
+  const descriptor = {};
+  Object.defineProperty(descriptor, 'resource', { enumerable: true, get() { getterCalled = true; return 'unsafe'; } });
+  const result = ledger.commitUse(verified, f.context, 'accessor-descriptor', descriptor, () => {});
+  assert.equal(result.reason, 'OPERATION_INPUT_INVALID');
+  assert.equal(getterCalled, false);
+});
+
 test('ambiguous effect failure is held and never blindly re-executed', () => {
   const f = fixture();
   const verified = verifyApprovalEnvelope(f.envelope, f.context, f.keyRegistry);
