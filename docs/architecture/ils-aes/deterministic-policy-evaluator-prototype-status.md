@@ -183,3 +183,10 @@ The first exact-head run after replay-consistency hardening exposed a compatibil
 After the history replay verifier passed its compatibility correction, a further adversarial review found that a snapshot with a nonzero policy sequence could omit its entire history and reset `historyHead` to the zero hash while still matching the witness state. The verifier now requires every policy state with sequence greater than zero to have a replayed history terminal tuple that exactly matches state; sequence-zero bootstrap records may have no history. Added a regression test that advances a policy, strips all history and resets the head, and expects `POLICY_HISTORY_INTEGRITY_FAILED`.
 
 Fix commit: `f187a049f56ea68e779e19cd41b2ad2be2b0c754`. Test commit: `7f6af7963f04f42a18be9499cde9823681b2c448`. Exact-head CI pending.
+
+
+## Checkpoint signer input-boundary hardening
+
+The previous exact-head CI run `51556491203` passed 186/186 tests on `39ea52c65619ab53a0e00472ca40c9fc5ffbab66` (0 failed, 0 skipped; evidence artifact `17754748464`, SHA-256 `08fc068b59905db96c95c99f50e2fb51dcf5e593f9db2804edf62b008a083091`). A follow-up audit found that the public synthetic checkpoint signing helper read payload properties before canonicalization, allowing accessor getters or Proxy traps to execute before signing. The helper now rejects Proxy payloads before reflection and canonicalizes/reparses caller payloads before required-field checks and signature generation. Added tests prove accessor getters and Proxy traps are not invoked. This is input-safety hardening only; it does not establish durable key custody or trusted witness authority.
+
+Source commit: `48359f7f1d5007248b07b65296e77473fbcf9580`. Regression-test commit: `70a4a53d5a4b50bf90adeed2a1bd17ec89c08dfc`. Exact-head CI pending.
