@@ -15,7 +15,9 @@ values
  ('ci-race-issuer','consume-first','Ed25519','ils-aes-workload-authentication','active',11,
   decode(repeat('a',64),'hex'),clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day'),
  ('ci-race-issuer','revoke-first','Ed25519','ils-aes-workload-authentication','active',21,
-  decode(repeat('b',64),'hex'),clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day');
+  decode(repeat('b',64),'hex'),clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day'),
+ ('ci-race-issuer','expiry-after-wait','Ed25519','ils-aes-workload-authentication','active',31,
+  decode(repeat('d',64),'hex'),clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day');
 SQL
 
 # Scenario A: consumption acquires the key row lock first. Revocation must
@@ -127,8 +129,7 @@ wait "$CONSUMER_AFTER_PID"
 grep -q '^REVOKED|22|' "$TMP/revoke-first.out"
 grep -q '^DENY_KEY_STALE_OR_INACTIVE|' "$TMP/consume-after-revoke.out"
 
-STATE="$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -F '|' -c \
-  "select (select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-consume-first'), (select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-after-revocation'), (select key_generation from ils_aes_identity.workload_keys where issuer_id='ci-race-issuer' and key_id='consume-first'), (select key_generation from ils_aes_identity.workload_keys where issuer_id='ci-race-issuer' and key_id='revoke-first');")
+STATE=$(docker exec "$DB" psql -U postgres -d ils_aes_ci -At -F '|' -c "select (select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-consume-first'), (select count(*) from ils_aes_identity.workload_credential_jti where issuer_id='ci-race-issuer' and jti='jti-after-revocation'), (select key_generation from ils_aes_identity.workload_keys where issuer_id='ci-race-issuer' and key_id='consume-first'), (select key_generation from ils_aes_identity.workload_keys where issuer_id='ci-race-issuer' and key_id='revoke-first');")
 if [[ "$STATE" != "1|0|12|22" ]]; then
   echo "REVOCATION_RACE_FINAL_STATE_INVALID: $STATE" >&2
   exit 1
