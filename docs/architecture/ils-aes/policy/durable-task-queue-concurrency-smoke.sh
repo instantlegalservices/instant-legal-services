@@ -223,8 +223,8 @@ if ! grep -q '^RENEWED|' "$RENEW_A_OUT" || ! grep -q '^REPLAY|' "$RENEW_B_OUT"; 
   echo "CONCURRENT_RENEWAL_DID_NOT_RETURN_ONE_RENEWED_AND_ONE_REPLAY" >&2
   exit 1
 fi
-A_EXPIRY="$(cut -d '|' -f 6 "$RENEW_A_OUT")"
-B_EXPIRY="$(cut -d '|' -f 6 "$RENEW_B_OUT")"
+A_EXPIRY="$(grep '^RENEWED|' "$RENEW_A_OUT" | cut -d '|' -f 6)"
+B_EXPIRY="$(grep '^REPLAY|' "$RENEW_B_OUT" | cut -d '|' -f 6)"
 if [[ -z "$A_EXPIRY" || "$A_EXPIRY" != "$B_EXPIRY" ]]; then
   echo "CONCURRENT_RENEWAL_REPLAY_RECEIPT_MISMATCH" >&2
   exit 1
