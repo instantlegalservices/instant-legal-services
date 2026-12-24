@@ -58,6 +58,9 @@ function digest(value) {
 function validHash(value) {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
+function validRevision(value) {
+  return typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value);
+}
 function validId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
 }
@@ -151,7 +154,7 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
         'authorization_expires_at', 'guards'])) return fail(REASONS.INVALID_INPUT);
 
   if (state.schema_version !== '1.0.0' || !validId(state.task_id) ||
-      !validHash(state.task_hash) || !validHash(state.source_revision) ||
+      !validHash(state.task_hash) || !validRevision(state.source_revision) ||
       !STATES.includes(state.current_state) || !Number.isSafeInteger(state.state_version) ||
       state.state_version < 0 || !validTime(state.expires_at) ||
       !Number.isSafeInteger(state.retry_count) || state.retry_count < 0 ||
@@ -165,7 +168,7 @@ function planTransition(stateBytes, requestBytes, factsBytes) {
       !validId(request.actor_id) || typeof request.reason_code !== 'string' ||
       request.reason_code.length < 1 || request.reason_code.length > 128 ||
       !Array.isArray(request.evidence_refs) || request.evidence_refs.length > 64 ||
-      !validTime(facts.now) || !validHash(facts.source_revision) ||
+      !validTime(facts.now) || !validRevision(facts.source_revision) ||
       !['ALLOW', 'DENY', 'HOLD', 'NOT_APPLICABLE'].includes(facts.policy_outcome) ||
       !validHash(facts.policy_task_hash) || !validTime(facts.authorization_expires_at) ||
       !isRecord(facts.guards)) return fail(REASONS.INVALID_INPUT);
