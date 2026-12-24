@@ -48,7 +48,7 @@ test('RLS is enabled on every control table without permissive policies or grant
     assert.match(sql, new RegExp('alter table ils_aes_control\\.' + table + ' enable row level security', 'i'));
   }
   assert.doesNotMatch(sql, /create policy/i);
-  assert.doesNotMatch(sql, /\\bgrant\\b/i);
+  assert.doesNotMatch(sql, /\bgrant\b/i);
 });
 test('design requires transactional claim, sink fencing and quarantine-first recovery', () => {
   assert.match(design, /FOR UPDATE SKIP LOCKED/i);
