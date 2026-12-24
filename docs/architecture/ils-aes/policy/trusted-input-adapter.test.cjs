@@ -1778,6 +1778,39 @@ test('checkpoint verification primitive alone does not prevent replay with calle
   // Replay prevention belongs to a durable authoritative acceptance transaction, not this verifier.
 });
 
+test('checkpoint key rotation accepts the new active key and rejects the revoked old key', () => {
+  const f = signedCheckpointFixture();
+  const rotated = crypto.generateKeyPairSync('ed25519');
+  const rotatedKeyId = 'ephemeral-checkpoint-key-v2';
+  const rotatedEnvelope = createSyntheticSignedCheckpoint(
+    f.payload,
+    rotatedKeyId,
+    rotated.privateKey.export({ type: 'pkcs8', format: 'pem' })
+  );
+  const rotatedRegistry = {
+    'ephemeral-checkpoint-key': {
+      ...f.keyRegistry['ephemeral-checkpoint-key'],
+      status: 'revoked'
+    },
+    [rotatedKeyId]: {
+      algorithm: 'Ed25519',
+      purpose: 'ils-aes-policy-checkpoint',
+      status: 'active',
+      not_before: '2026-12-22T17:00:00Z',
+      expires_at: '2026-12-23T18:00:00Z',
+      publicKeyPem: rotated.publicKey.export({ type: 'spki', format: 'pem' })
+    }
+  };
+
+  const oldResult = verifySyntheticSignedCheckpoint(f.envelope, f.context, rotatedRegistry);
+  assert.equal(oldResult.verified, false);
+  assert.equal(oldResult.reason, 'CHECKPOINT_SIGNING_KEY_UNTRUSTED');
+
+  const newResult = verifySyntheticSignedCheckpoint(rotatedEnvelope, f.context, rotatedRegistry);
+  assert.equal(newResult.verified, true);
+  assert.equal(newResult.keyId, rotatedKeyId);
+});
+
 test('checkpoint key with wrong purpose or revoked status is rejected', () => {
   const f = signedCheckpointFixture();
   const registry = {
