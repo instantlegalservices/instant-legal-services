@@ -1,0 +1,57 @@
+'use strict';
+
+// Pure crash/retry decision table. No I/O, witness calls, persistence or authorization.
+const STAGES = Object.freeze([
+  'BEFORE_INTENT',
+  'INTENT_PERSISTED_BEFORE_WITNESS',
+  'WITNESS_OUTCOME_UNKNOWN',
+  'WITNESS_REJECTED',
+  'WITNESS_ADVANCED_LEDGER_PENDING',
+  'LEDGER_FINALIZED_RESPONSE_LOST',
+  'SINK_FENCING_UNPROVEN'
+]);
+
+function decideCrashRecovery(stage, evidence) {
+  if (!STAGES.includes(stage)) return Object.freeze({ decision: 'HOLD_INVALID_STAGE' });
+  if (evidence === null || typeof evidence !== 'object' || Array.isArray(evidence)
+      || Object.getPrototypeOf(evidence) !== Object.prototype) {
+    return Object.freeze({ decision: 'HOLD_INVALID_EVIDENCE' });
+  }
+  const keys = Reflect.ownKeys(evidence);
+  if (keys.some((key) => typeof key !== 'string')) {
+    return Object.freeze({ decision: 'HOLD_INVALID_EVIDENCE' });
+  }
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(evidence, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
+      return Object.freeze({ decision: 'HOLD_INVALID_EVIDENCE' });
+    }
+  }
+
+  if (stage === 'BEFORE_INTENT') return Object.freeze({ decision: 'REREAD_CURRENT_STATE' });
+  if (stage === 'INTENT_PERSISTED_BEFORE_WITNESS') {
+    return Object.freeze({ decision: 'RETRY_SAME_INTENT_ONLY' });
+  }
+  if (stage === 'WITNESS_OUTCOME_UNKNOWN') {
+    return Object.freeze({ decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
+  }
+  if (stage === 'WITNESS_REJECTED') {
+    return evidence.authenticatedRejection === true
+      ? Object.freeze({ decision: 'RECORD_REJECTION_NO_ADVANCE' })
+      : Object.freeze({ decision: 'HOLD_UNAUTHENTICATED_REJECTION' });
+  }
+  if (stage === 'WITNESS_ADVANCED_LEDGER_PENDING') {
+    return evidence.witnessCheckpointMatchesIntent === true
+      ? Object.freeze({ decision: 'FINALIZE_SAME_INTENT_ONLY' })
+      : Object.freeze({ decision: 'HOLD_WITNESS_LEDGER_DIVERGENCE' });
+  }
+  if (stage === 'LEDGER_FINALIZED_RESPONSE_LOST') {
+    return evidence.witnessCheckpointMatchesLedger === true
+      && evidence.requestDigestMatches === true
+      ? Object.freeze({ decision: 'RETURN_RECORDED_RESULT' })
+      : Object.freeze({ decision: 'HOLD_FINALIZATION_UNPROVEN' });
+  }
+  return Object.freeze({ decision: 'HOLD_SINK_FENCING_UNPROVEN' });
+}
+
+module.exports = { STAGES, decideCrashRecovery };
