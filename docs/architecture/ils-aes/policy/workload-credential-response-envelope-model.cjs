@@ -92,8 +92,14 @@ function bindResponse(request, response) {
     return Object.freeze({ decision: 'HOLD_DECISION_STATE_CONFLICT' });
   }
   if (response.decision === 'COMMITTED'
-      && response.resultingSequence !== response.predecessorSequence + 1) {
+      && (!Number.isSafeInteger(response.predecessorSequence + 1)
+        || response.resultingSequence !== response.predecessorSequence + 1)) {
     return Object.freeze({ decision: 'HOLD_CHECKPOINT_SEQUENCE_INVALID' });
+  }
+  if (response.decision === 'COMMITTED'
+      && (response.resultingCheckpointId === response.predecessorCheckpointId
+        || response.resultingHash === response.predecessorHash)) {
+    return Object.freeze({ decision: 'HOLD_CHECKPOINT_NOT_ADVANCED' });
   }
   if (response.decision === 'REJECTED'
       && (response.resultingSequence !== response.predecessorSequence
