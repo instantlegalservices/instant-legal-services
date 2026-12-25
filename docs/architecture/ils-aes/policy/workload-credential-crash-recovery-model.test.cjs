@@ -251,6 +251,28 @@ test('retry binding result controls whether unknown-outcome witness query is eli
   }
 });
 
+test('crash evidence rejects alternate prototypes, arrays, symbols and hidden fields', () => {
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', []).decision, 'HOLD_INVALID_EVIDENCE');
+
+  const nullPrototype = Object.assign(Object.create(null), {});
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', nullPrototype).decision,
+    'HOLD_INVALID_EVIDENCE');
+
+  const symbolEvidence = {};
+  symbolEvidence[Symbol('extra')] = false;
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', symbolEvidence).decision,
+    'HOLD_INVALID_EVIDENCE');
+
+  const hiddenEvidence = {};
+  Object.defineProperty(hiddenEvidence, 'hidden', { value: false, enumerable: false });
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', hiddenEvidence).decision,
+    'HOLD_INVALID_EVIDENCE');
+
+  const inheritedEvidence = Object.create({ inherited: false });
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', inheritedEvidence).decision,
+    'HOLD_INVALID_EVIDENCE');
+});
+
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
   assert.equal(decideCrashRecovery('UNKNOWN', {}).decision, 'HOLD_INVALID_STAGE');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', null).decision, 'HOLD_INVALID_EVIDENCE');
