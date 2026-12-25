@@ -30,6 +30,7 @@ const RULES = {
 for (const source of COMMON_HOLD_SOURCES) {
   RULES[source + '>HOLD'] = ['integrityOrContinuityFailure'];
 }
+for (const guards of Object.values(RULES)) Object.freeze(guards);
 Object.freeze(RULES);
 
 const GUARDS = new Set(Object.values(RULES).flat());
