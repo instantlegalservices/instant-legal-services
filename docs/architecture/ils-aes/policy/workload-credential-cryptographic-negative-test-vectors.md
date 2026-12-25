@@ -6,6 +6,7 @@ Related:
 - `workload-credential-witness-trust-root-and-key-ceremony.md`
 - `workload-credential-independent-witness-acceptance-contract.md`
 - `workload-credential-witness-protocol-state-machine.md`
+- `workload-credential-cryptographic-coverage-gap-matrix.md`
 - `witness-integrity-quorum-and-lease-time-threat-model.md`
 
 ## 1. Purpose and boundary
