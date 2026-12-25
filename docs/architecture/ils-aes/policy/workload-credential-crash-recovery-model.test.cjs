@@ -18,9 +18,21 @@ test('every documented crash stage has a fail-closed decision', () => {
   ]);
   assert.equal(decideCrashRecovery('BEFORE_INTENT', {}).decision, 'REREAD_CURRENT_STATE');
   assert.equal(decideCrashRecovery('INTENT_PERSISTED_BEFORE_WITNESS', {}).decision,
-    'RETRY_SAME_INTENT_ONLY');
+    'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('INTENT_PERSISTED_BEFORE_WITNESS', {
+    sameIntentBindingVerified: false
+  }).decision, 'HOLD_INTENT_BINDING_UNPROVEN');
+  assert.equal(decideCrashRecovery('INTENT_PERSISTED_BEFORE_WITNESS', {
+    sameIntentBindingVerified: true
+  }).decision, 'RETRY_SAME_INTENT_ONLY');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}).decision,
-    'QUERY_WITNESS_BY_SAME_INTENT_ID');
+    'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+    sameIntentBindingVerified: false
+  }).decision, 'HOLD_INTENT_BINDING_UNPROVEN');
+  assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+    sameIntentBindingVerified: true
+  }).decision, 'QUERY_WITNESS_BY_SAME_INTENT_ID');
   assert.equal(decideCrashRecovery('SINK_FENCING_UNPROVEN', {}).decision,
     'HOLD_SINK_FENCING_UNPROVEN');
 });
@@ -106,8 +118,9 @@ test('all finalized-response evidence combinations return only on exact three-wa
 });
 
 test('a lost or unknown witness response is queried by the same intent, never retried as new', () => {
-  assert.deepEqual(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}),
-    { decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
+  assert.deepEqual(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+    sameIntentBindingVerified: true
+  }), { decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
   assert.notEqual(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}).decision,
     'RETRY_AS_NEW_INTENT');
 });
@@ -198,8 +211,9 @@ test('unknown witness outcome is queried only after the original intent binding 
   const conflictingRetry = { transitionId: 'transition-18', requestDigest: 'digest-18' };
 
   assert.equal(decideRetry(storedIntent, exactRetry).decision, 'RECONCILE_SAME_INTENT');
-  assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}).decision,
-    'QUERY_WITNESS_BY_SAME_INTENT_ID');
+  assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+    sameIntentBindingVerified: true
+  }).decision, 'QUERY_WITNESS_BY_SAME_INTENT_ID');
 
   assert.equal(decideRetry(storedIntent, conflictingRetry).decision, 'BLOCK_UNRESOLVED_INTENT');
   // A caller that cannot reconcile the original binding must not proceed to a witness query.
