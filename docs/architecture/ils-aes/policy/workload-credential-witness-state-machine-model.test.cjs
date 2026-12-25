@@ -22,6 +22,18 @@ test('every declared transition rejects missing guards and accepts its complete 
   }
 });
 
+test('declared transitions reject known but unrelated extra guards', () => {
+  for (const [edge, guards] of Object.entries(RULES)) {
+    const [from, to] = edge.split('>');
+    const unrelated = Object.values(RULES).flat().find((guard) => !guards.includes(guard));
+    assert.ok(unrelated, 'test fixture must contain an unrelated known guard');
+    const result = transition(from, to, [...guards, unrelated]);
+    assert.equal(result.accepted, false, edge);
+    assert.equal(result.state, null, edge);
+    assert.equal(result.reason, 'GUARDS_UNEXPECTED', edge);
+  }
+});
+
 test('every unlisted state pair is rejected, including direct activation and HOLD bypass', () => {
   for (const from of STATES) {
     for (const to of STATES) {
