@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STAGES, decideCrashRecovery } = require('./workload-credential-crash-recovery-model.cjs');
 const { decideRetry } = require('./workload-credential-transition-retry-model.cjs');
+const { transition } = require('./workload-credential-witness-state-machine-model.cjs');
 
 test('every documented crash stage has a fail-closed decision', () => {
   assert.deepEqual(STAGES, [
@@ -299,6 +300,45 @@ test('retry binding result controls whether unknown-outcome witness query is eli
       ? 'QUERY_WITNESS_BY_SAME_INTENT_ID'
       : 'HOLD_INTENT_BINDING_UNPROVEN');
   }
+});
+
+test('cross-model fail-closed outcomes map only to safe lifecycle states', () => {
+  const stored = { transitionId: 't-31', requestDigest: 'digest-31' };
+  const conflicting = { transitionId: 't-31', requestDigest: 'changed-digest' };
+  const binding = decideRetry(stored, conflicting);
+  assert.equal(binding.decision, 'HOLD_IDEMPOTENCY_CONFLICT');
+
+  const unknownOutcome = decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+    sameIntentBindingVerified: binding.decision === 'RECONCILE_SAME_INTENT'
+  });
+  assert.equal(unknownOutcome.decision, 'HOLD_INTENT_BINDING_UNPROVEN');
+  const pendingToHold = transition('TRANSITION_PENDING', 'HOLD',
+    ['integrityOrContinuityFailure']);
+  assert.equal(pendingToHold.accepted, true);
+  assert.equal(pendingToHold.state, 'HOLD');
+
+  const rotationCrash = decideCrashRecovery('KEY_ACTIVATION_IN_PROGRESS', {});
+  assert.equal(rotationCrash.decision, 'HOLD_ROTATION_IN_PROGRESS');
+  assert.equal(transition('ROTATING', 'HOLD',
+    ['integrityOrContinuityFailure']).state, 'HOLD');
+
+  const restoreCrash = decideCrashRecovery('RESTORE_BEFORE_ANCHOR_COMPARISON', {});
+  assert.equal(restoreCrash.decision, 'QUARANTINE_RESTORE_BEFORE_ANCHOR');
+  assert.equal(transition('ACTIVE', 'QUARANTINED',
+    ['restoreOrFailoverDetected']).state, 'QUARANTINED');
+
+  const sinkUnproven = decideCrashRecovery('SINK_FENCING_UNPROVEN', {});
+  assert.equal(sinkUnproven.decision, 'HOLD_SINK_FENCING_UNPROVEN');
+  assert.equal(transition('ACTIVE', 'HOLD',
+    ['integrityOrContinuityFailure']).state, 'HOLD');
+
+  const staleButFlagsMatch = decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true,
+    sinkEpochMatchesCurrent: true
+  });
+  assert.equal(staleButFlagsMatch.decision, 'REQUIRE_COMMIT_TIME_SINK_CHECK');
+  assert.notEqual(staleButFlagsMatch.decision, 'ALLOW');
+  assert.equal(transition('ROTATING', 'ACTIVE', []).accepted, false);
 });
 
 test('crash evidence rejects alternate prototypes, arrays, symbols and hidden fields', () => {
