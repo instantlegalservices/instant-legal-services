@@ -9,6 +9,7 @@ container="$POSTGRES_CONTAINER_ID"
 source_db="ils_aes_recovery_source"
 stale_db="ils_aes_recovery_stale_restore"
 current_db="ils_aes_recovery_current_restore"
+replay_db="ils_aes_recovery_replay_restore"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
@@ -36,6 +37,7 @@ state() {
 psql_admin -c "DROP DATABASE IF EXISTS $source_db WITH (FORCE)"
 psql_admin -c "DROP DATABASE IF EXISTS $stale_db WITH (FORCE)"
 psql_admin -c "DROP DATABASE IF EXISTS $current_db WITH (FORCE)"
+psql_admin -c "DROP DATABASE IF EXISTS $replay_db WITH (FORCE)"
 psql_admin -c "CREATE DATABASE $source_db"
 
 cat docs/architecture/ils-aes/policy/workload-credential-replay-revocation-reference.sql |
@@ -48,6 +50,14 @@ dump_db "$source_db" "$tmp_dir/pre-change.dump"
 
 # Advance authoritative state: consume a JTI, then revoke the key.
 psql_db "$source_db" -c "SELECT * FROM ils_aes_identity.consume_workload_credential_jti('ci-issuer','ci-key',1,'ci-jti',decode(repeat('cd',32),'hex'),clock_timestamp()+interval '1 hour')"
+
+# Restore an active-key backup that already contains the JTI, then prove the
+# replay row survives restore independently of the later key revocation.
+dump_db "$source_db" "$tmp_dir/post-consume-pre-revoke.dump"
+restore_db "$replay_db" "$tmp_dir/post-consume-pre-revoke.dump"
+replay_consume="$(psql_db "$replay_db" -At -c "SELECT consume_status FROM ils_aes_identity.consume_workload_credential_jti('ci-issuer','ci-key',1,'ci-jti',decode(repeat('cd',32),'hex'),clock_timestamp()+interval '1 hour')")"
+test "$replay_consume" = "DENY_REPLAY"
+
 psql_db "$source_db" -c "SELECT * FROM ils_aes_identity.revoke_workload_key('ci-issuer','ci-key',1)"
 
 expected="$(state "$source_db")"
