@@ -8,6 +8,7 @@ Related:
 - `durable-witness-and-failover-fencing-protocol.md`
 - `witness-integrity-quorum-and-lease-time-threat-model.md`
 - `workload-credential-witness-trust-root-and-key-ceremony.md`
+- `workload-credential-witness-protocol-state-machine.md`
 
 ## 1. Scope and non-claims
 
