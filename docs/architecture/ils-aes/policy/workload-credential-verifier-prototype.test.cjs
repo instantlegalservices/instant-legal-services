@@ -83,6 +83,13 @@ test('wrong issuer, audience and environment are denied', () => {
 });
 
 
+test('missing expected workload subject fails closed as invalid verifier context', () => {
+  const f = fixture();
+  const { expectedSubject, ...incomplete } = CONTEXT;
+  assert.equal(verifyWorkloadCredential(f.source, incomplete, f.keyRegistry).reason,
+    'WORKLOAD_CREDENTIAL_CONTEXT_INVALID');
+});
+
 test('wrong workload subject is denied even with valid signature and shared audience', () => {
   const f = fixture();
   const source = createSyntheticSignedWorkloadCredential({
