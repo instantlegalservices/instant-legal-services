@@ -13,6 +13,8 @@ test('every documented crash stage has a fail-closed decision', () => {
     'WITNESS_REJECTED',
     'WITNESS_ADVANCED_LEDGER_PENDING',
     'LEDGER_FINALIZED_RESPONSE_LOST',
+    'KEY_ACTIVATION_IN_PROGRESS',
+    'RESTORE_BEFORE_ANCHOR_COMPARISON',
     'SINK_FENCING_UNPROVEN',
     'STALE_COORDINATOR_AFTER_FENCE'
   ]);
@@ -160,6 +162,18 @@ test('crash evidence rejects missing, extra and non-boolean fields', () => {
     witnessCheckpointMatchesIntent: true,
     requestDigestMatches: 1
   }).decision, 'HOLD_INVALID_EVIDENCE');
+});
+
+test('crash during key activation remains ROTATING/HOLD and never activates service', () => {
+  assert.deepEqual(decideCrashRecovery('KEY_ACTIVATION_IN_PROGRESS', {}),
+    { decision: 'HOLD_ROTATION_IN_PROGRESS' });
+  assert.notEqual(decideCrashRecovery('KEY_ACTIVATION_IN_PROGRESS', {}).decision, 'ACTIVE');
+});
+
+test('restore remains quarantined until independent anchor comparison is complete', () => {
+  assert.deepEqual(decideCrashRecovery('RESTORE_BEFORE_ANCHOR_COMPARISON', {}),
+    { decision: 'QUARANTINE_RESTORE_BEFORE_ANCHOR' });
+  assert.notEqual(decideCrashRecovery('RESTORE_BEFORE_ANCHOR_COMPARISON', {}).decision, 'ALLOW');
 });
 
 test('stale coordinator is rejected after a newer fencing epoch', () => {
