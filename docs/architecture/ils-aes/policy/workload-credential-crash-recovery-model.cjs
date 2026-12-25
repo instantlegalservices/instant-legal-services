@@ -33,9 +33,13 @@ function decideCrashRecovery(stage, evidence) {
     BEFORE_INTENT: [],
     INTENT_PERSISTED_BEFORE_WITNESS: [],
     WITNESS_OUTCOME_UNKNOWN: [],
-    WITNESS_REJECTED: ['authenticatedRejection'],
-    WITNESS_ADVANCED_LEDGER_PENDING: ['witnessCheckpointMatchesIntent'],
-    LEDGER_FINALIZED_RESPONSE_LOST: ['witnessCheckpointMatchesLedger', 'requestDigestMatches'],
+    WITNESS_REJECTED: ['authenticatedRejection', 'requestDigestMatches'],
+    WITNESS_ADVANCED_LEDGER_PENDING: [
+      'witnessResponseAuthenticated', 'witnessCheckpointMatchesIntent', 'requestDigestMatches'
+    ],
+    LEDGER_FINALIZED_RESPONSE_LOST: [
+      'witnessResponseAuthenticated', 'witnessCheckpointMatchesLedger', 'requestDigestMatches'
+    ],
     SINK_FENCING_UNPROVEN: []
   }[stage];
   if (keys.length !== expectedFields.length
@@ -52,17 +56,20 @@ function decideCrashRecovery(stage, evidence) {
     return Object.freeze({ decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
   }
   if (stage === 'WITNESS_REJECTED') {
-    return evidence.authenticatedRejection === true
+    return evidence.authenticatedRejection === true && evidence.requestDigestMatches === true
       ? Object.freeze({ decision: 'RECORD_REJECTION_NO_ADVANCE' })
       : Object.freeze({ decision: 'HOLD_UNAUTHENTICATED_REJECTION' });
   }
   if (stage === 'WITNESS_ADVANCED_LEDGER_PENDING') {
-    return evidence.witnessCheckpointMatchesIntent === true
+    return evidence.witnessResponseAuthenticated === true
+      && evidence.witnessCheckpointMatchesIntent === true
+      && evidence.requestDigestMatches === true
       ? Object.freeze({ decision: 'FINALIZE_SAME_INTENT_ONLY' })
       : Object.freeze({ decision: 'HOLD_WITNESS_LEDGER_DIVERGENCE' });
   }
   if (stage === 'LEDGER_FINALIZED_RESPONSE_LOST') {
-    return evidence.witnessCheckpointMatchesLedger === true
+    return evidence.witnessResponseAuthenticated === true
+      && evidence.witnessCheckpointMatchesLedger === true
       && evidence.requestDigestMatches === true
       ? Object.freeze({ decision: 'RETURN_RECORDED_RESULT' })
       : Object.freeze({ decision: 'HOLD_FINALIZATION_UNPROVEN' });
