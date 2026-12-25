@@ -184,7 +184,7 @@ $$;
 create function ils_aes_identity.guard_workload_key_lifecycle()
 returns trigger
 language plpgsql
-as $
+as $guard_key$
 begin
   if new.issuer_id <> old.issuer_id
      or new.key_id <> old.key_id
@@ -220,7 +220,7 @@ begin
 
   return new;
 end;
-$;
+$guard_key$;
 
 create trigger workload_keys_lifecycle_guard
 before update on ils_aes_identity.workload_keys
@@ -231,11 +231,11 @@ for each row execute function ils_aes_identity.guard_workload_key_lifecycle();
 create function ils_aes_identity.reject_workload_jti_mutation()
 returns trigger
 language plpgsql
-as $
+as $guard_jti$
 begin
   raise exception 'WORKLOAD_JTI_LEDGER_APPEND_ONLY' using errcode = '23514';
 end;
-$;
+$guard_jti$;
 
 create trigger workload_credential_jti_no_update_delete
 before update or delete on ils_aes_identity.workload_credential_jti
