@@ -168,6 +168,30 @@ test('stale coordinator is rejected after a newer fencing epoch', () => {
   }).decision, 'REQUIRE_COMMIT_TIME_SINK_CHECK');
 });
 
+test('stale-coordinator evidence requires exactly two booleans and never authorizes a write', () => {
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {}).decision,
+    'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true,
+    sinkEpochMatchesCurrent: true,
+    authorizationGranted: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: 'true',
+    sinkEpochMatchesCurrent: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+
+  const matchingFlags = decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true,
+    sinkEpochMatchesCurrent: true
+  });
+  assert.deepEqual(matchingFlags, { decision: 'REQUIRE_COMMIT_TIME_SINK_CHECK' });
+  assert.notEqual(matchingFlags.decision, 'ALLOW');
+});
+
 test('unknown witness outcome is queried only after the original intent binding reconciles', () => {
   const storedIntent = { transitionId: 'transition-17', requestDigest: 'digest-17' };
   const exactRetry = { transitionId: 'transition-17', requestDigest: 'digest-17' };
