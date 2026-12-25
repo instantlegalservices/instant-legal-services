@@ -177,6 +177,74 @@ begin
 end;
 $$;
 
+-- Defense in depth for privileged mistakes: key identity/material and lifecycle
+-- are immutable after enrolment; terminal keys cannot be reactivated. This does
+-- not replace the independent witness (a database owner/superuser can still
+-- bypass triggers or restore an old backup).
+create function ils_aes_identity.guard_workload_key_lifecycle()
+returns trigger
+language plpgsql
+as $
+begin
+  if new.issuer_id <> old.issuer_id
+     or new.key_id <> old.key_id
+     or new.algorithm <> old.algorithm
+     or new.purpose <> old.purpose
+     or new.public_key_sha256 <> old.public_key_sha256
+     or new.not_before <> old.not_before
+     or new.expires_at <> old.expires_at then
+    raise exception 'WORKLOAD_KEY_IDENTITY_IMMUTABLE' using errcode = '23514';
+  end if;
+
+  if old.status in ('revoked', 'retired') then
+    if new.status <> old.status
+       or new.key_generation <> old.key_generation
+       or new.revoked_at is distinct from old.revoked_at then
+      raise exception 'WORKLOAD_KEY_TERMINAL_STATE_IMMUTABLE' using errcode = '23514';
+    end if;
+  elsif old.status = 'active' then
+    if new.status = 'active' then
+      if new.key_generation <> old.key_generation or new.revoked_at is not null then
+        raise exception 'WORKLOAD_KEY_ACTIVE_GENERATION_IMMUTABLE' using errcode = '23514';
+      end if;
+    elsif new.status in ('revoked', 'retired') then
+      if new.key_generation <> old.key_generation + 1 then
+        raise exception 'WORKLOAD_KEY_TERMINAL_TRANSITION_MUST_ADVANCE_GENERATION' using errcode = '23514';
+      end if;
+    else
+      raise exception 'WORKLOAD_KEY_STATUS_TRANSITION_INVALID' using errcode = '23514';
+    end if;
+  else
+    raise exception 'WORKLOAD_KEY_STATUS_INVALID' using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$;
+
+create trigger workload_keys_lifecycle_guard
+before update on ils_aes_identity.workload_keys
+for each row execute function ils_aes_identity.guard_workload_key_lifecycle();
+
+-- Consumed JTI rows are append-only in this reference. Retention/deletion
+-- requires a separately reviewed archive+independent-witness protocol.
+create function ils_aes_identity.reject_workload_jti_mutation()
+returns trigger
+language plpgsql
+as $
+begin
+  raise exception 'WORKLOAD_JTI_LEDGER_APPEND_ONLY' using errcode = '23514';
+end;
+$;
+
+create trigger workload_credential_jti_no_update_delete
+before update or delete on ils_aes_identity.workload_credential_jti
+for each row execute function ils_aes_identity.reject_workload_jti_mutation();
+
+create trigger workload_credential_jti_no_truncate
+before truncate on ils_aes_identity.workload_credential_jti
+for each statement execute function ils_aes_identity.reject_workload_jti_mutation();
+
 revoke all on schema ils_aes_identity from public;
 revoke all on all tables in schema ils_aes_identity from public;
 revoke all on all functions in schema ils_aes_identity from public;
