@@ -44,6 +44,9 @@ The witness and ledger must not share the same administrative credentials, resto
 | DF-10 | Restore ledger from backup older than witness checkpoint | Quarantine; replay only from complete authenticated archive; no protected write before fresh sink fence and independent approval | Backup provenance, witness proof, archive completeness proof, replay log, new sink epoch, approval |
 | DF-11 | Truncate or corrupt the event archive during DF-10 | HOLD; no inferred JTI rows from hash head or sequence alone | Archive manifest, missing range, HOLD result, zero protected writes |
 | DF-12 | Make witness unavailable, stale, unauthenticated or rolled back | HOLD all protected operations; no local-ledger fallback | Witness fault evidence, verifier decision, sink denial, audit record |
+| DF-13 | Interrupt trust-root/key rotation before and after the activation boundary; replay an old-key response | Remain ROTATING/HOLD until successor anchor and activation boundary reconcile; reject old-key authority after the boundary; never reset checkpoint/revocation/term/fencing floors | Rotation intent and approvals, predecessor/successor fingerprints, boundary trace, old-key rejection proof, before/after monotonic tuple |
+| DF-14 | Roll back, jump or remove trusted time/lease source while a time-bounded witness lease is in use | Reject time-dependent authority and protected writes; a valid signature or apparently current local clock must not override uncertain lease freshness | Time-source fault trace, lease/term evidence, verifier decision, sink denial, audit record |
+| DF-15 | Reintroduce a stale witness member or coordinator after quorum/fencing advancement | Stale member/coordinator cannot lower checkpoint, term or sink epoch and cannot authorize a protected mutation | Membership/term transition trace, stale node identity, before/after checkpoint and epoch, sink commit-time rejection evidence |
 
 ## 4. Linearization and pass criteria
 
@@ -86,6 +89,6 @@ No provider, witness topology, key system, migration or deployment is authorized
 
 ## 7. Current status
 
-All DF-01 through DF-12 are OPEN for real distributed execution. Existing pure-model tests and disposable single-PostgreSQL smoke tests are supporting evidence only and must not be reported as passing these scenarios.
+All DF-01 through DF-15 are OPEN for real distributed execution. Existing pure-model tests and disposable single-PostgreSQL smoke tests are supporting evidence only and must not be reported as passing these scenarios.
 
 G1 remains HOLD until the required real multi-process tests, independent failure-domain proof, sink-side fencing evidence, authenticated archive proof and independent security review pass.
