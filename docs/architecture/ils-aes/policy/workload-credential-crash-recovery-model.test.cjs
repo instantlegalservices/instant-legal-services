@@ -12,7 +12,8 @@ test('every documented crash stage has a fail-closed decision', () => {
     'WITNESS_REJECTED',
     'WITNESS_ADVANCED_LEDGER_PENDING',
     'LEDGER_FINALIZED_RESPONSE_LOST',
-    'SINK_FENCING_UNPROVEN'
+    'SINK_FENCING_UNPROVEN',
+    'STALE_COORDINATOR_AFTER_FENCE'
   ]);
   assert.equal(decideCrashRecovery('BEFORE_INTENT', {}).decision, 'REREAD_CURRENT_STATE');
   assert.equal(decideCrashRecovery('INTENT_PERSISTED_BEFORE_WITNESS', {}).decision,
