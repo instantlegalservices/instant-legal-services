@@ -11,7 +11,7 @@ const COMMON_HOLD_SOURCES = Object.freeze([
   'BOOTSTRAPPED', 'ACTIVATING', 'ACTIVE', 'ROTATING', 'QUARANTINED', 'RECOVERY_PENDING'
 ]);
 
-const RULES = Object.freeze({
+const RULES = {
   'UNINITIALIZED>BOOTSTRAP_PENDING': ['ownerApprovedCeremony'],
   'BOOTSTRAP_PENDING>BOOTSTRAPPED': ['rootFingerprintVerified', 'witnessIdentityVerified', 'twoPersonApproval', 'signedCeremonyManifest', 'newLineageVerified'],
   'BOOTSTRAPPED>ACTIVATING': ['initialAnchorVerified', 'initialCheckpointVerified'],
