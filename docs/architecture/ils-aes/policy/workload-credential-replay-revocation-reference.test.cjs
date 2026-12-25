@@ -34,6 +34,20 @@ test('key revocation uses the same row lock and increments generation monotonica
   assert.match(fn, /'stale_or_already_revoked'/);
 });
 
+test('terminal key lifecycle cannot reactivate and consumed JTI ledger is append-only', () => {
+  assert.match(sql, /create trigger workload_keys_lifecycle_guard/);
+  assert.match(sql, /workload_key_terminal_state_immutable/);
+  assert.match(sql, /create trigger workload_credential_jti_no_update_delete/);
+  assert.match(sql, /create trigger workload_credential_jti_no_truncate/);
+  assert.match(sql, /workload_jti_ledger_append_only/);
+  for (const expected of [
+    'TERMINAL_KEY_REACTIVATION_WAS_NOT_BLOCKED',
+    'JTI_UPDATE_WAS_NOT_BLOCKED',
+    'JTI_DELETE_WAS_NOT_BLOCKED',
+    'JTI_TRUNCATE_WAS_NOT_BLOCKED'
+  ]) assert.ok(smoke.includes(expected), 'missing append-only assertion: ' + expected);
+});
+
 test('schema and functions remain default-deny with no public grants', () => {
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on schema ils_aes_identity from public/);
