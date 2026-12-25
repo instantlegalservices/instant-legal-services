@@ -62,12 +62,21 @@ if [[ "$stale" == "$expected" ]]; then
 fi
 test "$stale" = "active|1|0"
 
+# Demonstrate the security consequence: a stale isolated restore can accept
+# the already-consumed JTI. Detection alone is not protection; quarantine is
+# mandatory until an independent authority reconciles the restored state.
+stale_consume="$(psql_db "$stale_db" -At -c "SELECT consume_status FROM ils_aes_identity.consume_workload_credential_jti('ci-issuer','ci-key',1,'ci-jti',decode(repeat('cd',32),'hex'),clock_timestamp()+interval '1 hour')")"
+test "$stale_consume" = "CONSUMED"
+
 # A backup taken after both durable changes should restore the same logical tuple.
 dump_db "$source_db" "$tmp_dir/post-change.dump"
 restore_db "$current_db" "$tmp_dir/post-change.dump"
 current="$(state "$current_db")"
 test "$current" = "$expected"
+current_consume="$(psql_db "$current_db" -At -c "SELECT consume_status FROM ils_aes_identity.consume_workload_credential_jti('ci-issuer','ci-key',2,'ci-jti',decode(repeat('cd',32),'hex'),clock_timestamp()+interval '1 hour')")"
+test "$current_consume" = "DENY_KEY_STALE_OR_INACTIVE"
 
 printf 'PASS: stale backup rollback detected (restored=%s; expected=%s)\n' "$stale" "$expected"
-printf 'PASS: post-change backup restores matching key/JTI state (%s)\n' "$current"
+printf 'EXPECTED SECURITY FAILURE: stale isolated restore accepted old JTI (%s); quarantine is mandatory.\n' "$stale_consume"
+printf 'PASS: post-change backup restores matching key/JTI state (%s); old key/JTI denied (%s).\n' "$current" "$current_consume"
 printf 'LIMIT: same disposable PostgreSQL service only; no independent witness or failover proof.\n'
