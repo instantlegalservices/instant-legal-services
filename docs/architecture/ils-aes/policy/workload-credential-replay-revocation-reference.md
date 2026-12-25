@@ -11,6 +11,19 @@ This addition provides a PostgreSQL reference boundary for one-time workload cre
 - `consume_workload_credential_jti` locks the exact key row `FOR UPDATE`, checks current status/generation/validity, then atomically inserts the JTI. First use returns `CONSUMED`; exact repeat returns `DENY_REPLAY`; reuse of the same JTI with a different credential digest or key binding returns `DENY_JTI_COLLISION`.
 - `revoke_workload_key` takes the same key-row lock, checks the expected generation, changes status to revoked and increments generation exactly once. A stale repeated revocation is rejected.
 
+## Monotonic lifecycle and append-only reference guards
+
+The disposable reference now adds database triggers that provide defense in depth against accidental privileged mutations:
+
+- key issuer/key identity, algorithm, purpose, public-key fingerprint and validity bounds cannot be rewritten in place;
+- an active key can move only to a terminal status with exactly one generation advance;
+- revoked/retired keys cannot be reactivated or have their terminal generation/revocation timestamp rewritten;
+- consumed JTI rows reject UPDATE, DELETE and TRUNCATE. Any retention/archive design must be separately reviewed and preserve independently verifiable replay history.
+
+The PostgreSQL smoke test attempts key reactivation and JTI update/delete/truncate and expects all four operations to be rejected.
+
+These triggers are not a security boundary against a database owner or superuser: privileged operators may disable/bypass triggers, and an older backup still rolls back the state. They do not replace the authenticated independent witness, complete event archive, restore quarantine or commit-time fencing. No production grants or deployment are added.
+
 ## Revocation-versus-consumption ordering
 
 Both operations lock the same issuer/key row in the same database. Under PostgreSQL row-lock serialization:
