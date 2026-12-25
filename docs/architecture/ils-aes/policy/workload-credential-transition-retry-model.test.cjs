@@ -52,6 +52,17 @@ test('malformed, accessor-backed and proxy records are rejected without getter o
   assert.equal(trapCalled, false);
 });
 
+test('unknown extra fields in request or stored intent are rejected', () => {
+  assert.deepEqual(decideRetry(null, {
+    transitionId: 't-1', requestDigest: 'd-1', scope: 'unexpected'
+  }), { decision: 'REJECT_INVALID_REQUEST' });
+
+  assert.deepEqual(decideRetry(
+    { transitionId: 't-1', requestDigest: 'd-1', scope: 'unexpected' },
+    { transitionId: 't-1', requestDigest: 'd-1' }
+  ), { decision: 'HOLD_INVALID_STORED_INTENT' });
+});
+
 test('malformed stored intent fails closed', () => {
   assert.deepEqual(decideRetry({ transitionId: 't-1', requestDigest: '' },
     { transitionId: 't-1', requestDigest: 'd-1' }),
