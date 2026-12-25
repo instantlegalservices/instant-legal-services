@@ -62,6 +62,41 @@ begin
        where issuer_id = v_issuer and jti = 'ci-jti-after-revoke') <> 0 then
     raise exception 'REVOKED_CREDENTIAL_WAS_CONSUMED';
   end if;
+
+  -- Privileged accidental reactivation must be rejected by the lifecycle guard.
+  begin
+    update ils_aes_identity.workload_keys
+       set status = 'active', revoked_at = null
+     where issuer_id = v_issuer and key_id = v_key;
+    raise exception 'TERMINAL_KEY_REACTIVATION_WAS_NOT_BLOCKED';
+  exception when check_violation then
+    null;
+  end;
+
+  -- Consumed replay evidence is append-only in this reference.
+  begin
+    update ils_aes_identity.workload_credential_jti
+       set credential_sha256 = v_other_digest
+     where issuer_id = v_issuer and jti = 'ci-jti-once';
+    raise exception 'JTI_UPDATE_WAS_NOT_BLOCKED';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    delete from ils_aes_identity.workload_credential_jti
+     where issuer_id = v_issuer and jti = 'ci-jti-once';
+    raise exception 'JTI_DELETE_WAS_NOT_BLOCKED';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    truncate table ils_aes_identity.workload_credential_jti;
+    raise exception 'JTI_TRUNCATE_WAS_NOT_BLOCKED';
+  exception when check_violation then
+    null;
+  end;
 end;
 $$;
 
