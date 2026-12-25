@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STAGES, decideCrashRecovery } = require('./workload-credential-crash-recovery-model.cjs');
+const { decideRetry } = require('./workload-credential-transition-retry-model.cjs');
 
 test('every documented crash stage has a fail-closed decision', () => {
   assert.deepEqual(STAGES, [
@@ -165,6 +166,20 @@ test('stale coordinator is rejected after a newer fencing epoch', () => {
     coordinatorEpochMatchesCurrent: true,
     sinkEpochMatchesCurrent: true
   }).decision, 'REQUIRE_COMMIT_TIME_SINK_CHECK');
+});
+
+test('unknown witness outcome is queried only after the original intent binding reconciles', () => {
+  const storedIntent = { transitionId: 'transition-17', requestDigest: 'digest-17' };
+  const exactRetry = { transitionId: 'transition-17', requestDigest: 'digest-17' };
+  const conflictingRetry = { transitionId: 'transition-18', requestDigest: 'digest-18' };
+
+  assert.equal(decideRetry(storedIntent, exactRetry).decision, 'RECONCILE_SAME_INTENT');
+  assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}).decision,
+    'QUERY_WITNESS_BY_SAME_INTENT_ID');
+
+  assert.equal(decideRetry(storedIntent, conflictingRetry).decision, 'BLOCK_UNRESOLVED_INTENT');
+  // A caller that cannot reconcile the original binding must not proceed to a witness query.
+  assert.notEqual(decideRetry(storedIntent, conflictingRetry).decision, 'RECONCILE_SAME_INTENT');
 });
 
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
