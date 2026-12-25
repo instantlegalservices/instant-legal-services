@@ -39,6 +39,56 @@ test('every documented crash stage has a fail-closed decision', () => {
     'HOLD_SINK_FENCING_UNPROVEN');
 });
 
+test('every crash stage has a deterministic decision for its exact evidence shape', () => {
+  const cases = [
+    ['BEFORE_INTENT', {}, 'REREAD_CURRENT_STATE'],
+    ['INTENT_PERSISTED_BEFORE_WITNESS', { sameIntentBindingVerified: true }, 'RETRY_SAME_INTENT_ONLY'],
+    ['INTENT_PERSISTED_BEFORE_WITNESS', { sameIntentBindingVerified: false }, 'HOLD_INTENT_BINDING_UNPROVEN'],
+    ['WITNESS_OUTCOME_UNKNOWN', { sameIntentBindingVerified: true }, 'QUERY_WITNESS_BY_SAME_INTENT_ID'],
+    ['WITNESS_OUTCOME_UNKNOWN', { sameIntentBindingVerified: false }, 'HOLD_INTENT_BINDING_UNPROVEN'],
+    ['WITNESS_REJECTED', { authenticatedRejection: true, requestDigestMatches: true }, 'RECORD_REJECTION_NO_ADVANCE'],
+    ['WITNESS_ADVANCED_LEDGER_PENDING', {
+      witnessResponseAuthenticated: true,
+      witnessCheckpointMatchesIntent: true,
+      requestDigestMatches: true
+    }, 'FINALIZE_SAME_INTENT_ONLY'],
+    ['LEDGER_FINALIZED_RESPONSE_LOST', {
+      witnessResponseAuthenticated: true,
+      witnessCheckpointMatchesLedger: true,
+      requestDigestMatches: true
+    }, 'RETURN_RECORDED_RESULT'],
+    ['KEY_ACTIVATION_IN_PROGRESS', {}, 'HOLD_ROTATION_IN_PROGRESS'],
+    ['RESTORE_BEFORE_ANCHOR_COMPARISON', {}, 'QUARANTINE_RESTORE_BEFORE_ANCHOR'],
+    ['SINK_FENCING_UNPROVEN', {}, 'HOLD_SINK_FENCING_UNPROVEN'],
+    ['STALE_COORDINATOR_AFTER_FENCE', {
+      coordinatorEpochMatchesCurrent: true,
+      sinkEpochMatchesCurrent: true
+    }, 'REQUIRE_COMMIT_TIME_SINK_CHECK']
+  ];
+
+  for (const [stage, evidence, expected] of cases) {
+    const before = structuredClone(evidence);
+    const first = decideCrashRecovery(stage, evidence);
+    const second = decideCrashRecovery(stage, evidence);
+    assert.deepEqual(first, { decision: expected }, stage);
+    assert.deepEqual(second, first, stage);
+    assert.deepEqual(evidence, before, stage);
+    assert.equal(Object.isFrozen(first), true, stage);
+  }
+});
+
+test('every crash stage rejects an extra evidence field without interpreting it', () => {
+  for (const stage of STAGES) {
+    const result = decideCrashRecovery(stage, { unexpectedEvidence: false });
+    assert.equal(result.decision, 'HOLD_INVALID_EVIDENCE', stage);
+  }
+});
+
+test('crash stage inventory is immutable', () => {
+  assert.equal(Object.isFrozen(STAGES), true);
+  assert.throws(() => STAGES.push('UNREVIEWED_STAGE'), TypeError);
+});
+
 test('witness rejection is recorded only when authenticated', () => {
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', {}).decision,
     'HOLD_INVALID_EVIDENCE');
