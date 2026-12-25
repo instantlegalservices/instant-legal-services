@@ -59,4 +59,12 @@ test('unknown stage and malformed/accessor evidence fail closed without getter e
   });
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', accessor).decision, 'HOLD_INVALID_EVIDENCE');
   assert.equal(called, false);
+
+  let trapCalled = false;
+  const proxy = new Proxy({}, {
+    getPrototypeOf() { trapCalled = true; throw new Error('unexpected prototype trap'); },
+    ownKeys() { trapCalled = true; throw new Error('unexpected keys trap'); }
+  });
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', proxy).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(trapCalled, false);
 });
