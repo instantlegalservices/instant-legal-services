@@ -341,6 +341,57 @@ test('cross-model fail-closed outcomes map only to safe lifecycle states', () =>
   assert.equal(transition('ROTATING', 'ACTIVE', []).accepted, false);
 });
 
+test('retry conflict matrix never reaches witness-query or ACTIVE recovery path', () => {
+  const stored = { transitionId: 't-41', requestDigest: 'digest-41' };
+  const cases = [
+    {
+      name: 'exact retry',
+      request: { transitionId: 't-41', requestDigest: 'digest-41' },
+      expectedBinding: 'RECONCILE_SAME_INTENT',
+      expectedCrash: 'QUERY_WITNESS_BY_SAME_INTENT_ID'
+    },
+    {
+      name: 'changed digest',
+      request: { transitionId: 't-41', requestDigest: 'digest-42' },
+      expectedBinding: 'HOLD_IDEMPOTENCY_CONFLICT',
+      expectedCrash: 'HOLD_INTENT_BINDING_UNPROVEN'
+    },
+    {
+      name: 'different transition ID',
+      request: { transitionId: 't-42', requestDigest: 'digest-42' },
+      expectedBinding: 'BLOCK_UNRESOLVED_INTENT',
+      expectedCrash: 'HOLD_INTENT_BINDING_UNPROVEN'
+    },
+    {
+      name: 'malformed request',
+      request: { transitionId: ' ', requestDigest: 'digest-41' },
+      expectedBinding: 'REJECT_INVALID_REQUEST',
+      expectedCrash: 'HOLD_INTENT_BINDING_UNPROVEN'
+    }
+  ];
+
+  for (const item of cases) {
+    const binding = decideRetry(stored, item.request);
+    assert.equal(binding.decision, item.expectedBinding, item.name);
+    const crash = decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+      sameIntentBindingVerified: binding.decision === 'RECONCILE_SAME_INTENT'
+    });
+    assert.equal(crash.decision, item.expectedCrash, item.name);
+    if (item.expectedBinding !== 'RECONCILE_SAME_INTENT') {
+      assert.notEqual(crash.decision, 'QUERY_WITNESS_BY_SAME_INTENT_ID', item.name);
+      assert.notEqual(crash.decision, 'RETRY_SAME_INTENT_ONLY', item.name);
+    }
+  }
+
+  const directActivation = transition('HOLD', 'ACTIVE', [
+    'independentRecoveryPlanApproved', 'recoveryEvidenceManifest',
+    'exactTupleReconciled', 'anchorContinuityVerified', 'trustVerified',
+    'freshSinkEpoch', 'sinkFencingVerified', 'independentRecoveryApproval'
+  ]);
+  assert.equal(directActivation.accepted, false);
+  assert.equal(directActivation.reason, 'HOLD_REQUIRES_RECOVERY_CEREMONY');
+});
+
 test('crash evidence rejects alternate prototypes, arrays, symbols and hidden fields', () => {
   assert.equal(decideCrashRecovery('BEFORE_INTENT', []).decision, 'HOLD_INVALID_EVIDENCE');
 
