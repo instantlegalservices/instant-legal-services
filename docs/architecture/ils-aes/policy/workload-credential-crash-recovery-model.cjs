@@ -9,7 +9,8 @@ const STAGES = Object.freeze([
   'WITNESS_REJECTED',
   'WITNESS_ADVANCED_LEDGER_PENDING',
   'LEDGER_FINALIZED_RESPONSE_LOST',
-  'SINK_FENCING_UNPROVEN'
+  'SINK_FENCING_UNPROVEN',
+  'STALE_COORDINATOR_AFTER_FENCE'
 ]);
 
 function decideCrashRecovery(stage, evidence) {
@@ -40,7 +41,8 @@ function decideCrashRecovery(stage, evidence) {
     LEDGER_FINALIZED_RESPONSE_LOST: [
       'witnessResponseAuthenticated', 'witnessCheckpointMatchesLedger', 'requestDigestMatches'
     ],
-    SINK_FENCING_UNPROVEN: []
+    SINK_FENCING_UNPROVEN: [],
+    STALE_COORDINATOR_AFTER_FENCE: ['coordinatorEpochMatchesCurrent', 'sinkEpochMatchesCurrent']
   }[stage];
   if (keys.length !== expectedFields.length
       || expectedFields.some((key) => !Object.hasOwn(evidence, key))
@@ -74,7 +76,13 @@ function decideCrashRecovery(stage, evidence) {
       ? Object.freeze({ decision: 'RETURN_RECORDED_RESULT' })
       : Object.freeze({ decision: 'HOLD_FINALIZATION_UNPROVEN' });
   }
-  return Object.freeze({ decision: 'HOLD_SINK_FENCING_UNPROVEN' });
+  if (stage === 'SINK_FENCING_UNPROVEN') {
+    return Object.freeze({ decision: 'HOLD_SINK_FENCING_UNPROVEN' });
+  }
+  return evidence.coordinatorEpochMatchesCurrent === true
+    && evidence.sinkEpochMatchesCurrent === true
+    ? Object.freeze({ decision: 'REQUIRE_COMMIT_TIME_SINK_CHECK' })
+    : Object.freeze({ decision: 'REJECT_STALE_COORDINATOR' });
 }
 
 module.exports = { STAGES, decideCrashRecovery };
