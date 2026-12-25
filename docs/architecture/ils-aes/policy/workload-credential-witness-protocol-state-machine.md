@@ -8,6 +8,7 @@ Related:
 - witness-integrity-quorum-and-lease-time-threat-model.md
 - durable-witness-and-failover-fencing-protocol.md
 - workload-credential-recovery-gate.md
+- workload-credential-distributed-fault-injection-plan.md
 
 ## 1. Purpose and boundary
 
@@ -184,6 +185,8 @@ The separate retry-binding model accepts an existing intent record (or null) and
 The lifecycle model accepts only a current state, target state and explicit guard-name list. It has no I/O, clock, cryptography, persistence, caller identity, witness connection or execution authority. It checks the declared transition graph and guard completeness only.
 
 The Node test suite checks every declared edge with missing and complete guards, rejects known-but-unrelated extra guards, checks every unlisted state pair, direct HOLD bypass, terminal RETIRED behaviour, malformed/unknown/duplicate guards, hostile Proxy/accessor/sparse/subclass/extended guard arrays, and immutability of the exported rule catalog. It also exercises interrupted rotation, quarantine recovery, HOLD recovery sequencing and repeated pure evaluation. The model's HOLD edges include BOOTSTRAP_PENDING, BOOTSTRAPPED, ACTIVATING, ACTIVE, TRANSITION_PENDING, ROTATING, QUARANTINED and RECOVERY_PENDING, matching the failure transitions specified above. TRANSITION_PENDING enters HOLD when an unresolved intent cannot be reconciled safely; it must not be treated as ACTIVE or silently abandoned. CI runs this suite as part of the offline synthetic-contract job.
+
+The required real distributed acceptance scenarios and evidence bundle are specified in `workload-credential-distributed-fault-injection-plan.md`. Its DF-01 through DF-12 scenarios remain OPEN until executed against a reviewed, genuinely independent witness and protected sink; the plan itself is not execution evidence.
 
 A passing pure-model test proves only deterministic graph/guard behaviour. It does not prove that supplied guard names correspond to real authenticated evidence, that a transition was durably committed, or that distributed authorities and protected sinks enforce the state. Callers must never pass arbitrary strings and treat model acceptance as authorization.
 
