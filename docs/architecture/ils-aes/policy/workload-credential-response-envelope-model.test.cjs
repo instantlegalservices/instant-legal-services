@@ -92,3 +92,21 @@ test('request and response inputs are not mutated', () => {
   bindResponse(request, r);
   assert.deepEqual(r, before);
 });
+
+
+test('committed response must advance checkpoint ID and hash as well as sequence', () => {
+  assert.equal(bindResponse(request, response({
+    resultingCheckpointId: 'checkpoint-8'
+  })).decision, 'HOLD_CHECKPOINT_NOT_ADVANCED');
+  assert.equal(bindResponse(request, response({
+    resultingHash: 'a'.repeat(64)
+  })).decision, 'HOLD_CHECKPOINT_NOT_ADVANCED');
+});
+
+test('sequence overflow cannot be accepted as a committed advance', () => {
+  const maxRequest = Object.freeze({ ...request, predecessorSequence: Number.MAX_SAFE_INTEGER });
+  assert.equal(bindResponse(maxRequest, response({
+    predecessorSequence: Number.MAX_SAFE_INTEGER,
+    resultingSequence: Number.MAX_SAFE_INTEGER
+  })).decision, 'HOLD_CHECKPOINT_SEQUENCE_INVALID');
+});
