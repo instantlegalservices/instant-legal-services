@@ -9,6 +9,7 @@ Related:
 - `witness-integrity-quorum-and-lease-time-threat-model.md`
 - `workload-credential-witness-trust-root-and-key-ceremony.md`
 - `workload-credential-witness-protocol-state-machine.md`
+- `workload-credential-cryptographic-negative-test-vectors.md`
 
 ## 1. Scope and non-claims
 
