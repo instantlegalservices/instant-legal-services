@@ -24,7 +24,7 @@ The key registry fixture entry binds Ed25519, purpose `ils-aes-workload-authenti
 
 ## Test coverage
 
-`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; oversized input; and invalid signer inputs.
+`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; oversized input; and invalid signer inputs. Additional adversarial cases verify that Proxy traps and accessor getters on verifier context/registry inputs are not invoked, and that non-plain prototypes or hidden registry properties fail closed.
 
 ## Critical limitations
 
