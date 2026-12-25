@@ -64,6 +64,8 @@ function transition(currentState, targetState, suppliedGuards) {
   if (!required) return invalid(currentState === 'HOLD' ? 'HOLD_REQUIRES_RECOVERY_CEREMONY' : 'TRANSITION_NOT_ALLOWED');
 
   const provided = new Set(guardValues);
+  const unexpected = guardValues.filter((guard) => !required.includes(guard));
+  if (unexpected.length) return invalid('GUARDS_UNEXPECTED');
   const missing = required.filter((guard) => !provided.has(guard));
   if (missing.length) return Object.freeze({
     accepted: false,
