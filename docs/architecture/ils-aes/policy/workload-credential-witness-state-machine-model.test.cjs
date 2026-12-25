@@ -114,6 +114,82 @@ test('guard failures and invalid requests do not mutate caller-owned inputs', ()
   assert.equal(Object.isFrozen(result), true);
 });
 
+test('interrupted rotation cannot activate without the complete successor ceremony', () => {
+  const started = transition('ACTIVE', 'ROTATING',
+    ['rotationApproved', 'rotationIntentPersisted', 'predecessorAnchored']);
+  assert.equal(started.accepted, true);
+  assert.equal(started.state, 'ROTATING');
+
+  const incomplete = transition('ROTATING', 'ACTIVE',
+    ['successorProofVerified', 'anchorRotationCommitted']);
+  assert.equal(incomplete.accepted, false);
+  assert.equal(incomplete.state, 'ROTATING');
+  assert.equal(incomplete.reason, 'GUARD_MISSING');
+  assert.deepEqual(incomplete.missing,
+    ['activationBoundaryVerified', 'oldKeyRejected', 'rotationFinalized']);
+
+  assert.equal(transition('ROTATING', 'ACTIVE', [
+    'successorProofVerified', 'anchorRotationCommitted', 'activationBoundaryVerified',
+    'oldKeyRejected', 'rotationFinalized'
+  ]).accepted, true);
+});
+
+test('quarantine recovery requires all independent recovery and fresh fencing guards', () => {
+  assert.equal(transition('ACTIVE', 'QUARANTINED',
+    ['restoreOrFailoverDetected']).state, 'QUARANTINED');
+
+  const incomplete = transition('QUARANTINED', 'ACTIVE', [
+    'archiveCompleteAuthenticated', 'anchorContinuityVerified',
+    'checkpointReconciled', 'freshSinkEpoch', 'sinkFencingVerified'
+  ]);
+  assert.equal(incomplete.accepted, false);
+  assert.equal(incomplete.state, 'QUARANTINED');
+  assert.deepEqual(incomplete.missing, ['independentRecoveryApproval']);
+
+  const recovered = transition('QUARANTINED', 'ACTIVE', [
+    'archiveCompleteAuthenticated', 'anchorContinuityVerified',
+    'checkpointReconciled', 'freshSinkEpoch', 'sinkFencingVerified',
+    'independentRecoveryApproval'
+  ]);
+  assert.equal(recovered.accepted, true);
+  assert.equal(recovered.state, 'ACTIVE');
+});
+
+test('HOLD recovery cannot skip its separately approved recovery-pending stage', () => {
+  assert.equal(transition('ACTIVE', 'HOLD', ['integrityOrContinuityFailure']).state, 'HOLD');
+  assert.equal(transition('HOLD', 'ACTIVE', [
+    'exactTupleReconciled', 'anchorContinuityVerified', 'trustVerified',
+    'freshSinkEpoch', 'sinkFencingVerified', 'independentRecoveryApproval',
+    'independentRecoveryPlanApproved', 'recoveryEvidenceManifest'
+  ]).reason, 'HOLD_REQUIRES_RECOVERY_CEREMONY');
+
+  const pending = transition('HOLD', 'RECOVERY_PENDING', [
+    'independentRecoveryPlanApproved', 'recoveryEvidenceManifest'
+  ]);
+  assert.equal(pending.accepted, true);
+  const incomplete = transition('RECOVERY_PENDING', 'ACTIVE', [
+    'exactTupleReconciled', 'anchorContinuityVerified', 'trustVerified',
+    'freshSinkEpoch', 'sinkFencingVerified'
+  ]);
+  assert.equal(incomplete.accepted, false);
+  assert.deepEqual(incomplete.missing, ['independentRecoveryApproval']);
+});
+
+test('retirement cannot be reversed and repeated pure evaluation does not advance state', () => {
+  const retirementGuards = ['retirementAuthorized', 'revocationAnchored', 'finalAuditRecorded'];
+  const retired = transition('ACTIVE', 'RETIRED', retirementGuards);
+  assert.equal(retired.accepted, true);
+  assert.equal(retired.state, 'RETIRED');
+  assert.equal(transition('RETIRED', 'ACTIVE', retirementGuards).reason, 'RETIRED_TERMINAL');
+
+  const inputGuards = ['restoreOrFailoverDetected'];
+  const first = transition('ACTIVE', 'QUARANTINED', inputGuards);
+  const second = transition('ACTIVE', 'QUARANTINED', inputGuards);
+  assert.deepEqual(first, second);
+  assert.deepEqual(inputGuards, ['restoreOrFailoverDetected']);
+  assert.equal(Object.isFrozen(first), true);
+});
+
 test('transition rules and state catalog are immutable exports', () => {
   assert.equal(Object.isFrozen(RULES), true);
   assert.equal(Object.isFrozen(STATES), true);
