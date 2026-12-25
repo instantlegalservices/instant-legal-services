@@ -13,6 +13,7 @@ const NOW = '2026-12-25T00:00:00Z';
 const CONTEXT = Object.freeze({
   now: NOW,
   expectedIssuer: 'ils-test-issuer',
+  expectedSubject: 'runtime:worker:unit-01',
   expectedAudience: 'ils-aes-worker',
   expectedEnvironment: 'isolated-test'
 });
@@ -79,6 +80,17 @@ test('wrong issuer, audience and environment are denied', () => {
     assert.equal(verifyWorkloadCredential(f.source, context, f.keyRegistry).reason,
       'WORKLOAD_CREDENTIAL_SCOPE_MISMATCH');
   }
+});
+
+
+test('wrong workload subject is denied even with valid signature and shared audience', () => {
+  const f = fixture();
+  const source = createSyntheticSignedWorkloadCredential({
+    ...f.payload,
+    subject: 'runtime:worker:other-tenant'
+  }, 'workload-key-01', f.pair.privateKey);
+  assert.equal(verifyWorkloadCredential(source, CONTEXT, f.keyRegistry).reason,
+    'WORKLOAD_CREDENTIAL_SCOPE_MISMATCH');
 });
 
 test('expired, future-issued, not-yet-valid, inverted and overlong credentials are denied', () => {
