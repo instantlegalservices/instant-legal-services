@@ -84,6 +84,26 @@ test('crash evidence rejects missing, mistyped and unexpected stage fields', () 
     'HOLD_INVALID_EVIDENCE');
 });
 
+test('crash evidence rejects missing, extra and non-boolean fields', () => {
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: true,
+    requestDigestMatches: true,
+    ignored: false
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: 'true',
+    requestDigestMatches: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+    witnessResponseAuthenticated: true,
+    witnessCheckpointMatchesIntent: true,
+    requestDigestMatches: 1
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+});
+
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
   assert.equal(decideCrashRecovery('UNKNOWN', {}).decision, 'HOLD_INVALID_STAGE');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', null).decision, 'HOLD_INVALID_EVIDENCE');
