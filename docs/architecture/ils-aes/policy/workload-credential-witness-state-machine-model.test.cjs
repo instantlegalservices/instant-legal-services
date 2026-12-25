@@ -62,6 +62,37 @@ test('unknown states, malformed guard lists, unknown and duplicate guards are re
     ['restoreOrFailoverDetected', 'restoreOrFailoverDetected']).reason, 'GUARDS_DUPLICATE');
 });
 
+test('proxy, accessor, sparse, subclass and extended guard arrays are rejected safely', () => {
+  let trapCalled = false;
+  const proxy = new Proxy(['restoreOrFailoverDetected'], {
+    get() { trapCalled = true; throw new Error('proxy trap'); },
+    ownKeys() { trapCalled = true; throw new Error('proxy trap'); }
+  });
+  assert.equal(transition('ACTIVE', 'QUARANTINED', proxy).reason, 'GUARDS_INVALID');
+  assert.equal(trapCalled, false);
+
+  let getterCalled = false;
+  const accessor = ['restoreOrFailoverDetected'];
+  Object.defineProperty(accessor, '0', {
+    enumerable: true,
+    configurable: true,
+    get() { getterCalled = true; return 'restoreOrFailoverDetected'; }
+  });
+  assert.equal(transition('ACTIVE', 'QUARANTINED', accessor).reason, 'GUARDS_INVALID');
+  assert.equal(getterCalled, false);
+
+  const sparse = new Array(1);
+  assert.equal(transition('ACTIVE', 'QUARANTINED', sparse).reason, 'GUARDS_INVALID');
+
+  class GuardList extends Array {}
+  assert.equal(transition('ACTIVE', 'QUARANTINED',
+    new GuardList('restoreOrFailoverDetected')).reason, 'GUARDS_INVALID');
+
+  const extended = ['restoreOrFailoverDetected'];
+  extended.extra = true;
+  assert.equal(transition('ACTIVE', 'QUARANTINED', extended).reason, 'GUARDS_INVALID');
+});
+
 test('guard failures and invalid requests do not mutate caller-owned inputs', () => {
   const guards = ['restoreOrFailoverDetected'];
   const before = [...guards];
