@@ -48,6 +48,7 @@ function validCounter(value, minimum = 0) {
 
 function validRequest(request) {
   return plainExactRecord(request, REQUEST_FIELDS)
+    && request.messageType === 'WITNESS_ADVANCE'
     && TOKEN_FIELDS.filter((field) => REQUEST_FIELDS.includes(field)).every((field) => validToken(request[field]))
     && validCounter(request.keyGeneration, 1)
     && validCounter(request.predecessorSequence);
