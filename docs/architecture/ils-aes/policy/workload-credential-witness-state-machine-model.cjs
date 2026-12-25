@@ -26,7 +26,7 @@ const RULES = {
   'HOLD>RECOVERY_PENDING': ['independentRecoveryPlanApproved', 'recoveryEvidenceManifest'],
   'RECOVERY_PENDING>ACTIVE': ['exactTupleReconciled', 'anchorContinuityVerified', 'trustVerified', 'freshSinkEpoch', 'sinkFencingVerified', 'independentRecoveryApproval'],
   'ACTIVE>RETIRED': ['retirementAuthorized', 'revocationAnchored', 'finalAuditRecorded']
-});
+};
 
 for (const source of COMMON_HOLD_SOURCES) {
   RULES[source + '>HOLD'] = ['integrityOrContinuityFailure'];
