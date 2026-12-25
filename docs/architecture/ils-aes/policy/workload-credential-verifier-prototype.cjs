@@ -39,8 +39,8 @@ function safeEqualText(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-function credentialSigningBytes(payload) {
-  return Buffer.from(canonicalize({ domain: DOMAIN, payload }), 'utf8');
+function credentialSigningBytes(keyId, payload) {
+  return Buffer.from(canonicalize({ domain: DOMAIN, key_id: keyId, payload }), 'utf8');
 }
 
 function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
@@ -121,7 +121,7 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
     try { publicKey = crypto.createPublicKey(key.public_key_pem); }
     catch { return hold('WORKLOAD_CREDENTIAL_KEY_MALFORMED'); }
     if (publicKey.asymmetricKeyType !== 'ed25519' ||
-        !crypto.verify(null, credentialSigningBytes(payload), publicKey, signature)) {
+        !crypto.verify(null, credentialSigningBytes(envelope.key_id, payload), publicKey, signature)) {
       return hold('WORKLOAD_CREDENTIAL_SIGNATURE_INVALID');
     }
 
@@ -160,7 +160,7 @@ function createSyntheticSignedWorkloadCredential(payload, keyId, privateKeyPem) 
            privateKeyPem.type === 'private' && privateKeyPem.asymmetricKeyType === 'ed25519'))) {
       throw new Error('WORKLOAD_CREDENTIAL_SIGNING_INPUT_INVALID');
     }
-    const signature = crypto.sign(null, credentialSigningBytes(safePayload), privateKeyPem)
+    const signature = crypto.sign(null, credentialSigningBytes(keyId, safePayload), privateKeyPem)
       .toString('base64url');
     return JSON.stringify({
       key_id: keyId,
