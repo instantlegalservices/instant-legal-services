@@ -169,3 +169,55 @@ test('synthetic signer rejects invalid signing input', () => {
   assert.throws(() => createSyntheticSignedWorkloadCredential(null, 'key', f.pair.privateKey),
     /WORKLOAD_CREDENTIAL_SIGNING_INPUT_INVALID/);
 });
+
+
+test('verifier context and registry reject proxies without invoking traps', () => {
+  const f = fixture();
+  let contextTrapCalled = false;
+  const contextProxy = new Proxy(CONTEXT, {
+    ownKeys() { contextTrapCalled = true; throw new Error('context trap'); },
+    getPrototypeOf() { contextTrapCalled = true; throw new Error('context prototype trap'); }
+  });
+  assert.equal(verifyWorkloadCredential(f.source, contextProxy, f.keyRegistry).verified, false);
+  assert.equal(contextTrapCalled, false);
+
+  let registryTrapCalled = false;
+  const registryProxy = new Proxy(f.keyRegistry, {
+    ownKeys() { registryTrapCalled = true; throw new Error('registry trap'); },
+    getPrototypeOf() { registryTrapCalled = true; throw new Error('registry prototype trap'); }
+  });
+  assert.equal(verifyWorkloadCredential(f.source, CONTEXT, registryProxy).verified, false);
+  assert.equal(registryTrapCalled, false);
+});
+
+test('context and registry accessors are rejected without invoking getters', () => {
+  const f = fixture();
+  let contextGetterCalled = false;
+  const context = { ...CONTEXT };
+  Object.defineProperty(context, 'expectedIssuer', {
+    enumerable: true, get() { contextGetterCalled = true; return CONTEXT.expectedIssuer; }
+  });
+  assert.equal(verifyWorkloadCredential(f.source, context, f.keyRegistry).verified, false);
+  assert.equal(contextGetterCalled, false);
+
+  let keyGetterCalled = false;
+  const key = { ...f.keyRegistry['workload-key-01'] };
+  Object.defineProperty(key, 'public_key_pem', {
+    enumerable: true, get() { keyGetterCalled = true; return f.keyRegistry['workload-key-01'].public_key_pem; }
+  });
+  const registry = { 'workload-key-01': key };
+  assert.equal(verifyWorkloadCredential(f.source, CONTEXT, registry).verified, false);
+  assert.equal(keyGetterCalled, false);
+});
+
+test('registry and context with non-plain prototypes or hidden properties are rejected', () => {
+  const f = fixture();
+  const context = Object.assign(Object.create({ inherited: true }), CONTEXT);
+  assert.equal(verifyWorkloadCredential(f.source, context, f.keyRegistry).verified, false);
+
+  const key = { ...f.keyRegistry['workload-key-01'] };
+  Object.defineProperty(key, 'hidden', { value: true, enumerable: false });
+  assert.equal(verifyWorkloadCredential(f.source, CONTEXT, {
+    'workload-key-01': key
+  }).verified, false);
+});
