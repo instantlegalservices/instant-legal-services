@@ -174,6 +174,10 @@ The adjacent files provide a deterministic lifecycle reference model:
 - `workload-credential-witness-state-machine-model.test.cjs`
 - `workload-credential-transition-retry-model.cjs`
 - `workload-credential-transition-retry-model.test.cjs`
+- `workload-credential-crash-recovery-model.cjs`
+- `workload-credential-crash-recovery-model.test.cjs`
+
+The crash-recovery model is a pure decision table for documented interruption points: before intent persistence, after intent persistence but before witness request, unknown witness outcome, authenticated/unauthenticated witness rejection, witness advance before ledger finalization, lost response after ledger finalization, and unproven sink fencing. It only chooses a conservative next decision from supplied evidence flags; it does not observe actual crash state, verify witness proofs, or perform recovery.
 
 The separate retry-binding model accepts an existing intent record (or null) and a request record. It distinguishes a new intent, exact same-ID/same-digest reconciliation, same-ID/different-digest conflict (HOLD), and a different ID attempting to overtake an unresolved intent (blocked). It performs only structural/string equality checks; it does not authenticate IDs or digests, compute canonical digests, persist intents, or prove idempotency in a distributed system.
 
