@@ -29,6 +29,21 @@ function decideCrashRecovery(stage, evidence) {
     }
   }
 
+  const expectedFields = {
+    BEFORE_INTENT: [],
+    INTENT_PERSISTED_BEFORE_WITNESS: [],
+    WITNESS_OUTCOME_UNKNOWN: [],
+    WITNESS_REJECTED: ['authenticatedRejection'],
+    WITNESS_ADVANCED_LEDGER_PENDING: ['witnessCheckpointMatchesIntent'],
+    LEDGER_FINALIZED_RESPONSE_LOST: ['witnessCheckpointMatchesLedger', 'requestDigestMatches'],
+    SINK_FENCING_UNPROVEN: []
+  }[stage];
+  if (keys.length !== expectedFields.length
+      || expectedFields.some((key) => !Object.hasOwn(evidence, key))
+      || expectedFields.some((key) => typeof evidence[key] !== 'boolean')) {
+    return Object.freeze({ decision: 'HOLD_INVALID_EVIDENCE' });
+  }
+
   if (stage === 'BEFORE_INTENT') return Object.freeze({ decision: 'REREAD_CURRENT_STATE' });
   if (stage === 'INTENT_PERSISTED_BEFORE_WITNESS') {
     return Object.freeze({ decision: 'RETRY_SAME_INTENT_ONLY' });
