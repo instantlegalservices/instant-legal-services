@@ -1,6 +1,7 @@
 'use strict';
 
 // Pure crash/retry decision table. No I/O, witness calls, persistence or authorization.
+const { types } = require('node:util');
 const STAGES = Object.freeze([
   'BEFORE_INTENT',
   'INTENT_PERSISTED_BEFORE_WITNESS',
@@ -13,8 +14,8 @@ const STAGES = Object.freeze([
 
 function decideCrashRecovery(stage, evidence) {
   if (!STAGES.includes(stage)) return Object.freeze({ decision: 'HOLD_INVALID_STAGE' });
-  if (evidence === null || typeof evidence !== 'object' || Array.isArray(evidence)
-      || Object.getPrototypeOf(evidence) !== Object.prototype) {
+  if (evidence === null || typeof evidence !== 'object' || types.isProxy(evidence)
+      || Array.isArray(evidence) || Object.getPrototypeOf(evidence) !== Object.prototype) {
     return Object.freeze({ decision: 'HOLD_INVALID_EVIDENCE' });
   }
   const keys = Reflect.ownKeys(evidence);
