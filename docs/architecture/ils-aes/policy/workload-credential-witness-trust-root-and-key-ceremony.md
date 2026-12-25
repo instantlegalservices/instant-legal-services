@@ -77,6 +77,23 @@ A valid signature alone does not establish freshness, linearizability, quorum co
 
 Unknown response, timeout, duplicate response, stale response, mismatched request digest or uncertain commit status means HOLD and reconciliation by the same transition ID. Never retry an uncertain operation with a new ID.
 
+## 4A. Canonical message and digest contract
+
+The protocol must define one versioned canonicalization profile before any signature or request digest is computed. The profile is a security-critical wire contract, not a serializer convenience.
+
+Minimum requirements:
+
+- Use a reviewed, deterministic canonical encoding with a named version and test vectors. A candidate such as JSON Canonicalization Scheme (RFC 8785) may be evaluated, but adoption requires review of its number, Unicode and interoperability constraints; do not silently assume ordinary JSON.stringify output is canonical.
+- Reject duplicate object member names before canonicalization. Reject unsupported values, non-finite numbers, invalid Unicode, ambiguous numeric representations, unexpected fields and unknown critical extensions.
+- Define exact UTF-8 encoding, field types, required/optional semantics, array ordering, integer bounds, timestamp format and normalization rules. Do not normalize identifiers differently at different protocol layers.
+- Bind a fixed protocol domain separator, message type, schema version, environment/tenant scope, intended witness audience, issuer/key lineage, transition ID, expected predecessor, proposed tuple and evidence-manifest digest into the signed bytes.
+- Compute the request digest over the complete canonical request envelope, excluding only the signature field itself. The signature input must include the domain separator and the exact digest/envelope binding; no unsigned security-relevant metadata may influence processing.
+- Bind response signatures to the request digest, transition ID, witness identity, response decision, committed/unresolved state, exact predecessor/result checkpoint, witness term, fencing epoch, response ID and trust-root/key version.
+- Define whether a signature is over canonical envelope bytes or a fixed digest representation; never allow implementations to choose independently. The algorithm identifier and key purpose are inside the authenticated envelope and must be checked against the trusted key record.
+- Keep separate test vectors for semantically equivalent encodings, altered field order, duplicate keys, Unicode edge cases, integer boundaries, omitted/null fields, cross-tenant substitution and cross-protocol replay. Equivalent valid inputs must produce identical canonical bytes; any security-relevant change must change the digest or fail parsing.
+
+A signature over an incomplete payload, a digest computed from a different field set, or a verifier that ignores unknown critical fields is a protocol failure and must produce REJECT/HOLD. No implementation may infer canonicalization from whichever runtime JSON library happens to be installed.
+
 ## 5. Rotation protocol
 
 Trust-root and witness signing-key rotation must be separate, explicit, monotonic transitions.
