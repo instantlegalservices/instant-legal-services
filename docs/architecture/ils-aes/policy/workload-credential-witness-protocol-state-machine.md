@@ -172,8 +172,12 @@ The adjacent files provide a deterministic lifecycle reference model:
 
 - `workload-credential-witness-state-machine-model.cjs`
 - `workload-credential-witness-state-machine-model.test.cjs`
+- `workload-credential-transition-retry-model.cjs`
+- `workload-credential-transition-retry-model.test.cjs`
 
-The model accepts only a current state, target state and explicit guard-name list. It has no I/O, clock, cryptography, persistence, caller identity, witness connection or execution authority. It checks the declared transition graph and guard completeness only.
+The separate retry-binding model accepts an existing intent record (or null) and a request record. It distinguishes a new intent, exact same-ID/same-digest reconciliation, same-ID/different-digest conflict (HOLD), and a different ID attempting to overtake an unresolved intent (blocked). It performs only structural/string equality checks; it does not authenticate IDs or digests, compute canonical digests, persist intents, or prove idempotency in a distributed system.
+
+The lifecycle model accepts only a current state, target state and explicit guard-name list. It has no I/O, clock, cryptography, persistence, caller identity, witness connection or execution authority. It checks the declared transition graph and guard completeness only.
 
 The Node test suite checks every declared edge with missing and complete guards, rejects known-but-unrelated extra guards, checks every unlisted state pair, direct HOLD bypass, terminal RETIRED behaviour, malformed/unknown/duplicate guards, hostile Proxy/accessor/sparse/subclass/extended guard arrays, and immutability of the exported rule catalog. It also exercises interrupted rotation, quarantine recovery, HOLD recovery sequencing and repeated pure evaluation. The model's HOLD edges include BOOTSTRAP_PENDING, BOOTSTRAPPED, ACTIVATING, ACTIVE, TRANSITION_PENDING, ROTATING, QUARANTINED and RECOVERY_PENDING, matching the failure transitions specified above. TRANSITION_PENDING enters HOLD when an unresolved intent cannot be reconciled safely; it must not be treated as ACTIVE or silently abandoned. CI runs this suite as part of the offline synthetic-contract job.
 
