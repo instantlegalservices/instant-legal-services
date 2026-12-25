@@ -9,6 +9,8 @@ const STAGES = Object.freeze([
   'WITNESS_REJECTED',
   'WITNESS_ADVANCED_LEDGER_PENDING',
   'LEDGER_FINALIZED_RESPONSE_LOST',
+  'KEY_ACTIVATION_IN_PROGRESS',
+  'RESTORE_BEFORE_ANCHOR_COMPARISON',
   'SINK_FENCING_UNPROVEN',
   'STALE_COORDINATOR_AFTER_FENCE'
 ]);
@@ -41,6 +43,8 @@ function decideCrashRecovery(stage, evidence) {
     LEDGER_FINALIZED_RESPONSE_LOST: [
       'witnessResponseAuthenticated', 'witnessCheckpointMatchesLedger', 'requestDigestMatches'
     ],
+    KEY_ACTIVATION_IN_PROGRESS: [],
+    RESTORE_BEFORE_ANCHOR_COMPARISON: [],
     SINK_FENCING_UNPROVEN: [],
     STALE_COORDINATOR_AFTER_FENCE: ['coordinatorEpochMatchesCurrent', 'sinkEpochMatchesCurrent']
   }[stage];
@@ -79,6 +83,12 @@ function decideCrashRecovery(stage, evidence) {
       && evidence.requestDigestMatches === true
       ? Object.freeze({ decision: 'RETURN_RECORDED_RESULT' })
       : Object.freeze({ decision: 'HOLD_FINALIZATION_UNPROVEN' });
+  }
+  if (stage === 'KEY_ACTIVATION_IN_PROGRESS') {
+    return Object.freeze({ decision: 'HOLD_ROTATION_IN_PROGRESS' });
+  }
+  if (stage === 'RESTORE_BEFORE_ANCHOR_COMPARISON') {
+    return Object.freeze({ decision: 'QUARANTINE_RESTORE_BEFORE_ANCHOR' });
   }
   if (stage === 'SINK_FENCING_UNPROVEN') {
     return Object.freeze({ decision: 'HOLD_SINK_FENCING_UNPROVEN' });
