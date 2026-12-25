@@ -67,6 +67,49 @@ test('lost response after ledger finalization returns only a matching recorded r
   }).decision, 'RETURN_RECORDED_RESULT');
 });
 
+test('all witness-advance evidence combinations fail closed except the exact three-way match', () => {
+  for (const authenticated of [false, true]) {
+    for (const checkpointMatches of [false, true]) {
+      for (const digestMatches of [false, true]) {
+        const result = decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+          witnessResponseAuthenticated: authenticated,
+          witnessCheckpointMatchesIntent: checkpointMatches,
+          requestDigestMatches: digestMatches
+        });
+        const allMatch = authenticated && checkpointMatches && digestMatches;
+        assert.equal(result.decision, allMatch
+          ? 'FINALIZE_SAME_INTENT_ONLY'
+          : 'HOLD_WITNESS_LEDGER_DIVERGENCE');
+      }
+    }
+  }
+});
+
+test('all finalized-response evidence combinations return only on exact three-way match', () => {
+  for (const authenticated of [false, true]) {
+    for (const checkpointMatches of [false, true]) {
+      for (const digestMatches of [false, true]) {
+        const result = decideCrashRecovery('LEDGER_FINALIZED_RESPONSE_LOST', {
+          witnessResponseAuthenticated: authenticated,
+          witnessCheckpointMatchesLedger: checkpointMatches,
+          requestDigestMatches: digestMatches
+        });
+        const allMatch = authenticated && checkpointMatches && digestMatches;
+        assert.equal(result.decision, allMatch
+          ? 'RETURN_RECORDED_RESULT'
+          : 'HOLD_FINALIZATION_UNPROVEN');
+      }
+    }
+  }
+});
+
+test('a lost or unknown witness response is queried by the same intent, never retried as new', () => {
+  assert.deepEqual(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}),
+    { decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
+  assert.notEqual(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {}).decision,
+    'RETRY_AS_NEW_INTENT');
+});
+
 test('crash evidence rejects missing, mistyped and unexpected stage fields', () => {
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', {}).decision, 'HOLD_INVALID_EVIDENCE');
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', { authenticatedRejection: 'true' }).decision,
