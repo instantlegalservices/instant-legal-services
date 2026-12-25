@@ -26,7 +26,7 @@ test('every documented crash stage has a fail-closed decision', () => {
 
 test('witness rejection is recorded only when authenticated', () => {
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', {}).decision,
-    'HOLD_UNAUTHENTICATED_REJECTION');
+    'HOLD_INVALID_EVIDENCE');
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
     authenticatedRejection: true, requestDigestMatches: false
   }).decision, 'HOLD_UNAUTHENTICATED_REJECTION');
@@ -37,7 +37,7 @@ test('witness rejection is recorded only when authenticated', () => {
 
 test('witness advance with pending ledger finalizes only on exact checkpoint match', () => {
   assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {}).decision,
-    'HOLD_WITNESS_LEDGER_DIVERGENCE');
+    'HOLD_INVALID_EVIDENCE');
   assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
     witnessResponseAuthenticated: true,
     witnessCheckpointMatchesIntent: true,
