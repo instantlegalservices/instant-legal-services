@@ -166,7 +166,20 @@ Before promotion, implement a pure reference model and exhaustive transition tes
 
 A single-process model proves only deterministic transition logic. It cannot prove independent witness durability, consensus safety, trusted time, key custody, distributed serialization or sink-side fencing.
 
-## 10. Release gate
+## 10. Pure reference model and test boundary
+
+The adjacent files provide a deterministic lifecycle reference model:
+
+- `workload-credential-witness-state-machine-model.cjs`
+- `workload-credential-witness-state-machine-model.test.cjs`
+
+The model accepts only a current state, target state and explicit guard-name list. It has no I/O, clock, cryptography, persistence, caller identity, witness connection or execution authority. It checks the declared transition graph and guard completeness only.
+
+The Node test suite checks every declared edge with missing and complete guards, every unlisted state pair, direct HOLD bypass, terminal RETIRED behaviour, malformed/unknown/duplicate guards and immutability of the exported rule catalog. CI runs this suite as part of the offline synthetic-contract job.
+
+A passing pure-model test proves only deterministic graph/guard behaviour. It does not prove that supplied guard names correspond to real authenticated evidence, that a transition was durably committed, or that distributed authorities and protected sinks enforce the state. Callers must never pass arbitrary strings and treat model acceptance as authorization.
+
+## 11. Release gate
 
 G1 remains HOLD until a real authenticated independent witness, independent anti-rollback anchor, complete authenticated event archive, reviewed key ceremony, cross-process consume/revoke serialization, sink-side fencing, restore/failover fault-injection evidence and independent security review pass.
 
