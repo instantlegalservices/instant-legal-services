@@ -188,7 +188,9 @@ The Node test suite checks every declared edge with missing and complete guards,
 
 The required real distributed acceptance scenarios and evidence bundle are specified in `workload-credential-distributed-fault-injection-plan.md`. Its DF-01 through DF-15 scenarios remain OPEN until executed against a reviewed, genuinely independent witness and protected sink; the plan itself is not execution evidence.
 
-A passing pure-model test proves only deterministic graph/guard behaviour. It does not prove that supplied guard names correspond to real authenticated evidence, that a transition was durably committed, or that distributed authorities and protected sinks enforce the state. Callers must never pass arbitrary strings and treat model acceptance as authorization.
+A cross-model conformance test now checks that retry conflicts feed a HOLD decision, interrupted key activation maps to HOLD, restore-before-anchor-comparison maps to QUARANTINED, unproven sink fencing maps to HOLD, and matching caller-supplied epoch flags still require a commit-time sink check. This verifies only the consistency of pure decision outputs and their intended lifecycle mapping; it does not integrate a runtime controller or supply authenticated evidence.
+
+A passing pure-model test proves only deterministic graph/guard behaviour. It does not prove that supplied guard names or evidence flags correspond to real authenticated evidence, that a transition was durably committed, or that distributed authorities and protected sinks enforce the state. Callers must never pass arbitrary strings or booleans and treat model acceptance as authorization.
 
 ## 11. Release gate
 
