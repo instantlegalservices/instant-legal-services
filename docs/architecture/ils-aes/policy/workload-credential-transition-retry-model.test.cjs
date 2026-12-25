@@ -63,6 +63,34 @@ test('unknown extra fields in request or stored intent are rejected', () => {
   ), { decision: 'HOLD_INVALID_STORED_INTENT' });
 });
 
+test('symbol, non-enumerable, null-prototype, array and proxy records fail closed', () => {
+  const symbolRequest = { transitionId: 't-1', requestDigest: 'd-1' };
+  symbolRequest[Symbol('extra')] = 'unexpected';
+  assert.deepEqual(decideRetry(null, symbolRequest),
+    { decision: 'REJECT_INVALID_REQUEST' });
+
+  const hiddenRequest = { transitionId: 't-1', requestDigest: 'd-1' };
+  Object.defineProperty(hiddenRequest, 'hidden', { value: true, enumerable: false });
+  assert.deepEqual(decideRetry(null, hiddenRequest),
+    { decision: 'REJECT_INVALID_REQUEST' });
+
+  const nullPrototype = Object.assign(Object.create(null), {
+    transitionId: 't-1', requestDigest: 'd-1'
+  });
+  assert.deepEqual(decideRetry(null, nullPrototype),
+    { decision: 'REJECT_INVALID_REQUEST' });
+
+  assert.deepEqual(decideRetry(null, ['t-1', 'd-1']),
+    { decision: 'REJECT_INVALID_REQUEST' });
+
+  const proxyStored = new Proxy({ transitionId: 't-1', requestDigest: 'd-1' }, {
+    getPrototypeOf() { throw new Error('stored proxy trap'); }
+  });
+  assert.deepEqual(decideRetry(proxyStored,
+    { transitionId: 't-1', requestDigest: 'd-1' }),
+  { decision: 'HOLD_INVALID_STORED_INTENT' });
+});
+
 test('malformed stored intent fails closed', () => {
   assert.deepEqual(decideRetry({ transitionId: 't-1', requestDigest: '' },
     { transitionId: 't-1', requestDigest: 'd-1' }),
