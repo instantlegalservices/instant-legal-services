@@ -152,3 +152,12 @@ Two pure models and their tests have since been added:
 Both test files are now included in the offline Node test command in the ILS-AES workflow. Their CI status must be checked against the exact current PR head; the source commits alone are not a PASS.
 
 These additions improve structural coverage for REP binding and CHK monotonic tuple shape. They do not close any SIG cryptographic vector, trusted-time vector, real quorum/restore vector or commit-sink fencing vector. All infrastructure-required gates remain OPEN.
+
+
+## 9. Follow-up structural conformance and hardening
+
+The response-envelope model now requires a committed response to advance checkpoint sequence by exactly one (with safe-integer overflow rejection), checkpoint ID and checkpoint hash. Rejected responses must preserve the predecessor tuple.
+
+Added `workload-credential-witness-structural-cross-model.test.cjs` to connect retry binding, response-envelope shape, monotonic tuple comparison and crash-recovery decisions. It deliberately demonstrates that a structurally matching response and monotonic candidate still cannot satisfy the crash model's authenticated-witness requirement; without real authentication, recovery remains HOLD. Retry digest conflicts likewise remain HOLD even if a separate envelope is structurally well-formed.
+
+The cross-model suite is included in the offline CI workflow. This is still model-level conformance only; no cryptographic or distributed gate is closed.
