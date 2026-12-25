@@ -43,6 +43,9 @@ Requirements:
 - Key status transitions are explicit and monotonic. Revoked/retired keys cannot return to active under the same lineage/generation. Re-enrolment requires a new key identity and independently reviewed lineage transition.
 - Witness compare-and-advance is authenticated, scoped, linearizable and idempotent by stable transition ID plus request digest. Reusing an ID with different content is rejected.
 - The witness response binds its identity, checkpoint tuple, term/epoch, request digest and a unique response/checkpoint identity. Authentication and anti-replay verification are mandatory.
+- Request and response bytes use the single reviewed, versioned canonicalization and domain-separation profile in `workload-credential-witness-trust-root-and-key-ceremony.md`. Ordinary JSON serialization, partial-field signing or caller-selected canonicalization is not acceptable.
+- The verifier checks exact audience, operation, tenant/issuer/key lineage, predecessor checkpoint, transition ID, request digest, response ID, signing-key purpose/status and trust-root version. A valid signature with any mismatch is rejected.
+- Anti-replay state is durable and scoped to the witness identity and protocol domain. Duplicate exact responses may be reconciled idempotently by the same transition ID; a response for another request, predecessor, audience, scope or protocol version cannot be reused. Expired/revoked signing keys and stale response/checkpoint identities are rejected even when the signature cryptographically verifies.
 - A successful database write alone is not evidence that the witness advanced. A witness acknowledgement alone is not proof that the ledger commit completed.
 
 ## 4. Consume and revoke protocol
