@@ -141,3 +141,14 @@ Pure JavaScript models cannot close: raw-byte canonicalizer/parser tests; real s
 Current suites provide meaningful structural coverage for retry binding, crash decisions, lifecycle transitions and restored-vs-witness tuple comparison. They do not provide cryptographic witness acceptance tests. The negative vectors remain specifications, not executed tests. Most canonicalization, signature, audience, trusted-time, quorum, anti-rollback and commit-sink properties remain OPEN or INFRA-REQUIRED.
 
 G1 remains HOLD. This matrix authorizes no production implementation, credential/key creation, provider selection, migration, merge or autonomous protected action.
+
+## 8. Structural models added after this audit
+
+Two pure models and their tests have since been added:
+
+- `workload-credential-response-envelope-model.cjs`: checks exact request/response field sets, required primitive types, request/response context equality, explicit decision/outcome consistency, checkpoint sequence shape and rejection non-advancement. It returns explicitly structural outcomes only; it does not canonicalize bytes, compute digests, verify signatures, validate key trust, or prove the witness committed anything.
+- `workload-credential-monotonic-tuple-model.cjs`: compares issuer/key lineage and five separate non-decreasing dimensions (key generation, revocation epoch, JTI sequence, witness term and fencing epoch). It rejects rollback, same-counter checkpoint equivocation and checkpoint identity/hash reuse on a proposed advance. It does not authenticate either tuple or prove an independent anchor.
+
+Both test files are now included in the offline Node test command in the ILS-AES workflow. Their CI status must be checked against the exact current PR head; the source commits alone are not a PASS.
+
+These additions improve structural coverage for REP binding and CHK monotonic tuple shape. They do not close any SIG cryptographic vector, trusted-time vector, real quorum/restore vector or commit-sink fencing vector. All infrastructure-required gates remain OPEN.
