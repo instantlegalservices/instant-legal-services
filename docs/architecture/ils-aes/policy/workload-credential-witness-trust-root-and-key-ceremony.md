@@ -4,6 +4,7 @@ Status: DESIGN / SECURITY REVIEW CONTRACT ONLY — NOT IMPLEMENTED, NOT DEPLOYED
 
 Related:
 - `workload-credential-independent-witness-acceptance-contract.md`
+- `workload-credential-witness-protocol-state-machine.md`
 - `witness-integrity-quorum-and-lease-time-threat-model.md`
 - `durable-witness-and-failover-fencing-protocol.md`
 - `workload-credential-recovery-gate.md`
