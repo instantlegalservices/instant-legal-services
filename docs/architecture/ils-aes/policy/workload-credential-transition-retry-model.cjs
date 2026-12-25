@@ -15,6 +15,12 @@ function plainDataRecord(value) {
   return true;
 }
 
+function hasExactFields(value, expected) {
+  const keys = Reflect.ownKeys(value);
+  return keys.length === expected.length
+    && expected.every((key) => Object.hasOwn(value, key));
+}
+
 function validToken(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 256
     && value.trim() === value;
@@ -22,6 +28,7 @@ function validToken(value) {
 
 function decideRetry(existingIntent, request) {
   if (!plainDataRecord(request)
+      || !hasExactFields(request, ['transitionId', 'requestDigest'])
       || !validToken(request.transitionId)
       || !validToken(request.requestDigest)) {
     return Object.freeze({ decision: 'REJECT_INVALID_REQUEST' });
@@ -31,6 +38,7 @@ function decideRetry(existingIntent, request) {
     return Object.freeze({ decision: 'PREPARE_NEW_INTENT' });
   }
   if (!plainDataRecord(existingIntent)
+      || !hasExactFields(existingIntent, ['transitionId', 'requestDigest'])
       || !validToken(existingIntent.transitionId)
       || !validToken(existingIntent.requestDigest)) {
     return Object.freeze({ decision: 'HOLD_INVALID_STORED_INTENT' });
