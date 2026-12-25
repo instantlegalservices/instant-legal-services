@@ -1,0 +1,78 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { STATES, RULES, transition } = require('./workload-credential-witness-state-machine-model.cjs');
+
+test('every declared transition rejects missing guards and accepts its complete guard set', () => {
+  for (const [edge, guards] of Object.entries(RULES)) {
+    const [from, to] = edge.split('>');
+    const missing = transition(from, to, []);
+    assert.equal(missing.accepted, false, edge);
+    assert.equal(missing.state, from, edge);
+    assert.equal(missing.reason, 'GUARD_MISSING', edge);
+    assert.deepEqual(missing.missing, guards, edge);
+
+    const accepted = transition(from, to, [...guards]);
+    assert.deepEqual(accepted, {
+      accepted: true,
+      state: to,
+      reason: 'TRANSITION_ACCEPTED'
+    }, edge);
+  }
+});
+
+test('every unlisted state pair is rejected, including direct activation and HOLD bypass', () => {
+  for (const from of STATES) {
+    for (const to of STATES) {
+      const edge = from + '>' + to;
+      if (Object.hasOwn(RULES, edge)) continue;
+      const result = transition(from, to, []);
+      assert.equal(result.accepted, false, edge);
+      assert.equal(result.state, null, edge);
+      assert.equal(result.reason, from === 'RETIRED'
+        ? 'RETIRED_TERMINAL'
+        : from === 'HOLD'
+          ? 'HOLD_REQUIRES_RECOVERY_CEREMONY'
+          : 'TRANSITION_NOT_ALLOWED', edge);
+    }
+  }
+});
+
+test('HOLD cannot return directly to ACTIVE or be cleared with generic guards', () => {
+  assert.equal(transition('HOLD', 'ACTIVE', ['integrityOrContinuityFailure']).reason,
+    'HOLD_REQUIRES_RECOVERY_CEREMONY');
+  assert.equal(transition('HOLD', 'RECOVERY_PENDING', ['independentRecoveryPlanApproved']).reason,
+    'GUARD_MISSING');
+});
+
+test('RETIRED is terminal even if caller supplies every known guard', () => {
+  const allGuards = [...new Set(Object.values(RULES).flat())];
+  assert.equal(transition('RETIRED', 'ACTIVE', allGuards).reason, 'RETIRED_TERMINAL');
+  assert.equal(transition('RETIRED', 'RETIRED', allGuards).reason, 'RETIRED_TERMINAL');
+});
+
+test('unknown states, malformed guard lists, unknown and duplicate guards are rejected', () => {
+  assert.equal(transition('UNKNOWN', 'ACTIVE', []).reason, 'STATE_INVALID');
+  assert.equal(transition('ACTIVE', 'UNKNOWN', []).reason, 'STATE_INVALID');
+  assert.equal(transition('ACTIVE', 'QUARANTINED', null).reason, 'GUARDS_INVALID');
+  assert.equal(transition('ACTIVE', 'QUARANTINED', ['restoreOrFailoverDetected', 'not-a-guard']).reason,
+    'GUARDS_INVALID');
+  assert.equal(transition('ACTIVE', 'QUARANTINED',
+    ['restoreOrFailoverDetected', 'restoreOrFailoverDetected']).reason, 'GUARDS_DUPLICATE');
+});
+
+test('guard failures and invalid requests do not mutate caller-owned inputs', () => {
+  const guards = ['restoreOrFailoverDetected'];
+  const before = [...guards];
+  const result = transition('ACTIVE', 'QUARANTINED', guards);
+  assert.equal(result.accepted, true);
+  assert.deepEqual(guards, before);
+  assert.equal(Object.isFrozen(result), true);
+});
+
+test('transition rules and state catalog are immutable exports', () => {
+  assert.equal(Object.isFrozen(RULES), true);
+  assert.equal(Object.isFrozen(STATES), true);
+  assert.throws(() => { RULES['HOLD>ACTIVE'] = []; }, TypeError);
+});
