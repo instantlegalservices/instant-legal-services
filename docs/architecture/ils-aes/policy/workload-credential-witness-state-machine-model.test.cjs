@@ -114,6 +114,22 @@ test('guard failures and invalid requests do not mutate caller-owned inputs', ()
   assert.equal(Object.isFrozen(result), true);
 });
 
+test('unresolved transition enters HOLD when exact reconciliation is impossible', () => {
+  const pending = transition('ACTIVE', 'TRANSITION_PENDING', [
+    'authenticatedTransition', 'immutableIntentPersisted', 'expectedPredecessorVerified'
+  ]);
+  assert.equal(pending.accepted, true);
+  assert.equal(pending.state, 'TRANSITION_PENDING');
+
+  const held = transition('TRANSITION_PENDING', 'HOLD', ['integrityOrContinuityFailure']);
+  assert.equal(held.accepted, true);
+  assert.equal(held.state, 'HOLD');
+
+  assert.equal(transition('TRANSITION_PENDING', 'ACTIVE', [
+    'sameIntentReconciled', 'witnessLedgerAgree', 'transitionFinalized', 'noUnresolvedIntent'
+  ]).accepted, true);
+});
+
 test('interrupted rotation cannot activate without the complete successor ceremony', () => {
   const started = transition('ACTIVE', 'ROTATING',
     ['rotationApproved', 'rotationIntentPersisted', 'predecessorAnchored']);
