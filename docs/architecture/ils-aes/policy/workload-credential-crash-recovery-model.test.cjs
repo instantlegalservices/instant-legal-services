@@ -220,6 +220,23 @@ test('unknown witness outcome is queried only after the original intent binding 
   assert.notEqual(decideRetry(storedIntent, conflictingRetry).decision, 'RECONCILE_SAME_INTENT');
 });
 
+test('retry binding result controls whether unknown-outcome witness query is eligible', () => {
+  const stored = { transitionId: 't-9', requestDigest: 'digest-9' };
+  const exact = { transitionId: 't-9', requestDigest: 'digest-9' };
+  const changedDigest = { transitionId: 't-9', requestDigest: 'digest-10' };
+  const differentId = { transitionId: 't-10', requestDigest: 'digest-10' };
+
+  for (const request of [exact, changedDigest, differentId]) {
+    const binding = decideRetry(stored, request);
+    const result = decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', {
+      sameIntentBindingVerified: binding.decision === 'RECONCILE_SAME_INTENT'
+    });
+    assert.equal(result.decision, request === exact
+      ? 'QUERY_WITNESS_BY_SAME_INTENT_ID'
+      : 'HOLD_INTENT_BINDING_UNPROVEN');
+  }
+});
+
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
   assert.equal(decideCrashRecovery('UNKNOWN', {}).decision, 'HOLD_INVALID_STAGE');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', null).decision, 'HOLD_INVALID_EVIDENCE');
