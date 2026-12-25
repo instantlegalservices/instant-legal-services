@@ -48,6 +48,23 @@ test('lost response after ledger finalization returns only a matching recorded r
   }).decision, 'RETURN_RECORDED_RESULT');
 });
 
+test('crash evidence rejects missing, mistyped and unexpected stage fields', () => {
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {}).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', { authenticatedRejection: 'true' }).decision,
+    'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: true, extra: false
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+    witnessCheckpointMatchesIntent: true, requestDigestMatches: true
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('LEDGER_FINALIZED_RESPONSE_LOST', {
+    witnessCheckpointMatchesLedger: true, requestDigestMatches: true, staleEpoch: false
+  }).decision, 'HOLD_INVALID_EVIDENCE');
+  assert.equal(decideCrashRecovery('BEFORE_INTENT', { unexpected: true }).decision,
+    'HOLD_INVALID_EVIDENCE');
+});
+
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
   assert.equal(decideCrashRecovery('UNKNOWN', {}).decision, 'HOLD_INVALID_STAGE');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', null).decision, 'HOLD_INVALID_EVIDENCE');
