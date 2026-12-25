@@ -53,9 +53,9 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
     }
 
     const ctx = parseJsonNoDuplicateKeys(canonicalize(context));
-    if (!exactKeys(ctx, ['now', 'expectedIssuer', 'expectedAudience', 'expectedEnvironment']) ||
+    if (!exactKeys(ctx, ['now', 'expectedIssuer', 'expectedSubject', 'expectedAudience', 'expectedEnvironment']) ||
         !strictUtc(ctx.now) ||
-        !['expectedIssuer', 'expectedAudience', 'expectedEnvironment'].every(k =>
+        !['expectedIssuer', 'expectedSubject', 'expectedAudience', 'expectedEnvironment'].every(k =>
           typeof ctx[k] === 'string' && ctx[k].length > 0 && ctx[k].length <= 256)) {
       return hold('WORKLOAD_CREDENTIAL_CONTEXT_INVALID');
     }
@@ -84,6 +84,7 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
     const notBeforeMs = Date.parse(payload.not_before);
     const expiresMs = Date.parse(payload.expires_at);
     if (payload.issuer !== ctx.expectedIssuer ||
+        !safeEqualText(payload.subject, ctx.expectedSubject) ||
         !safeEqualText(payload.audience, ctx.expectedAudience) ||
         payload.environment !== ctx.expectedEnvironment) {
       return hold('WORKLOAD_CREDENTIAL_SCOPE_MISMATCH');
