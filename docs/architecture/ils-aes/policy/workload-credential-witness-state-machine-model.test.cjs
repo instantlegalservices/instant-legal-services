@@ -74,5 +74,7 @@ test('guard failures and invalid requests do not mutate caller-owned inputs', ()
 test('transition rules and state catalog are immutable exports', () => {
   assert.equal(Object.isFrozen(RULES), true);
   assert.equal(Object.isFrozen(STATES), true);
+  for (const guards of Object.values(RULES)) assert.equal(Object.isFrozen(guards), true);
   assert.throws(() => { RULES['HOLD>ACTIVE'] = []; }, TypeError);
+  assert.throws(() => { RULES['ACTIVE>QUARANTINED'].push('bypass'); }, TypeError);
 });
