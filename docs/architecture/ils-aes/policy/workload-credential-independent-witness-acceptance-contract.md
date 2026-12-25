@@ -7,6 +7,7 @@ Related:
 - `workload-credential-recovery-gate.md`
 - `durable-witness-and-failover-fencing-protocol.md`
 - `witness-integrity-quorum-and-lease-time-threat-model.md`
+- `workload-credential-witness-trust-root-and-key-ceremony.md`
 
 ## 1. Scope and non-claims
 
