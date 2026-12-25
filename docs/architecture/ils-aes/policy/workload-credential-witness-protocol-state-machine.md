@@ -175,7 +175,7 @@ The adjacent files provide a deterministic lifecycle reference model:
 
 The model accepts only a current state, target state and explicit guard-name list. It has no I/O, clock, cryptography, persistence, caller identity, witness connection or execution authority. It checks the declared transition graph and guard completeness only.
 
-The Node test suite checks every declared edge with missing and complete guards, every unlisted state pair, direct HOLD bypass, terminal RETIRED behaviour, malformed/unknown/duplicate guards and immutability of the exported rule catalog. CI runs this suite as part of the offline synthetic-contract job.
+The Node test suite checks every declared edge with missing and complete guards, every unlisted state pair, direct HOLD bypass, terminal RETIRED behaviour, malformed/unknown/duplicate guards, hostile Proxy/accessor/sparse/subclass/extended guard arrays, and immutability of the exported rule catalog. CI runs this suite as part of the offline synthetic-contract job.
 
 A passing pure-model test proves only deterministic graph/guard behaviour. It does not prove that supplied guard names correspond to real authenticated evidence, that a transition was durably committed, or that distributed authorities and protected sinks enforce the state. Callers must never pass arbitrary strings and treat model acceptance as authorization.
 
