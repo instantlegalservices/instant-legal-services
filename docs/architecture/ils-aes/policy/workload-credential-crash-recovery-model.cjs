@@ -32,8 +32,8 @@ function decideCrashRecovery(stage, evidence) {
 
   const expectedFields = {
     BEFORE_INTENT: [],
-    INTENT_PERSISTED_BEFORE_WITNESS: [],
-    WITNESS_OUTCOME_UNKNOWN: [],
+    INTENT_PERSISTED_BEFORE_WITNESS: ['sameIntentBindingVerified'],
+    WITNESS_OUTCOME_UNKNOWN: ['sameIntentBindingVerified'],
     WITNESS_REJECTED: ['authenticatedRejection', 'requestDigestMatches'],
     WITNESS_ADVANCED_LEDGER_PENDING: [
       'witnessResponseAuthenticated', 'witnessCheckpointMatchesIntent', 'requestDigestMatches'
@@ -52,10 +52,14 @@ function decideCrashRecovery(stage, evidence) {
 
   if (stage === 'BEFORE_INTENT') return Object.freeze({ decision: 'REREAD_CURRENT_STATE' });
   if (stage === 'INTENT_PERSISTED_BEFORE_WITNESS') {
-    return Object.freeze({ decision: 'RETRY_SAME_INTENT_ONLY' });
+    return evidence.sameIntentBindingVerified === true
+      ? Object.freeze({ decision: 'RETRY_SAME_INTENT_ONLY' })
+      : Object.freeze({ decision: 'HOLD_INTENT_BINDING_UNPROVEN' });
   }
   if (stage === 'WITNESS_OUTCOME_UNKNOWN') {
-    return Object.freeze({ decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' });
+    return evidence.sameIntentBindingVerified === true
+      ? Object.freeze({ decision: 'QUERY_WITNESS_BY_SAME_INTENT_ID' })
+      : Object.freeze({ decision: 'HOLD_INTENT_BINDING_UNPROVEN' });
   }
   if (stage === 'WITNESS_REJECTED') {
     return evidence.authenticatedRejection === true && evidence.requestDigestMatches === true
