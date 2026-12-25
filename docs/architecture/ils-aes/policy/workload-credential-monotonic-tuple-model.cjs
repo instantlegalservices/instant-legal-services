@@ -45,10 +45,6 @@ function compareMonotonicTuple(previous, candidate) {
       ? Object.freeze({ decision: 'TUPLE_UNCHANGED' })
       : Object.freeze({ decision: 'HOLD_CHECKPOINT_EQUIVOCATION' });
   }
-  if (candidate.jtiSequence === previous.jtiSequence
-      && candidate.checkpointHash !== previous.checkpointHash) {
-    return Object.freeze({ decision: 'HOLD_CHECKPOINT_EQUIVOCATION' });
-  }
   if (candidate.checkpointId === previous.checkpointId
       || candidate.checkpointHash === previous.checkpointHash) {
     return Object.freeze({ decision: 'HOLD_CHECKPOINT_NOT_ADVANCED' });
