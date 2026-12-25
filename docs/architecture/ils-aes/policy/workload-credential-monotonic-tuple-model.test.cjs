@@ -48,10 +48,19 @@ test('rollback in any one independent dimension is held', () => {
   }
 });
 
-test('same JTI sequence with changed hash is equivocation', () => {
-  assert.equal(compareMonotonicTuple(base, next({
+test('a non-JTI dimension may advance with a new checkpoint hash', () => {
+  const result = compareMonotonicTuple(base, next({
     witnessTerm: 4, checkpointId: 'checkpoint-9', checkpointHash: 'b'.repeat(64)
-  })).decision, 'HOLD_CHECKPOINT_EQUIVOCATION');
+  }));
+  assert.equal(result.decision, 'MONOTONIC_ADVANCE_CANDIDATE');
+  assert.deepEqual(result.advancedDimensions, ['witnessTerm']);
+});
+
+test('same counters with a changed checkpoint identity or hash is equivocation', () => {
+  assert.equal(compareMonotonicTuple(base, next({ checkpointHash: 'b'.repeat(64) })).decision,
+    'HOLD_CHECKPOINT_EQUIVOCATION');
+  assert.equal(compareMonotonicTuple(base, next({ checkpointId: 'checkpoint-other' })).decision,
+    'HOLD_CHECKPOINT_EQUIVOCATION');
 });
 
 test('advance cannot reuse checkpoint ID or hash', () => {
