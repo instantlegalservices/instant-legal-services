@@ -240,3 +240,18 @@ test('registry and context with non-plain prototypes or hidden properties are re
     'workload-key-01': key
   }).verified, false);
 });
+
+
+test('credential key identifier is cryptographically bound and cannot be replaced by an alias', () => {
+  const f = fixture();
+  const envelope = JSON.parse(f.source);
+  const alias = 'workload-key-alias-02';
+  const registry = {
+    ...f.keyRegistry,
+    [alias]: { ...f.keyRegistry['workload-key-01'] }
+  };
+  envelope.key_id = alias;
+  const result = verifyWorkloadCredential(JSON.stringify(envelope), CONTEXT, registry);
+  assert.equal(result.verified, false);
+  assert.equal(result.reason, 'WORKLOAD_CREDENTIAL_SIGNATURE_INVALID');
+});
