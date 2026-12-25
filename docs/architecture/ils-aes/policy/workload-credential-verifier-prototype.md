@@ -8,7 +8,7 @@ Status: SYNTHETIC CRYPTOGRAPHIC TEST PRIMITIVE — NOT A TRUST AUTHORITY, NOT DE
 - accepts one exact envelope shape and one exact claim set;
 - rejects duplicate JSON keys, unknown fields, malformed encodings and oversized input;
 - fixes the signature algorithm to Ed25519 and domain-separates signed bytes with `ILS-AES-WORKLOAD-CREDENTIAL-V1`;
-- binds issuer, audience and environment to explicit verifier context;
+- binds issuer, exact workload subject, audience and environment to explicit verifier context;
 - enforces strict UTC issued-at, not-before and expiry checks, including a five-minute maximum credential lifetime;
 - checks key purpose, algorithm, status, activation/expiry and exact monotonic key-status generation in the supplied registry;
 - verifies a 64-byte Ed25519 signature and returns an opaque process-local branded result;
