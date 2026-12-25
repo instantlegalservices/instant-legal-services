@@ -147,6 +147,25 @@ test('crash evidence rejects missing, extra and non-boolean fields', () => {
   }).decision, 'HOLD_INVALID_EVIDENCE');
 });
 
+test('stale coordinator is rejected after a newer fencing epoch', () => {
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: false,
+    sinkEpochMatchesCurrent: true
+  }).decision, 'REJECT_STALE_COORDINATOR');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true,
+    sinkEpochMatchesCurrent: false
+  }).decision, 'REJECT_STALE_COORDINATOR');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: false,
+    sinkEpochMatchesCurrent: false
+  }).decision, 'REJECT_STALE_COORDINATOR');
+  assert.equal(decideCrashRecovery('STALE_COORDINATOR_AFTER_FENCE', {
+    coordinatorEpochMatchesCurrent: true,
+    sinkEpochMatchesCurrent: true
+  }).decision, 'REQUIRE_COMMIT_TIME_SINK_CHECK');
+});
+
 test('unknown stage and malformed/accessor evidence fail closed without getter execution', () => {
   assert.equal(decideCrashRecovery('UNKNOWN', {}).decision, 'HOLD_INVALID_STAGE');
   assert.equal(decideCrashRecovery('WITNESS_OUTCOME_UNKNOWN', null).decision, 'HOLD_INVALID_EVIDENCE');
