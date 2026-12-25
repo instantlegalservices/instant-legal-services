@@ -87,6 +87,13 @@ jobs:
           set -euo pipefail
           bash docs/architecture/ils-aes/policy/workload-credential-revocation-race-smoke.sh
 
+      - name: Verify workload credential backup and restore rollback detection (same disposable service)
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          bash docs/architecture/ils-aes/policy/workload-credential-backup-restore-smoke.sh
+
       - name: Verify concurrent worker claims with PostgreSQL SKIP LOCKED
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
