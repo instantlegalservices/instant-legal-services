@@ -26,23 +26,42 @@ test('every documented crash stage has a fail-closed decision', () => {
 test('witness rejection is recorded only when authenticated', () => {
   assert.equal(decideCrashRecovery('WITNESS_REJECTED', {}).decision,
     'HOLD_UNAUTHENTICATED_REJECTION');
-  assert.equal(decideCrashRecovery('WITNESS_REJECTED', { authenticatedRejection: true }).decision,
-    'RECORD_REJECTION_NO_ADVANCE');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: true, requestDigestMatches: false
+  }).decision, 'HOLD_UNAUTHENTICATED_REJECTION');
+  assert.equal(decideCrashRecovery('WITNESS_REJECTED', {
+    authenticatedRejection: true, requestDigestMatches: true
+  }).decision, 'RECORD_REJECTION_NO_ADVANCE');
 });
 
 test('witness advance with pending ledger finalizes only on exact checkpoint match', () => {
   assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {}).decision,
     'HOLD_WITNESS_LEDGER_DIVERGENCE');
-  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING',
-    { witnessCheckpointMatchesIntent: true }).decision, 'FINALIZE_SAME_INTENT_ONLY');
+  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+    witnessResponseAuthenticated: true,
+    witnessCheckpointMatchesIntent: true,
+    requestDigestMatches: false
+  }).decision, 'HOLD_WITNESS_LEDGER_DIVERGENCE');
+  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+    witnessResponseAuthenticated: false,
+    witnessCheckpointMatchesIntent: true,
+    requestDigestMatches: true
+  }).decision, 'HOLD_WITNESS_LEDGER_DIVERGENCE');
+  assert.equal(decideCrashRecovery('WITNESS_ADVANCED_LEDGER_PENDING', {
+    witnessResponseAuthenticated: true,
+    witnessCheckpointMatchesIntent: true,
+    requestDigestMatches: true
+  }).decision, 'FINALIZE_SAME_INTENT_ONLY');
 });
 
 test('lost response after ledger finalization returns only a matching recorded result', () => {
   assert.equal(decideCrashRecovery('LEDGER_FINALIZED_RESPONSE_LOST', {
+    witnessResponseAuthenticated: true,
     witnessCheckpointMatchesLedger: true,
     requestDigestMatches: false
   }).decision, 'HOLD_FINALIZATION_UNPROVEN');
   assert.equal(decideCrashRecovery('LEDGER_FINALIZED_RESPONSE_LOST', {
+    witnessResponseAuthenticated: true,
     witnessCheckpointMatchesLedger: true,
     requestDigestMatches: true
   }).decision, 'RETURN_RECORDED_RESULT');
