@@ -4,6 +4,33 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STATES, RULES, transition } = require('./workload-credential-witness-state-machine-model.cjs');
 
+test('transition inventory matches the reviewed protocol edge inventory', () => {
+  const expected = [
+    'UNINITIALIZED>BOOTSTRAP_PENDING',
+    'BOOTSTRAP_PENDING>BOOTSTRAPPED',
+    'BOOTSTRAPPED>ACTIVATING',
+    'ACTIVATING>ACTIVE',
+    'ACTIVE>TRANSITION_PENDING',
+    'TRANSITION_PENDING>ACTIVE',
+    'ACTIVE>ROTATING',
+    'ROTATING>ACTIVE',
+    'ACTIVE>QUARANTINED',
+    'QUARANTINED>ACTIVE',
+    'HOLD>RECOVERY_PENDING',
+    'RECOVERY_PENDING>ACTIVE',
+    'ACTIVE>RETIRED',
+    'BOOTSTRAP_PENDING>HOLD',
+    'BOOTSTRAPPED>HOLD',
+    'ACTIVATING>HOLD',
+    'ACTIVE>HOLD',
+    'TRANSITION_PENDING>HOLD',
+    'ROTATING>HOLD',
+    'QUARANTINED>HOLD',
+    'RECOVERY_PENDING>HOLD'
+  ].sort();
+  assert.deepEqual(Object.keys(RULES).sort(), expected);
+});
+
 test('every declared transition rejects missing guards and accepts its complete guard set', () => {
   for (const [edge, guards] of Object.entries(RULES)) {
     const [from, to] = edge.split('>');
