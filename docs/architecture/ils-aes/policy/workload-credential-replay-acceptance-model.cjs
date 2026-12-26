@@ -2,6 +2,8 @@
 
 // Pure structural classifier. It does not authenticate or persist ledger receipts.
 const { types } = require('node:util');
+const crypto = require('node:crypto');
+const { canonicalize } = require('./trusted-input-adapter.cjs');
 const { isVerifiedWorkloadCredential } = require('./workload-credential-verifier-prototype.cjs');
 
 const RECEIPT_KEYS = [
@@ -44,11 +46,19 @@ function classifyCredentialReplayDecision(credential, ledgerReceipt, operationBi
   }
   const receipt = readExactRecord(ledgerReceipt, RECEIPT_KEYS);
   if (!receipt) return hold('LEDGER_RECEIPT_SHAPE_INVALID');
-  const operation = readExactRecord(operationBinding, ['operationId', 'operationDigest']);
+  const operation = readExactRecord(operationBinding, ['operationId', 'operationDescriptor']);
   if (!operation || typeof operation.operationId !== 'string' ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(operation.operationId) ||
-      typeof operation.operationDigest !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(operation.operationDigest)) {
+      !operation.operationDescriptor || typeof operation.operationDescriptor !== 'object' ||
+      Array.isArray(operation.operationDescriptor) || types.isProxy(operation.operationDescriptor)) {
+    return hold('OPERATION_BINDING_INVALID');
+  }
+  let operationDigest;
+  try {
+    operationDigest = crypto.createHash('sha256')
+      .update(canonicalize(operation.operationDescriptor), 'utf8')
+      .digest('hex');
+  } catch {
     return hold('OPERATION_BINDING_INVALID');
   }
 
@@ -61,7 +71,7 @@ function classifyCredentialReplayDecision(credential, ledgerReceipt, operationBi
       receipt.keyGeneration !== credential.keyGeneration ||
       receipt.credentialDigest !== credential.credentialDigest ||
       receipt.operationId !== operation.operationId ||
-      receipt.operationDigest !== operation.operationDigest ||
+      receipt.operationDigest !== operationDigest ||
       !Number.isSafeInteger(receipt.ledgerSequence) ||
       receipt.ledgerSequence < 1) {
     return hold('LEDGER_RECEIPT_BINDING_MISMATCH');
