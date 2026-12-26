@@ -32,6 +32,10 @@ function exactKeys(value, expected) {
   return keys.length === expected.length && expected.every(key => Object.hasOwn(value, key));
 }
 
+function validIdentifier(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+}
+
 function safeEqualText(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
   const left = Buffer.from(a, 'utf8');
@@ -62,7 +66,7 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
 
     const envelope = parseJsonNoDuplicateKeys(envelopeSource);
     if (!exactKeys(envelope, ['key_id', 'algorithm', 'payload', 'signature']) ||
-        typeof envelope.key_id !== 'string' || !envelope.key_id ||
+        !validIdentifier(envelope.key_id) ||
         envelope.algorithm !== ALGORITHM || typeof envelope.signature !== 'string' ||
         !envelope.payload || typeof envelope.payload !== 'object' || Array.isArray(envelope.payload)) {
       return hold('WORKLOAD_CREDENTIAL_ENVELOPE_INVALID');
@@ -74,6 +78,7 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
     if (!exactKeys(payload, claimFields) ||
         !['issuer', 'subject', 'audience', 'environment', 'jti'].every(k =>
           typeof payload[k] === 'string' && payload[k].length > 0 && payload[k].length <= 256) ||
+        !validIdentifier(payload.jti) || ||
         !Number.isSafeInteger(payload.key_generation) || payload.key_generation < 1 ||
         !strictUtc(payload.issued_at) || !strictUtc(payload.not_before) || !strictUtc(payload.expires_at)) {
       return hold('WORKLOAD_CREDENTIAL_CLAIMS_INVALID');
@@ -154,7 +159,7 @@ function createSyntheticSignedWorkloadCredential(payload, keyId, privateKeyPem) 
   try {
     const safePayload = parseJsonNoDuplicateKeys(canonicalize(payload));
     if (!safePayload || typeof safePayload !== 'object' || Array.isArray(safePayload) ||
-        typeof keyId !== 'string' || !keyId ||
+        !validIdentifier(keyId) ||
         !(typeof privateKeyPem === 'string' ||
           (privateKeyPem && typeof privateKeyPem === 'object' &&
            privateKeyPem.type === 'private' && privateKeyPem.asymmetricKeyType === 'ed25519'))) {
