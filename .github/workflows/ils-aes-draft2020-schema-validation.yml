@@ -5,6 +5,7 @@ on:
     branches:
       - ai/ils-aes-g1-deterministic-policy-evaluator-20261222
     paths:
+      - "docs/architecture/ils-aes/*.md"
       - "docs/architecture/ils-aes/policy/**"
       - ".github/workflows/ils-aes-draft2020-schema-validation.yml"
   pull_request:
