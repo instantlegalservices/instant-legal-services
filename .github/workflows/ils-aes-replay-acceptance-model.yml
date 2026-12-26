@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/architecture/ils-aes/policy/workload-credential-verifier-prototype.cjs'
       - 'docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.*'
+      - 'docs/architecture/ils-aes/policy/workload-credential-acceptance-boundary-model.*'
       - '.github/workflows/ils-aes-replay-acceptance-model.yml'
   pull_request:
     paths:
@@ -24,4 +25,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run offline replay acceptance tests
-        run: node --test docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.test.cjs
+        run: node --test docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-acceptance-boundary-model.test.cjs
