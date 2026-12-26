@@ -227,7 +227,7 @@ test('lease renewal is bound to current owner, token, epoch, stop generation and
   assert.match(sql, /l\.fencing_epoch = p_expected_fencing_epoch/i);
   assert.match(sql, /l\.kill_switch_generation = v_control\.kill_switch_generation/i);
   assert.match(sql, /l\.revoked_at is null/i);
-  assert.match(sql, /l\.expires_at > v_now/i);
+  assert.match(sql, /v_lease\.expires_at <= v_now/i);
   assert.match(sql, /least\(v_now \+ p_lease_ttl, v_task\.expires_at\)/i);
   assert.match(sql, /revoke all on function ils_aes_control\.renew_task_lease[\s\S]*?from public/i);
   assert.match(smoke, /LEASE_RENEWAL_RESULT_INVALID/);
