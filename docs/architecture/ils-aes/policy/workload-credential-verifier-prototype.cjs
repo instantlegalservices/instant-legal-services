@@ -78,7 +78,7 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
     if (!exactKeys(payload, claimFields) ||
         !['issuer', 'subject', 'audience', 'environment', 'jti'].every(k =>
           typeof payload[k] === 'string' && payload[k].length > 0 && payload[k].length <= 256) ||
-        !validIdentifier(payload.jti) || ||
+        !validIdentifier(payload.jti) ||
         !Number.isSafeInteger(payload.key_generation) || payload.key_generation < 1 ||
         !strictUtc(payload.issued_at) || !strictUtc(payload.not_before) || !strictUtc(payload.expires_at)) {
       return hold('WORKLOAD_CREDENTIAL_CLAIMS_INVALID');
