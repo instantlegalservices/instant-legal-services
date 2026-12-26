@@ -23,19 +23,19 @@ function hold(reason) {
 }
 
 function decideJtiLedgerAcceptance(input) {
-  const inputKeys = ['credential', 'receipt', 'credentialDigest'];
+  const inputKeys = ['credential', 'receipt'];
   const credentialKeys = ['verified', 'issuer', 'subject', 'audience', 'environment',
-    'keyId', 'keyGeneration', 'issuedAt', 'notBefore', 'expiresAt', 'jti', 'verification'];
+    'keyId', 'keyGeneration', 'issuedAt', 'notBefore', 'expiresAt', 'jti', 'credentialDigest', 'verification'];
   const receiptKeys = ['outcome', 'issuer', 'jti', 'credentialDigest', 'keyId',
     'keyGeneration', 'ledgerEpoch', 'sequence', 'receiptId'];
 
   if (!plainDataObject(input, inputKeys)) return hold('LEDGER_DECISION_INPUT_INVALID');
-  const { credential, receipt, credentialDigest } = input;
+  const { credential, receipt } = input;
   if (!plainDataObject(credential, credentialKeys) || credential.verified !== true ||
       credential.verification !== 'ephemeral_ed25519_signature_and_supplied_registry_only' ||
       !TOKEN.test(credential.issuer) || !TOKEN.test(credential.keyId) ||
       !TOKEN.test(credential.jti) || !Number.isSafeInteger(credential.keyGeneration) ||
-      credential.keyGeneration < 1 || !DIGEST.test(credentialDigest)) {
+      credential.keyGeneration < 1 || !DIGEST.test(credential.credentialDigest)) {
     return hold('LEDGER_CREDENTIAL_NOT_VERIFIED_OR_MALFORMED');
   }
   if (!plainDataObject(receipt, receiptKeys)) return hold('LEDGER_RECEIPT_MALFORMED');
@@ -49,7 +49,7 @@ function decideJtiLedgerAcceptance(input) {
   if (receipt.issuer !== credential.issuer || receipt.jti !== credential.jti ||
       receipt.keyId !== credential.keyId ||
       receipt.keyGeneration !== credential.keyGeneration ||
-      receipt.credentialDigest !== credentialDigest) {
+      receipt.credentialDigest !== credential.credentialDigest) {
     return hold('HOLD_LEDGER_BINDING_MISMATCH');
   }
   if (!TOKEN.test(receipt.receiptId) || !Number.isSafeInteger(receipt.ledgerEpoch) ||
