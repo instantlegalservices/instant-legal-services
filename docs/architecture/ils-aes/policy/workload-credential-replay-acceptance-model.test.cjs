@@ -47,6 +47,10 @@ function fixture() {
   };
   const source = createSyntheticSignedWorkloadCredential(payload, 'worker-key-04', pair.privateKey);
   const credential = verifyWorkloadCredential(source, CONTEXT, registry);
+  const operationBinding = {
+    operationId: 'op-replay-test-01',
+    operationDigest: 'c'.repeat(64)
+  };
   const receipt = {
     status: 'CONSUMED',
     issuer: credential.issuer,
@@ -54,14 +58,15 @@ function fixture() {
     keyId: credential.keyId,
     keyGeneration: credential.keyGeneration,
     credentialDigest: credential.credentialDigest,
-    ledgerSequence: 18
+    ledgerSequence: 18,
+    ...operationBinding
   };
-  return { credential, receipt };
+  return { credential, receipt, operationBinding };
 }
 
 test('exact structurally matching consumption receipt advances only to separate commit fence', () => {
   const f = fixture();
-  assert.deepEqual(classifyCredentialReplayDecision(f.credential, f.receipt), {
+  assert.deepEqual(classifyCredentialReplayDecision(f.credential, f.receipt, f.operationBinding), {
     decision: 'READY_FOR_SEPARATE_COMMIT_FENCE',
     reason: 'STRUCTURALLY_MATCHED_CONSUMPTION_RECEIPT_ONLY',
     ledgerSequence: 18
@@ -70,7 +75,7 @@ test('exact structurally matching consumption receipt advances only to separate 
 
 test('missing ledger receipt holds and never falls back to local JTI memory', () => {
   const f = fixture();
-  assert.equal(classifyCredentialReplayDecision(f.credential, null).reason,
+  assert.equal(classifyCredentialReplayDecision(f.credential, null, f.operationBinding).reason,
     'DURABLE_LEDGER_RECEIPT_UNAVAILABLE');
 });
 
@@ -78,7 +83,7 @@ test('matching replay denial is denied', () => {
   const f = fixture();
   assert.equal(classifyCredentialReplayDecision(f.credential, {
     ...f.receipt, status: 'DENY_REPLAY'
-  }).decision, 'DENY');
+  }, f.operationBinding).decision, 'DENY');
 });
 
 test('digest, identity, generation and sequence mismatches hold', () => {
@@ -94,13 +99,26 @@ test('digest, identity, generation and sequence mismatches hold', () => {
   for (const patch of variants) {
     assert.equal(classifyCredentialReplayDecision(f.credential, {
       ...f.receipt, ...patch
-    }).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
+    }, f.operationBinding).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
   }
+});
+
+test('receipt must bind the exact operation identity and canonical operation digest', () => {
+  const f = fixture();
+  assert.equal(classifyCredentialReplayDecision(f.credential, f.receipt, {
+    ...f.operationBinding, operationId: 'other-operation'
+  }).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
+  assert.equal(classifyCredentialReplayDecision(f.credential, {
+    ...f.receipt, operationDigest: 'd'.repeat(64)
+  }, f.operationBinding).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
+  assert.equal(classifyCredentialReplayDecision(f.credential, f.receipt, {
+    ...f.operationBinding, operationDigest: 'not-a-digest'
+  }).reason, 'OPERATION_BINDING_INVALID');
 });
 
 test('unbranded or copied verifier result cannot enter replay acceptance', () => {
   const f = fixture();
-  assert.equal(classifyCredentialReplayDecision({ ...f.credential }, f.receipt).reason,
+  assert.equal(classifyCredentialReplayDecision({ ...f.credential }, f.receipt, f.operationBinding).reason,
     'CREDENTIAL_NOT_VERIFIED_IN_THIS_PROCESS');
 });
 
@@ -108,13 +126,13 @@ test('unknown status and extra or missing fields hold', () => {
   const f = fixture();
   assert.equal(classifyCredentialReplayDecision(f.credential, {
     ...f.receipt, status: 'PENDING'
-  }).reason, 'LEDGER_RECEIPT_STATUS_UNRECOGNIZED');
+  }, f.operationBinding).reason, 'LEDGER_RECEIPT_STATUS_UNRECOGNIZED');
   const { credentialDigest, ...missing } = f.receipt;
-  assert.equal(classifyCredentialReplayDecision(f.credential, missing).reason,
+  assert.equal(classifyCredentialReplayDecision(f.credential, missing, f.operationBinding).reason,
     'LEDGER_RECEIPT_SHAPE_INVALID');
   assert.equal(classifyCredentialReplayDecision(f.credential, {
     ...f.receipt, extra: true
-  }).reason, 'LEDGER_RECEIPT_SHAPE_INVALID');
+  }, f.operationBinding).reason, 'LEDGER_RECEIPT_SHAPE_INVALID');
 });
 
 test('proxy and accessor receipts are rejected without invoking traps or getters', () => {
@@ -123,7 +141,7 @@ test('proxy and accessor receipts are rejected without invoking traps or getters
   const proxy = new Proxy(f.receipt, {
     ownKeys() { trapCalled = true; throw new Error('trap'); }
   });
-  assert.equal(classifyCredentialReplayDecision(f.credential, proxy).reason,
+  assert.equal(classifyCredentialReplayDecision(f.credential, proxy, f.operationBinding).reason,
     'LEDGER_RECEIPT_SHAPE_INVALID');
   assert.equal(trapCalled, false);
 
@@ -132,14 +150,14 @@ test('proxy and accessor receipts are rejected without invoking traps or getters
   Object.defineProperty(accessor, 'credentialDigest', {
     enumerable: true, get() { getterCalled = true; return f.receipt.credentialDigest; }
   });
-  assert.equal(classifyCredentialReplayDecision(f.credential, accessor).reason,
+  assert.equal(classifyCredentialReplayDecision(f.credential, accessor, f.operationBinding).reason,
     'LEDGER_RECEIPT_SHAPE_INVALID');
   assert.equal(getterCalled, false);
 });
 
 test('replay receipt classification alone cannot authorize a fenced workspace mutation', () => {
   const f = fixture();
-  const replayDecision = classifyCredentialReplayDecision(f.credential, f.receipt);
+  const replayDecision = classifyCredentialReplayDecision(f.credential, f.receipt, f.operationBinding);
   assert.equal(replayDecision.decision, 'READY_FOR_SEPARATE_COMMIT_FENCE');
 
   const workspaceId = 'workspace-replay-boundary-01';
