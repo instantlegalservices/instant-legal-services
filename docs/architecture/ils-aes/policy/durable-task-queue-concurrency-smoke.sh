@@ -307,3 +307,219 @@ if [[ "$FINAL_STATE" != "1|2|LEASED|1|1|t|1" ]]; then
 fi
 
 echo "CONCURRENT_CLAIM_SKIP_LOCKED_AND_STOP_ORDERING_PASS"
+
+
+# Reclaim and kill-switch ordering, first with reclaim holding the shared
+# control-row lock. The stop must wait; reclaim linearizes first and the task
+# is RETRY_WAIT, but the committed stop blocks all later claims.
+docker exec -i "$DB_CONTAINER" psql "\${DB_ARGS[@]}" <<'SQL'
+begin;
+alter table ils_aes_control.control_state disable trigger control_state_monotonic_update;
+update ils_aes_control.control_state set kill_switch_active = false where singleton;
+alter table ils_aes_control.control_state enable trigger control_state_monotonic_update;
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('b', 64), 'hex'), repeat('b', 40), 0, 'LEASED',
+  0, '{"kind":"reclaim-stop-order-a"}'::jsonb, decode(repeat('c', 64), 'hex'),
+  1, 3, clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest, event_payload, event_digest
+) values (
+  'bcbcbcbc-0001-4001-8001-bcbcbcbcbcbc',
+  '12121212-1212-4121-8121-121212121212',
+  'bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc',
+  -1, 0, 'TASK_ENQUEUED', 'ci:reclaim-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('d', 64), 'hex'), '{"state":"LEASED"}'::jsonb, decode(repeat('e', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'bcbcbcbc-0002-4002-8002-bcbcbcbcbcbc',
+  '12121212-1212-4121-8121-121212121212',
+  'bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc',
+  1, 'ci:reclaim-worker-a', decode(repeat('f', 64), 'hex'),
+  clock_timestamp() - interval '2 minutes', clock_timestamp() - interval '1 minute', 1
+);
+commit;
+SQL
+
+RECLAIM_A_OUT="$(mktemp)"
+RECLAIM_STOP_A_OUT="$(mktemp)"
+docker exec -e PGAPPNAME=ils_aes_reclaim_worker_a -i "$DB_CONTAINER" \
+  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_A_OUT" <<'SQL' &
+begin;
+select * from ils_aes_control.reclaim_expired_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc',
+  'ci:reclaim-worker-a',
+  'bcbcbcbc-0003-4003-8003-bcbcbcbcbcbc',
+  decode(repeat('1', 64), 'hex'), decode(repeat('2', 64), 'hex'),
+  interval '1 second'
+);
+select pg_sleep(3);
+commit;
+SQL
+RECLAIM_A_PID=$!
+RECLAIM_A_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_worker_a' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then RECLAIM_A_LOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RECLAIM_A_LOCKED" != "1" ]]; then
+  kill "$RECLAIM_A_PID" 2>/dev/null || true
+  wait "$RECLAIM_A_PID" 2>/dev/null || true
+  echo "RECLAIM_WORKER_A_DID_NOT_HOLD_CONTROL_LOCK" >&2
+  exit 1
+fi
+docker exec -e PGAPPNAME=ils_aes_reclaim_stop_a "$DB_CONTAINER" \
+  psql "\${DB_ARGS[@]}" -c \
+  "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
+  >"$RECLAIM_STOP_A_OUT" &
+RECLAIM_STOP_A_PID=$!
+RECLAIM_STOP_A_BLOCKED=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_stop_a' and state = 'active' and wait_event_type = 'Lock' and query ilike 'update ils_aes_control.control_state%';")"
+  if [[ "$WAITING" == "1" ]]; then RECLAIM_STOP_A_BLOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RECLAIM_STOP_A_BLOCKED" != "1" ]]; then
+  kill "$RECLAIM_STOP_A_PID" 2>/dev/null || true
+  wait "$RECLAIM_STOP_A_PID" 2>/dev/null || true
+  kill "$RECLAIM_A_PID" 2>/dev/null || true
+  wait "$RECLAIM_A_PID" 2>/dev/null || true
+  echo "STOP_DID_NOT_WAIT_FOR_RECLAIM" >&2
+  exit 1
+fi
+wait "$RECLAIM_A_PID"
+wait "$RECLAIM_STOP_A_PID"
+if ! grep -q '^RECLAIMED|.*|RETRY_WAIT|2|1|' "$RECLAIM_A_OUT"; then
+  cat "$RECLAIM_A_OUT" >&2
+  echo "RECLAIM_FIRST_ORDER_RESULT_INVALID" >&2
+  exit 1
+fi
+RECLAIM_A_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select t.state, t.current_lease_epoch, t.state_version, (l.revoked_at is not null), c.kill_switch_active from ils_aes_control.tasks t join ils_aes_control.task_leases l on l.task_id=t.task_id cross join ils_aes_control.control_state c where t.task_id='bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc'::uuid;")"
+if [[ "$RECLAIM_A_STATE" != "RETRY_WAIT|2|1|t|t" ]]; then
+  echo "RECLAIM_FIRST_ORDER_STATE_INVALID: $RECLAIM_A_STATE" >&2
+  exit 1
+fi
+
+# Reverse the order: stop owns the exclusive control-row lock first. Reclaim
+# waits, then observes the committed stop and must put the task in HOLD.
+docker exec -i "$DB_CONTAINER" psql "\${DB_ARGS[@]}" <<'SQL'
+begin;
+alter table ils_aes_control.control_state disable trigger control_state_monotonic_update;
+update ils_aes_control.control_state set kill_switch_active = false where singleton;
+alter table ils_aes_control.control_state enable trigger control_state_monotonic_update;
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('c', 64), 'hex'), repeat('c', 40), 0, 'LEASED',
+  0, '{"kind":"reclaim-stop-order-b"}'::jsonb, decode(repeat('d', 64), 'hex'),
+  1, 3, clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest, event_payload, event_digest
+) values (
+  'cdcdcdcd-0001-4001-8001-cdcdcdcdcdcd',
+  '12121212-1212-4121-8121-121212121212',
+  'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
+  -1, 0, 'TASK_ENQUEUED', 'ci:reclaim-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('e', 64), 'hex'), '{"state":"LEASED"}'::jsonb, decode(repeat('f', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'cdcdcdcd-0002-4002-8002-cdcdcdcdcdcd',
+  '12121212-1212-4121-8121-121212121212',
+  'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
+  1, 'ci:reclaim-worker-b', decode(repeat('a', 64), 'hex'),
+  clock_timestamp() - interval '2 minutes', clock_timestamp() - interval '1 minute', 2
+);
+commit;
+SQL
+
+RECLAIM_B_OUT="$(mktemp)"
+RECLAIM_STOP_B_OUT="$(mktemp)"
+docker exec -e PGAPPNAME=ils_aes_reclaim_stop_b -i "$DB_CONTAINER" \
+  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_STOP_B_OUT" <<'SQL' &
+begin;
+update ils_aes_control.control_state
+   set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1
+ where singleton;
+select pg_sleep(3);
+commit;
+SQL
+RECLAIM_STOP_B_PID=$!
+RECLAIM_STOP_B_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_stop_b' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then RECLAIM_STOP_B_LOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RECLAIM_STOP_B_LOCKED" != "1" ]]; then
+  kill "$RECLAIM_STOP_B_PID" 2>/dev/null || true
+  wait "$RECLAIM_STOP_B_PID" 2>/dev/null || true
+  echo "STOP_B_DID_NOT_HOLD_CONTROL_LOCK" >&2
+  exit 1
+fi
+docker exec -e PGAPPNAME=ils_aes_reclaim_worker_b -i "$DB_CONTAINER" \
+  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_B_OUT" <<'SQL' &
+select * from ils_aes_control.reclaim_expired_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
+  'ci:reclaim-worker-b',
+  'cdcdcdcd-0003-4003-8003-cdcdcdcdcdcd',
+  decode(repeat('1', 64), 'hex'), decode(repeat('2', 64), 'hex'),
+  interval '1 second'
+);
+SQL
+RECLAIM_B_PID=$!
+RECLAIM_B_BLOCKED=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_worker_b' and state = 'active' and wait_event_type = 'Lock' and query ilike '%reclaim_expired_lease%';")"
+  if [[ "$WAITING" == "1" ]]; then RECLAIM_B_BLOCKED=1; break; fi
+  sleep 0.1
+done
+if [[ "$RECLAIM_B_BLOCKED" != "1" ]]; then
+  kill "$RECLAIM_B_PID" 2>/dev/null || true
+  wait "$RECLAIM_B_PID" 2>/dev/null || true
+  kill "$RECLAIM_STOP_B_PID" 2>/dev/null || true
+  wait "$RECLAIM_STOP_B_PID" 2>/dev/null || true
+  echo "RECLAIM_DID_NOT_WAIT_FOR_STOP" >&2
+  exit 1
+fi
+wait "$RECLAIM_STOP_B_PID"
+wait "$RECLAIM_B_PID"
+if ! grep -q '^RECLAIMED|.*|HOLD|2|1|' "$RECLAIM_B_OUT"; then
+  cat "$RECLAIM_B_OUT" >&2
+  echo "STOP_FIRST_RECLAIM_RESULT_INVALID" >&2
+  exit 1
+fi
+RECLAIM_B_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select t.state, t.current_lease_epoch, t.state_version, (l.revoked_at is not null), c.kill_switch_active from ils_aes_control.tasks t join ils_aes_control.task_leases l on l.task_id=t.task_id cross join ils_aes_control.control_state c where t.task_id='cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd'::uuid;")"
+if [[ "$RECLAIM_B_STATE" != "HOLD|2|1|t|t" ]]; then
+  echo "STOP_FIRST_RECLAIM_STATE_INVALID: $RECLAIM_B_STATE" >&2
+  exit 1
+fi
+rm -f "$RECLAIM_A_OUT" "$RECLAIM_STOP_A_OUT" "$RECLAIM_B_OUT" "$RECLAIM_STOP_B_OUT"
+echo "CONCURRENT_RECLAIM_STOP_ORDERING_PASS"
