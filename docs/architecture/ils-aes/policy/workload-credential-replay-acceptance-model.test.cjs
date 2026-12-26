@@ -47,10 +47,18 @@ function fixture() {
   };
   const source = createSyntheticSignedWorkloadCredential(payload, 'worker-key-04', pair.privateKey);
   const credential = verifyWorkloadCredential(source, CONTEXT, registry);
+  const operationDescriptor = {
+    operation: 'create_file',
+    path: 'workspace/report.txt',
+    content: 'example'
+  };
   const operationBinding = {
     operationId: 'op-replay-test-01',
-    operationDigest: 'c'.repeat(64)
+    operationDescriptor
   };
+  const operationDigest = crypto.createHash('sha256')
+    .update(require('./trusted-input-adapter.cjs').canonicalize(operationDescriptor), 'utf8')
+    .digest('hex');
   const receipt = {
     status: 'CONSUMED',
     issuer: credential.issuer,
@@ -59,7 +67,8 @@ function fixture() {
     keyGeneration: credential.keyGeneration,
     credentialDigest: credential.credentialDigest,
     ledgerSequence: 18,
-    ...operationBinding
+    operationId: operationBinding.operationId,
+    operationDigest
   };
   return { credential, receipt, operationBinding };
 }
@@ -112,7 +121,7 @@ test('receipt must bind the exact operation identity and canonical operation dig
     ...f.receipt, operationDigest: 'd'.repeat(64)
   }, f.operationBinding).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
   assert.equal(classifyCredentialReplayDecision(f.credential, f.receipt, {
-    ...f.operationBinding, operationDigest: 'not-a-digest'
+    ...f.operationBinding, operationDescriptor: { operation: 'delete_file' }
   }).reason, 'OPERATION_BINDING_INVALID');
 });
 
