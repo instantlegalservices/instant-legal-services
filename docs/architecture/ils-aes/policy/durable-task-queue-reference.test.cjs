@@ -331,6 +331,14 @@ test('PostgreSQL concurrency harness rejects lease renewal after expiry during t
   assert.match(concurrency, /EXPIRED_DURING_LOCK_WAIT_RENEWAL_REJECTED_PASS/);
 });
 
+test('renewal wins task-lock ordering before reclaim and preserves the current lease', () => {
+  assert.match(concurrency, /ils_aes_renew_before_reclaim/);
+  assert.match(concurrency, /ils_aes_reclaim_after_renew/);
+  assert.match(concurrency, /RENEWAL_BEFORE_RECLAIM_SERIALIZATION_PASS/);
+  assert.match(concurrency, /RECLAIM_IGNORED_COMMITTED_RENEWAL/);
+  assert.match(concurrency, /RENEW_RECLAIM_RACE_STATE_INVALID/);
+});
+
 test('expired lease reclaim and kill-switch stop serialize in both lock orders', () => {
   assert.match(concurrency, /ils_aes_reclaim_worker_a/);
   assert.match(concurrency, /ils_aes_reclaim_stop_a/);
