@@ -143,6 +143,9 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
       notBefore: payload.not_before,
       expiresAt: payload.expires_at,
       jti: payload.jti,
+      credentialDigest: crypto.createHash('sha256')
+        .update(Buffer.concat([credentialSigningBytes(envelope.key_id, payload), signature]))
+        .digest('hex'),
       verification: 'ephemeral_ed25519_signature_and_supplied_registry_only'
     });
     verifiedCredentials.add(result);
