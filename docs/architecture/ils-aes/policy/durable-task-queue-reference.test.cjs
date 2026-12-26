@@ -217,6 +217,7 @@ test('expired lease reclaim revokes the old lease and advances the fencing epoch
   assert.match(smoke, /EXPIRED_LEASE_NOT_REVOKED_AND_FENCED/);
   assert.match(smoke, /EXPIRED_LEASE_RECLAIM_NOT_IDEMPOTENT/);
   assert.match(smoke, /RECLAIMED_TASK_REPLACEMENT_CLAIM_INVALID/);
+  assert.match(concurrency, /EXPIRED_DURING_LOCK_WAIT_RECLAIMED_PASS/);
 });
 
 
