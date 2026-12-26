@@ -312,7 +312,7 @@ echo "CONCURRENT_CLAIM_SKIP_LOCKED_AND_STOP_ORDERING_PASS"
 # Reclaim and kill-switch ordering, first with reclaim holding the shared
 # control-row lock. The stop must wait; reclaim linearizes first and the task
 # is RETRY_WAIT, but the committed stop blocks all later claims.
-docker exec -i "$DB_CONTAINER" psql "\${DB_ARGS[@]}" <<'SQL'
+docker exec -i "$DB_CONTAINER" psql "${DB_ARGS[@]}" <<'SQL'
 begin;
 alter table ils_aes_control.control_state disable trigger control_state_monotonic_update;
 update ils_aes_control.control_state set kill_switch_active = false where singleton;
@@ -354,7 +354,7 @@ SQL
 RECLAIM_A_OUT="$(mktemp)"
 RECLAIM_STOP_A_OUT="$(mktemp)"
 docker exec -e PGAPPNAME=ils_aes_reclaim_worker_a -i "$DB_CONTAINER" \
-  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_A_OUT" <<'SQL' &
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_A_OUT" <<'SQL' &
 begin;
 select * from ils_aes_control.reclaim_expired_lease(
   '12121212-1212-4121-8121-121212121212',
@@ -382,7 +382,7 @@ if [[ "$RECLAIM_A_LOCKED" != "1" ]]; then
   exit 1
 fi
 docker exec -e PGAPPNAME=ils_aes_reclaim_stop_a "$DB_CONTAINER" \
-  psql "\${DB_ARGS[@]}" -c \
+  psql "${DB_ARGS[@]}" -c \
   "update ils_aes_control.control_state set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1 where singleton;" \
   >"$RECLAIM_STOP_A_OUT" &
 RECLAIM_STOP_A_PID=$!
@@ -417,7 +417,7 @@ fi
 
 # Reverse the order: stop owns the exclusive control-row lock first. Reclaim
 # waits, then observes the committed stop and must put the task in HOLD.
-docker exec -i "$DB_CONTAINER" psql "\${DB_ARGS[@]}" <<'SQL'
+docker exec -i "$DB_CONTAINER" psql "${DB_ARGS[@]}" <<'SQL'
 begin;
 alter table ils_aes_control.control_state disable trigger control_state_monotonic_update;
 update ils_aes_control.control_state set kill_switch_active = false where singleton;
@@ -459,7 +459,7 @@ SQL
 RECLAIM_B_OUT="$(mktemp)"
 RECLAIM_STOP_B_OUT="$(mktemp)"
 docker exec -e PGAPPNAME=ils_aes_reclaim_stop_b -i "$DB_CONTAINER" \
-  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_STOP_B_OUT" <<'SQL' &
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_STOP_B_OUT" <<'SQL' &
 begin;
 update ils_aes_control.control_state
    set kill_switch_active = true, kill_switch_generation = kill_switch_generation + 1
@@ -482,7 +482,7 @@ if [[ "$RECLAIM_STOP_B_LOCKED" != "1" ]]; then
   exit 1
 fi
 docker exec -e PGAPPNAME=ils_aes_reclaim_worker_b -i "$DB_CONTAINER" \
-  psql "\${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_B_OUT" <<'SQL' &
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_B_OUT" <<'SQL' &
 select * from ils_aes_control.reclaim_expired_lease(
   '12121212-1212-4121-8121-121212121212',
   'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
