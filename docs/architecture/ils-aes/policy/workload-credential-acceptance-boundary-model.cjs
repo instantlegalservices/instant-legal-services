@@ -49,7 +49,7 @@ function evaluateCredentialReplayBoundary(credential, ledger) {
         values.credentialDigest !== credential.credentialDigest ||
         values.credentialExpiresAt !== credential.expiresAt ||
         typeof values.consumedAt !== 'string' ||
-        !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$/.test(values.consumedAt) ||
+        !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z$/.test(values.consumedAt) ||
         !Number.isFinite(Date.parse(values.consumedAt))) {
       return hold('LEDGER_BINDING_MISMATCH');
     }
