@@ -637,3 +637,23 @@ The previously verified exact head `7cbdde733cac6e344b373f55d36e062d368a202c` pa
 The tenant identity prototype now verifies an Ed25519-signed tenant assertion against an explicit trusted-issuer fixture and an authoritative synthetic membership fixture. It rejects stale membership generations, role mismatch, duplicate/missing membership rows, malformed timestamps and low-entropy nonce strings. A helper generates a 256-bit base64url nonce using the Node.js operating-system CSPRNG; the trusted issuer must generate and bind that nonce server-side before signing. The process-local nonce ledger consumes verified assertions once, rejects replay and fails closed at capacity; use-time membership revalidation checks revocation and generation changes against a fresh synthetic fixture.
 
 This is not a production identity provider, durable/shared replay store, transactional revocation gateway, or authenticated database tenant context. The in-memory ledger does not coordinate across processes or survive restart. Membership revalidation and a later side effect are not atomic. Production use requires a trusted issuer, durable atomic insert-if-absent replay service, authoritative transactional membership/revocation check at the action commit point, and real database principal-to-tenant binding. No database policy, migration, runtime activation, Supabase change or UPI payment change is authorized by this prototype.
+
+
+
+## Exact-head correction and verification — 2026-12-26
+
+Candidate head: `7269ceb732cc47facaf9c933802bf15a22af1d73`.
+
+Two defects found by exact-head CI at predecessor `7ee681355bce9dbd79c774679cb951765cf672c8` were corrected without weakening authorization:
+
+- The reclaim/stop concurrency smoke had six escaped Bash array expansions for `DB_ARGS`; the affected PostgreSQL calls fell back to the runner's default `root` role. Corrected all six calls to expand the existing `postgres` connection arguments.
+- The credential replay acceptance test expected `OPERATION_BINDING_INVALID` for a structurally valid but changed operation descriptor. Corrected the expectation to `LEDGER_RECEIPT_BINDING_MISMATCH` and added a separate null-descriptor assertion for `OPERATION_BINDING_INVALID`.
+
+Exact-head verification on `7269ceb732cc47facaf9c933802bf15a22af1d73`:
+
+- ILS-AES offline policy/schema/synthetic suite: **514 passed, 0 failed** (run `51915696571`).
+- Disposable PostgreSQL reference smoke: **PASS**, including workload credential JTI replay/revocation, concurrent revocation/expiry, backup-restore rollback detection, concurrent renewal idempotency, SKIP LOCKED claims, and both reclaim-versus-stop orderings (same run).
+- Replay acceptance workflow: **16 passed, 0 failed** (run `51915696533`).
+- Evidence artifact: `17898543934`; ZIP SHA-256 `954856c0d027d899519ba833db14d7abfb0d98273cb367cd28ef999b8c6df888`.
+
+Boundary remains unchanged: all PostgreSQL validation ran only in disposable GitHub Actions PostgreSQL 16.6. No Supabase TEST/Production database, application runtime, credentials, UPI/payment flow or existing ILS working chain was changed. Passing synthetic/reference tests do not establish authenticated worker identity, independent durable witness, external sink fencing, or Production readiness. PR #483 remains Draft/unmerged; autonomous runtime remains HOLD.
