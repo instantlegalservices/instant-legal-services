@@ -10,6 +10,8 @@ const {
 const {
   classifyCredentialReplayDecision
 } = require('./workload-credential-replay-acceptance-model.cjs');
+const { createSyntheticLeaseAuthority } = require('./lease-authority.cjs');
+const { createSyntheticFencedWorkspace } = require('./fenced-workspace-sink.cjs');
 
 const CONTEXT = Object.freeze({
   now: '2026-12-25T00:00:00Z',
@@ -133,4 +135,39 @@ test('proxy and accessor receipts are rejected without invoking traps or getters
   assert.equal(classifyCredentialReplayDecision(f.credential, accessor).reason,
     'LEDGER_RECEIPT_SHAPE_INVALID');
   assert.equal(getterCalled, false);
+});
+
+test('replay receipt classification alone cannot authorize a fenced workspace mutation', () => {
+  const f = fixture();
+  const replayDecision = classifyCredentialReplayDecision(f.credential, f.receipt);
+  assert.equal(replayDecision.decision, 'READY_FOR_SEPARATE_COMMIT_FENCE');
+
+  const workspaceId = 'workspace-replay-boundary-01';
+  const taskHash = 'a'.repeat(64);
+  const sourceRevision = 'b'.repeat(40);
+  const now = '2026-12-25T00:00:00Z';
+  const authority = createSyntheticLeaseAuthority(JSON.stringify({
+    schema_version: '1.0.0', max_ttl_seconds: 120, max_active_leases: 10
+  }));
+  const target = createSyntheticFencedWorkspace(JSON.stringify({
+    schema_version: '1.0.0', workspace_id: workspaceId, generation: 1,
+    task_hash: taskHash, source_revision: sourceRevision,
+    allowed_paths: ['workspace'], denied_paths: ['workspace/secrets'],
+    max_files: 8, max_bytes: 1024,
+    initial_files: [{ path: 'workspace/readme.txt', content: 'hello' }],
+    symlinks: []
+  }), authority);
+  const result = target.execute(JSON.stringify({
+    workspace_id: workspaceId, generation: 1, task_hash: taskHash,
+    source_revision: sourceRevision, operation: 'create_file',
+    path: 'workspace/new.txt', content: 'must-not-write',
+    idempotency_key: 'replay-boundary-effect-01'
+  }), JSON.stringify(replayDecision), JSON.stringify({
+    schema_version: '1.0.0', kill_switch_generation: 0, now
+  }));
+
+  assert.equal(result.outcome, 'DENY');
+  assert.equal(target.inspect().version, 0);
+  assert.equal(target.inspect().file_count, 1);
+  assert.equal(target.auditTrail()[0].outcome, 'DENY');
 });
