@@ -171,6 +171,100 @@ if [[ "$RENEWAL_STATE" != "1|1|1" ]]; then
 fi
 echo "CONCURRENT_RENEWAL_IDEMPOTENCY_SERIALIZATION_PASS"
 
+# Expiry-during-lock-wait regression: worker B begins renewal while worker A
+# holds the task row. The lease expires before A releases the lock. B must sample
+# clock_timestamp() after acquiring task+lease locks and reject the stale lease.
+docker exec -i "$DB_CONTAINER" psql "${DB_ARGS[@]}" <<'SQL'
+begin;
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'adadadad-adad-4dad-8dad-adadadadadad',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('9', 64), 'hex'), repeat('9', 40), 0, 'LEASED',
+  0, '{"kind":"renew-expiry-lock-wait"}'::jsonb,
+  decode(repeat('a', 64), 'hex'), 1, 3,
+  clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest, event_payload, event_digest
+) values (
+  'adadadad-bbbb-4bbb-8bbb-adadadadadad',
+  '12121212-1212-4121-8121-121212121212',
+  'adadadad-adad-4dad-8dad-adadadadadad',
+  -1, 0, 'TASK_ENQUEUED', 'ci:renew-expiry-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('b', 64), 'hex'), '{"state":"LEASED"}'::jsonb, decode(repeat('c', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'adadadad-cccc-4ccc-8ccc-adadadadadad',
+  '12121212-1212-4121-8121-121212121212',
+  'adadadad-adad-4dad-8dad-adadadadadad',
+  1, 'ci:renew-expiry-worker', decode(repeat('d', 64), 'hex'),
+  clock_timestamp(), clock_timestamp() + interval '2 seconds', 0
+);
+commit;
+SQL
+
+docker exec -e PGAPPNAME=ils_aes_expiry_lock_holder -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At >"$RENEW_A_OUT" <<'SQL' &
+begin;
+select task_id from ils_aes_control.tasks
+ where task_id = 'adadadad-adad-4dad-8dad-adadadadadad'::uuid
+ for update;
+select pg_sleep(4);
+commit;
+SQL
+EXPIRY_HOLDER_PID=$!
+
+HOLDER_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_expiry_lock_holder' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then HOLDER_LOCKED=1; break; fi
+  sleep 0.05
+done
+if [[ "$HOLDER_LOCKED" != "1" ]]; then
+  kill "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  wait "$EXPIRY_HOLDER_PID" 2>/dev/null || true
+  echo "EXPIRY_LOCK_HOLDER_DID_NOT_ACQUIRE_TASK_ROW" >&2
+  exit 1
+fi
+
+docker exec -e PGAPPNAME=ils_aes_expiry_renewal -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RENEW_B_OUT" <<'SQL' &
+select * from ils_aes_control.renew_task_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'adadadad-adad-4dad-8dad-adadadadadad',
+  'adadadad-cccc-4ccc-8ccc-adadadadadad',
+  'ci:renew-expiry-worker', decode(repeat('d', 64), 'hex'), 1,
+  'adadadad-dddd-4ddd-8ddd-adadadadadad',
+  decode(repeat('e', 64), 'hex'), decode(repeat('f', 64), 'hex'),
+  interval '1 minute'
+);
+SQL
+EXPIRY_RENEW_PID=$!
+
+wait "$EXPIRY_HOLDER_PID"
+wait "$EXPIRY_RENEW_PID"
+if ! grep -q '^LEASE_NOT_CURRENT|' "$RENEW_B_OUT"; then
+  cat "$RENEW_B_OUT" >&2
+  echo "EXPIRED_DURING_LOCK_WAIT_LEASE_WAS_RENEWED" >&2
+  exit 1
+fi
+EXPIRY_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select expires_at <= clock_timestamp(), (select count(*) from ils_aes_control.task_events where task_id = 'adadadad-adad-4dad-8dad-adadadadadad'::uuid and event_type = 'TASK_LEASE_RENEWED') from ils_aes_control.task_leases where lease_id = 'adadadad-cccc-4ccc-8ccc-adadadadadad'::uuid;")"
+if [[ "$EXPIRY_STATE" != "t|0" ]]; then
+  echo "EXPIRED_DURING_LOCK_WAIT_MUTATED_LEASE: $EXPIRY_STATE" >&2
+  exit 1
+fi
+echo "EXPIRED_DURING_LOCK_WAIT_RENEWAL_REJECTED_PASS"
+
 # Session A claims the only queued task and deliberately holds its transaction
 # open. Session B must observe the row lock and return EMPTY, never the same task.
 docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
