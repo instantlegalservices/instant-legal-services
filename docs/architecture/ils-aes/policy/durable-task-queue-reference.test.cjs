@@ -236,6 +236,20 @@ test('lease renewal is bound to current owner, token, epoch, stop generation and
 });
 
 
+test('expired lease reclaim samples trusted database time only after task and lease serialization locks', () => {
+  const start = sql.indexOf('create function ils_aes_control.reclaim_expired_lease(');
+  const end = sql.indexOf('revoke all on function ils_aes_control.reclaim_expired_lease(', start);
+  assert.ok(start >= 0 && end > start, 'reclaim function must be present');
+  const body = sql.slice(start, end);
+  const taskLock = body.indexOf('for update;');
+  const leaseLock = body.indexOf('for update;', taskLock + 1);
+  const clockSample = body.indexOf('v_now := clock_timestamp();');
+  const expiryCheck = body.indexOf('v_lease.expires_at > v_now');
+  assert.ok(taskLock >= 0 && leaseLock > taskLock && clockSample > leaseLock && expiryCheck > clockSample,
+    'reclaim must lock task and lease before sampling time and checking expiry');
+  assert.doesNotMatch(body.slice(0, leaseLock), /v_now := clock_timestamp\(\)/);
+});
+
 test('lease renewal samples trusted database time only after task and lease serialization locks', () => {
   const start = sql.indexOf('create function ils_aes_control.renew_task_lease(');
   const end = sql.indexOf('revoke all on function ils_aes_control.renew_task_lease(', start);
