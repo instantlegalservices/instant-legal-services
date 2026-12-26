@@ -668,3 +668,14 @@ Latest branch head: `f76f223e8e01e1ccf05436bd02367bdba9e1c0c9`.
 - Replay acceptance workflow run `51915856714`: completed SUCCESS.
 - This latest-head check validates the status-document and workflow path-filter changes as well as the code already covered by the prior exact-head run. It does not add new runtime-security evidence beyond the tests those jobs execute.
 - PR #483 remains Draft/open/unmerged. No independent security review is recorded. Authenticated workload identity, trusted tenant/scheduler provenance, durable independent witness and replay state, real crash/restart/failover recovery, and commit-time downstream fencing remain open blockers. No Supabase TEST/Production, live ILS runtime, credentials, UPI/payment flow or existing working functionality was accessed or changed. Production remains HOLD.
+
+
+## Documentation-head CI verification — 2026-12-26
+
+Documentation candidate: `100623ce89f303e7b658a2ef3c0851a14f40f56a`.
+
+- Push run `51916133461`: SUCCESS. Offline schema/synthetic validation and disposable PostgreSQL reference smoke jobs both completed successfully.
+- Pull-request schema validation run `51916131739`: SUCCESS; offline and disposable PostgreSQL jobs passed.
+- Pull-request replay acceptance run `51916131779`: SUCCESS.
+- This verifies the documentation update and the current candidate checks; it does not close any runtime trust, durable witness, authenticated tenant, or sink-fencing blocker.
+- PR #483 remains Draft/open/unmerged. No independent security review is recorded. Provider selection, trust-root ceremony, authenticated runtime identity, real durable witness, failover/restore proof and actual sink commit-time enforcement remain OPEN / HOLD. No Supabase TEST/Production, live ILS runtime, credentials, UPI/payment path or existing working feature was changed.
