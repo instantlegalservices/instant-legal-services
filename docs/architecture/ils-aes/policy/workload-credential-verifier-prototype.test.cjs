@@ -137,6 +137,25 @@ test('unknown, revoked, stale-generation, wrong-purpose and expired keys are den
   }
 });
 
+test('credential issuance and expiry must remain inside the signing key validity window', () => {
+  const f = fixture();
+  const issuedBeforeActivation = {
+    ...f.keyRegistry['workload-key-01'],
+    not_before: '2026-12-24T23:59:30Z'
+  };
+  assert.equal(verifyWorkloadCredential(f.source, CONTEXT, {
+    'workload-key-01': issuedBeforeActivation
+  }).reason, 'WORKLOAD_CREDENTIAL_KEY_STALE_OR_UNTRUSTED');
+
+  const keyExpiresBeforeCredential = {
+    ...f.keyRegistry['workload-key-01'],
+    expires_at: '2026-12-25T00:02:00Z'
+  };
+  assert.equal(verifyWorkloadCredential(f.source, CONTEXT, {
+    'workload-key-01': keyExpiresBeforeCredential
+  }).reason, 'WORKLOAD_CREDENTIAL_KEY_STALE_OR_UNTRUSTED');
+});
+
 test('algorithm confusion, malformed base64url and non-Ed25519 key are denied', () => {
   const f = fixture();
   const envelope = JSON.parse(f.source);
