@@ -236,6 +236,21 @@ test('lease renewal is bound to current owner, token, epoch, stop generation and
 });
 
 
+test('lease renewal samples trusted database time only after task and lease serialization locks', () => {
+  const start = sql.indexOf('create function ils_aes_control.renew_task_lease(');
+  const end = sql.indexOf('revoke all on function ils_aes_control.renew_task_lease(', start);
+  assert.ok(start >= 0 && end > start, 'renewal function must be present');
+  const body = sql.slice(start, end);
+  const taskLock = body.indexOf('for update;');
+  const leaseLock = body.indexOf('for update;', taskLock + 1);
+  const clockSample = body.indexOf('v_now := clock_timestamp();');
+  const expiryCheck = body.indexOf('v_lease.expires_at <= v_now');
+  assert.ok(taskLock >= 0 && leaseLock > taskLock, 'task then lease locks must serialize renewal');
+  assert.ok(clockSample > leaseLock, 'trusted time must be sampled after both locks');
+  assert.ok(expiryCheck > clockSample, 'lease expiry must be rechecked using post-lock time');
+  assert.doesNotMatch(body.slice(0, leaseLock), /v_now := clock_timestamp\(\)/);
+});
+
 test('successful lease renewal uses a durable worker-key idempotency receipt', () => {
   assert.match(sql, /create table ils_aes_control\.lease_renewal_idempotency/i);
   assert.match(sql, /primary key \(worker_principal, idempotency_key\)/i);
