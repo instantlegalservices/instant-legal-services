@@ -113,7 +113,8 @@ function verifyWorkloadCredential(envelopeSource, context, keyRegistry) {
         key.generation < 1 || key.generation !== payload.key_generation ||
         typeof key.public_key_pem !== 'string' ||
         !strictUtc(key.not_before) || !strictUtc(key.expires_at) ||
-        nowMs < Date.parse(key.not_before) || nowMs >= Date.parse(key.expires_at)) {
+        nowMs < Date.parse(key.not_before) || nowMs >= Date.parse(key.expires_at) ||
+        issuedMs < Date.parse(key.not_before) || expiresMs > Date.parse(key.expires_at)) {
       return hold('WORKLOAD_CREDENTIAL_KEY_STALE_OR_UNTRUSTED');
     }
 
