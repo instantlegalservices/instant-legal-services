@@ -180,3 +180,13 @@ The disposable PostgreSQL smoke test verifies first renewal, exact replay with t
 
 
 A separate disposable two-session harness now races the same renewal idempotency envelope: session A obtains the advisory transaction lock, renews and holds its transaction open; session B submits the identical envelope and must wait. After A commits, B must return `REPLAY` with the identical expiry receipt. The harness asserts exactly one ledger row, one `TASK_LEASE_RENEWED` event and one task-version increment. This proves the narrow same-key serialization path in the CI PostgreSQL instance; it is not a database failover, authenticated principal or cross-system sink proof.
+
+
+### Reclaim-versus-stop two-session ordering
+
+The disposable concurrency harness now tests both serialization orders between expired-lease reclaim and kill-switch activation using independent PostgreSQL sessions and observed lock waits:
+
+- **Reclaim first:** reclaim holds the shared control-row lock while the stop writer is observed waiting. Reclaim advances the task fencing epoch, revokes the expired lease and moves the eligible task to RETRY_WAIT. The stop then commits; subsequent claims remain blocked.
+- **Stop first:** the stop writer holds the exclusive control-row lock while reclaim is observed waiting. After stop commits, reclaim reads the active kill-switch state, revokes the expired lease, advances the epoch and places the task in HOLD.
+
+Both scenarios assert exactly one task-version advance and the old lease's revocation. These are narrow transaction-ordering tests against the disposable PostgreSQL CI instance. They do not authenticate the stop/reclaim principals, prove cross-region failover, or establish commit-time fencing at an external sink. Exact-head CI is required before treating the new race tests as verified.
