@@ -104,11 +104,12 @@ test('invalid ledger epoch, sequence and receipt ID are rejected', () => {
 
 test('credential digest is derived by verifier from exact accepted envelope bytes', () => {
   const f = fixture();
-  const alteredReceipt = { ...f.receipt, credentialDigest: 'a'.repeat(64) };
+  const otherDigest = f.credential.credentialDigest === 'a'.repeat(64)
+    ? 'b'.repeat(64) : 'a'.repeat(64);
+  const alteredReceipt = { ...f.receipt, credentialDigest: otherDigest };
   assert.equal(decideJtiLedgerAcceptance({
     credential: f.credential, receipt: alteredReceipt
-  }).reason, f.receipt.credentialDigest === 'a'.repeat(64)
-    ? 'HOLD_LEDGER_BINDING_MISMATCH' : 'HOLD_LEDGER_BINDING_MISMATCH');
+  }).reason, 'HOLD_LEDGER_BINDING_MISMATCH');
 });
 
 test('malformed receipt, extra fields, accessors and proxy inputs fail closed', () => {
