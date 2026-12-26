@@ -265,6 +265,113 @@ if [[ "$EXPIRY_STATE" != "t|0" ]]; then
 fi
 echo "EXPIRED_DURING_LOCK_WAIT_RENEWAL_REJECTED_PASS"
 
+# Reclaim must sample database time after waiting for the task and lease locks.
+# The lease expires while the holder owns the task row; reclaim must proceed,
+# advance fencing, and revoke the expired lease rather than returning EMPTY.
+docker exec -i "$DB_CONTAINER" psql "${DB_ARGS[@]}" <<'SQL'
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('a', 64), 'hex'), repeat('a', 40), 0, 'LEASED',
+  0, '{"kind":"reclaim-expiry-lock-wait-smoke"}'::jsonb,
+  decode(repeat('b', 64), 'hex'), 1, 3,
+  clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest,
+  event_payload, event_digest
+) values (
+  'aeaeaeae-0001-4001-8001-aeaeaeaeaeae',
+  '12121212-1212-4121-8121-121212121212',
+  'aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae',
+  -1, 0, 'TASK_ENQUEUED', 'ci:reclaim-expiry-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('c', 64), 'hex'), '{"state":"LEASED"}'::jsonb,
+  decode(repeat('d', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'aeaeaeae-0002-4002-8002-aeaeaeaeaeae',
+  '12121212-1212-4121-8121-121212121212',
+  'aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae',
+  1, 'ci:reclaim-expiry-worker', decode(repeat('e', 64), 'hex'),
+  clock_timestamp(), clock_timestamp() + interval '2 seconds', 0
+);
+SQL
+RECLAIM_EXPIRY_HOLDER_OUT="$(mktemp)"
+RECLAIM_EXPIRY_OUT="$(mktemp)"
+docker exec -e PGAPPNAME=ils_aes_reclaim_expiry_holder -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At >"$RECLAIM_EXPIRY_HOLDER_OUT" <<'SQL' &
+begin;
+select task_id from ils_aes_control.tasks
+ where task_id = 'aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae'::uuid
+ for update;
+select pg_sleep(4);
+commit;
+SQL
+RECLAIM_EXPIRY_HOLDER_PID=$!
+RECLAIM_EXPIRY_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_expiry_holder' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then RECLAIM_EXPIRY_LOCKED=1; break; fi
+  sleep 0.05
+done
+if [[ "$RECLAIM_EXPIRY_LOCKED" != "1" ]]; then
+  kill "$RECLAIM_EXPIRY_HOLDER_PID" 2>/dev/null || true
+  wait "$RECLAIM_EXPIRY_HOLDER_PID" 2>/dev/null || true
+  echo "RECLAIM_EXPIRY_LOCK_HOLDER_DID_NOT_ACQUIRE_TASK_ROW" >&2
+  exit 1
+fi
+docker exec -e PGAPPNAME=ils_aes_reclaim_expiry_worker -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RECLAIM_EXPIRY_OUT" <<'SQL' &
+select * from ils_aes_control.reclaim_expired_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae',
+  'ci:reclaim-expiry-worker',
+  'aeaeaeae-0003-4003-8003-aeaeaeaeaeae',
+  decode(repeat('1', 64), 'hex'), decode(repeat('2', 64), 'hex'),
+  interval '1 second'
+);
+SQL
+RECLAIM_EXPIRY_PID=$!
+RECLAIM_EXPIRY_WAITING=0
+for _ in $(seq 1 80); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_expiry_worker' and state = 'active' and wait_event_type = 'Lock' and query ilike '%reclaim_expired_lease%';")"
+  if [[ "$WAITING" == "1" ]]; then RECLAIM_EXPIRY_WAITING=1; break; fi
+  sleep 0.05
+done
+if [[ "$RECLAIM_EXPIRY_WAITING" != "1" ]]; then
+  kill "$RECLAIM_EXPIRY_PID" 2>/dev/null || true
+  wait "$RECLAIM_EXPIRY_PID" 2>/dev/null || true
+  kill "$RECLAIM_EXPIRY_HOLDER_PID" 2>/dev/null || true
+  wait "$RECLAIM_EXPIRY_HOLDER_PID" 2>/dev/null || true
+  echo "RECLAIM_DID_NOT_WAIT_FOR_TASK_ROW_LOCK" >&2
+  exit 1
+fi
+wait "$RECLAIM_EXPIRY_HOLDER_PID"
+wait "$RECLAIM_EXPIRY_PID"
+if ! grep -q '^RECLAIMED|.*|RETRY_WAIT|2|1|' "$RECLAIM_EXPIRY_OUT"; then
+  cat "$RECLAIM_EXPIRY_OUT" >&2
+  echo "EXPIRED_DURING_LOCK_WAIT_RECLAIM_RETURNED_WRONG_RESULT" >&2
+  exit 1
+fi
+RECLAIM_EXPIRY_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select t.state, t.current_lease_epoch, t.state_version, (l.revoked_at is not null), l.expires_at <= clock_timestamp() from ils_aes_control.tasks t join ils_aes_control.task_leases l on l.task_id=t.task_id where t.task_id='aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae'::uuid;")"
+if [[ "$RECLAIM_EXPIRY_STATE" != "RETRY_WAIT|2|1|t|t" ]]; then
+  echo "EXPIRED_DURING_LOCK_WAIT_RECLAIM_STATE_INVALID: $RECLAIM_EXPIRY_STATE" >&2
+  exit 1
+fi
+rm -f "$RECLAIM_EXPIRY_HOLDER_OUT" "$RECLAIM_EXPIRY_OUT"
+echo "EXPIRED_DURING_LOCK_WAIT_RECLAIMED_PASS"
+
 # Session A claims the only queued task and deliberately holds its transaction
 # open. Session B must observe the row lock and return EMPTY, never the same task.
 docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
