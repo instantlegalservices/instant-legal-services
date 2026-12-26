@@ -291,3 +291,14 @@ test('tool gateway response loss remains UNKNOWN until authoritative sink reconc
   assert.match(gatewayContract, /zero tool dispatch and zero target mutation/i);
   assert.match(gatewayContract, /chained tool execution without a fresh policy decision/i);
 });
+
+
+test('expired lease reclaim and kill-switch stop serialize in both lock orders', () => {
+  assert.match(concurrency, /ils_aes_reclaim_worker_a/);
+  assert.match(concurrency, /ils_aes_reclaim_stop_a/);
+  assert.match(concurrency, /RECLAIM_FIRST_ORDER_STATE_INVALID/);
+  assert.match(concurrency, /ils_aes_reclaim_stop_b/);
+  assert.match(concurrency, /ils_aes_reclaim_worker_b/);
+  assert.match(concurrency, /STOP_FIRST_RECLAIM_STATE_INVALID/);
+  assert.match(concurrency, /CONCURRENT_RECLAIM_STOP_ORDERING_PASS/);
+});
