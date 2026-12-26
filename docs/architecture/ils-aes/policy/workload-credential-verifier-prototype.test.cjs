@@ -63,7 +63,7 @@ test('forged result object and altered signed claims are not verified', () => {
   const valid = verifyWorkloadCredential(f.source, CONTEXT, f.keyRegistry);
   assert.equal(isVerifiedWorkloadCredential({ ...valid }), false);
   const envelope = JSON.parse(f.source);
-  envelope.payload.subject = 'runtime:attacker';
+  envelope.payload.jti = 'credential-nonce-tampered';
   const altered = JSON.stringify(envelope);
   assert.equal(verifyWorkloadCredential(altered, CONTEXT, f.keyRegistry).reason,
     'WORKLOAD_CREDENTIAL_SIGNATURE_INVALID');
