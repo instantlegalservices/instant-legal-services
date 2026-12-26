@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { canonicalize } = require('./trusted-input-adapter.cjs');
 const {
   createSyntheticWorkloadAdapter,
   isVerifiedSyntheticHandoff
@@ -83,6 +85,10 @@ function fixture(overrides = {}) {
     requestDigest: 'c'.repeat(64),
     idempotencyKey: 'test-idempotency-key-0001'
   };
+  const { requestDigest, ...digestInput } = request;
+  request.requestDigest = crypto.createHash('sha256')
+    .update(canonicalize({ domain: 'ILS-AES-WORKLOAD-REQUEST-V1', request: digestInput }), 'utf8')
+    .digest('hex');
   return { adapter: createSyntheticWorkloadAdapter(ports), ports, request, calls };
 }
 
@@ -129,6 +135,14 @@ test('unknown request fields and malformed digests fail before any authority loo
   g.request.requestDigest = 'not-a-digest';
   assert.equal(g.adapter.authorize(g.request).reason, 'WORKLOAD_ADAPTER_REQUEST_INVALID');
   assert.deepEqual(g.calls, []);
+});
+
+test('caller cannot substitute a well-formed request digest for different operation fields', () => {
+  const f = fixture();
+  f.request.requestDigest = 'c'.repeat(64);
+  const result = f.adapter.authorize(f.request);
+  assert.deepEqual(result, { authorized: false, reason: 'WORKLOAD_ADAPTER_REQUEST_DIGEST_MISMATCH' });
+  assert.deepEqual(f.calls, []);
 });
 
 test('stale key-status generation is denied before principal resolution', () => {
