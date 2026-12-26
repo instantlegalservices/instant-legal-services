@@ -6,24 +6,24 @@ const { isVerifiedWorkloadCredential } = require('./workload-credential-verifier
 
 const RECEIPT_KEYS = [
   'status', 'issuer', 'jti', 'keyId', 'keyGeneration',
-  'credentialDigest', 'ledgerSequence'
+  'credentialDigest', 'ledgerSequence', 'operationId', 'operationDigest'
 ];
 
 function hold(reason) {
   return Object.freeze({ decision: 'HOLD', reason });
 }
 
-function readExactReceipt(value) {
+function readExactRecord(value, expectedKeys) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       types.isProxy(value)) return null;
   try {
     if (Object.getPrototypeOf(value) !== Object.prototype) return null;
     const descriptors = Object.getOwnPropertyDescriptors(value);
     const keys = Reflect.ownKeys(descriptors);
-    if (keys.length !== RECEIPT_KEYS.length ||
-        !RECEIPT_KEYS.every(key => Object.hasOwn(descriptors, key))) return null;
+    if (keys.length !== expectedKeys.length ||
+        !expectedKeys.every(key => Object.hasOwn(descriptors, key))) return null;
     const result = {};
-    for (const key of RECEIPT_KEYS) {
+    for (const key of expectedKeys) {
       const descriptor = descriptors[key];
       if (!descriptor || !Object.hasOwn(descriptor, 'value') ||
           descriptor.get || descriptor.set || !descriptor.enumerable) return null;
@@ -35,15 +35,22 @@ function readExactReceipt(value) {
   }
 }
 
-function classifyCredentialReplayDecision(credential, ledgerReceipt) {
+function classifyCredentialReplayDecision(credential, ledgerReceipt, operationBinding) {
   if (!isVerifiedWorkloadCredential(credential)) {
     return hold('CREDENTIAL_NOT_VERIFIED_IN_THIS_PROCESS');
   }
   if (ledgerReceipt === null || ledgerReceipt === undefined) {
     return hold('DURABLE_LEDGER_RECEIPT_UNAVAILABLE');
   }
-  const receipt = readExactReceipt(ledgerReceipt);
+  const receipt = readExactRecord(ledgerReceipt, RECEIPT_KEYS);
   if (!receipt) return hold('LEDGER_RECEIPT_SHAPE_INVALID');
+  const operation = readExactRecord(operationBinding, ['operationId', 'operationDigest']);
+  if (!operation || typeof operation.operationId !== 'string' ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(operation.operationId) ||
+      typeof operation.operationDigest !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(operation.operationDigest)) {
+    return hold('OPERATION_BINDING_INVALID');
+  }
 
   if (receipt.status !== 'CONSUMED' && receipt.status !== 'DENY_REPLAY') {
     return hold('LEDGER_RECEIPT_STATUS_UNRECOGNIZED');
@@ -53,6 +60,8 @@ function classifyCredentialReplayDecision(credential, ledgerReceipt) {
       receipt.keyId !== credential.keyId ||
       receipt.keyGeneration !== credential.keyGeneration ||
       receipt.credentialDigest !== credential.credentialDigest ||
+      receipt.operationId !== operation.operationId ||
+      receipt.operationDigest !== operation.operationDigest ||
       !Number.isSafeInteger(receipt.ledgerSequence) ||
       receipt.ledgerSequence < 1) {
     return hold('LEDGER_RECEIPT_BINDING_MISMATCH');
