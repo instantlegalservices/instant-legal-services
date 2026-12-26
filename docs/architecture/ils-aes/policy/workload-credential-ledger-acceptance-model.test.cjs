@@ -30,8 +30,8 @@ const receipt = Object.freeze({
   sequence: 91,
   receiptId: 'ledger-receipt-0091'
 });
-const decide = (r = receipt, c = credential, d = digest) =>
-  decideJtiLedgerAcceptance({ credential: c, receipt: r, credentialDigest: d });
+const decide = (r = receipt, c = credential) =>
+  decideJtiLedgerAcceptance({ credential: c, receipt: r });
 
 test('matching consumed receipt yields candidate only, never authorization', () => {
   const result = decide();
@@ -71,7 +71,7 @@ test('invalid ledger epoch, sequence and receipt ID are rejected', () => {
 test('malformed credential, digest, extra fields and accessors fail closed', () => {
   assert.equal(decide(receipt, { ...credential, verified: false }).reason,
     'LEDGER_CREDENTIAL_NOT_VERIFIED_OR_MALFORMED');
-  assert.equal(decide(receipt, credential, 'not-a-digest').reason, 'LEDGER_CREDENTIAL_NOT_VERIFIED_OR_MALFORMED');
+  assert.equal(decide(receipt, { ...credential, credentialDigest: 'not-a-digest' }).reason, 'LEDGER_CREDENTIAL_NOT_VERIFIED_OR_MALFORMED');
   assert.equal(decide({ ...receipt, extra: true }).reason, 'LEDGER_RECEIPT_MALFORMED');
   let getterCalled = false;
   const hostile = { ...credential };
