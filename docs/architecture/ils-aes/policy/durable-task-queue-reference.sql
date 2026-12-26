@@ -441,8 +441,6 @@ begin
     return;
   end if;
 
-  v_now := clock_timestamp();
-
   select t.* into v_task
     from ils_aes_control.tasks t
    where t.tenant_id = p_tenant_id
@@ -462,12 +460,20 @@ begin
      and l.task_id = p_task_id
      and l.fencing_epoch = v_task.current_lease_epoch
      and l.revoked_at is null
-     and l.expires_at <= v_now
    order by l.issued_at desc
    limit 1
    for update;
 
   if not found then
+    return query select 'EMPTY'::text, p_task_id, p_tenant_id,
+      null::text, null::bigint, null::bigint, null::uuid;
+    return;
+  end if;
+
+  -- Sample trusted database time only after task and lease locks are held.
+  v_now := clock_timestamp();
+
+  if v_lease.expires_at > v_now then
     return query select 'EMPTY'::text, p_task_id, p_tenant_id,
       null::text, null::bigint, null::bigint, null::uuid;
     return;
