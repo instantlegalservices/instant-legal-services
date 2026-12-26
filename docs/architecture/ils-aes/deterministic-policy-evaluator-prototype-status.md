@@ -657,3 +657,14 @@ Exact-head verification on `7269ceb732cc47facaf9c933802bf15a22af1d73`:
 - Evidence artifact: `17898543934`; ZIP SHA-256 `954856c0d027d899519ba833db14d7abfb0d98273cb367cd28ef999b8c6df888`.
 
 Boundary remains unchanged: all PostgreSQL validation ran only in disposable GitHub Actions PostgreSQL 16.6. No Supabase TEST/Production database, application runtime, credentials, UPI/payment flow or existing ILS working chain was changed. Passing synthetic/reference tests do not establish authenticated worker identity, independent durable witness, external sink fencing, or Production readiness. PR #483 remains Draft/unmerged; autonomous runtime remains HOLD.
+
+
+## Latest exact-head verification — 2026-12-26
+
+Latest branch head: `f76f223e8e01e1ccf05436bd02367bdba9e1c0c9`.
+
+- Push workflow run `51915851499`: completed SUCCESS. Both offline schema/synthetic validation and disposable PostgreSQL reference smoke jobs completed SUCCESS.
+- Pull-request workflow run `51915856686`: completed SUCCESS. Both offline schema/synthetic validation and disposable PostgreSQL reference smoke jobs completed SUCCESS.
+- Replay acceptance workflow run `51915856714`: completed SUCCESS.
+- This latest-head check validates the status-document and workflow path-filter changes as well as the code already covered by the prior exact-head run. It does not add new runtime-security evidence beyond the tests those jobs execute.
+- PR #483 remains Draft/open/unmerged. No independent security review is recorded. Authenticated workload identity, trusted tenant/scheduler provenance, durable independent witness and replay state, real crash/restart/failover recovery, and commit-time downstream fencing remain open blockers. No Supabase TEST/Production, live ILS runtime, credentials, UPI/payment flow or existing working functionality was accessed or changed. Production remains HOLD.
