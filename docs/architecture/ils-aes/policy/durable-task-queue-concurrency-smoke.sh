@@ -372,6 +372,148 @@ fi
 rm -f "$RECLAIM_EXPIRY_HOLDER_OUT" "$RECLAIM_EXPIRY_OUT"
 echo "EXPIRED_DURING_LOCK_WAIT_RECLAIMED_PASS"
 
+# Renewal wins the task-row serialization race; the later reclaim must see
+# the extended lease and return EMPTY without revoking or advancing the epoch.
+docker exec -i "$DB_CONTAINER" psql "${DB_ARGS[@]}" <<'SQL'
+insert into ils_aes_control.tasks (
+  task_id, tenant_id, task_hash, source_revision, policy_generation, state,
+  state_version, payload, payload_digest, attempt_count, max_attempts,
+  expires_at, current_lease_epoch
+) values (
+  'fafafafa-fafa-4afa-8afa-fafafafafafa',
+  '12121212-1212-4121-8121-121212121212',
+  decode(repeat('a', 64), 'hex'), repeat('a', 40), 0, 'LEASED',
+  0, '{"kind":"renew-before-reclaim-race"}'::jsonb,
+  decode(repeat('b', 64), 'hex'), 1, 3,
+  clock_timestamp() + interval '1 hour', 1
+);
+insert into ils_aes_control.task_events (
+  event_id, tenant_id, task_id, previous_version, next_version,
+  event_type, actor_principal, reason_code, command_digest,
+  event_payload, event_digest
+) values (
+  'fafafafa-0001-4001-8001-fafafafafafa',
+  '12121212-1212-4121-8121-121212121212',
+  'fafafafa-fafa-4afa-8afa-fafafafafafa',
+  -1, 0, 'TASK_ENQUEUED', 'ci:renew-reclaim-setup', 'SMOKE_ENQUEUE',
+  decode(repeat('c', 64), 'hex'), '{"state":"LEASED"}'::jsonb,
+  decode(repeat('d', 64), 'hex')
+);
+insert into ils_aes_control.task_leases (
+  lease_id, tenant_id, task_id, fencing_epoch, worker_principal,
+  token_digest, issued_at, expires_at, kill_switch_generation
+) values (
+  'fafafafa-0002-4002-8002-fafafafafafa',
+  '12121212-1212-4121-8121-121212121212',
+  'fafafafa-fafa-4afa-8afa-fafafafafafa',
+  1, 'ci:renew-reclaim-worker', decode(repeat('e', 64), 'hex'),
+  clock_timestamp(), clock_timestamp() + interval '30 seconds', 0
+);
+SQL
+RENEW_RECLAIM_HOLDER_OUT="$(mktemp)"
+RENEW_RECLAIM_RENEW_OUT="$(mktemp)"
+RENEW_RECLAIM_RECLAIM_OUT="$(mktemp)"
+docker exec -e PGAPPNAME=ils_aes_renew_reclaim_holder -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At >"$RENEW_RECLAIM_HOLDER_OUT" <<'SQL' &
+begin;
+select task_id from ils_aes_control.tasks
+ where task_id = 'fafafafa-fafa-4afa-8afa-fafafafafafa'::uuid
+ for update;
+select pg_sleep(4);
+commit;
+SQL
+RENEW_RECLAIM_HOLDER_PID=$!
+RENEW_RECLAIM_HOLDER_LOCKED=0
+for _ in $(seq 1 60); do
+  ACTIVE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_renew_reclaim_holder' and state = 'active' and query like 'select pg_sleep%';")"
+  if [[ "$ACTIVE" == "1" ]]; then RENEW_RECLAIM_HOLDER_LOCKED=1; break; fi
+  sleep 0.05
+done
+if [[ "$RENEW_RECLAIM_HOLDER_LOCKED" != "1" ]]; then
+  kill "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  echo "RENEW_RECLAIM_HOLDER_DID_NOT_LOCK_TASK" >&2
+  exit 1
+fi
+docker exec -e PGAPPNAME=ils_aes_renew_before_reclaim -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RENEW_RECLAIM_RENEW_OUT" <<'SQL' &
+select * from ils_aes_control.renew_task_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'fafafafa-fafa-4afa-8afa-fafafafafafa',
+  'fafafafa-0002-4002-8002-fafafafafafa',
+  'ci:renew-reclaim-worker', decode(repeat('e', 64), 'hex'), 1,
+  'fafafafa-0003-4003-8003-fafafafafafa',
+  decode(repeat('1', 64), 'hex'), decode(repeat('2', 64), 'hex'),
+  interval '1 minute'
+);
+SQL
+RENEW_RECLAIM_RENEW_PID=$!
+RENEW_RECLAIM_RENEW_WAITING=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_renew_before_reclaim' and state = 'active' and wait_event_type = 'Lock' and query ilike '%renew_task_lease%';")"
+  if [[ "$WAITING" == "1" ]]; then RENEW_RECLAIM_RENEW_WAITING=1; break; fi
+  sleep 0.05
+done
+if [[ "$RENEW_RECLAIM_RENEW_WAITING" != "1" ]]; then
+  kill "$RENEW_RECLAIM_RENEW_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_RENEW_PID" 2>/dev/null || true
+  kill "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  echo "RENEWAL_DID_NOT_WAIT_FOR_TASK_LOCK" >&2
+  exit 1
+fi
+docker exec -e PGAPPNAME=ils_aes_reclaim_after_renew -i "$DB_CONTAINER" \
+  psql "${DB_ARGS[@]}" -At -F '|' >"$RENEW_RECLAIM_RECLAIM_OUT" <<'SQL' &
+select * from ils_aes_control.reclaim_expired_lease(
+  '12121212-1212-4121-8121-121212121212',
+  'fafafafa-fafa-4afa-8afa-fafafafafafa',
+  'ci:reclaim-after-renew', 'fafafafa-0004-4004-8004-fafafafafafa',
+  decode(repeat('3', 64), 'hex'), decode(repeat('4', 64), 'hex'),
+  interval '1 second'
+);
+SQL
+RENEW_RECLAIM_RECLAIM_PID=$!
+RENEW_RECLAIM_RECLAIM_WAITING=0
+for _ in $(seq 1 60); do
+  WAITING="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -c \
+    "select count(*) from pg_stat_activity where application_name = 'ils_aes_reclaim_after_renew' and state = 'active' and wait_event_type = 'Lock' and query ilike '%reclaim_expired_lease%';")"
+  if [[ "$WAITING" == "1" ]]; then RENEW_RECLAIM_RECLAIM_WAITING=1; break; fi
+  sleep 0.05
+done
+if [[ "$RENEW_RECLAIM_RECLAIM_WAITING" != "1" ]]; then
+  kill "$RENEW_RECLAIM_RECLAIM_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_RECLAIM_PID" 2>/dev/null || true
+  kill "$RENEW_RECLAIM_RENEW_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_RENEW_PID" 2>/dev/null || true
+  kill "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  wait "$RENEW_RECLAIM_HOLDER_PID" 2>/dev/null || true
+  echo "RECLAIM_DID_NOT_QUEUE_AFTER_RENEWAL" >&2
+  exit 1
+fi
+wait "$RENEW_RECLAIM_HOLDER_PID"
+wait "$RENEW_RECLAIM_RENEW_PID"
+wait "$RENEW_RECLAIM_RECLAIM_PID"
+if ! grep -q '^RENEWED|' "$RENEW_RECLAIM_RENEW_OUT"; then
+  cat "$RENEW_RECLAIM_RENEW_OUT" >&2
+  echo "RENEWAL_DID_NOT_WIN_RECLAIM_RACE" >&2
+  exit 1
+fi
+if ! grep -q '^EMPTY|' "$RENEW_RECLAIM_RECLAIM_OUT"; then
+  cat "$RENEW_RECLAIM_RECLAIM_OUT" >&2
+  echo "RECLAIM_IGNORED_COMMITTED_RENEWAL" >&2
+  exit 1
+fi
+RENEW_RECLAIM_STATE="$(docker exec "$DB_CONTAINER" psql -U postgres -d ils_aes_ci -At -F '|' -c \
+  "select t.state, t.current_lease_epoch, t.state_version, (l.revoked_at is null), (l.expires_at > clock_timestamp()), (select count(*) from ils_aes_control.task_events where task_id=t.task_id and event_type='TASK_LEASE_RENEWED'), (select count(*) from ils_aes_control.task_events where task_id=t.task_id and event_type='TASK_LEASE_RECLAIMED') from ils_aes_control.tasks t join ils_aes_control.task_leases l on l.task_id=t.task_id where t.task_id='fafafafa-fafa-4afa-8afa-fafafafafafa'::uuid;")"
+if [[ "$RENEW_RECLAIM_STATE" != "LEASED|1|1|t|t|1|0" ]]; then
+  echo "RENEW_RECLAIM_RACE_STATE_INVALID: $RENEW_RECLAIM_STATE" >&2
+  exit 1
+fi
+rm -f "$RENEW_RECLAIM_HOLDER_OUT" "$RENEW_RECLAIM_RENEW_OUT" "$RENEW_RECLAIM_RECLAIM_OUT"
+echo "RENEWAL_BEFORE_RECLAIM_SERIALIZATION_PASS"
+
 # Session A claims the only queued task and deliberately holds its transaction
 # open. Session B must observe the row lock and return EMPTY, never the same task.
 docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
