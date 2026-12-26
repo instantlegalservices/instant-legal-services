@@ -208,7 +208,7 @@ test('concurrent PostgreSQL smoke holds worker A lease while worker B must skip 
 test('expired lease reclaim revokes the old lease and advances the fencing epoch', () => {
   assert.match(sql, /create function ils_aes_control\.reclaim_expired_lease/i);
   assert.match(sql, /l\.fencing_epoch = v_task\.current_lease_epoch/i);
-  assert.match(sql, /l\.expires_at <= v_now/i);
+  assert.match(sql, /v_lease\.expires_at > v_now/i);
   assert.match(sql, /set revoked_at = v_now/i);
   assert.match(sql, /current_lease_epoch = v_new_epoch/i);
   assert.match(sql, /RETRY_WAIT/i);
