@@ -242,6 +242,24 @@ test('registry and context with non-plain prototypes or hidden properties are re
 });
 
 
+test('key identifiers and JTI values use bounded ASCII tokens', () => {
+  const f = fixture();
+  for (const keyId of ['', ' bad-key', 'bad key', 'bad/key', 'x'.repeat(129), 'bad\\nkey']) {
+    const envelope = JSON.parse(f.source);
+    envelope.key_id = keyId;
+    assert.equal(verifyWorkloadCredential(JSON.stringify(envelope), CONTEXT, f.keyRegistry).reason,
+      'WORKLOAD_CREDENTIAL_ENVELOPE_INVALID');
+  }
+  for (const jti of ['', 'bad token', 'bad/token', 'x'.repeat(129), 'bad\\nnonce']) {
+    const source = createSyntheticSignedWorkloadCredential({ ...f.payload, jti },
+      'workload-key-01', f.pair.privateKey);
+    assert.equal(verifyWorkloadCredential(source, CONTEXT, f.keyRegistry).reason,
+      'WORKLOAD_CREDENTIAL_CLAIMS_INVALID');
+  }
+  assert.throws(() => createSyntheticSignedWorkloadCredential(f.payload, 'bad/key', f.pair.privateKey),
+    /WORKLOAD_CREDENTIAL_SIGNING_INPUT_INVALID/);
+});
+
 test('credential key identifier is cryptographically bound and cannot be replaced by an alias', () => {
   const f = fixture();
   const envelope = JSON.parse(f.source);
