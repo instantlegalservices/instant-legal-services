@@ -608,8 +608,9 @@ begin
     return;
   end if;
 
-  v_now := clock_timestamp();
-
+  -- Lock task and lease first. A timestamp sampled before either lock can
+  -- become stale while waiting, allowing an already-expired lease to renew.
+  -- The stop row remains share-locked above, preserving stop-vs-renew ordering.
   select t.* into v_task
     from ils_aes_control.tasks t
    where t.tenant_id = p_tenant_id and t.task_id = p_task_id
@@ -622,7 +623,6 @@ begin
   end if;
 
   if v_task.current_lease_epoch <> p_expected_fencing_epoch
-     or v_task.expires_at <= v_now
      or v_task.policy_generation < v_control.minimum_policy_generation
      or v_task.state not in ('LEASED', 'RUNNING', 'VERIFYING') then
     return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
@@ -640,10 +640,17 @@ begin
      and l.token_digest = p_token_digest
      and l.kill_switch_generation = v_control.kill_switch_generation
      and l.revoked_at is null
-     and l.expires_at > v_now
    for update;
 
   if not found then
+    return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
+      p_lease_id, v_task.current_lease_epoch, null::timestamptz, v_task.state_version;
+    return;
+  end if;
+
+  -- Sample trusted database time only after all serialization locks are held.
+  v_now := clock_timestamp();
+  if v_task.expires_at <= v_now or v_lease.expires_at <= v_now then
     return query select 'LEASE_NOT_CURRENT'::text, p_task_id, p_tenant_id,
       p_lease_id, v_task.current_lease_epoch, null::timestamptz, v_task.state_version;
     return;
