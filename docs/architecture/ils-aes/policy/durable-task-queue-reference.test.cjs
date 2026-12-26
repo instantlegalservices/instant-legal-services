@@ -308,6 +308,14 @@ test('tool gateway response loss remains UNKNOWN until authoritative sink reconc
 });
 
 
+test('PostgreSQL concurrency harness rejects lease renewal after expiry during task-lock wait', () => {
+  assert.match(concurrency, /ils_aes_expiry_lock_holder/);
+  assert.match(concurrency, /ils_aes_expiry_renewal/);
+  assert.match(concurrency, /EXPIRED_DURING_LOCK_WAIT_LEASE_WAS_RENEWED/);
+  assert.match(concurrency, /EXPIRED_DURING_LOCK_WAIT_MUTATED_LEASE/);
+  assert.match(concurrency, /EXPIRED_DURING_LOCK_WAIT_RENEWAL_REJECTED_PASS/);
+});
+
 test('expired lease reclaim and kill-switch stop serialize in both lock orders', () => {
   assert.match(concurrency, /ils_aes_reclaim_worker_a/);
   assert.match(concurrency, /ils_aes_reclaim_stop_a/);
