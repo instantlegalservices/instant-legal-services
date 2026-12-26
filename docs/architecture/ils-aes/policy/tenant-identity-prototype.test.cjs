@@ -402,3 +402,20 @@ test('workload adapter boundary prototype remains synthetic and has no execution
   assert.match(implementation, /return Object\.freeze\(\{ authorize \}\)/);
   assert.doesNotMatch(implementation, /function execute\s*\(|function dispatch\s*\(/);
 });
+
+
+test('synthetic caller-controlled clock cannot establish trusted assertion freshness', () => {
+  const f = fixture();
+  const expiredAtActualCheck = { ...f.context, now: '2026-12-25T00:06:00Z' };
+  const backdatedCallerContext = { ...f.context, now: '2026-12-25T00:01:00Z' };
+
+  assert.equal(
+    verifySyntheticTenantMembership(f.envelope, expiredAtActualCheck, f.issuerRegistry, f.membershipRecords).reason,
+    'TENANT_ASSERTION_EXPIRED_OR_TIME_INVALID'
+  );
+  const backdated = verifySyntheticTenantMembership(
+    f.envelope, backdatedCallerContext, f.issuerRegistry, f.membershipRecords
+  );
+  assert.equal(backdated.verified, true);
+  assert.equal(backdated.verification, 'synthetic_signature_and_fixture_membership_only');
+});
