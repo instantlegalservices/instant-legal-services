@@ -69,3 +69,10 @@ This step is not complete until provider selection is approved, an authenticated
 ## Explicit non-claims
 
 This document does not authenticate a workload, authorize a tenant, provide RLS isolation, implement credential verification, establish trusted time, serialize revocation, or close G1-B1/G1-B2/G1-B6. It is a review contract only.
+
+
+## Prototype clock limitation — explicit HOLD
+
+The current synthetic tenant identity prototype accepts `context.now` from its caller. Its signature and membership fixture checks therefore do not establish trusted time or real assertion freshness. A caller able to backdate that context can make an otherwise expired assertion appear current to this prototype. A regression test deliberately characterizes this limitation; it is not a production acceptance test and does not convert caller time into trusted time.
+
+A runtime implementation must obtain time from a separately trusted clock boundary, define and enforce maximum clock uncertainty, and fail closed when that authority is unavailable or uncertain. The trusted time source and its failure-domain/rollback assumptions must be selected and independently reviewed before G1-B1/B2 can close. Never reuse this prototype's caller-provided `context.now` as runtime authorization evidence.
