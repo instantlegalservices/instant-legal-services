@@ -15,7 +15,7 @@ This model defines the narrow hand-off contract between the offline Ed25519 veri
 - Only a structurally matching CONSUMED receipt produces CANDIDATE_FOR_AUTHENTICATED_RECEIPT_AND_COMMIT_FENCE_VALIDATION.
 - The candidate is not ALLOW, authorization, proof of persistence, or permission to perform a side effect.
 
-The caller must compute the credential digest over the exact accepted credential bytes using a separately specified canonical/digest contract. This model does not compute or authenticate that digest.
+The The verifier prototype now emits a SHA-256 credential digest over its domain-separated signed bytes and signature. The model binds the receipt to that digest. The digest is a content identifier, not an authenticated ledger receipt; this model does not authenticate the ledger or prove durable consumption.
 
 ## Security boundary
 
