@@ -122,6 +122,9 @@ test('receipt must bind the exact operation identity and canonical operation dig
   }, f.operationBinding).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
   assert.equal(classifyCredentialReplayDecision(f.credential, f.receipt, {
     ...f.operationBinding, operationDescriptor: { operation: 'delete_file' }
+  }).reason, 'LEDGER_RECEIPT_BINDING_MISMATCH');
+  assert.equal(classifyCredentialReplayDecision(f.credential, f.receipt, {
+    ...f.operationBinding, operationDescriptor: null
   }).reason, 'OPERATION_BINDING_INVALID');
 });
 
