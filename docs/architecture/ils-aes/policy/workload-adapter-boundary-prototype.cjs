@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('node:crypto');
+
 // Synthetic orchestration prototype only. Injected ports are test doubles,
 // NOT authenticated authorities. This module has no IdP, key custody, DB,
 // trusted clock, durable replay store, tool invocation, or runtime wiring.
@@ -91,6 +93,14 @@ function createSyntheticWorkloadAdapter(ports) {
           Object.hasOwn(input, 'verified') || Object.hasOwn(input, 'allow')) {
         return hold('WORKLOAD_ADAPTER_REQUEST_INVALID');
       }
+
+      // Recompute the operation digest locally; a well-formed caller-supplied
+      // hex string is not evidence that it binds these request fields.
+      const { requestDigest, ...digestInput } = input;
+      const computedRequestDigest = crypto.createHash('sha256')
+        .update(canonicalize({ domain: 'ILS-AES-WORKLOAD-REQUEST-V1', request: digestInput }), 'utf8')
+        .digest('hex');
+      if (requestDigest !== computedRequestDigest) return hold('WORKLOAD_ADAPTER_REQUEST_DIGEST_MISMATCH');
 
       const now = callPort('now');
       if (typeof now !== 'string' || !strictUtc(now)) return hold('WORKLOAD_ADAPTER_CLOCK_UNTRUSTED');
