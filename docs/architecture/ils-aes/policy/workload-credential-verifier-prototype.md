@@ -5,7 +5,7 @@ Status: SYNTHETIC CRYPTOGRAPHIC TEST PRIMITIVE — NOT A TRUST AUTHORITY, NOT DE
 ## What is implemented
 
 `workload-credential-verifier-prototype.cjs` implements an offline Ed25519 verification primitive for a narrowly defined workload credential envelope. It:
-- accepts one exact envelope shape and one exact claim set;
+- accepts one exact envelope shape and one exact claim set; key IDs and JTIs must be bounded (1–128 character) ASCII tokens using letters, digits, dot, underscore, colon or hyphen;
 - rejects duplicate JSON keys, unknown fields, malformed encodings and oversized input;
 - fixes the signature algorithm to Ed25519 and domain-separates signed bytes with `ILS-AES-WORKLOAD-CREDENTIAL-V1`, binding the envelope `key_id` and complete payload into the signature;
 - binds issuer, exact workload subject, audience and environment to explicit verifier context;
@@ -24,7 +24,7 @@ The key registry fixture entry binds Ed25519, purpose `ils-aes-workload-authenti
 
 ## Test coverage
 
-`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; key-ID alias substitution (the key identifier is part of the signed bytes); duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; oversized input; and invalid signer inputs. Additional adversarial cases verify that Proxy traps and accessor getters on verifier context/registry inputs are not invoked, and that non-plain prototypes or hidden registry properties fail closed.
+`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; key-ID alias substitution (the key identifier is part of the signed bytes); duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; invalid, whitespace-bearing, path-like and overlong key-ID/JTI tokens; oversized input; and invalid signer inputs. Additional adversarial cases verify that Proxy traps and accessor getters on verifier context/registry inputs are not invoked, and that non-plain prototypes or hidden registry properties fail closed.
 
 ## Critical limitations
 
