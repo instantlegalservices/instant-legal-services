@@ -3,6 +3,7 @@
 // Pure structural decision model for a future durable JTI-ledger adapter.
 // It does not authenticate receipts, persist state, or authorize side effects.
 const { types } = require('node:util');
+const { isVerifiedWorkloadCredential } = require('./workload-credential-verifier-prototype.cjs');
 
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -25,13 +26,15 @@ function hold(reason) {
 function decideJtiLedgerAcceptance(input) {
   const inputKeys = ['credential', 'receipt'];
   const credentialKeys = ['verified', 'issuer', 'subject', 'audience', 'environment',
-    'keyId', 'keyGeneration', 'issuedAt', 'notBefore', 'expiresAt', 'jti', 'credentialDigest', 'verification'];
+    'keyId', 'keyGeneration', 'issuedAt', 'notBefore', 'expiresAt', 'jti',
+    'credentialDigest', 'verification'];
   const receiptKeys = ['outcome', 'issuer', 'jti', 'credentialDigest', 'keyId',
     'keyGeneration', 'ledgerEpoch', 'sequence', 'receiptId'];
 
   if (!plainDataObject(input, inputKeys)) return hold('LEDGER_DECISION_INPUT_INVALID');
   const { credential, receipt } = input;
-  if (!plainDataObject(credential, credentialKeys) || credential.verified !== true ||
+  if (!isVerifiedWorkloadCredential(credential) ||
+      !plainDataObject(credential, credentialKeys) || credential.verified !== true ||
       credential.verification !== 'ephemeral_ed25519_signature_and_supplied_registry_only' ||
       !TOKEN.test(credential.issuer) || !TOKEN.test(credential.keyId) ||
       !TOKEN.test(credential.jti) || !Number.isSafeInteger(credential.keyGeneration) ||
@@ -63,7 +66,7 @@ function decideJtiLedgerAcceptance(input) {
     jti: credential.jti,
     keyId: credential.keyId,
     keyGeneration: credential.keyGeneration,
-    credentialDigest,
+    credentialDigest: credential.credentialDigest,
     receiptId: receipt.receiptId,
     ledgerEpoch: receipt.ledgerEpoch,
     sequence: receipt.sequence
