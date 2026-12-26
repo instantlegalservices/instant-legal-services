@@ -520,7 +520,7 @@ docker exec -e PGAPPNAME=ils_aes_claim_worker_a -i "$DB_CONTAINER" \
   psql "${DB_ARGS[@]}" -At -F '|' >"$A_OUT" <<'SQL' &
 begin;
 select * from ils_aes_control.claim_next_task(
-  '12121212-1212-4121-8121-121212121212',
+  '13131313-1313-4131-8131-131313131313',
   'ci:concurrent-worker-a', 'concurrent-claim-a',
   decode(repeat('1', 64), 'hex'),
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -558,7 +558,7 @@ fi
 docker exec -e PGAPPNAME=ils_aes_claim_worker_b -i "$DB_CONTAINER" \
   psql "${DB_ARGS[@]}" -At -F '|' >"$B_OUT" <<'SQL'
 select * from ils_aes_control.claim_next_task(
-  '12121212-1212-4121-8121-121212121212',
+  '13131313-1313-4131-8131-131313131313',
   'ci:concurrent-worker-b', 'concurrent-claim-b',
   decode(repeat('5', 64), 'hex'),
   'abab0000-0000-4000-8000-000000000001',
@@ -623,7 +623,7 @@ fi
 docker exec -e PGAPPNAME=ils_aes_claim_worker_c -i "$DB_CONTAINER" \
   psql "${DB_ARGS[@]}" -At -F '|' >"$STOP_OUT.claim" <<'SQL'
 select * from ils_aes_control.claim_next_task(
-  '12121212-1212-4121-8121-121212121212',
+  '13131313-1313-4131-8131-131313131313',
   'ci:concurrent-worker-c', 'concurrent-claim-c',
   decode(repeat('9', 64), 'hex'),
   'abab0000-0000-4000-8000-000000000003',
