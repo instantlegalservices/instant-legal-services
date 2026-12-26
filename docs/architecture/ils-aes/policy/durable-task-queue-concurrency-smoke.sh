@@ -19,7 +19,7 @@ insert into ils_aes_control.tasks (
   state_version, payload, payload_digest, max_attempts, expires_at
 ) values (
   'abababab-abab-4bab-8bab-abababababab',
-  '12121212-1212-4121-8121-121212121212',
+  '13131313-1313-4131-8131-131313131313',
   decode(repeat('a', 64), 'hex'), repeat('a', 40), 0, 'QUEUED',
   0, '{"kind":"concurrent-claim-smoke"}'::jsonb,
   decode(repeat('b', 64), 'hex'), 3, clock_timestamp() + interval '1 hour'
@@ -31,7 +31,7 @@ insert into ils_aes_control.task_events (
   event_payload, event_digest
 ) values (
   'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
-  '12121212-1212-4121-8121-121212121212',
+  '13131313-1313-4131-8131-131313131313',
   'abababab-abab-4bab-8bab-abababababab',
   -1, 0, 'TASK_ENQUEUED', 'ci:concurrency-setup', 'SMOKE_ENQUEUE',
   decode(repeat('c', 64), 'hex'), '{"state":"QUEUED"}'::jsonb,
