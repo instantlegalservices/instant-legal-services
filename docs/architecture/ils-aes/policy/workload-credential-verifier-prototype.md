@@ -10,7 +10,7 @@ Status: SYNTHETIC CRYPTOGRAPHIC TEST PRIMITIVE — NOT A TRUST AUTHORITY, NOT DE
 - fixes the signature algorithm to Ed25519 and domain-separates signed bytes with `ILS-AES-WORKLOAD-CREDENTIAL-V1`, binding the envelope `key_id` and complete payload into the signature;
 - binds issuer, exact workload subject, audience and environment to explicit verifier context;
 - enforces strict UTC issued-at, not-before and expiry checks, including a five-minute maximum credential lifetime;
-- checks key purpose, algorithm, status, activation/expiry and exact monotonic key-status generation in the supplied registry;
+- checks key purpose, algorithm, status, activation/expiry and exact monotonic key-status generation in the supplied registry; credential issuance and expiry must both fall within the signing key's validity window;
 - verifies a 64-byte Ed25519 signature and returns an opaque process-local branded result;
 - returns HOLD for malformed, stale, revoked, unavailable or contradictory evidence.
 
@@ -24,7 +24,7 @@ The key registry fixture entry binds Ed25519, purpose `ils-aes-workload-authenti
 
 ## Test coverage
 
-`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; algorithm confusion; malformed base64url; RSA key substitution; key-ID alias substitution (the key identifier is part of the signed bytes); duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; invalid, whitespace-bearing, path-like and overlong key-ID/JTI tokens; oversized input; and invalid signer inputs. Additional adversarial cases verify that Proxy traps and accessor getters on verifier context/registry inputs are not invoked, and that non-plain prototypes or hidden registry properties fail closed.
+`workload-credential-verifier-prototype.test.cjs` covers valid signature verification; forged result objects; signed-claim tampering; issuer/audience/environment mismatch; expired, future-issued, not-yet-valid, inverted and overlong credentials; unknown, revoked, stale-generation, wrong-purpose, expired and wrong-algorithm keys; credentials issued before key activation or expiring after key expiry; algorithm confusion; malformed base64url; RSA key substitution; key-ID alias substitution (the key identifier is part of the signed bytes); duplicate JSON keys; unknown envelope/claim fields; malformed context/registry; invalid, whitespace-bearing, path-like and overlong key-ID/JTI tokens; oversized input; and invalid signer inputs. Additional adversarial cases verify that Proxy traps and accessor getters on verifier context/registry inputs are not invoked, and that non-plain prototypes or hidden registry properties fail closed.
 
 ## Critical limitations
 
