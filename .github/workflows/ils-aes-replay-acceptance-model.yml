@@ -1,0 +1,32 @@
+name: ILS-AES Replay Acceptance Model
+
+on:
+  push:
+    paths:
+      - 'docs/architecture/ils-aes/policy/workload-credential-verifier-prototype.cjs'
+      - 'docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.*'
+      - 'docs/architecture/ils-aes/policy/workload-credential-acceptance-boundary-model.*'
+      - '.github/workflows/ils-aes-replay-acceptance-model.yml'
+  pull_request:
+    paths:
+      - 'docs/architecture/ils-aes/policy/workload-credential-verifier-prototype.cjs'
+      - 'docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.*'
+      - 'docs/architecture/ils-aes/policy/workload-credential-acceptance-boundary-model.*'
+      - '.github/workflows/ils-aes-replay-acceptance-model.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  replay-acceptance-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run offline replay and credential acceptance tests
+        run: >-
+          node --test
+          docs/architecture/ils-aes/policy/workload-credential-replay-acceptance-model.test.cjs
+          docs/architecture/ils-aes/policy/workload-credential-acceptance-boundary-model.test.cjs

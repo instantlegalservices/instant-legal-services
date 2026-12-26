@@ -1,14 +1,23 @@
 name: ILS-AES Draft 2020-12 Schema Validation
 
 on:
+  push:
+    branches:
+      - ai/ils-aes-g1-deterministic-policy-evaluator-20261222
+    paths:
+      - "docs/architecture/ils-aes/*.md"
+      - "docs/architecture/ils-aes/policy/**"
+      - ".github/workflows/ils-aes-draft2020-schema-validation.yml"
   pull_request:
     branches:
       - ai/ils-autonomous-engineering-foundation-20261222
+      - ai/ils-aes-validator-integrated-candidate-20261222
     paths:
       - "docs/architecture/ils-aes/*.md"
       - "docs/architecture/ils-aes/schemas/**"
       - "docs/architecture/ils-aes/fixtures/**"
       - "docs/architecture/ils-aes/scripts/validate-json-schemas.cjs"
+      - "docs/architecture/ils-aes/policy/**"
       - "docs/architecture/ils-aes/validator/**"
       - ".github/workflows/ils-aes-draft2020-schema-validation.yml"
   workflow_dispatch:
@@ -21,6 +30,78 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+
+  postgres-reference-smoke:
+    name: PostgreSQL reference schema smoke test (disposable only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16.6-bookworm
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: ils_aes_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ils_aes_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Apply reference schema to disposable CI database only
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat docs/architecture/ils-aes/policy/durable-task-queue-reference.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+
+      - name: Run PostgreSQL constraint and trigger smoke assertions
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat docs/architecture/ils-aes/policy/durable-task-queue-postgres-smoke.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+
+      - name: Verify credential JTI replay and key revocation reference in disposable CI database
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat docs/architecture/ils-aes/policy/workload-credential-replay-revocation-reference.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+          cat docs/architecture/ils-aes/policy/workload-credential-replay-revocation-smoke.sql |
+            docker exec -i "$POSTGRES_CONTAINER_ID" psql -U postgres -d ils_aes_ci -v ON_ERROR_STOP=1
+
+      - name: Verify concurrent credential consumption, revocation and expiry races
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          bash docs/architecture/ils-aes/policy/workload-credential-revocation-race-smoke.sh
+
+      - name: Verify workload credential backup and restore rollback detection (same disposable service)
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          bash docs/architecture/ils-aes/policy/workload-credential-backup-restore-smoke.sh
+
+      - name: Verify concurrent worker claims with PostgreSQL SKIP LOCKED
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          bash docs/architecture/ils-aes/policy/durable-task-queue-concurrency-smoke.sh
+
   validate:
     name: Validate AES schemas and synthetic contracts (offline)
     runs-on: ubuntu-24.04
@@ -47,7 +128,7 @@ jobs:
           node -e "const p=require('./node_modules/ajv/package.json'); if(p.version!=='8.20.0') process.exit(1)"
           node -e "const p=require('./node_modules/ajv-formats/package.json'); if(p.version!=='3.0.1') process.exit(1)"
 
-      - name: Run schema, negative, format and cross-document suites with network namespace disabled
+      - name: Run policy, schema, negative, format and cross-document suites with network namespace disabled
         shell: bash
         run: |
           set -euo pipefail
@@ -57,7 +138,7 @@ jobs:
           sudo unshare --net --mount-proc -- env \
             EVIDENCE_OUT="$GITHUB_WORKSPACE/artifacts/ils-aes-schema-validation-evidence.json" \
             CANDIDATE_SHA="${{ github.event.pull_request.head.sha || github.sha }}" \
-            "$NODE_BIN" docs/architecture/ils-aes/scripts/validate-json-schemas.cjs
+            bash -euo pipefail -c 'node --test docs/architecture/ils-aes/policy/evaluate-policy.test.cjs docs/architecture/ils-aes/policy/trusted-input-adapter.test.cjs docs/architecture/ils-aes/policy/task-state-machine.test.cjs docs/architecture/ils-aes/policy/workspace-adapter.test.cjs docs/architecture/ils-aes/policy/fenced-workspace-sink.test.cjs docs/architecture/ils-aes/policy/ipc-envelope.test.cjs docs/architecture/ils-aes/policy/lease-authority.test.cjs docs/architecture/ils-aes/policy/durable-task-queue-reference.test.cjs docs/architecture/ils-aes/policy/tenant-identity-prototype.test.cjs docs/architecture/ils-aes/policy/workload-adapter-boundary-prototype.test.cjs docs/architecture/ils-aes/policy/workload-credential-verifier-prototype.test.cjs docs/architecture/ils-aes/policy/workload-credential-ledger-acceptance-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-replay-revocation-reference.test.cjs docs/architecture/ils-aes/policy/workload-credential-recovery-gate.test.cjs docs/architecture/ils-aes/policy/workload-credential-witness-state-machine-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-transition-retry-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-crash-recovery-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-response-envelope-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-monotonic-tuple-model.test.cjs docs/architecture/ils-aes/policy/workload-credential-witness-structural-cross-model.test.cjs && "$1" docs/architecture/ils-aes/scripts/validate-json-schemas.cjs' _ "$NODE_BIN"
 
       - name: Upload machine-readable validation evidence
         if: always()

@@ -91,7 +91,7 @@ Invariant: no unlisted transition; no model-controlled direct state mutation.
 ### Tool Gateway
 Input: operation enum, typed arguments, current lease ID and candidate state version.
 Output: typed simulated result and audit event.
-Invariant: recheck lease, scope and kill switch before every operation; reject unknown operation and additional arguments.
+Invariant: recheck lease, scope and kill switch before every operation; reject unknown operation and additional arguments. The final authorization predicate and side-effect commit must share one linearization point: a preflight `checkUse()` followed by a later write is not sufficient. Revocation, lease expiry/loss and kill-switch activation must be ordered against the commit through the same authoritative coordinator or a documented equivalent transactional protocol. If that ordering or the operation outcome is uncertain, fail closed and reconcile using the same immutable operation idempotency key; never issue a duplicate side effect. The in-memory simulator can test these semantics but cannot establish distributed durability.
 
 ### Reviewer
 Input: frozen candidate hash, diff manifest, evidence manifest and reviewer fixture identity.
@@ -187,3 +187,7 @@ The prototype is not an active autonomous engineering service until separate wor
 ## 10. Explicit non-actions
 
 This contract does not create runtime source files, install dependencies, run workflows, provision infrastructure, create credentials, call model providers, open PRs automatically, write to canonical branches, access TEST/Production, alter existing ILS working chains, merge PRs or deploy code.
+
+## Synthetic sink commit-gate prototype follow-up
+
+The first narrow same-process demonstration is implemented in `policy/fenced-workspace-sink.cjs`: it verifies a current synthetic lease and then performs a mutation through a private in-memory workspace synchronously, with no asynchronous yield between the check and mutation. See `policy/workspace-adapter-implementation-prototype.md` for exact limits and `policy/fenced-workspace-sink.test.cjs` for adversarial tests. This validates only a local simulator linearization pattern; it does not close G1-B4 or authorize any real repository/database/provider mutation. Cross-process durable sink fencing, trusted identity, tenant binding, workspace-generation binding and restore/failover proof remain open.
