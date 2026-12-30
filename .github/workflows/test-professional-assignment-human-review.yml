@@ -9,6 +9,7 @@ on:
       - "supabase/test-only/20261123060000_security_reviewer_provisioning.sql"
       - "supabase/test-only/20261123070000_professional_assignment_authenticated_mutation_request.sql"
       - "supabase/test-only/20261123080000_assignment_mutation_audit_append_only.sql"
+      - "supabase/test-only/20261123090000_assignment_event_chain_sha256_verifier.sql"
       - "supabase/test-only/tests/professional-assignment-human-review-fixture.sql"
       - "supabase/test-only/tests/professional-assignment-human-review.test.sql"
       - "docs/security/ils-security-reviewer-bootstrap.md"
@@ -20,6 +21,7 @@ on:
       - "feat/security-reviewer-provisioning-contract-20261123"
       - "feat/professional-assignment-authenticated-mutation-rpc-20261123"
       - "fix/assignment-mutation-audit-append-only-20261231"
+      - "feat/assignment-event-chain-sha256-verifier-20261231"
     paths:
       - "supabase/test-only/20261123040000_professional_assignment_human_review_escalation.sql"
       - "supabase/test-only/20261123050000_trusted_assignment_telemetry_provenance.sql"
@@ -90,6 +92,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d ils_assignment_freeze -v ON_ERROR_STOP=1 -f supabase/test-only/20261123080000_assignment_mutation_audit_append_only.sql
+      - name: Apply SHA-256 assignment event-chain migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ils_assignment_freeze -v ON_ERROR_STOP=1 -f supabase/test-only/20261123090000_assignment_event_chain_sha256_verifier.sql
       - name: Run rollback-only human-review contract tests
         env:
           PGPASSWORD: postgres
