@@ -77,7 +77,7 @@ assert.ok(sql.includes("verification_status"));
 assert.ok(reconciliation.includes("security_invoker = true"), "Production reconciliation must replay the invoker-view hardening");
 for (const view of ["approved_advocates_public", "public_advocate_directory", "ils_public_advocate_directory"]) {
   assert.ok(
-    reconciliation.includes("create or replace view public." + view + "\\nwith (security_invoker = true)"),
+    reconciliation.includes("create or replace view public." + view + "\nwith (security_invoker = true)"),
     "Production reconciliation must set SECURITY INVOKER on " + view
   );
 }
