@@ -271,6 +271,20 @@ RESET ROLE;
 
 DO $final_acl$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.approved_advocates_public'::regclass
+      AND reloptions @> ARRAY['security_invoker=true']
+  ) THEN
+    RAISE EXCEPTION 'approved_advocates_public is not SECURITY INVOKER';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.public_advocate_directory'::regclass
+      AND reloptions @> ARRAY['security_invoker=true']
+  ) THEN
+    RAISE EXCEPTION 'public_advocate_directory is not SECURITY INVOKER';
+  END IF;
   IF NOT has_table_privilege('service_role', 'public.advocate_registrations', 'INSERT')
      OR NOT has_table_privilege('service_role', 'public.professional_join_requests', 'INSERT') THEN
     RAISE EXCEPTION 'service_role registration writes were not preserved';
