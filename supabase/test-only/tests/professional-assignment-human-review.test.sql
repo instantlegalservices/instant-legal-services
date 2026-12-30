@@ -710,4 +710,94 @@ BEGIN
   END IF;
 END;
 $verify_mutation$;
+
+-- Assignment mutation audit/event-chain must be append-only, including for
+-- privileged API roles. The SECURITY DEFINER mutation_commit path remains
+-- able to append because its owner is postgres.
+DO $assignment_audit_append_only$
+DECLARE
+  audit_id uuid;
+  chain_id uuid;
+  err text;
+BEGIN
+  SELECT id INTO audit_id
+  FROM public.ils_professional_assignment_mutation_audit
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND operation='PAUSE'
+  ORDER BY created_at DESC,id DESC LIMIT 1;
+  SELECT id INTO chain_id
+  FROM public.ils_professional_assignment_mutation_event_chain
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND operation='PAUSE'
+  ORDER BY occurred_at DESC,id DESC LIMIT 1;
+  IF audit_id IS NULL OR chain_id IS NULL THEN
+    RAISE EXCEPTION 'Mutation commit did not append both audit records';
+  END IF;
+
+  IF has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','INSERT')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','UPDATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','DELETE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','TRUNCATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','INSERT')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','UPDATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','DELETE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','TRUNCATE') THEN
+    RAISE EXCEPTION 'service_role retains direct audit/event-chain DML';
+  END IF;
+
+  BEGIN
+    UPDATE public.ils_professional_assignment_mutation_audit
+    SET reason_code='TAMPER'
+    WHERE id=audit_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_UPDATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    DELETE FROM public.ils_professional_assignment_mutation_audit WHERE id=audit_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_DELETE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    TRUNCATE public.ils_professional_assignment_mutation_audit;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_TRUNCATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    UPDATE public.ils_professional_assignment_mutation_event_chain
+    SET reason_code='TAMPER'
+    WHERE id=chain_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_UPDATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    DELETE FROM public.ils_professional_assignment_mutation_event_chain WHERE id=chain_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_DELETE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    TRUNCATE public.ils_professional_assignment_mutation_event_chain;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_TRUNCATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+
+  IF NOT EXISTS (SELECT 1 FROM public.ils_professional_assignment_mutation_audit WHERE id=audit_id)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_professional_assignment_mutation_event_chain WHERE id=chain_id) THEN
+    RAISE EXCEPTION 'Audit/event-chain row disappeared after tamper attempts';
+  END IF;
+END;
+$assignment_audit_append_only$;
+
 ROLLBACK;
