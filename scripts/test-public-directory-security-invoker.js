@@ -10,6 +10,10 @@ const reconciliation = fs.readFileSync(
   "supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql",
   "utf8"
 ).toLowerCase();
+const minimalReconciliation = fs.readFileSync(
+  "supabase/migrations/20261231120000_set_public_directory_views_security_invoker.sql",
+  "utf8"
+).toLowerCase();
 const admin = fs.readFileSync("admin.html", "utf8");
 const extension = fs.readFileSync("supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql", "utf8").toLowerCase();
 const aclMigration = fs.readFileSync("supabase/migrations/20261219200000_restore_public_directory_column_grants.sql", "utf8").toLowerCase();
@@ -86,6 +90,13 @@ for (const token of ["ils_admin_list_advocate_registrations", "ils_admin_list_pr
   assert.ok(reconciliation.includes(token), "reconciliation migration missing security contract: " + token);
 }
 assert.doesNotMatch(reconciliation, /drop\s+table|delete\s+from/);
+
+for (const view of ["approved_advocates_public", "public_advocate_directory"]) {
+  assert.ok(minimalReconciliation.includes("alter view public." + view), "minimal Production migration must alter " + view);
+}
+assert.ok(minimalReconciliation.includes("security_invoker = true"));
+assert.doesNotMatch(minimalReconciliation, /create\s+or\s+replace\s+view|drop\s+view|grant\s|revoke\s/);
+assert.ok(minimalReconciliation.includes("ils_public_advocate_directory"), "migration must verify the already-secure unified directory");
 
 for (const token of [
   "professional_type in ('ca','cs','hr','gst_practitioner')",
