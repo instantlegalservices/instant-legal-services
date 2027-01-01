@@ -1019,7 +1019,44 @@ jobs:
                   return { ok: false, reason: 'ILS_299_MARKETPLACE_ORDER_INVALID: ' + (feeOrder.message || feeResponse.status) };
                 }
 
-                return { ok: true, idempotency: true, unpaid: true, marketplace299: true };
+                // Exercise the two newly priced ILS packages through the real authenticated TEST RPC.
+                // Each call creates a pending TEST order only; no payment proof or approval is fabricated.
+                const packageCases = [
+                  { slug: 'ils_udyam_guidance_499', amount: 799 },
+                  { slug: 'ils_gst_registration_12m_nil', amount: 2599 }
+                ];
+                const packageOrders = [];
+                for (const pkg of packageCases) {
+                  const packageIntent = 'ci-package-' + pkg.slug + '-' + crypto.randomUUID();
+                  const packageResponse = await fetch(rpcUrl, {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      p_service_slug: pkg.slug,
+                      p_details: { checkout_intent_id: packageIntent, test_run: true, source: 'github-actions-authenticated-package-smoke' },
+                      p_tool_run_id: null
+                    })
+                  });
+                  const packageOrder = packageResponse.ok ? await packageResponse.json() : {};
+                  if (!packageResponse.ok || !packageOrder.ok || !packageOrder.order_id ||
+                      Number(packageOrder.amount) !== pkg.amount || packageOrder.currency !== 'INR' ||
+                      packageOrder.status !== 'pending' || packageOrder.service_slug !== pkg.slug) {
+                    return { ok: false, reason: 'AUTHENTICATED_PACKAGE_ORDER_INVALID_' + pkg.slug + ': ' + (packageOrder.message || packageResponse.status) };
+                  }
+                  const verifyUrl = new URL(base + '/rest/v1/orders');
+                  verifyUrl.searchParams.set('select', 'id,total,currency,status');
+                  verifyUrl.searchParams.set('id', 'eq.' + packageOrder.order_id);
+                  const verifyResponse = await fetch(verifyUrl, { headers });
+                  if (!verifyResponse.ok) return { ok: false, reason: 'PACKAGE_ORDER_READBACK_HTTP_' + pkg.slug + '_' + verifyResponse.status };
+                  const rows = await verifyResponse.json();
+                  if (!Array.isArray(rows) || rows.length !== 1 || Number(rows[0].total) !== pkg.amount ||
+                      rows[0].currency !== 'INR' || rows[0].status !== 'pending') {
+                    return { ok: false, reason: 'PACKAGE_ORDER_READBACK_MISMATCH_' + pkg.slug };
+                  }
+                  packageOrders.push({ slug: pkg.slug, amount: pkg.amount, status: rows[0].status });
+                }
+
+                return { ok: true, idempotency: true, unpaid: true, marketplace299: true, packageOrders };
 
               });
 
