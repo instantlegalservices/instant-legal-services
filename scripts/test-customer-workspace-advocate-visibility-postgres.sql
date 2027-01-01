@@ -82,9 +82,15 @@ CREATE TABLE public.client_matter_documents (
 \i supabase/migrations/20270101130000_harden_customer_workspace_advocate_visibility.sql
 
 INSERT INTO public.client_requirements (legal_matter, brief_requirement, status, release_advocate_contact)
-VALUES ('Civil', 'synthetic customer matter', 'open', true);
+VALUES
+ ('Civil', 'synthetic customer one matter', 'open', true),
+ ('Family', 'synthetic customer two matter', 'open', false);
 INSERT INTO public.customer_profiles (user_id, status, client_requirement_id)
-VALUES ('11111111-1111-4111-8111-111111111111', 'active', 1);
+VALUES
+ ('11111111-1111-4111-8111-111111111111', 'active', 1),
+ ('22222222-2222-4222-8222-222222222222', 'active', NULL);
+INSERT INTO public.service_requests (user_id, client_requirement_id)
+VALUES ('22222222-2222-4222-8222-222222222222', 2);
 INSERT INTO public.advocate_registrations (advocate_name, mobile, email, status, verification_status)
 VALUES
  ('Approved Active', '9000000001', 'active@example.test', 'Approved', 'Approved'),
@@ -122,7 +128,19 @@ BEGIN
     RAISE EXCEPTION 'Ended assignment remained visible';
   END IF;
 
+  -- A second active customer owns a matter only through service_requests.
+  -- The first customer's requirement and ended assignment must never leak.
   PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  v_result := public.ils_customer_portal_matter_workspace();
+  IF jsonb_array_length(v_result->'requirements') <> 1
+     OR (v_result #>> '{requirements,0,id}')::bigint <> 2 THEN
+    RAISE EXCEPTION 'Customer received a foreign or missing requirement: %', v_result->'requirements';
+  END IF;
+  IF jsonb_array_length(v_result->'assigned_advocates') <> 0 THEN
+    RAISE EXCEPTION 'Customer received another customer’s advocate assignment';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
   BEGIN
     PERFORM public.ils_customer_portal_matter_workspace();
     RAISE EXCEPTION 'Customer without active profile was not rejected';
@@ -144,4 +162,4 @@ BEGIN
 END;
 $acl$;
 
-\echo PASS: customer workspace returns only active assignments for fully approved advocates; rejects ended assignments and customers without an active profile.
+\echo PASS: advocate approval and active-assignment filters, service-request ownership isolation, ended-assignment rejection, and active customer profile requirement verified.
