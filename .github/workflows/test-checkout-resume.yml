@@ -1053,7 +1053,48 @@ jobs:
                       rows[0].currency !== 'INR' || rows[0].status !== 'pending') {
                     return { ok: false, reason: 'PACKAGE_ORDER_READBACK_MISMATCH_' + pkg.slug };
                   }
-                  packageOrders.push({ slug: pkg.slug, amount: pkg.amount, status: rows[0].status });
+                  // Negative security checks: invalid amount and wrong payee UPI must be rejected
+                  // before any storage-object lookup or payment-proof insert. These calls use no
+                  // uploaded object and cannot create a proof or mark the order paid.
+                  const invalidAmountResponse = await fetch(base + '/rest/v1/rpc/ils_submit_upi_payment_proof', {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      p_order_id: packageOrder.order_id,
+                      p_amount: pkg.amount + 1,
+                      p_upi_id: '8445609837@axl',
+                      p_transaction_ref: 'CIINVALIDAMOUNT123',
+                      p_payee_name_claimed: null,
+                      p_screenshot_path: 'invalid/' + packageOrder.order_id + '/none.png',
+                      p_screenshot_sha256: 'a'.repeat(64),
+                      p_mime_type: 'image/png',
+                      p_file_size_bytes: 1024
+                    })
+                  });
+                  const invalidAmountBody = await invalidAmountResponse.text();
+                  if (invalidAmountResponse.ok || !/PAYMENT_AMOUNT_MISMATCH/.test(invalidAmountBody)) {
+                    return { ok: false, reason: 'PACKAGE_INVALID_AMOUNT_NOT_REJECTED_' + pkg.slug };
+                  }
+                  const wrongUpiResponse = await fetch(base + '/rest/v1/rpc/ils_submit_upi_payment_proof', {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      p_order_id: packageOrder.order_id,
+                      p_amount: pkg.amount,
+                      p_upi_id: 'wrong-payee@upi',
+                      p_transaction_ref: 'CIWRONGUPI12345',
+                      p_payee_name_claimed: null,
+                      p_screenshot_path: 'invalid/' + packageOrder.order_id + '/none.png',
+                      p_screenshot_sha256: 'a'.repeat(64),
+                      p_mime_type: 'image/png',
+                      p_file_size_bytes: 1024
+                    })
+                  });
+                  const wrongUpiBody = await wrongUpiResponse.text();
+                  if (wrongUpiResponse.ok || !/UPI_ID_MISMATCH/.test(wrongUpiBody)) {
+                    return { ok: false, reason: 'PACKAGE_WRONG_UPI_NOT_REJECTED_' + pkg.slug };
+                  }
+                  packageOrders.push({ slug: pkg.slug, amount: pkg.amount, status: rows[0].status, invalidAmountRejected: true, wrongUpiRejected: true });
                 }
 
                 return { ok: true, idempotency: true, unpaid: true, marketplace299: true, packageOrders };
