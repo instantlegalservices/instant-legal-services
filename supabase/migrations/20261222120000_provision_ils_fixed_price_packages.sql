@@ -12,6 +12,7 @@ DECLARE
   v_service_status text;
   v_price_column text;
   v_active_price numeric;
+  v_active_price_count integer;
   v_has_active boolean;
   v_has_status boolean;
   v_has_description boolean;
@@ -82,12 +83,15 @@ BEGIN
       END IF;
     END IF;
 
-    EXECUTE format('SELECT %I FROM public.service_prices WHERE service_id=$1 AND is_active=true ORDER BY created_at DESC LIMIT 1',v_price_column)
-      INTO v_active_price USING v_service_id;
-    IF v_active_price IS NOT NULL AND v_active_price <> item.amount THEN
+    EXECUTE format('SELECT count(*), min(%I) FROM public.service_prices WHERE service_id=$1 AND is_active=true',v_price_column)
+      INTO v_active_price_count,v_active_price USING v_service_id;
+    IF v_active_price_count > 1 THEN
+      RAISE EXCEPTION 'ILS_PACKAGE_MULTIPLE_ACTIVE_PRICES: % (found %)',item.slug,v_active_price_count;
+    END IF;
+    IF v_active_price_count = 1 AND v_active_price <> item.amount THEN
       RAISE EXCEPTION 'ILS_PACKAGE_ACTIVE_PRICE_CONFLICT: %',item.slug;
     END IF;
-    IF v_active_price IS NULL THEN
+    IF v_active_price_count = 0 THEN
       IF v_has_billing_type THEN
         EXECUTE format('INSERT INTO public.service_prices(service_id,%I,currency,billing_type,is_active) VALUES($1,$2,''INR'',''one_time'',true)',v_price_column)
           USING v_service_id,item.amount;
