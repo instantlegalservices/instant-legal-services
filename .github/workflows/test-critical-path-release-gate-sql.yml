@@ -1,22 +1,15 @@
 name: Test critical-path release-gate SQL policy
-# Step 49: mirror isolated TEST correlation-id column types in PostgreSQL 16 policy CI.
-# Regression fixture uses text handoff IDs and validates safe UUID conversion.
 
 on:
   push:
     branches:
       - "fix/test-critical-path-release-gates-20261123"
-      - "fix/notification-gate-separation-step-46"
-      - "fix/notification-correlation-text-compat-step-49"
-      - "fix/notification-gate-preserve-harness-step-52"
-      - "fix/notification-migration-helper-compat-step-53"
     paths:
       - "supabase/test-only/**"
       - ".github/workflows/test-critical-path-release-gate-sql.yml"
   pull_request:
     paths:
       - "supabase/test-only/20261123010000_fail_closed_critical_path_release_gate.sql"
-      - "supabase/test-only/20261216000100_separate_notification_synthetic_and_external_gates.sql"
       - "supabase/test-only/tests/critical-path-release-gate-policy.test.sql"
       - "supabase/test-only/tests/critical-path-release-gate-fixture.sql"
       - ".github/workflows/test-critical-path-release-gate-sql.yml"
@@ -57,11 +50,6 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d ils_test_policy -v ON_ERROR_STOP=1 -f supabase/test-only/20261123010000_fail_closed_critical_path_release_gate.sql
-      - name: Apply notification gate separation migration to disposable PostgreSQL
-        env:
-          PGPASSWORD: postgres
-        run: |
-          psql -h localhost -U postgres -d ils_test_policy -v ON_ERROR_STOP=1 -f supabase/test-only/20261216000100_separate_notification_synthetic_and_external_gates.sql
       - name: Run rollback-only release-gate policy assertions
         env:
           PGPASSWORD: postgres
