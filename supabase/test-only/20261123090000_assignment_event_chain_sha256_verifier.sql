@@ -41,7 +41,7 @@ AS $function$
           'decision',p_decision,
           'reason_code',p_reason_code,
           'previous_event_hash',p_previous_event_hash,
-          'occurred_at',p_occurred_at
+          'occurred_at',to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
         )::text,
         'UTF8'
       ),
