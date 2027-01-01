@@ -27,6 +27,8 @@ on:
       - "supabase/test-only/20261123050000_trusted_assignment_telemetry_provenance.sql"
       - "supabase/test-only/20261123060000_security_reviewer_provisioning.sql"
       - "supabase/test-only/20261123070000_professional_assignment_authenticated_mutation_request.sql"
+      - "supabase/test-only/20261123080000_assignment_mutation_audit_append_only.sql"
+      - "supabase/test-only/20261123090000_assignment_event_chain_sha256_verifier.sql"
       - "supabase/test-only/tests/professional-assignment-human-review-fixture.sql"
       - "supabase/test-only/tests/professional-assignment-human-review.test.sql"
       - "docs/security/ils-security-reviewer-bootstrap.md"
@@ -67,6 +69,12 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d ils_assignment_freeze -v ON_ERROR_STOP=1 -f supabase/test-only/tests/professional-assignment-human-review-fixture.sql
+      - name: Provision pgcrypto in Supabase-compatible extensions schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ils_assignment_freeze -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions;"
+          psql -h localhost -U postgres -d ils_assignment_freeze -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;"
       - name: Apply TEST-only human-review escalation migration
         env:
           PGPASSWORD: postgres
