@@ -800,4 +800,57 @@ BEGIN
 END;
 $assignment_audit_append_only$;
 
+
+-- SHA-256 event-chain verifier: valid v2 record passes, altered hash fails.
+DO $event_chain_sha256$
+DECLARE
+  v_result jsonb;
+  v_chain_id uuid;
+  v_original_hash text;
+BEGIN
+  IF has_function_privilege('anon',
+       'public.ils_professional_assignment_event_chain_verify(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.ils_professional_assignment_event_chain_verify(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Unauthenticated API roles can execute event-chain verifier';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_result := public.ils_professional_assignment_event_chain_verify(
+    '11111111-1111-4111-8111-111111111111'
+  );
+  IF v_result->>'integrity_status' IS DISTINCT FROM 'VERIFIED'
+     OR (v_result->>'sha256_verified_count')::integer<>1
+     OR (v_result->>'integrity_error_count')::integer<>0 THEN
+    RAISE EXCEPTION 'New SHA-256 event did not verify: %',v_result;
+  END IF;
+
+  SELECT id,event_hash INTO v_chain_id,v_original_hash
+  FROM public.ils_professional_assignment_mutation_event_chain
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND hash_version=2
+  ORDER BY occurred_at DESC,id DESC LIMIT 1;
+  IF v_chain_id IS NULL OR length(v_original_hash)<>64 THEN
+    RAISE EXCEPTION 'New event does not carry a SHA-256 hash';
+  END IF;
+
+  -- Simulate privileged schema-owner tampering to prove the verifier detects it.
+  ALTER TABLE public.ils_professional_assignment_mutation_event_chain
+    DISABLE TRIGGER USER;
+  UPDATE public.ils_professional_assignment_mutation_event_chain
+  SET event_hash=repeat('0',64)
+  WHERE id=v_chain_id;
+  ALTER TABLE public.ils_professional_assignment_mutation_event_chain
+    ENABLE TRIGGER USER;
+
+  v_result := public.ils_professional_assignment_event_chain_verify(
+    '11111111-1111-4111-8111-111111111111'
+  );
+  IF v_result->>'integrity_status' IS DISTINCT FROM 'BROKEN'
+     OR (v_result->>'integrity_error_count')::integer<1 THEN
+    RAISE EXCEPTION 'Verifier failed to detect event hash tampering: %',v_result;
+  END IF;
+END;
+$event_chain_sha256$;
+
 ROLLBACK;
