@@ -42,6 +42,19 @@ await page.route("**/assets/ils-tools.js*", route =>
 );
 
 try {
+  await page.goto(new URL("catalog/full.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const udyamOffer = await page.locator(".ils-offer-card").filter({ hasText: "MSME / Udyam Registration Guidance" }).innerText();
+  assert.ok(udyamOffer.includes("₹1,899") && udyamOffer.includes("₹799"), "MSME offer card must show original ₹1,899 and offer ₹799");
+  assert.ok((await page.locator(".ils-offer-card").filter({ hasText: "MSME / Udyam Registration Guidance" }).locator("a").getAttribute("href")).includes("udyam-registration.html"), "MSME offer must retain its existing SEO detail page");
+  const gstAnnualOffer = await page.locator(".ils-offer-card").filter({ hasText: "1 Year Eligible NIL Returns" }).innerText();
+  assert.ok(gstAnnualOffer.includes("₹4,999") && gstAnnualOffer.includes("₹2,599"), "GST annual NIL offer card must show original ₹4,999 and offer ₹2,599");
+  assert.ok((await page.locator(".ils-offer-card").filter({ hasText: "1 Year Eligible NIL Returns" }).locator("a").getAttribute("href")).includes("service-packages.html#gst-nil"), "GST annual NIL offer must retain its existing SEO package details route");
+
+  await page.goto(new URL("udyam-registration.html", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  assert.ok((await page.locator("body").innerText()).includes("₹799"), "MSME SEO page must show the revised ILS consultation fee");
+  await page.goto(new URL("service-packages.html#gst-nil", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  assert.ok((await page.locator("#gst-nil").innerText()).includes("₹2,599"), "GST package SEO section must show the revised fee");
+
   for (const pkg of packages) {
     await page.goto(new URL("assistance.html?service=package-enquiry&package=" + pkg.slug, baseUrl).toString(), { waitUntil: "domcontentloaded" });
     assert.equal(await page.locator("#standardFormSection").isVisible(), true, "universal form should render for " + pkg.slug);
