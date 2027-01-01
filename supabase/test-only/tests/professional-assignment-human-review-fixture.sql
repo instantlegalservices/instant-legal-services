@@ -1,5 +1,6 @@
 -- Disposable PostgreSQL fixture for assignment mutation freeze tests.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
