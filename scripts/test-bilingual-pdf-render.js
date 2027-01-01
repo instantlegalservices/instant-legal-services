@@ -11,10 +11,9 @@ const { chromium } = require("playwright");
 
     await page.setContent(`<!doctype html>
 <html lang="hi"><head><meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Noto Sans";src:local("Noto Sans");font-style:normal;font-weight:400 700}
+@font-face{font-family:"Noto Sans Devanagari";src:local("Noto Sans Devanagari");font-style:normal;font-weight:400 700}
 body{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif;padding:32px;color:#111;line-height:1.65}
 h1,h2,strong,th,td{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif}
 table{width:100%;border-collapse:collapse;margin:10px 0 18px}
@@ -29,7 +28,10 @@ td,th{border:1px solid #ccc;padding:8px;text-align:left}
 </body></html>`, { waitUntil: "domcontentloaded" });
 
     await page.evaluate(async () => {
-      await Promise.race([document.fonts.load('16px "Noto Sans Devanagari"', "हिंदी रिपोर्ट"), new Promise(resolve => setTimeout(resolve, 15000))]);
+      await Promise.all([
+        document.fonts.load('16px "Noto Sans Devanagari"', "हिंदी रिपोर्ट"),
+        document.fonts.load('16px "Noto Sans"', "English Report")
+      ]);
       await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 15000))]);
     });
     const fontState = await page.evaluate(() => ({
