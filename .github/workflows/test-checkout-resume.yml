@@ -1027,7 +1027,9 @@ jobs:
                 ];
                 const packageOrders = [];
                 for (const pkg of packageCases) {
-                  // Keep one idempotent CI order per package for the shared TEST customer.\n                // Reusing the stable intent prevents every workflow rerun from creating another pending order.\n                const packageIntent = 'ci-package-smoke-' + pkg.slug;
+                  // Keep one idempotent CI order per package for the shared TEST customer.
+                  // Reusing the stable intent prevents every workflow rerun from creating another pending order.
+                  const packageIntent = 'ci-package-smoke-' + pkg.slug;
                   const packageResponse = await fetch(rpcUrl, {
                     method: 'POST',
                     headers: { ...headers, 'Content-Type': 'application/json' },
