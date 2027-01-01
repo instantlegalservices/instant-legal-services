@@ -379,7 +379,7 @@ BEGIN
   -- The assignment can still proceed while a REVIEW item is pending.
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  IF public.ils_professional_assignment_mutation_commit(assignment_id,'ACTIVATE','ACTIVE') IS DISTINCT FROM true THEN
+  IF public.ils_professional_assignment_mutation_request(assignment_id,'ACTIVATE','ACTIVE') IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Assignment mutation failed while only REVIEW is pending';
   END IF;
   SELECT link_status INTO v_status FROM public.ils_professional_work_assignment_links WHERE id=assignment_id;
@@ -559,7 +559,7 @@ BEGIN
   -- the prior reviewer call deliberately switched the JWT subject.
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  IF public.ils_professional_assignment_mutation_commit(assignment_id,'PAUSE','PAUSED') IS DISTINCT FROM true THEN
+  IF public.ils_professional_assignment_mutation_request(assignment_id,'PAUSE','PAUSED') IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Pending STOP unexpectedly froze assignment mutation';
   END IF;
   SELECT link_status INTO v_status FROM public.ils_professional_work_assignment_links WHERE id=assignment_id;
@@ -620,4 +620,237 @@ BEGIN
   END;
 END;
 $test$;
+
+-- Exercise the real SQL privilege boundary as the authenticated database role,
+-- not merely by setting JWT claims while the test session remains postgres.
+INSERT INTO public.ils_professional_work_assignment_links
+  (id,work_item_id,work_stream,professional_user_id,link_status)
+VALUES
+  ('11111111-1111-4111-8111-111111111111',
+   '22222222-2222-4222-8222-222222222222','PROFESSIONAL',
+   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ACTIVE'),
+  ('33333333-3333-4333-8333-333333333333',
+   '44444444-4444-4444-8444-444444444444','PROFESSIONAL',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccccc','ACTIVE');
+
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+SET LOCAL ROLE authenticated;
+DO $authenticated_rpc$
+BEGIN
+  IF auth.uid() IS DISTINCT FROM 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid THEN
+    RAISE EXCEPTION 'Authenticated JWT subject was not preserved after SET ROLE';
+  END IF;
+  IF NOT has_function_privilege(current_user,
+       'public.ils_professional_assignment_mutation_request(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated role cannot execute the public mutation request';
+  END IF;
+  IF has_function_privilege('anon',
+       'public.ils_professional_assignment_mutation_request(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('service_role',
+       'public.ils_professional_assignment_mutation_request(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Unauthenticated or service role can execute the public mutation request';
+  END IF;
+  IF has_function_privilege(current_user,
+       'public.ils_professional_assignment_mutation_commit(uuid,text,text)','EXECUTE')
+     OR has_function_privilege(current_user,
+       'public.ils_professional_assignment_mutation_gate(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated role can execute an internal mutation RPC';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid='public.ils_professional_assignment_mutation_request(uuid,text,text)'::regprocedure
+      AND p.prosecdef=true
+      AND 'search_path=""'=ANY(p.proconfig)
+  ) THEN
+    RAISE EXCEPTION 'Public mutation request must be SECURITY DEFINER with an empty search_path';
+  END IF;
+
+  IF public.ils_professional_assignment_mutation_request(
+       '11111111-1111-4111-8111-111111111111','PAUSE','ACTIVE') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Mutation request accepted a mismatched operation and target status';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub','',true);
+  IF public.ils_professional_assignment_mutation_request(
+       '11111111-1111-4111-8111-111111111111','PAUSE','PAUSED') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Mutation request accepted a missing authenticated subject';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+
+  IF public.ils_professional_assignment_mutation_request(
+       '11111111-1111-4111-8111-111111111111','PAUSE','PAUSED') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Authenticated wrapper could not invoke the owner-checked internal mutation';
+  END IF;
+
+  IF public.ils_professional_assignment_mutation_request(
+       '33333333-3333-4333-8333-333333333333','PAUSE','PAUSED') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Authenticated wrapper allowed cross-user assignment mutation';
+  END IF;
+
+  BEGIN
+    PERFORM public.ils_professional_assignment_mutation_commit(
+      '11111111-1111-4111-8111-111111111111','REVOKE','REVOKED');
+    RAISE EXCEPTION 'ASSERT_EXPECTED_INTERNAL_RPC_PERMISSION_DENIED';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$authenticated_rpc$;
+RESET ROLE;
+
+DO $verify_mutation$
+BEGIN
+  IF (SELECT link_status FROM public.ils_professional_work_assignment_links
+      WHERE id='11111111-1111-4111-8111-111111111111') IS DISTINCT FROM 'PAUSED' THEN
+    RAISE EXCEPTION 'Authenticated wrapper mutation did not persist';
+  END IF;
+  IF (SELECT link_status FROM public.ils_professional_work_assignment_links
+      WHERE id='33333333-3333-4333-8333-333333333333') IS DISTINCT FROM 'ACTIVE' THEN
+    RAISE EXCEPTION 'Cross-user mutation changed another professional assignment';
+  END IF;
+END;
+$verify_mutation$;
+
+-- Assignment mutation audit/event-chain must be append-only, including for
+-- privileged API roles. The SECURITY DEFINER mutation_commit path remains
+-- able to append because its owner is postgres.
+DO $assignment_audit_append_only$
+DECLARE
+  audit_id uuid;
+  chain_id uuid;
+  err text;
+BEGIN
+  SELECT id INTO audit_id
+  FROM public.ils_professional_assignment_mutation_audit
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND operation='PAUSE'
+  ORDER BY created_at DESC,id DESC LIMIT 1;
+  SELECT id INTO chain_id
+  FROM public.ils_professional_assignment_mutation_event_chain
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND operation='PAUSE'
+  ORDER BY occurred_at DESC,id DESC LIMIT 1;
+  IF audit_id IS NULL OR chain_id IS NULL THEN
+    RAISE EXCEPTION 'Mutation commit did not append both audit records';
+  END IF;
+
+  IF has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','INSERT')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','UPDATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','DELETE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_audit','TRUNCATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','INSERT')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','UPDATE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','DELETE')
+     OR has_table_privilege('service_role','public.ils_professional_assignment_mutation_event_chain','TRUNCATE') THEN
+    RAISE EXCEPTION 'service_role retains direct audit/event-chain DML';
+  END IF;
+
+  BEGIN
+    UPDATE public.ils_professional_assignment_mutation_audit
+    SET reason_code='TAMPER'
+    WHERE id=audit_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_UPDATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    DELETE FROM public.ils_professional_assignment_mutation_audit WHERE id=audit_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_DELETE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    TRUNCATE public.ils_professional_assignment_mutation_audit;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_ASSIGNMENT_AUDIT_TRUNCATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    UPDATE public.ils_professional_assignment_mutation_event_chain
+    SET reason_code='TAMPER'
+    WHERE id=chain_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_UPDATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    DELETE FROM public.ils_professional_assignment_mutation_event_chain WHERE id=chain_id;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_DELETE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+  BEGIN
+    TRUNCATE public.ils_professional_assignment_mutation_event_chain;
+    RAISE EXCEPTION 'ASSERT_EXPECTED_EVENT_CHAIN_TRUNCATE_BLOCK';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+    IF err<>'ASSIGNMENT_MUTATION_AUDIT_APPEND_ONLY' THEN RAISE; END IF;
+  END;
+
+  IF NOT EXISTS (SELECT 1 FROM public.ils_professional_assignment_mutation_audit WHERE id=audit_id)
+     OR NOT EXISTS (SELECT 1 FROM public.ils_professional_assignment_mutation_event_chain WHERE id=chain_id) THEN
+    RAISE EXCEPTION 'Audit/event-chain row disappeared after tamper attempts';
+  END IF;
+END;
+$assignment_audit_append_only$;
+
+
+-- SHA-256 event-chain verifier: valid v2 record passes, altered hash fails.
+DO $event_chain_sha256$
+DECLARE
+  v_result jsonb;
+  v_chain_id uuid;
+  v_original_hash text;
+BEGIN
+  IF has_function_privilege('anon',
+       'public.ils_professional_assignment_event_chain_verify(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.ils_professional_assignment_event_chain_verify(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Unauthenticated API roles can execute event-chain verifier';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_result := public.ils_professional_assignment_event_chain_verify(
+    '11111111-1111-4111-8111-111111111111'
+  );
+  IF v_result->>'integrity_status' IS DISTINCT FROM 'VERIFIED'
+     OR (v_result->>'sha256_verified_count')::integer<>1
+     OR (v_result->>'integrity_error_count')::integer<>0 THEN
+    RAISE EXCEPTION 'New SHA-256 event did not verify: %',v_result;
+  END IF;
+
+  SELECT id,event_hash INTO v_chain_id,v_original_hash
+  FROM public.ils_professional_assignment_mutation_event_chain
+  WHERE assignment_link_id='11111111-1111-4111-8111-111111111111'
+    AND hash_version=2
+  ORDER BY occurred_at DESC,id DESC LIMIT 1;
+  IF v_chain_id IS NULL OR length(v_original_hash)<>64 THEN
+    RAISE EXCEPTION 'New event does not carry a SHA-256 hash';
+  END IF;
+
+  -- Simulate privileged schema-owner tampering to prove the verifier detects it.
+  ALTER TABLE public.ils_professional_assignment_mutation_event_chain
+    DISABLE TRIGGER USER;
+  UPDATE public.ils_professional_assignment_mutation_event_chain
+  SET event_hash=repeat('0',64)
+  WHERE id=v_chain_id;
+  ALTER TABLE public.ils_professional_assignment_mutation_event_chain
+    ENABLE TRIGGER USER;
+
+  v_result := public.ils_professional_assignment_event_chain_verify(
+    '11111111-1111-4111-8111-111111111111'
+  );
+  IF v_result->>'integrity_status' IS DISTINCT FROM 'BROKEN'
+     OR (v_result->>'integrity_error_count')::integer<1 THEN
+    RAISE EXCEPTION 'Verifier failed to detect event hash tampering: %',v_result;
+  END IF;
+END;
+$event_chain_sha256$;
+
 ROLLBACK;

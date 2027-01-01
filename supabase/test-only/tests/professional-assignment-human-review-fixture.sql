@@ -1,5 +1,6 @@
 -- Disposable PostgreSQL fixture for assignment mutation freeze tests.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
@@ -17,6 +18,10 @@ CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
 $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
 $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
+-- Match Supabase's normal API-role access to auth.uid()/auth.role().
+GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION auth.role() TO anon,authenticated,service_role;
 
 CREATE TABLE public.ils_professional_assignment_mutation_failure_telemetry (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
