@@ -1,6 +1,7 @@
 -- Execute the private client portal RPC hardening migration against the
 -- disposable PostgreSQL fixture created by test-business-compliance-postgres.sql.
 -- This test database contains synthetic records only.
+-- The separate test-private-client-portal-concurrency.sh runs after this fixture and verifies parallel sends.
 ALTER TABLE public.advocate_registrations
   ADD COLUMN IF NOT EXISTS advocate_name text,
   ADD COLUMN IF NOT EXISTS district_court text,
@@ -99,6 +100,21 @@ BEGIN
   IF v_result #>> '{advocate,mobile}' IS NOT NULL THEN
     RAISE EXCEPTION 'Portal exposed advocate mobile without assignment permission: %', v_result;
   END IF;
+  IF v_result #>> '{advocates,0,mobile}' IS NOT NULL THEN
+    RAISE EXCEPTION 'Portal advocates[] exposed mobile without assignment permission: %', v_result;
+  END IF;
+
+  v_result := public.get_client_portal('fixture-token-valid', 'wrong-mobile');
+  IF COALESCE((v_result #>> '{ok}')::boolean, true) IS NOT FALSE
+     OR v_result ? 'client' OR v_result ? 'advocates' OR v_result ? 'messages' OR v_result ? 'documents' THEN
+    RAISE EXCEPTION 'Wrong mobile returned portal data: %', v_result;
+  END IF;
+
+  v_result := public.get_client_portal('wrong-token', '9876543210');
+  IF COALESCE((v_result #>> '{ok}')::boolean, true) IS NOT FALSE
+     OR v_result ? 'client' OR v_result ? 'advocates' OR v_result ? 'messages' OR v_result ? 'documents' THEN
+    RAISE EXCEPTION 'Wrong token returned portal data: %', v_result;
+  END IF;
 
   IF EXISTS (
     SELECT 1 FROM public.get_client_assigned_advocate('fixture-token-valid', '9876543210')
@@ -120,6 +136,28 @@ BEGIN
     WHERE mobile = '9999999999'
   ) THEN
     RAISE EXCEPTION 'Assigned-advocate RPC did not return contact after explicit release';
+  END IF;
+
+  UPDATE public.advocate_registrations
+  SET verification_status = 'Pending', status = 'Pending'
+  WHERE advocate_name = 'Approved Fixture Advocate';
+  v_result := public.get_client_portal('fixture-token-valid', '9876543210');
+  IF v_result #>> '{advocate}' IS NOT NULL
+     OR jsonb_array_length(COALESCE(v_result->'advocates', '[]'::jsonb)) <> 0
+     OR EXISTS (
+       SELECT 1 FROM public.get_client_assigned_advocate('fixture-token-valid', '9876543210')
+     ) THEN
+    RAISE EXCEPTION 'Unapproved advocate was returned by a client portal RPC: %', v_result;
+  END IF;
+  UPDATE public.advocate_registrations
+  SET verification_status = 'Approved', status = 'Approved'
+  WHERE advocate_name = 'Approved Fixture Advocate';
+
+  v_message_result := public.send_client_portal_message(
+    'fixture-token-valid', '9876543210', '   '
+  );
+  IF COALESCE((v_message_result #>> '{ok}')::boolean, true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'Whitespace-only client message was accepted';
   END IF;
 
   v_message_result := public.send_client_portal_message(
@@ -146,6 +184,21 @@ BEGIN
   END IF;
 
   UPDATE public.client_requirements
+  SET client_access_expires_at = NULL
+  WHERE id = v_lead_id;
+
+  v_result := public.get_client_portal('fixture-token-valid', '9876543210');
+  IF COALESCE((v_result #>> '{ok}')::boolean, true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'Null-expiry private portal token was accepted';
+  END IF;
+  v_message_result := public.send_client_portal_message(
+    'fixture-token-valid', '9876543210', 'Null-expiry token message'
+  );
+  IF COALESCE((v_message_result #>> '{ok}')::boolean, true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'Null-expiry token was allowed to send a message';
+  END IF;
+
+  UPDATE public.client_requirements
   SET client_access_expires_at = now() - interval '1 minute'
   WHERE id = v_lead_id;
 
@@ -160,7 +213,15 @@ BEGIN
   IF COALESCE((v_message_result #>> '{ok}')::boolean, true) IS NOT FALSE THEN
     RAISE EXCEPTION 'Expired token was allowed to send a message';
   END IF;
+
+  IF NOT has_function_privilege('anon', 'public.get_client_portal(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.get_client_portal(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.get_client_portal(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('anon', 'public.get_client_assigned_advocate(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.send_client_portal_message(text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Expected portal caller role lost RPC execute access';
+  END IF;
 END;
 $portal_security$;
 
-\echo PASS: private portal RPC migration executes on PostgreSQL 16; expiry, assignment-level advocate contact, message length and rate limits verified.
+\echo PASS: private portal RPC migrations execute on PostgreSQL 16; wrong credentials, null/expired expiry, unapproved advocate, contact disclosure, message validation, role access and rate limits verified.

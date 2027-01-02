@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "task_id": "ils-aes-synthetic-schema-check-001",
+  "source_revision": "9ccd4b0a855d6411c6d3f3a4efebe8167fcb6c23",
+  "created_at": "2026-12-22T12:01:00Z",
+  "environment": "synthetic",
+  "artifacts": [
+    {
+      "artifact_id": "synthetic-input-001",
+      "kind": "input_snapshot",
+      "uri": "fixture://synthetic/task-input-001",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "producer": "fixture-author",
+      "created_at": "2026-12-22T12:00:00Z"
+    }
+  ],
+  "checks": [
+    {
+      "name": "schema-json-parse",
+      "status": "passed",
+      "evidence_artifact_ids": ["synthetic-input-001"],
+      "details": "Synthetic fixture JSON parsed successfully."
+    }
+  ],
+  "redaction_attestation": {
+    "secrets_absent": true,
+    "customer_data_absent": true,
+    "reviewed_by": "synthetic-fixture-author",
+    "reviewed_at": "2026-12-22T12:01:00Z"
+  }
+}

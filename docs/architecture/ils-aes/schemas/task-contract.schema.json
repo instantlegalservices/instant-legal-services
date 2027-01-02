@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://instantlegalservices.in/schemas/ils-aes/task-contract.schema.json",
+  "title": "ILS-AES Task Contract",
+  "description": "A bounded, auditable request for one autonomous engineering task. This schema grants no permissions; the external policy engine must authorize every operation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "objective",
+    "source_revision",
+    "environment",
+    "scope",
+    "operations",
+    "evidence_refs",
+    "verification",
+    "budget",
+    "concurrency",
+    "approval_class",
+    "expires_at",
+    "rollback_plan"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^ils-aes-[a-z0-9][a-z0-9-]{5,63}$"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 2000
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "environment": {
+      "enum": [
+        "synthetic",
+        "disposable_workspace",
+        "test",
+        "production"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allowed_paths",
+        "denied_paths"
+      ],
+      "properties": {
+        "allowed_paths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          },
+          "description": "Early lexical filter only. Initial runtime accepts strict UTF-8 relative ASCII paths with forward slashes; full canonicalization, workspace containment and race checks are defined in path-canonicalization-security-contract.md. Schema validation alone grants no path authority."
+        },
+        "denied_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "description": "Early lexical filter only. Runtime canonicalizes with the same strict resolver as allowed_paths; deny rules take precedence and use segment-aware matching. See path-canonicalization-security-contract.md."
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "read",
+          "analyze",
+          "create_file",
+          "update_file",
+          "run_unit_tests",
+          "run_static_checks",
+          "open_pull_request"
+        ]
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_checks",
+        "independent_review"
+      ],
+      "properties": {
+        "required_checks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "independent_review": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_model_calls",
+        "max_runtime_seconds",
+        "max_changed_files",
+        "max_diff_lines"
+      ],
+      "properties": {
+        "max_model_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "max_runtime_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7200
+        },
+        "max_changed_files": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_diff_lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        }
+      }
+    },
+    "concurrency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lock_key",
+        "max_parallel_tasks"
+      ],
+      "properties": {
+        "lock_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "max_parallel_tasks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    },
+    "approval_class": {
+      "enum": [
+        "read_only",
+        "isolated_change",
+        "pull_request",
+        "test_deployment",
+        "production_release"
+      ]
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rollback_plan": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 3000
+    },
+    "data_classification": {
+      "enum": [
+        "public",
+        "synthetic",
+        "internal_metadata"
+      ],
+      "default": "synthetic"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "decision_id": "policy-synthetic-001",
+  "task_id": "ils-aes-synthetic-schema-check-001",
+  "outcome": "ALLOW",
+  "evaluated_at": "2026-12-22T12:00:00Z",
+  "policy_version": "synthetic-policy-1.0.0",
+  "reason_codes": [
+    "SYNTHETIC_SCOPE_MATCH",
+    "READ_ONLY_OPERATION"
+  ],
+  "authorized_operations": [
+    "read",
+    "analyze",
+    "run_unit_tests"
+  ],
+  "constraints": {
+    "environment": "synthetic",
+    "allowed_paths": [
+      "docs/architecture/ils-aes/fixtures"
+    ],
+    "network": "deny_all",
+    "max_runtime_seconds": 180
+  },
+  "human_approval_required": false,
+  "expires_at": "2026-12-23T00:00:00Z"
+}

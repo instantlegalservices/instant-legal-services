@@ -18,6 +18,7 @@ on:
       - "scripts/test-admin-crm-security-migrations.js"
       - "scripts/test-client-portal-security-contract.js"
       - "scripts/test-private-client-portal-rpcs.sql"
+      - "scripts/test-private-client-portal-concurrency.sh"
       - "scripts/test-business-compliance-postgres.sql"
       - "supabase/migrations/20261212200000_link_client_portal_catalogue_intake_to_crm.sql"
       - ".github/workflows/test-business-compliance-enquiry.yml"
@@ -70,6 +71,10 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d ils_test -v ON_ERROR_STOP=1 -f scripts/test-private-client-portal-rpcs.sql
       - name: Verify private client portal RPC security contract
         run: node scripts/test-client-portal-security-contract.js
+      - name: Verify private client portal concurrent message rate limit on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-private-client-portal-concurrency.sh
       - name: Install Playwright
         run: |
           npm install --no-save playwright@1.55.0
