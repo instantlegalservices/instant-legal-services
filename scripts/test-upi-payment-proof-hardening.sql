@@ -63,8 +63,12 @@ BEGIN
     RAISE EXCEPTION 'ADMIN_VERIFY_HARDENING_CONTRACT_MISSING';
   END IF;
 
-  IF to_regclass('public.ils_payments_one_paid_per_order_uidx') IS NULL
-     OR to_regclass('public.ils_entitlements_order_service_uidx') IS NULL
+  -- TEST may already have equivalent idempotency indexes under its legacy names.
+  -- Accept either the production migration's names or the TEST fixture names.
+  IF (to_regclass('public.ils_payments_one_paid_per_order_uidx') IS NULL
+      AND to_regclass('public.payments_one_paid_per_order_idx') IS NULL)
+     OR (to_regclass('public.ils_entitlements_order_service_uidx') IS NULL
+      AND to_regclass('public.entitlements_user_service_order_uidx') IS NULL)
      OR to_regclass('public.ils_payment_proofs_normalized_utr_lookup_idx') IS NULL THEN
     RAISE EXCEPTION 'PAYMENT_HARDENING_INDEX_MISSING';
   END IF;
