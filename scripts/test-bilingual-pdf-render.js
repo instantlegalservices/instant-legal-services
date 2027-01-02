@@ -11,10 +11,9 @@ const { chromium } = require("playwright");
 
     await page.setContent(`<!doctype html>
 <html lang="hi"><head><meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Noto Sans";src:local("Noto Sans");font-style:normal;font-weight:400 700}
+@font-face{font-family:"Noto Sans Devanagari";src:local("Noto Sans Devanagari");font-style:normal;font-weight:400 700}
 body{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif;padding:32px;color:#111;line-height:1.65}
 h1,h2,strong,th,td{font-family:"Noto Sans","Noto Sans Devanagari",sans-serif}
 table{width:100%;border-collapse:collapse;margin:10px 0 18px}
@@ -28,15 +27,13 @@ td,th{border:1px solid #ccc;padding:8px;text-align:left}
 <h2>Calculated Results / गणना के परिणाम</h2><p>कुल राशि: ₹1,234.50 — English total: INR 1,234.50</p>
 </body></html>`, { waitUntil: "domcontentloaded" });
 
-    await page.evaluate(async () => {
-      await Promise.race([document.fonts.load('16px "Noto Sans Devanagari"', "हिंदी रिपोर्ट"), new Promise(resolve => setTimeout(resolve, 15000))]);
-      await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 15000))]);
-    });
-    const fontState = await page.evaluate(() => ({
-      devanagari: document.fonts.check('16px "Noto Sans Devanagari"', "हिंदी रिपोर्ट"),
-      latin: document.fonts.check('16px "Noto Sans"', "English Report")
-    }));
-    if (!fontState.devanagari || !fontState.latin) throw new Error("Required Hindi/English web fonts did not become available: " + JSON.stringify(fontState));
+    const { execFileSync } = require("node:child_process");
+    const fontState = {
+      devanagari: execFileSync("fc-match", ["-f", "%{family}", "Noto Sans Devanagari"], { encoding: "utf8" }).trim().includes("Noto Sans Devanagari"),
+      latin: execFileSync("fc-match", ["-f", "%{family}", "Noto Sans"], { encoding: "utf8" }).trim().includes("Noto Sans")
+    };
+    if (!fontState.devanagari || !fontState.latin) throw new Error("Required system fonts are not installed: " + JSON.stringify(fontState));
+    await page.evaluate(() => document.fonts.ready);
 
     const domText = await page.locator("body").innerText();
     for (const expected of ["Hindi Report", "हिंदी रिपोर्ट", "राहुल कुमार", "भुगतान राशि", "English total", "1,234.50"]) {

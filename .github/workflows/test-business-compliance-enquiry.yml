@@ -8,6 +8,10 @@ on:
       - "index.html"
       - "popular-assistance.html"
       - "assistance.html"
+      - "service-packages.html"
+      - "catalog/full.html"
+      - "assets/ils-tools.js"
+      - "scripts/test-ils-package-checkout.js"
       - "services/**"
       - "law-guide/**"
       - "assets/ils-attribution.js"
@@ -88,6 +92,10 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: node scripts/test-business-compliance-enquiry.js
+      - name: Run fixed-price package checkout browser regression
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: node scripts/test-ils-package-checkout.js
       - name: Run first-touch attribution browser regression
         env:
           BASE_URL: http://127.0.0.1:4173/
