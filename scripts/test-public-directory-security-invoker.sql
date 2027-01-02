@@ -149,6 +149,7 @@ VALUES
 \i supabase/migrations/20261215110000_reconcile_public_professional_directory_security.sql
 \i supabase/migrations/20261219190000_extend_public_professional_profiles_and_photo_access.sql
 \i supabase/migrations/20261219200000_restore_public_directory_column_grants.sql
+\i supabase/migrations/20261231120000_set_public_directory_views_security_invoker.sql
 
 INSERT INTO storage.objects (bucket_id,name) VALUES
   ('advocate-photo-pending','private/one.jpg'),
@@ -157,6 +158,26 @@ INSERT INTO storage.objects (bucket_id,name) VALUES
   ('advocate-photo-pending','private/hr.jpg'),
   ('advocate-photo-pending','private/gstp.jpg'),
   ('advocate-photo-pending','private/pending-ca.jpg');
+
+DO $minimal_reconciliation$
+BEGIN
+  IF (SELECT count(*) FROM public.ils_public_advocate_directory) <> 5 THEN
+    RAISE EXCEPTION 'minimal invoker migration changed the unified directory population';
+  END IF;
+  IF (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'hr') <> 1
+     OR (SELECT count(*) FROM public.ils_public_advocate_directory WHERE professional_type = 'gst_practitioner') <> 1 THEN
+    RAISE EXCEPTION 'minimal invoker migration removed HR or GST Practitioner visibility';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'ils_public_advocate_directory'
+      AND column_name = 'photo_storage_path'
+  ) THEN
+    RAISE EXCEPTION 'minimal invoker migration unexpectedly changed the unified directory projection';
+  END IF;
+END
+$minimal_reconciliation$;
 
 DO $verify_invoker$
 BEGIN
